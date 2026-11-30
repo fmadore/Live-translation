@@ -74,7 +74,7 @@ changes since 1.15.0; the certification notes already name 1.16.0.0.
    languages, with Settings › App › Theme set to **Dark** whatever mode the PC is in, so the set shows one theme, and keep any Zoom
    window and Zoom's artwork out of them. The 21 October 2026 set, from the 1.7.1 MSIX,
    predates the Live and Transcript tabs.
-5. Check the published [privacy policy](https://fmadore.github.io/Live-translation/privacy)
+5. Check the published [privacy policy](https://live-translation.frederickmadore.com/privacy.html)
    reads "23 November 2026", names OpenAI as a recipient of subtitle audio, names and terms
    and the chosen spoken language, has the check for new versions (copies installed from GitHub
    only), the system-wide keys and markers, names DeepL as a recipient with a link to DeepL's
@@ -91,8 +91,8 @@ chosen provider. Keep the publisher, product name and identity unchanged.
 
 | Field | Value / review point |
 | --- | --- |
-| Privacy | `https://fmadore.github.io/Live-translation/privacy` |
-| Website | `https://github.com/fmadore/Live-translation` |
+| Privacy | `https://live-translation.frederickmadore.com/privacy.html` (from 30 November 2026; `https://fmadore.github.io/Live-translation/privacy` before, which redirects) |
+| Website | `https://live-translation.frederickmadore.com/` (from 30 November 2026; the GitHub repository before) |
 | Support | `https://github.com/fmadore/Live-translation/issues` |
 | Purchases outside Microsoft commerce | **Ticked since 1.11.0; leave it ticked** (Product declarations, below): the Buy Me a Coffee link; provider dependencies and charges disclosed in the listing. Captions in Zoom involves no payment |
 | Accessibility certification | Do not claim certification without a completed audit |

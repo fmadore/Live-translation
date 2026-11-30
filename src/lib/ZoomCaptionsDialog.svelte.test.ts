@@ -290,9 +290,7 @@ describe('the setup guide', () => {
 		const link = mount().getByRole('link', { name: /^Step-by-step setup guide/ });
 		expect(link).toHaveAttribute('href', ZOOM_GUIDE_URL);
 		expect(link).toHaveAccessibleName(/\(opens in your browser\)$/);
-		expect(ZOOM_GUIDE_URL).toBe(
-			'https://github.com/fmadore/Live-translation/blob/main/docs/zoom-captions.md'
-		);
+		expect(ZOOM_GUIDE_URL).toBe('https://live-translation.frederickmadore.com/zoom-captions.html');
 	});
 
 	// WebView2 would open the href in a popup of its own, so in the app the core opens it.
