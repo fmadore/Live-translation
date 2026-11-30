@@ -65,8 +65,9 @@ is sent anywhere, so [privacy.md](privacy.md) keeps its date.
 - [ ] Submit `Live.Translation_1.17.0.msixbundle` in Partner Center with the 1.17.0 What's new,
   description sentence, feature line and certification notes ([store-listing.md](store-listing.md));
   the screenshots stay 1.16.1's. Rollout **gradual**, starting at 10%.
-- [ ] **Mac:** upload 1.17.0 from its tag with the *Mac App Store* workflow once the build in
-  review is decided ([status](mac-app-store.md)).
+- [ ] **Mac:** 1.16.0 (build 9) is still *Waiting for Review* on 30 November 2026, a week after
+  its submission. Upload 1.17.0 from its tag with the *Mac App Store* workflow once it is
+  decided ([status](mac-app-store.md)).
 - [ ] The open checks of the [1.16.1](#release-1161-handoff) and [1.16.0](#release-1160-handoff)
   handoffs carry over.
 

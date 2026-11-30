@@ -9,7 +9,8 @@ version. The port itself is described in [macos.md](macos.md); the Microsoft Sto
 ## Status (23 November 2026)
 
 **1.16.0 (build 9) was submitted for review on 23 November 2026 at 21:07** and is *Waiting for
-Review*, set to release automatically once approved (the maintainer's choice). It replaced
+Review*, set to release automatically once approved (the maintainer's choice); still waiting on
+30 November 2026, as reported by the maintainer. It replaced
 **1.13.1**, which had been *Waiting for Review* since 11 November without an answer: the
 account was in order (agreements, bank account, tax forms and the EU Digital Services Act
 declaration all active), so the wait was App Review's queue. 1.13.1 was withdrawn the same
