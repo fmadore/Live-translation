@@ -82,7 +82,8 @@ and German interface · MIT licence**
    installer from [GitHub releases](https://github.com/fmadore/Live-translation/releases) (Whisper
    requires 1.6.0+, and offline English translation requires 1.7.0+). Store packages are signed and
    update automatically; GitHub installers are unsigned and can check for new releases once a day
-   if you opt in (see [new versions](#new-versions)).
+   if you opt in (see [new versions](#new-versions)). From a terminal, `winget install 9PFB8LR3RR9X`
+   installs the Store package.
 2. For offline captions, choose **Subtitles → Whisper**, pick your audio source and spoken
    language, then click **Download model**. Base balances speed and accuracy; try Tiny on slower
    hardware. For translation, choose **Live translation**, then pick Gemini, OpenAI or DeepL with
