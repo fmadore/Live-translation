@@ -49,11 +49,17 @@ is sent anywhere, so [privacy.md](privacy.md) keeps its date.
   `docs/release-1.17.0.md`; `npm run verify` and `npm run verify:rust` pass locally (one style
   test timed out under load and passed on its own), and its CI passes, as does `main`'s on the
   merge.
-- [ ] **In the published build, before the Store submission** (the tag came first): a key saved by 1.16.1 is still read after the
-  update, and a key can be saved and removed (`keyring-core` 1.1.0), on Windows and if possible
-  on the Mac; Settings › App › Text size walked at 90 and 150% at the 980 × 660 minimum, with
-  Windows' slider at 100% and at 150% ([release checklist](accessibility.md#release-checklist-manual-on-windows));
-  under Both sources, the Loudspeakers? button and the source step's switch stay in sync.
+- [x] **In the published build, 30 November 2026** (the x64 installer from the release, run on
+  the maintainer's ARM64 PC under emulation, interface in French, display at 150%): the Gemini
+  key saved by 1.16.1 is read (the pre-flight shows it saved in Credential Manager);
+  Settings › App › Text size at 150% and 90% with the window at 960 × 640, slightly under its
+  980 × 660 minimum: at 150% the layout stacks into one column and the toolbar takes two rows,
+  at 90% it keeps two columns, with nothing cut off or overflowing at either; under Both
+  sources, the Loudspeakers? button ticks the source step's switch and unticking the switch
+  clears the row. Restored to 100% and Room microphone afterwards.
+- [ ] Still to do by hand: save and remove a key (`keyring-core` 1.1.0); Text size with
+  Windows' *Text size* slider at 150%; the same checks on a Mac, where Text size is the only
+  factor and the key is in the Keychain.
 - [ ] The French and German What's new and the new description and feature words reviewed by
   the maintainer.
 

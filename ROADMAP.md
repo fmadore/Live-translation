@@ -360,8 +360,9 @@ glossaries, live corrections and offline text translation are not planned.
   pre-flight checklist under Both sources
   ([#284](https://github.com/fmadore/Live-translation/pull/284)); the Whisper Vulkan helper built
   once per architecture in the release workflow
-  ([#293](https://github.com/fmadore/Live-translation/pull/293)). The text size walk in the
-  installed app on Windows and on a Mac ([accessibility](docs/accessibility.md)) and a fresh
+  ([#293](https://github.com/fmadore/Live-translation/pull/293)). Text size was
+  walked at 90 and 150% in the published Windows build on 30 November 2026; the walk with
+  Windows' slider at 150%, the walk on a Mac ([accessibility](docs/accessibility.md)) and a fresh
   Settings › App screenshot for the [guide](docs/usability.md) are still to do.
   [Release body](docs/release-1.17.0.md).
 - **1.16.1** (24 November 2026; live in the Store, read 30 November 2026): Gemini Transcribe on VERBATIM, as 1.16.0 announced,
