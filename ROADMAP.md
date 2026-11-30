@@ -5,18 +5,19 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 1.16.1 in the Store, 1.17.0 prepared
+## Current status — 1.16.1 in the Store, 1.17.0 published
 
-[**1.17.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0), prepared on
+[**1.17.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0), published on
 30 November 2026 ([release notes](docs/release-1.17.0.md),
 [handoff](docs/store-updates.md#release-1170-handoff)), adds Settings › App › Text size for the
 operator window, on top of Windows' own text size and the only text size there is on a Mac
 ([#283](https://github.com/fmadore/Live-translation/issues/283)), and a **Loudspeakers?** row in
 the pre-flight checklist under Both sources, which turns on the existing echo filter so a call on
 the room's loudspeakers is not captioned twice
-([#284](https://github.com/fmadore/Live-translation/pull/284)). Its tag is the first real run of
+([#284](https://github.com/fmadore/Live-translation/pull/284)). Its tag was the first real run of
 the release workflow's single Whisper Vulkan helper build
-([#293](https://github.com/fmadore/Live-translation/pull/293)).
+([#293](https://github.com/fmadore/Live-translation/pull/293)), which passed. The Store
+submission is pending.
 
 The Store serves [**1.16.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)
 (24 November 2026, MSIX 1.16.1.0), read with `Get-AppxPackage` on the maintainer's ARM64 PC on
@@ -205,8 +206,8 @@ Nothing yet.
 A whole-repository audit of v1.15.0 (`cd0289b`) was checked finding by finding against the code
 on 20 November 2026. Its fixes shipped in 1.16.0. Since then, on main: the release workflow builds
 the Whisper Vulkan helper once per architecture, in a `vulkan-helper` job whose artefact `build`
-and both `msix` packages take ([#245](https://github.com/fmadore/Live-translation/issues/245); to
-watch on the next tag, which is its first real run). Of [#246](https://github.com/fmadore/Live-translation/issues/246), two items are left on purpose: one
+and both `msix` packages take ([#245](https://github.com/fmadore/Live-translation/issues/245); its first tag run, for
+1.17.0, passed). Of [#246](https://github.com/fmadore/Live-translation/issues/246), two items are left on purpose: one
 `WhisperState` for both sources, which waits for a memory measurement, and the
 `ProcessGuard` check in the Windows loopback, which is cheap where it is. No structural change is needed; what it found is filed in the milestone
 [1.16 — Audit fixes](https://github.com/fmadore/Live-translation/milestone/4), each issue with
@@ -353,14 +354,15 @@ glossaries, live corrections and offline text translation are not planned.
 
 ## Shipped
 
-- **1.17.0** (30 November 2026; prepared): Settings › App › Text size for the operator window,
+- **1.17.0** (30 November 2026; published, Store submission pending): Settings › App › Text size for the operator window,
   90 to 150% of the system's text size, the only factor on a Mac
   ([#283](https://github.com/fmadore/Live-translation/issues/283)); a Loudspeakers? row in the
   pre-flight checklist under Both sources
   ([#284](https://github.com/fmadore/Live-translation/pull/284)); the Whisper Vulkan helper built
   once per architecture in the release workflow
-  ([#293](https://github.com/fmadore/Live-translation/pull/293)). The text size walk in the
-  installed app on Windows and on a Mac ([accessibility](docs/accessibility.md)) and a fresh
+  ([#293](https://github.com/fmadore/Live-translation/pull/293)). Text size was
+  walked at 90 and 150% in the published Windows build on 30 November 2026; the walk with
+  Windows' slider at 150%, the walk on a Mac ([accessibility](docs/accessibility.md)) and a fresh
   Settings › App screenshot for the [guide](docs/usability.md) are still to do.
   [Release body](docs/release-1.17.0.md).
 - **1.16.1** (24 November 2026; live in the Store, read 30 November 2026): Gemini Transcribe on VERBATIM, as 1.16.0 announced,
