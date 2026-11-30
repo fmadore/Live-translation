@@ -5,18 +5,31 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 1.16.0 in the Store, 1.16.1 prepared
+## Current status — 1.16.1 in the Store, 1.17.0 prepared
 
-[**1.16.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1), prepared on
-24 November 2026 ([release notes](docs/release-1.16.1.md),
-[handoff](docs/store-updates.md#release-1161-handoff)), puts Gemini Transcribe on VERBATIM:
+[**1.17.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0), prepared on
+30 November 2026 ([release notes](docs/release-1.17.0.md),
+[handoff](docs/store-updates.md#release-1170-handoff)), adds Settings › App › Text size for the
+operator window, on top of Windows' own text size and the only text size there is on a Mac
+([#283](https://github.com/fmadore/Live-translation/issues/283)), and a **Loudspeakers?** row in
+the pre-flight checklist under Both sources, which turns on the existing echo filter so a call on
+the room's loudspeakers is not captioned twice
+([#284](https://github.com/fmadore/Live-translation/pull/284)). Its tag is the first real run of
+the release workflow's single Whisper Vulkan helper build
+([#293](https://github.com/fmadore/Live-translation/pull/293)).
+
+The Store serves [**1.16.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)
+(24 November 2026, MSIX 1.16.1.0), read with `Get-AppxPackage` on the maintainer's ARM64 PC on
+30 November 2026 (SignatureKind Store) ([release notes](docs/release-1.16.1.md),
+[handoff](docs/store-updates.md#release-1161-handoff)). It puts Gemini Transcribe on VERBATIM:
 1.16.0's notes announced it, but the change had been committed after its pull request merged and
 was left off `main` until [#277](https://github.com/fmadore/Live-translation/pull/277). Trying
 it in the app found Gemini losing a word where it cuts continuous speech every 8 to 11 seconds;
 [#280](https://github.com/fmadore/Live-translation/pull/280) keeps what the client can, and
-cutting at real pauses on the client is open ([Gemini notes](docs/gemini-live-api.md)).
+cutting at real pauses on the client is open
+([#281](https://github.com/fmadore/Live-translation/issues/281)).
 
-The Store serves [**1.16.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.16.0)
+Before it, the Store served [**1.16.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.16.0)
 (23 November 2026, MSIX 1.16.0.0), read with `Get-AppxPackage` on the maintainer's ARM64 PC on
 24 November 2026 (SignatureKind Store) ([release notes](docs/release-1.16.0.md),
 [handoff](docs/store-updates.md#release-1160-handoff)). It adds OpenAI subtitles through
@@ -183,14 +196,9 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 
 ## Next
 
-### On main after 1.16.1
+### On main after 1.17.0
 
-- **Text size for the operator window** ([#283](https://github.com/fmadore/Live-translation/issues/283)):
-  Settings › App › Text size offers 90, 100, 115, 130 and 150% of the system's text size, held to
-  90–225% in all; on a Mac it is the only factor. The overlay keeps its own caption size. Checked
-  in unit tests and in the style suite's overflow walk at 90%; the walk in the installed app on
-  Windows and on a Mac ([accessibility](docs/accessibility.md)) and a fresh Settings › App
-  screenshot for the [guide](docs/usability.md) are still to do.
+Nothing yet.
 
 ### The 20 November audit
 
@@ -345,10 +353,20 @@ glossaries, live corrections and offline text translation are not planned.
 
 ## Shipped
 
-- **1.16.1** (24 November 2026; prepared): Gemini Transcribe on VERBATIM, as 1.16.0 announced,
+- **1.17.0** (30 November 2026; prepared): Settings › App › Text size for the operator window,
+  90 to 150% of the system's text size, the only factor on a Mac
+  ([#283](https://github.com/fmadore/Live-translation/issues/283)); a Loudspeakers? row in the
+  pre-flight checklist under Both sources
+  ([#284](https://github.com/fmadore/Live-translation/pull/284)); the Whisper Vulkan helper built
+  once per architecture in the release workflow
+  ([#293](https://github.com/fmadore/Live-translation/pull/293)). The text size walk in the
+  installed app on Windows and on a Mac ([accessibility](docs/accessibility.md)) and a fresh
+  Settings › App screenshot for the [guide](docs/usability.md) are still to do.
+  [Release body](docs/release-1.17.0.md).
+- **1.16.1** (24 November 2026; live in the Store, read 30 November 2026): Gemini Transcribe on VERBATIM, as 1.16.0 announced,
   with a segment Gemini ends without a final kept from its interim text
   ([#277](https://github.com/fmadore/Live-translation/pull/277)).
-- **1.16.0** (23 November 2026; live in the Store, Mac build in App Review): OpenAI
+- **1.16.0** (23 November 2026; in the Store until 1.16.1): OpenAI
   subtitles through `gpt-live-transcribe` ([#251](https://github.com/fmadore/Live-translation/issues/251)); continuing a cloud source with
   offline Whisper in the same session when its engine stops ([#248](https://github.com/fmadore/Live-translation/issues/248)); a spoken language
   for Gemini subtitles and OpenAI noise reduction by source ([#249](https://github.com/fmadore/Live-translation/issues/249)); Gemini subtitles

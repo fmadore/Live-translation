@@ -9,10 +9,73 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 1.17.0 handoff
+
+**Prepared on 30 November 2026** in the release PR, to be tagged `v1.17.0` from its merge. The
+Store serves **1.16.1.0**, read with `Get-AppxPackage` on the maintainer's ARM64 PC on
+30 November 2026 (SignatureKind Store; [1.16.1's handoff](#release-1161-handoff)). Target app
+version: **1.17.0**, MSIX **1.17.0.0**, in `Live.Translation_1.17.0.msixbundle`, with
+`Live.Translation_1.17.0_aarch64.dmg` for the Mac.
+
+Since `v1.16.1`:
+
+- [#284](https://github.com/fmadore/Live-translation/pull/284): under Both sources, the
+  pre-flight checklist has a **Loudspeakers?** row whose button sets the same `dropMicEcho`
+  option as the source step; a reminder that never blocks Start. `preflight.echo` in EN/FR/DE;
+  the meeting controls guide ([usability](usability.md)) explains headphones versus loudspeakers.
+- [#293](https://github.com/fmadore/Live-translation/pull/293): Settings › App › Text size
+  (90, 100, 115, 130, 150%), multiplied with Windows' text size and held to 0.9 … 2.25; on a Mac
+  it is the only factor ([#283](https://github.com/fmadore/Live-translation/issues/283),
+  [accessibility](accessibility.md)). Also the release workflow's `vulkan-helper` job, which
+  builds `whisper-vulkan.exe` once per architecture for `build` and both `msix` legs and checks
+  its PE machine field ([#245](https://github.com/fmadore/Live-translation/issues/245)).
+- Dependabot: `keyring-core` 1.1.0, the cargo patch group and a lockfile refresh (Tauri 2.12
+  patch releases, wry, tao), Rust 1.100.1, Svelte 5.59, SvelteKit 3.4, `@tauri-apps/api` and CLI
+  2.12, jest-dom 8, prettier-plugin-svelte 4.2 (markup reformatted), `taiki-e/install-action`.
+
+**Changed under the surface:** no command, event, error id, capability or CSP change. New
+catalogue keys `textSize.*` and `preflight.echo.*`, with a macOS override for the Text size note.
+The MSIX template, `bundle.config.json` and the package's capabilities are unchanged. Nothing new
+is sent anywhere, so [privacy.md](privacy.md) keeps its date.
+
+### Preparation
+
+- [x] #284, #292 and #293 merged with CI green on Linux, Windows x64, Windows ARM64 and macOS
+  (28 November 2026).
+- [ ] The release PR merged, with the version bump in the seven files of
+  [the route](#the-route), `CITATION.cff` (1.17.0, 30 November 2026) and
+  `docs/release-1.17.0.md`; `npm run verify` and `npm run verify:rust` pass, and its CI passes.
+- [ ] **In a release build, before the tag:** a key saved by 1.16.1 is still read after the
+  update, and a key can be saved and removed (`keyring-core` 1.1.0), on Windows and if possible
+  on the Mac; Settings › App › Text size walked at 90 and 150% at the 980 × 660 minimum, with
+  Windows' slider at 100% and at 150% ([release checklist](accessibility.md#release-checklist-manual-on-windows));
+  under Both sources, the Loudspeakers? button and the source step's switch stay in sync.
+- [ ] The French and German What's new and the new description and feature words reviewed by
+  the maintainer.
+
+### Release and Store acceptance
+
+- [ ] Tag `v1.17.0` (annotated: "Live Translation & Subtitles v1.17.0") on the release PR's
+  merge. This is the first tag run of the `vulkan-helper` job: watch that both helpers are built
+  once and that `build` and both `msix` legs take them. The workflow publishes the release with
+  `docs/release-1.17.0.md` only once all six assets are attached.
+- [ ] Verify the bundle at **1.17.0.0** with the [1.8.0 checks](#release-180-handoff), plus
+  `whisper-vulkan.exe` and `models/ggml-silero-v5.1.2.bin` in both packages; the disk image signed
+  and stapled.
+- [ ] Submit `Live.Translation_1.17.0.msixbundle` in Partner Center with the 1.17.0 What's new,
+  description sentence, feature line and certification notes ([store-listing.md](store-listing.md));
+  the screenshots stay 1.16.1's. Rollout **gradual**, starting at 10%.
+- [ ] **Mac:** upload 1.17.0 from its tag with the *Mac App Store* workflow once the build in
+  review is decided ([status](mac-app-store.md)).
+- [ ] The open checks of the [1.16.1](#release-1161-handoff) and [1.16.0](#release-1160-handoff)
+  handoffs carry over.
+
 ## Release 1.16.1 handoff
 
-**Prepared on 24 November 2026** in the release PR, to be tagged `v1.16.1` from its merge. The
-Store serves **1.16.0.0**, read with `Get-AppxPackage` on the maintainer's ARM64 PC on
+**Prepared on 24 November 2026** in the release PR and tagged `v1.16.1` on `f6aea72`; **live in
+the Store** as 1.16.1.0, read with `Get-AppxPackage` on the maintainer's ARM64 PC on 30 November
+2026 (SignatureKind Store); the submission and certification dates were not recorded. Before it,
+the Store served **1.16.0.0**, read with `Get-AppxPackage` on the maintainer's ARM64 PC on
 24 November 2026 (SignatureKind Store; [1.16.0's handoff](#release-1160-handoff)). Target app
 version: **1.16.1**, MSIX **1.16.1.0**, in `Live.Translation_1.16.1.msixbundle`, with
 `Live.Translation_1.16.1_aarch64.dmg` for the Mac.
