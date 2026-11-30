@@ -74,6 +74,15 @@ is sent anywhere, so [privacy.md](privacy.md) keeps its date.
 - [ ] Verify the bundle at **1.17.0.0** with the [1.8.0 checks](#release-180-handoff), plus
   `whisper-vulkan.exe` and `models/ggml-silero-v5.1.2.bin` in both packages; the disk image signed
   and stapled.
+- [ ] **New address for the site, from 30 November 2026:** <https://live-translation.frederickmadore.com/>
+  (Cloudflare CNAME to `fmadore.github.io`, `docs/CNAME`, HTTPS enforced). The old
+  `fmadore.github.io/Live-translation/` addresses redirect to it. With this submission, set the
+  Privacy URL to `https://live-translation.frederickmadore.com/privacy.html` and the Website to
+  `https://live-translation.frederickmadore.com/` ([walkthrough](partner-center-walkthrough.md#pricing-and-properties));
+  in App Store Connect, the Privacy Policy and Marketing URLs ([Mac](mac-app-store.md)). The
+  publisher website in Partner Center's account settings, which winget shows, can follow.
+  1.17.0's own privacy and Zoom guide links still point at GitHub, which keeps them; the next
+  release opens the site's pages.
 - [ ] Submit `Live.Translation_1.17.0.msixbundle` in Partner Center with the 1.17.0 What's new,
   description sentence, feature line and certification notes ([store-listing.md](store-listing.md));
   the screenshots stay 1.16.1's. Rollout **gradual**, starting at 10%.

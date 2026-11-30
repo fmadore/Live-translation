@@ -116,7 +116,7 @@ Store copy leads with offline captions and optional cloud translation; the scrip
 available as a setup-free display check. Fresh installs select Whisper with Base and automatic
 detection, while upgrades preserve saved setups.
 
-The public site, <https://fmadore.github.io/Live-translation/>, has a home page
+The public site, <https://live-translation.frederickmadore.com/>, has a home page
 ([#252](https://github.com/fmadore/Live-translation/issues/252)); since 24 November 2026 the
 user guides and the privacy policy share its look, with a link to each section and a contents
 list, and every page credits the developer. Its guides still need the work listed under
@@ -176,7 +176,7 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 
 - **Next test session: screenshots and the guides on the site.** The next hands-on session in
   the installed app (Windows and Mac) also takes a fresh set of screenshots: the Windows set in
-  the [Store listing](docs/store-listing.md) and on the [home page](https://fmadore.github.io/Live-translation/)
+  the [Store listing](docs/store-listing.md) and on the [home page](https://live-translation.frederickmadore.com/)
   still shows 1.7.1, from before the Live and Transcript tabs. Above all, it is the occasion to
   enrich and much improve the user guides the site links to (local Whisper, application capture,
   Zoom, meeting controls, caption layout, languages, export, history, accessibility): task by

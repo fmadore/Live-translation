@@ -47,8 +47,7 @@ const TEST_CHARS: usize = 500;
 /// The step-by-step setup guide the dialog links to: Zoom's settings are several menus deep,
 /// and the host's part happens outside this app. Also in `src/lib/zoomCaptions.svelte.ts`,
 /// which shows it; a test below keeps the two in step.
-pub const GUIDE_URL: &str =
-    "https://github.com/fmadore/Live-translation/blob/main/docs/zoom-captions.md";
+pub const GUIDE_URL: &str = "https://live-translation.frederickmadore.com/zoom-captions.html";
 
 /// What the operator is told about the share. Each state but `Off` follows Zoom's latest
 /// answer.

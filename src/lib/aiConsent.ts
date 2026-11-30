@@ -14,8 +14,7 @@ export const AI_CONSENT_KEY = 'privacy.aiConsent';
 
 /** Shown in the question, as text: the operator can read or copy it without leaving the
  *  prompt. */
-export const PRIVACY_POLICY_URL =
-	'https://github.com/fmadore/Live-translation/blob/main/docs/privacy.md';
+export const PRIVACY_POLICY_URL = 'https://live-translation.frederickmadore.com/privacy.html';
 
 const PROVIDERS = new Set(['Gemini', 'OpenAI', 'Mistral', 'DeepL']);
 

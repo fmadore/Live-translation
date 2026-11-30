@@ -13,8 +13,7 @@ import { ORIGINS, type Lane, type Origin, type ZoomStatus } from './types';
 /** The step-by-step setup guide, for the host's settings in Zoom as much as for this app. The
  *  core opens this exact page and no other (`GUIDE_URL` in `src-tauri/src/zoom.rs`, whose test
  *  keeps the two in step). */
-export const ZOOM_GUIDE_URL =
-	'https://github.com/fmadore/Live-translation/blob/main/docs/zoom-captions.md';
+export const ZOOM_GUIDE_URL = 'https://live-translation.frederickmadore.com/zoom-captions.html';
 
 /** Open the guide in the default browser, as `openSupportPage` opens its page: through the
  *  core in the app, since WebView2 would open a `target="_blank"` link in a popup of its own,

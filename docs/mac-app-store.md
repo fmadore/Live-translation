@@ -136,7 +136,8 @@ chose, under the user's own account and API key and that provider's terms; capti
 Zoom only when the user starts sharing with a meeting. If App Review asks for the providers to be
 declared anyway, the cautious answer is *Audio Data* (and *Other User Content* for Zoom
 captions), not linked to the user, not used for tracking, purpose *App Functionality*.
-**Privacy Policy URL**: `https://github.com/fmadore/Live-translation/blob/main/docs/privacy.md`.
+**Privacy Policy URL**: `https://live-translation.frederickmadore.com/privacy.html` (from 30 November
+2026; the policy's page on GitHub before).
 
 **Age Rating**: answer *None* or *No* to every question: no violence, sexual content, profanity,
 drugs, gambling, horror or medical content of the app's own; no unrestricted web access (the
@@ -198,7 +199,9 @@ Zoom is a trademark of Zoom Communications, Inc. Live Translation & Subtitles is
 ```
 
 **Support URL**: `https://github.com/fmadore/Live-translation/issues`. **Marketing URL**:
-`https://fmadore.github.io/Live-translation/` (since 1.16.0; the GitHub repository before).
+`https://live-translation.frederickmadore.com/` (from 30 November 2026;
+`https://fmadore.github.io/Live-translation/` from 1.16.0, the GitHub repository before). Both
+URLs are changed in App Store Connect by hand; the old addresses redirect to the new domain.
 
 ## Review notes
 
