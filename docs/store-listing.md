@@ -1,15 +1,20 @@
-# Partner Center listing text — 1.16.1
+# Partner Center listing text — 1.17.0
 
-Written for **1.16.1 / MSIX 1.16.1.0**, prepared on 24 November 2026. The Store serves 1.16.0
-(MSIX 1.16.0.0), read from the installed package on 24 November 2026
-([handoff](store-updates.md#release-1161-handoff)). For 1.16.1 only What's new and the
-certification notes' first paragraph change: What's new leads with Gemini's move to verbatim
-transcription, which 1.16.0's text had already announced, then sums up 1.16 for users updating
-from 1.15; the certification notes say what changed since 1.16.0. The descriptions, features,
-short descriptions, keywords, requirements, screenshots and trademark line are 1.16.0's, kept
-below; the French and German What's new need the maintainer's review. Paste each block into its
-named field after the [release checks](store-updates.md). These descriptions lead with the
-actual captioning workflow; the scripted demo is a secondary setup aid.
+Written for **1.17.0 / MSIX 1.17.0.0**, prepared on 30 November 2026. The Store serves 1.16.1
+(MSIX 1.16.1.0), read from the installed package on 30 November 2026
+([handoff](store-updates.md#release-1170-handoff)). For 1.17.0, What's new is replaced in all
+three languages: the operator window's own Text size, then the Loudspeakers? reminder in the
+pre-flight checklist, then a sentence summing up 1.16 for users updating from 1.15. The
+accessibility sentence of each description (its fifth paragraph) and the accessibility feature
+line add the window's own text size, so the list stays at twenty. The certification notes'
+first paragraph says what changed since 1.16.1. The short descriptions, keywords, requirements,
+screenshots and trademark line are unchanged; the French and German sentences new in 1.17.0
+need the maintainer's review. Paste each block into its named field after the
+[release checks](store-updates.md). These descriptions lead with the actual captioning
+workflow; the scripted demo is a secondary setup aid.
+
+For 1.16.1, only What's new and the certification notes' first paragraph changed, and the
+screenshots were retaken from 1.16.1 on 24 November 2026.
 
 What 1.16.0 changed in the listing, kept for reference:
 
@@ -64,19 +69,21 @@ During a session, the Transcript tab lets you read back, search for words and dr
 
 With Whisper, audio never leaves your PC; speech waiting to be decoded sits in an automatically deleted temporary file. Cloud engines stream audio straight to the provider you chose, and the app asks for your permission before sending audio to each provider for the first time. Zoom sharing starts only when you turn it on and sends caption text alone, never audio. API keys live in Windows Credential Manager. The developer receives no audio, keys, transcripts or telemetry, and the app sells no subscriptions, credits or API access. An optional Buy Me a Coffee link supports development and unlocks no extra features.
 
-Run the interface in English, French or German regardless of your caption language. The operator window works cleanly from the keyboard and with Narrator, and respects Windows text size and contrast themes. An optional English/French demo lets you test the overlay with zero setup; it plays a prepared script and does not recognise speech.
+Run the interface in English, French or German regardless of your caption language. The operator window works cleanly from the keyboard and with Narrator, and respects Windows text size and contrast themes, with a text size of its own in Settings. An optional English/French demo lets you test the overlay with zero setup; it plays a prepared script and does not recognise speech.
 
 Requires Windows 11 and the Microsoft Edge WebView2 Runtime, with native x64 and ARM64 packages. On x64, Whisper requires a processor with AVX2; cloud engines work without it. Download a Whisper model before captioning offline and allow access to your chosen audio source. Capturing a single app also captures its child processes and notifications, and may include multiple browser tabs. Zoom sharing requires a meeting whose host has enabled manual captions and allowed third-party caption API tokens.
 
 Zoom is a trademark of Zoom Communications, Inc. Live Translation & Subtitles is not affiliated with or endorsed by Zoom.
 ```
 
-### What's new in this version — 1.16.1
+### What's new in this version — 1.17.0
 
 ```text
-Gemini subtitles now arrive verbatim, a second or two after the speaker pauses. Version 1.16.0 stopped them repeating earlier speech, but they could still lag well behind the speaker and drop a repeated sentence; this update switches Gemini to its verbatim transcription, as 1.16.0 announced. Words Gemini has shown are no longer dropped when it finishes a stretch of speech. In long stretches without a pause, Gemini can still miss a word where it splits the speech.
+Make the operator window's text larger or smaller with the new Text size setting in Settings › App: 90 to 150% on top of Windows' own text size, without changing any other app. The caption overlay keeps its own size.
 
-Also in 1.16: OpenAI live subtitles on your existing OpenAI key; Continue with offline Whisper when a cloud engine stops mid-session, in the same session, transcript and history entry; a spoken-language choice for Gemini; the first words after Start or Resume kept with every cloud engine; and fixes to echo filtering, DeepL sentence endings, Whisper in Chinese, Japanese and Thai, unplugged microphones and projectors, and the cost estimate during pauses.
+With both the microphone and system audio, the pre-flight checklist now asks whether the call plays through loudspeakers, and leaves out in one click the copy the room microphone picks up, so remote speakers are not captioned twice. With headphones, leave it off.
+
+Also in 1.16: Gemini subtitles verbatim, a second or two after a pause; OpenAI live subtitles on your existing OpenAI key; Continue with offline Whisper when a cloud engine stops mid-session, in the same session, transcript and history entry; and the first words after Start or Resume kept with every cloud engine.
 ```
 
 ### Features — one feature per line
@@ -98,7 +105,7 @@ Editable filler-word filter for the overlay while keeping raw transcripts intact
 Read back, search and drop markers in the live transcript; copy the last 5, 10 or 30 minutes or the full session
 Export transcripts as plain text, Markdown, SRT or WebVTT, including original speech when available
 Optional local transcript history with session titles, search, reopening, bulk export and deletion
-Full keyboard control and Narrator support; follows Windows text scaling and contrast themes
+Full keyboard control and Narrator support; follows Windows text scaling and contrast themes, with a text size of its own
 Light or dark operator window, or automatically match your Windows app theme
 English, French and German interface; native Windows x64 and ARM64 packages
 Send one caption language directly to a Zoom meeting's built-in caption bar using the host's API token
@@ -141,19 +148,21 @@ Pendant la séance, l'onglet Transcription permet de relire, de chercher un mot 
 
 Avec Whisper, l'audio ne quitte jamais votre PC ; la parole en attente de décodage passe par un fichier temporaire supprimé automatiquement. Les moteurs cloud envoient l'audio directement au fournisseur choisi, et l'application demande votre accord avant tout premier envoi vers chaque fournisseur. Le partage avec Zoom ne démarre qu'à votre demande et n'envoie que le texte des sous-titres, jamais l'audio. Les clés API sont stockées dans le Gestionnaire d'informations d'identification Windows. Le développeur ne reçoit ni audio, ni clé, ni transcription, ni télémétrie, et l'application ne vend ni abonnement, ni crédits, ni accès API. Un lien facultatif Buy Me a Coffee permet de soutenir le développement sans débloquer aucune fonction supplémentaire.
 
-Utilisez l'interface en français, anglais ou allemand quelle que soit la langue des sous-titres. La fenêtre de contrôle se pilote au clavier et avec le Narrateur, et respecte la taille du texte et les thèmes de contraste de Windows. Une démo facultative en français et en anglais permet d'essayer l'affichage sans configuration ; elle lit un texte préparé et ne reconnaît pas la parole.
+Utilisez l'interface en français, anglais ou allemand quelle que soit la langue des sous-titres. La fenêtre de contrôle se pilote au clavier et avec le Narrateur, et respecte la taille du texte et les thèmes de contraste de Windows, avec sa propre taille de texte dans les paramètres. Une démo facultative en français et en anglais permet d'essayer l'affichage sans configuration ; elle lit un texte préparé et ne reconnaît pas la parole.
 
 Nécessite Windows 11 et Microsoft Edge WebView2 Runtime, avec paquets natifs x64 et ARM64. Sur x64, Whisper exige un processeur compatible AVX2 ; les moteurs cloud fonctionnent sans. Téléchargez un modèle Whisper avant toute utilisation hors ligne et autorisez l'accès à la source audio choisie. La capture d'une application inclut ses processus enfants et ses notifications, et peut englober plusieurs onglets de navigateur. Le partage avec Zoom exige une réunion dont l'organisateur a activé le sous-titrage manuel et autorisé les jetons d'API tiers.
 
 Zoom est une marque de Zoom Communications, Inc. Live Translation & Subtitles n'est ni affiliée à Zoom ni approuvée par Zoom.
 ```
 
-### Nouveautés de cette version — 1.16.1
+### Nouveautés de cette version — 1.17.0
 
 ```text
-Les sous-titres Gemini arrivent désormais en verbatim, une ou deux secondes après une pause de l'orateur. La version 1.16.0 avait mis fin aux répétitions, mais les sous-titres pouvaient encore arriver bien après la parole et omettre une phrase répétée ; cette mise à jour fait passer Gemini à la transcription verbatim, comme l'annonçait la 1.16.0. Les mots déjà affichés ne sont plus perdus quand Gemini termine un passage. Dans un long passage sans pause, Gemini peut encore manquer un mot là où il coupe la parole.
+Agrandissez ou réduisez le texte de la fenêtre de contrôle avec le nouveau réglage Taille du texte, dans Paramètres › Application : de 90 à 150 % en plus de la taille du texte de Windows, sans rien changer aux autres applications. La surimpression des sous-titres garde sa propre taille.
 
-Aussi dans la 1.16 : sous-titres en direct OpenAI avec votre clé OpenAI existante ; Continuer avec Whisper hors ligne quand un moteur cloud s'arrête en cours de séance, dans la même session, la même transcription et la même entrée d'historique ; le choix de la langue parlée pour Gemini ; les premiers mots après Démarrer ou Reprendre conservés avec tous les moteurs cloud ; et des corrections pour le filtre d'écho, la fin des phrases DeepL, Whisper en chinois, japonais et thaï, les micros et projecteurs débranchés, et le coût estimé pendant les pauses.
+Avec le micro et l'audio système ensemble, la liste de vérification avant la séance demande désormais si l'appel passe par des haut-parleurs, et écarte en un clic la copie captée par le micro de la salle, pour que les intervenants à distance ne soient pas sous-titrés deux fois. Avec un casque, laissez-le désactivé.
+
+Aussi dans la 1.16 : sous-titres Gemini en verbatim, une ou deux secondes après une pause ; sous-titres en direct OpenAI avec votre clé OpenAI existante ; Continuer avec Whisper hors ligne quand un moteur cloud s'arrête en cours de séance, dans la même session, la même transcription et la même entrée d'historique ; et les premiers mots après Démarrer ou Reprendre conservés avec tous les moteurs cloud.
 ```
 
 ### Fonctionnalités — une fonctionnalité par ligne
@@ -175,7 +184,7 @@ Filtre d'hésitations modifiable pour la surimpression tout en conservant la tra
 Relecture, recherche et repères dans la transcription en direct ; copie des 5, 10 ou 30 dernières minutes ou de toute la séance
 Export en texte brut, Markdown, SRT et WebVTT, avec le texte original lorsqu'il est disponible
 Historique local facultatif avec titres, recherche, réouverture, export groupé et suppression
-Pilotage complet au clavier et avec le Narrateur ; suit la taille du texte et les thèmes de contraste de Windows
+Pilotage complet au clavier et avec le Narrateur ; suit la taille du texte et les thèmes de contraste de Windows, avec sa propre taille de texte
 Fenêtre de contrôle claire ou sombre, ou calée automatiquement sur le thème de Windows
 Interface en français, anglais et allemand ; paquets Windows natifs x64 et ARM64
 Envoi d'une langue de sous-titres directement dans la barre de sous-titres d'une réunion Zoom avec le jeton de l'organisateur
@@ -218,19 +227,21 @@ Während der Sitzung zeigt der Tab Transkript den gesamten Verlauf: Durchsuchen 
 
 Bei Whisper verlässt kein Audio Ihren PC; wartende Sprache liegt nur in einer automatisch gelöschten temporären Datei. Cloud-Engines streamen Audio direkt an den gewählten Anbieter, und vor dem allerersten Versand an jeden Anbieter fragt die App ausdrücklich um Erlaubnis. Das Teilen mit Zoom startet nur auf Ihren Wunsch und überträgt ausschließlich Untertiteltext, niemals Audio. API-Schlüssel bleiben in der Windows-Anmeldeinformationsverwaltung. Der Entwickler erhält weder Audio noch Schlüssel, Transkripte oder Telemetrie, und die App verkauft keine Abos, Guthaben oder API-Zugänge. Ein freiwilliger Buy-Me-a-Coffee-Link unterstützt die Entwicklung, schaltet aber keine Zusatzfunktionen frei.
 
-Nutzen Sie die Oberfläche auf Deutsch, Englisch oder Französisch, unabhängig von der Untertitelsprache. Das Bedienfenster funktioniert vollständig per Tastatur und mit der Sprachausgabe und folgt der Windows-Textgröße sowie Kontrastdesigns. Eine optionale Demo auf Englisch und Französisch zeigt das Overlay ohne Einrichtung; sie spielt einen vorbereiteten Text ab und erkennt keine Sprache.
+Nutzen Sie die Oberfläche auf Deutsch, Englisch oder Französisch, unabhängig von der Untertitelsprache. Das Bedienfenster funktioniert vollständig per Tastatur und mit der Sprachausgabe und folgt der Windows-Textgröße sowie Kontrastdesigns, mit einer eigenen Textgröße in den Einstellungen. Eine optionale Demo auf Englisch und Französisch zeigt das Overlay ohne Einrichtung; sie spielt einen vorbereiteten Text ab und erkennt keine Sprache.
 
 Erfordert Windows 11 und die Microsoft Edge WebView2-Runtime, mit nativen Paketen für x64 und ARM64. Auf x64 benötigt Whisper einen Prozessor mit AVX2; die Cloud-Engines laufen auch ohne. Laden Sie vor der Offline-Nutzung ein Whisper-Modell herunter und erlauben Sie den Zugriff auf Ihre gewählte Audioquelle. Die Aufnahme einer einzelnen Anwendung umfasst deren Unterprozesse und Benachrichtigungen und kann mehrere Browser-Tabs einschließen. Für das Teilen mit Zoom muss der Host manuelle Untertitel aktivieren und API-Token für Drittanbieter erlauben.
 
 Zoom ist eine Marke von Zoom Communications, Inc. Live Translation & Subtitles ist nicht mit Zoom verbunden und wird nicht von Zoom unterstützt.
 ```
 
-### Neu in dieser Version — 1.16.1
+### Neu in dieser Version — 1.17.0
 
 ```text
-Gemini-Untertitel erscheinen jetzt wortgetreu, ein bis zwei Sekunden nach einer Sprechpause. Version 1.16.0 hatte die Wiederholungen beendet, doch die Untertitel konnten dem Gesagten noch deutlich hinterherhinken und einen wiederholten Satz auslassen; dieses Update stellt Gemini auf wortgetreue Transkription um, wie in 1.16.0 angekündigt. Bereits angezeigte Wörter gehen nicht mehr verloren, wenn Gemini einen Abschnitt abschließt. In langen Passagen ohne Pause kann Gemini an der Schnittstelle noch ein Wort auslassen.
+Vergrößern oder verkleinern Sie den Text des Bedienfensters mit der neuen Einstellung „Textgröße“ unter Einstellungen › App: 90 bis 150 % zusätzlich zur Windows-Textgröße, ohne andere Apps zu verändern. Das Untertitel-Overlay behält seine eigene Größe.
 
-Außerdem in 1.16: OpenAI-Live-Untertitel mit Ihrem vorhandenen OpenAI-Schlüssel; „Mit Offline-Whisper fortsetzen“, wenn eine Cloud-Engine mitten in einer Sitzung stoppt, in derselben Sitzung, demselben Transkript und Verlaufseintrag; die Wahl der gesprochenen Sprache für Gemini; die ersten Wörter nach Start oder Fortsetzen bleiben bei allen Cloud-Engines erhalten; und Korrekturen am Echofilter, an DeepL-Satzenden, an Whisper auf Chinesisch, Japanisch und Thai, bei ausgesteckten Mikrofonen und Projektoren und an der Kostenschätzung während Pausen.
+Mit Mikrofon und Systemaudio zusammen fragt die Prüfliste vor der Sitzung jetzt, ob der Anruf über Lautsprecher läuft, und lässt mit einem Klick die Kopie weg, die das Raummikrofon aufnimmt, damit entfernte Sprecher nicht doppelt untertitelt werden. Mit Kopfhörern bleibt es aus.
+
+Außerdem in 1.16: Gemini-Untertitel wortgetreu, ein bis zwei Sekunden nach einer Pause; OpenAI-Live-Untertitel mit Ihrem vorhandenen OpenAI-Schlüssel; „Mit Offline-Whisper fortsetzen“, wenn eine Cloud-Engine mitten in einer Sitzung stoppt, in derselben Sitzung, demselben Transkript und Verlaufseintrag; und die ersten Wörter nach Start oder Fortsetzen bleiben bei allen Cloud-Engines erhalten.
 ```
 
 ### Funktionen — eine Funktion pro Zeile
@@ -252,7 +263,7 @@ Bearbeitbarer Füllwortfilter für das Overlay, während das Originaltranskript 
 Transkript live lesen, durchsuchen und mit Marken versehen; die letzten 5, 10 oder 30 Minuten oder alles kopieren
 Export als reiner Text, Markdown, SRT und WebVTT, auf Wunsch mit Originaltext
 Optionaler lokaler Transkriptverlauf mit Titeln, Suche, erneutem Öffnen, Sammelexport und Löschen
-Vollständige Tastaturbedienung und Sprachausgabe; folgt Windows-Textgröße und Kontrastdesigns
+Vollständige Tastaturbedienung und Sprachausgabe; folgt Windows-Textgröße und Kontrastdesigns, mit eigener Textgröße
 Bedienfenster hell oder dunkel oder automatisch passend zum Windows-App-Modus
 Oberfläche auf Deutsch, Englisch und Französisch; native Windows-Pakete für x64 und ARM64
 Eine Untertitelsprache direkt in der Untertitelleiste eines Zoom-Meetings teilen, über den API-Link des Hosts
@@ -322,7 +333,7 @@ Zugriff auf die Audioquelle für Spracherkennung; ein Mikrofon ist nur für Mikr
 ## Notes for certification
 
 ```text
-Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 1.16.1.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 1.16.0, this update changes one thing: Gemini subtitles (the user's own Gemini key) ask Google's Gemini Transcribe for its VERBATIM transcription instead of SMART, so captions arrive verbatim a second or two after a pause; a segment the service closes without a final transcript keeps its last interim text, and words a final leaves out of what was already shown are kept. What is sent (audio, the optional names and terms and spoken language) and to whom is unchanged, and the privacy policy is unchanged. 1.16.0 added OpenAI subtitles (OpenAI's gpt-live-transcribe on the user's own OpenAI key, covered by the same one-time question before audio first goes to OpenAI) and Continue with offline Whisper: when a cloud engine ends a source after a key, quota or billing error, or has been reconnecting for 30 seconds, a banner offers to continue the same session with an installed Whisper model; it never switches on its own and sends nothing new anywhere. It adds no capability and no product declaration. The test routes below are unchanged since 1.15.0.
+Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 1.17.0.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 1.16.1, this update changes two things in the operator window, and nothing in what is sent or to whom: Settings › App › Text size makes the window's text 90 to 150% of the Windows text size (the caption overlay keeps its own size), and, when both the microphone and system audio are captured, the pre-flight checklist shows a Loudspeakers? row whose button turns on the existing option that leaves out the call heard by the room microphone; it is a reminder and never blocks Start. The privacy policy is unchanged. 1.16.1 put Gemini subtitles (the user's own Gemini key) on Google's VERBATIM transcription. 1.16.0 added OpenAI subtitles (OpenAI's gpt-live-transcribe on the user's own OpenAI key, covered by the same one-time question before audio first goes to OpenAI) and Continue with offline Whisper: when a cloud engine ends a source after a key, quota or billing error, or has been reconnecting for 30 seconds, a banner offers to continue the same session with an installed Whisper model; it never switches on its own and sends nothing new anywhere. It adds no capability and no product declaration. The test routes below are unchanged since 1.15.0.
 
 Optional Captions in Zoom (off until the user starts it): the Zoom captions button in the operator window's toolbar opens a dialog where the user pastes the caption link (API token) that a Zoom meeting's host copies with Show Captions > Set up manual captioner > Copy the API token, and chooses Start sharing. From then until Stop sharing or the app quits, the app posts finished caption text in one caption language over HTTPS directly to that zoom.us or zoomgov.com address, and Zoom shows it in the meeting's caption bar. This includes captions made offline with Whisper or by the built-in demo; no audio, API key or device information is sent, and nothing passes through a developer server. The dialog says that caption text is sent to Zoom above its Start sharing button, and the privacy policy describes the flow. The link is held in memory only and never saved. To exercise it, host a Zoom meeting (a free Basic account is enough) on an account whose settings have Manual captions on and the third-party caption API token allowed, copy the API token in the meeting, paste it, start sharing, choose Send test caption, then run the built-in demo or Whisper: attendees see the captions after choosing Show Captions. Without a Zoom meeting, open the dialog and paste any https address outside Zoom: it is refused locally with an explanation and nothing is sent. The rest of the app works the same whether or not Zoom is used. Zoom is named descriptively only; the app uses no Zoom logo and is not affiliated with Zoom Communications, Inc.
 

@@ -25,6 +25,7 @@ Releases without prepared text keep an empty body.
 
 | Release | Date | Body | Summary |
 | --- | --- | --- | --- |
+| [v1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0) | 30 November 2026 | [release-1.17.0.md](release-1.17.0.md) | A text size of its own for the operator window (Windows and Mac); a Loudspeakers? reminder in the pre-flight checklist under Both sources. |
 | [v1.16.1](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1) | 24 November 2026 | [release-1.16.1.md](release-1.16.1.md) | Gemini subtitles on VERBATIM, a second or two after a pause, as 1.16.0 announced; words a final drops kept
 | [v1.16.0](https://github.com/fmadore/Live-translation/releases/tag/v1.16.0) | 23 November 2026 | [release-1.16.0.md](release-1.16.0.md) | OpenAI subtitles through gpt-live-transcribe; continue a cloud source with offline Whisper in the same session when its engine stops; Gemini subtitles that no longer repeat earlier speech; the first words after Start kept; the fixes of the 20 November audit. |
 | [v1.15.0](https://github.com/fmadore/Live-translation/releases/tag/v1.15.0) | 17 November 2026 | [release-1.15.0.md](release-1.15.0.md) | For operators: a spending guard for cloud engines, markers and Find in the transcript, a notice on the overlay for breaks, opt-in system-wide Pause and overlay keys; a new-version notice for copies installed from GitHub; the fixes of the 16 November review. |

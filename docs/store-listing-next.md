@@ -1,19 +1,17 @@
-# Next Store submission — 1.16.1
+# Next Store submission — 1.17.0
 
-**1.16.1 prepared on 24 November 2026; Store submission pending.** The Store serves
-**1.16.0.0**, read from the installed package with `Get-AppxPackage` on the maintainer's ARM64
-PC on 24 November 2026 (SignatureKind Store). Everything 1.16.0 brought to the listing is in
-Partner Center. The next submission is **1.16.1.0**, replacing it: one unsigned bundle with
-native x64 and ARM64 packages, at
-`https://github.com/fmadore/Live-translation/releases/download/v1.16.1/Live.Translation_1.16.1.msixbundle`
+**1.17.0 prepared on 30 November 2026; Store submission pending.** The Store serves
+**1.16.1.0**, read from the installed package with `Get-AppxPackage` on the maintainer's ARM64
+PC on 30 November 2026 (SignatureKind Store). The next submission is **1.17.0.0**, replacing it:
+one unsigned bundle with native x64 and ARM64 packages, at
+`https://github.com/fmadore/Live-translation/releases/download/v1.17.0/Live.Translation_1.17.0.msixbundle`
 once the tag is built.
 
-Only What's new and the certification notes' first paragraph change
-([store-listing.md](store-listing.md)): Gemini subtitles on Google's VERBATIM mode, which
-1.16.0's What's new already described ([release notes](release-1.16.1.md)). The descriptions
-and features stay as 1.16.0 left them; the screenshots are new, captured from 1.16.1 on
-24 November 2026 in all three languages ([store-screenshots](store-screenshots/README.md)),
-with the same captions.
+What's new is replaced in all three languages, the accessibility sentence of each description
+and the accessibility feature line add the window's own text size, and the certification notes'
+first paragraph says what changed since 1.16.1 ([store-listing.md](store-listing.md),
+[release notes](release-1.17.0.md)). The screenshots stay 1.16.1's: neither change shows in
+them (the Loudspeakers? row appears only under Both sources).
 
 The positioning is unchanged. Lead the listing with offline Whisper captions, the transparent
 overlay and optional cloud translation; the scripted demo is a secondary way to try the display
@@ -21,12 +19,21 @@ controls. New installations open on Whisper / Base / automatic detection, and ex
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
 
-## On main after 1.16.1, for the next listing
+## What 1.17.0 adds
 
 - **Text size** ([#283](https://github.com/fmadore/Live-translation/issues/283)): Settings ›
   App › Text size sets the operator window's text at 90, 100, 115, 130 or 150% of Windows'
-  own text size, up to 225% in all; the caption overlay keeps its own size. The features line
-  "follows Windows text scaling and contrast themes" can add "and has a text size of its own".
+  own text size, up to 225% in all; the caption overlay keeps its own size.
+- **Loudspeakers? in the pre-flight** ([#284](https://github.com/fmadore/Live-translation/pull/284)):
+  under Both sources, a reminder row whose button turns on *Leave out the call heard by the room
+  mic*, so a call on the room's loudspeakers is not captioned twice. It never blocks Start.
+
+Nothing changes in what is sent or to whom, so the privacy policy keeps its date. No capability,
+product declaration, MSIX template or `bundle.config.json` change.
+
+## On main after 1.17.0, for the next listing
+
+Nothing yet.
 
 ## What 1.16.0 adds
 

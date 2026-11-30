@@ -17,16 +17,18 @@ Free, with every feature included. If the app is useful to you, you can
 **Windows 11, native x64 and ARM64 · macOS 15+ on Apple silicon (in testing) · English, French
 and German interface · MIT licence**
 
-- **Latest release:** **[1.16.1](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)**
-  (24 November 2026; Microsoft Store submission pending). Gemini subtitles now arrive verbatim a second or two after a pause, as 1.16.0 announced but did not yet do
-  ([release notes](docs/release-1.16.1.md),
-  [Store handoff](docs/store-updates.md#release-1161-handoff)).
-- **Microsoft Store:** **[1.16.0](https://github.com/fmadore/Live-translation/releases/tag/v1.16.0)**
-  (23 November 2026) is currently live in the
-  [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X), bringing OpenAI live
-  subtitles, one-click fallback to offline Whisper when a cloud engine drops out mid-session,
-  Gemini subtitles that no longer repeat earlier speech, buffered opening words after Start, and
-  fixes from the 20 November audit ([release notes](docs/release-1.16.0.md)).
+- **Latest release:** **[1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0)**
+  (30 November 2026; Microsoft Store submission pending). A text size of its own for the
+  operator window, on Windows and on the Mac, and a reminder in the pre-flight checklist to
+  leave out the call heard by the room microphone when it plays through loudspeakers
+  ([release notes](docs/release-1.17.0.md),
+  [Store handoff](docs/store-updates.md#release-1170-handoff)).
+- **Microsoft Store:** **[1.16.1](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)**
+  (24 November 2026) is currently live in the
+  [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X): Gemini subtitles verbatim
+  a second or two after a pause, on top of 1.16.0's OpenAI live subtitles, one-click fallback to
+  offline Whisper when a cloud engine drops out mid-session, buffered opening words after Start,
+  and fixes from the 20 November audit ([release notes](docs/release-1.16.1.md)).
 - **macOS:** Each GitHub release includes a notarised disk image, tested on an M2 Mac mini running
   macOS 26 ([macOS notes](docs/macos.md)). A free Mac App Store build (1.16.0) is currently in
   Apple's review ([submission notes](docs/mac-app-store.md)).
