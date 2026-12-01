@@ -936,7 +936,15 @@ export const en = {
 		saving: 'Saving…',
 		replace: 'Replace',
 		remove: 'Remove',
-		cancel: 'Cancel'
+		cancel: 'Cancel',
+		/** Asked before Remove deletes a stored key. */
+		removePrompt: {
+			title: (name: string) => `Remove the ${name} key?`,
+			body: (name: string) =>
+				`The ${name} key will be deleted from Windows Credential Manager. To use this engine again, you will have to paste the key again.`,
+			confirm: 'Remove key',
+			cancel: 'Keep key'
+		}
 	},
 
 	transcript: {

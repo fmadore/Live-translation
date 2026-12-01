@@ -150,16 +150,54 @@ describe('ApiKeyPanel', () => {
 		expect(getByLabelText('OpenAI key')).toHaveValue('');
 	});
 
-	it('Remove forgets the stored key and brings the key form back', async () => {
+	it('Remove, once confirmed, forgets the stored key and brings the key form back', async () => {
 		mocks.tauriPresent = true;
 		mocks.hasApiKey.mockResolvedValue(true);
 		mocks.clearApiKey.mockResolvedValue(undefined);
-		const { getByRole, findByLabelText, onAvailability } = mount('openai');
+		const { getByRole, queryByRole, findByLabelText, onAvailability } = mount('openai');
 		await waitFor(() => expect(onAvailability).toHaveBeenCalledWith('openai', true));
 		await fireEvent.click(getByRole('button', { name: 'Remove' }));
+		await fireEvent.click(getByRole('button', { name: 'Remove key' }));
 		expect(mocks.clearApiKey).toHaveBeenCalledExactlyOnceWith('openai');
+		expect(queryByRole('dialog')).toBeNull();
 		expect(await findByLabelText('OpenAI key')).toHaveValue('');
 		expect(onAvailability).toHaveBeenLastCalledWith('openai', false);
+	});
+
+	// A removed key has to be found and pasted again, so a stray click on Remove asks first,
+	// with Keep key focused: Enter or Escape keeps the key.
+	it('asks before Remove deletes the key, with Keep key as the focused answer', async () => {
+		mocks.tauriPresent = true;
+		mocks.hasApiKey.mockResolvedValue(true);
+		mocks.clearApiKey.mockReset();
+		const { getByRole, onAvailability } = mount('openai');
+		await waitFor(() => expect(onAvailability).toHaveBeenCalledWith('openai', true));
+		await fireEvent.click(getByRole('button', { name: 'Remove' }));
+
+		expect(getByRole('dialog')).toHaveAccessibleName('Remove the OpenAI key?');
+		expect(mocks.clearApiKey).not.toHaveBeenCalled();
+		await waitFor(() => expect(getByRole('button', { name: 'Keep key' })).toHaveFocus());
+	});
+
+	it('keeps the key when the question is declined or dismissed', async () => {
+		mocks.tauriPresent = true;
+		mocks.hasApiKey.mockResolvedValue(true);
+		mocks.clearApiKey.mockReset();
+		const { getByRole, queryByRole, onAvailability } = mount('openai');
+		await waitFor(() => expect(onAvailability).toHaveBeenCalledWith('openai', true));
+		onAvailability.mockClear();
+
+		await fireEvent.click(getByRole('button', { name: 'Remove' }));
+		await fireEvent.click(getByRole('button', { name: 'Keep key' }));
+		expect(queryByRole('dialog')).toBeNull();
+
+		await fireEvent.click(getByRole('button', { name: 'Remove' }));
+		await fireEvent.keyDown(window, { key: 'Escape' });
+		expect(queryByRole('dialog')).toBeNull();
+
+		expect(mocks.clearApiKey).not.toHaveBeenCalled();
+		expect(onAvailability).not.toHaveBeenCalled();
+		expect(getByRole('button', { name: 'Remove' })).toBeInTheDocument();
 	});
 
 	it('Replace then Cancel keeps the stored key and reports nothing new', async () => {

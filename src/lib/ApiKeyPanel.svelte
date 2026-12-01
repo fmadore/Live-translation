@@ -20,6 +20,7 @@
 	import { PROVIDER_META, providerKeyName } from './providers';
 	import ChecklistRow from './ui/ChecklistRow.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
+	import ModalPrompt from './ModalPrompt.svelte';
 
 	interface Props {
 		provider: Provider;
@@ -40,6 +41,16 @@
 	let editing = $state(false);
 	let available = $state(false);
 	let requestId = 0;
+	// The engine whose key Remove asked about, while the question is showing. A removed key
+	// has to be found and pasted again, so the deletion waits for an explicit yes.
+	let removing = $state<Provider | null>(null);
+	let keepEl = $state<HTMLButtonElement | null>(null);
+
+	// Keep is the safe answer, so it takes focus as in the other decision prompts: Enter keeps
+	// the key, and deleting it has to be aimed at.
+	$effect(() => {
+		keepEl?.focus();
+	});
 
 	const meta = $derived(PROVIDER_META[provider]);
 
@@ -73,6 +84,7 @@
 	$effect(() => {
 		const activeProvider = currentProvider;
 		untrack(() => {
+			removing = null;
 			editing = false;
 			apiKeyInput = '';
 			available = knownKeys.get(activeProvider) ?? false;
@@ -105,9 +117,9 @@
 		}
 	}
 
-	async function clearKey() {
+	async function clearKey(target: Provider) {
+		removing = null;
 		if (locked) return;
-		const target = provider;
 		try {
 			await api.clearApiKey(target);
 			knownKeys.set(target, false);
@@ -134,12 +146,39 @@
 				>
 					{$t.key.replace}
 				</ToolButton>
-				<ToolButton variant="ghost" size="sm" disabled={locked} onclick={clearKey}>
+				<ToolButton
+					variant="ghost"
+					size="sm"
+					disabled={locked}
+					onclick={() => (removing = provider)}
+				>
 					{$t.key.remove}
 				</ToolButton>
 			</div>
 		{/snippet}
 	</ChecklistRow>
+	{#if removing}
+		{@const target = removing}
+		<ModalPrompt
+			title={$t.key.removePrompt.title(providerKeyName(target))}
+			onDismiss={() => (removing = null)}
+		>
+			<p>{$t.key.removePrompt.body(providerKeyName(target))}</p>
+			<div class="actions">
+				<ToolButton variant="danger" size="lg" disabled={locked} onclick={() => clearKey(target)}>
+					{$t.key.removePrompt.confirm}
+				</ToolButton>
+				<ToolButton
+					variant="ghost"
+					size="lg"
+					bind:element={keepEl}
+					onclick={() => (removing = null)}
+				>
+					{$t.key.removePrompt.cancel}
+				</ToolButton>
+			</div>
+		</ModalPrompt>
+	{/if}
 {:else}
 	<ChecklistRow status="wait" pending title={$t.key.title(keyName)} titleFor={fieldId} {descId}>
 		{#snippet description()}
