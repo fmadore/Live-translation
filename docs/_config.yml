@@ -7,3 +7,7 @@ description: Free live captions over meetings, calls and slides, offline with Wh
 author:
   name: Frédérick Madore
   url: https://www.frederickmadore.com/
+
+# The address the canonical links, the social cards and sitemap.xml are written with. GitHub
+# Pages would work it out from CNAME; it is written here so a local build gives the same pages.
+url: https://live-translation.frederickmadore.com

@@ -1,0 +1,27 @@
+---
+# The sitemap search engines read (robots.txt points to it). Jekyll writes it on GitHub Pages:
+# the home page first, then the user guides in _data/guides.yml, the privacy policy and every
+# other Markdown page. A page leaves it with `sitemap: false` in its front matter; the archive
+# and the 404 page are left out. No lastmod: Pages cannot read the git dates, and a wrong date
+# is worse than none. Priority and changefreq are left out too, since Google ignores them.
+layout: null
+sitemap: false
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+	<url><loc>{{ '/' | absolute_url }}</loc></url>
+	{%- assign listed = "" | split: "" %}
+	{%- for guide in site.data.guides %}
+	{%- assign listed = listed | push: guide.page %}
+	<url><loc>{{ guide.page | replace: '.md', '.html' | prepend: '/' | absolute_url }}</loc></url>
+	{%- endfor %}
+	{%- assign listed = listed | push: "privacy.md" %}
+	<url><loc>{{ '/privacy.html' | absolute_url }}</loc></url>
+	{%- assign others = site.html_pages | sort: "path" %}
+	{%- for page in others %}
+	{%- if page.sitemap == false or listed contains page.path %}{% continue %}{% endif %}
+	{%- if page.path == "index.html" or page.path == "404.md" %}{% continue %}{% endif %}
+	{%- if page.path contains "archive/" %}{% continue %}{% endif %}
+	<url><loc>{{ page.url | absolute_url }}</loc></url>
+	{%- endfor %}
+</urlset>
