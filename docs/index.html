@@ -47,10 +47,54 @@
 		/>
 		<meta name="twitter:card" content="summary_large_image" />
 		<meta property="og:url" content="https://live-translation.frederickmadore.com/" />
-		<link
-			rel="icon"
-			href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Crect width='1024' height='1024' rx='224' fill='%23191d23'/%3E%3Cg fill='none' stroke-width='72' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%235ad1a0' d='M184 496 C222 496 232 344 280 344 C330 344 340 648 390 648 C436 648 444 428 486 428 C524 428 530 544 562 544 C586 544 592 496 620 496 L840 496'/%3E%3Cpath stroke='%23e9ebef' d='M500 680 L840 680'/%3E%3C/g%3E%3C/svg%3E"
-		/>
+		<meta property="og:site_name" content="Live Translation &amp; Subtitles" />
+		<meta property="og:locale" content="en_GB" />
+		<meta name="author" content="Frédérick Madore" />
+		<link rel="canonical" href="https://live-translation.frederickmadore.com/" />
+		<!--
+			Structured data for search results: the site and the app. Keep it to what the page says
+			(free, Windows 11 and macOS 15 on Apple silicon, the Store and GitHub downloads); no
+			version number or rating, which would go stale or could not be backed up.
+		-->
+		<script type="application/ld+json">
+			{
+				"@context": "https://schema.org",
+				"@graph": [
+					{
+						"@type": "WebSite",
+						"@id": "https://live-translation.frederickmadore.com/#website",
+						"url": "https://live-translation.frederickmadore.com/",
+						"name": "Live Translation & Subtitles",
+						"inLanguage": "en",
+						"publisher": { "@id": "https://www.frederickmadore.com/#person" }
+					},
+					{
+						"@type": "Person",
+						"@id": "https://www.frederickmadore.com/#person",
+						"name": "Frédérick Madore",
+						"url": "https://www.frederickmadore.com/"
+					},
+					{
+						"@type": "SoftwareApplication",
+						"name": "Live Translation & Subtitles",
+						"url": "https://live-translation.frederickmadore.com/",
+						"description": "Free live captions over meetings, lectures, calls and slides. Transcribe offline with Whisper in 99 languages, translate into English locally, or use your own Google Gemini, OpenAI, DeepL or Mistral API key.",
+						"applicationCategory": "MultimediaApplication",
+						"operatingSystem": "Windows 11, macOS 15",
+						"image": "https://live-translation.frederickmadore.com/assets/social-card.jpg",
+						"installUrl": "https://apps.microsoft.com/detail/9PFB8LR3RR9X",
+						"downloadUrl": "https://github.com/fmadore/Live-translation/releases/latest",
+						"license": "https://opensource.org/licenses/MIT",
+						"isAccessibleForFree": true,
+						"offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+						"author": { "@id": "https://www.frederickmadore.com/#person" }
+					}
+				]
+			}
+		</script>
+		<link rel="icon" href="favicon.ico" sizes="any" />
+		<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="apple-touch-icon.png" />
 		<link rel="stylesheet" href="assets/site.css" />
 		<script src="assets/site.js" defer></script>
 		<style>

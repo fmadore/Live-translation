@@ -1,0 +1,5 @@
+# Every page of the site may be crawled; the sitemap lists the ones worth indexing.
+User-agent: *
+Allow: /
+
+Sitemap: https://live-translation.frederickmadore.com/sitemap.xml

@@ -1,0 +1,17 @@
+---
+# The sitemap search engines read (robots.txt points to it). Jekyll writes it on GitHub Pages:
+# the home page, the user guides in _data/guides.yml and the privacy policy. The developers'
+# notes are published too but left out, so search results point people to the user pages. No
+# lastmod: Pages cannot read the git dates, and a wrong date is worse than none. Priority and
+# changefreq are left out too, since Google ignores them.
+layout: null
+sitemap: false
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+	<url><loc>{{ '/' | absolute_url }}</loc></url>
+	{%- for guide in site.data.guides %}
+	<url><loc>{{ guide.page | replace: '.md', '.html' | prepend: '/' | absolute_url }}</loc></url>
+	{%- endfor %}
+	<url><loc>{{ '/privacy.html' | absolute_url }}</loc></url>
+</urlset>
