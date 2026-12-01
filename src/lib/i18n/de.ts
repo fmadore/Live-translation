@@ -894,7 +894,15 @@ export const de: Messages = {
 		saving: 'Wird gespeichert…',
 		replace: 'Ersetzen',
 		remove: 'Entfernen',
-		cancel: 'Abbrechen'
+		cancel: 'Abbrechen',
+		/** Asked before Remove deletes a stored key. */
+		removePrompt: {
+			title: (name: string) => `${name}-Schlüssel entfernen?`,
+			body: (name: string) =>
+				`Der ${name}-Schlüssel wird aus der Windows-Anmeldeinformationsverwaltung gelöscht. Um diese Engine wieder zu nutzen, müssen Sie den Schlüssel erneut einfügen.`,
+			confirm: 'Schlüssel entfernen',
+			cancel: 'Schlüssel behalten'
+		}
 	},
 
 	transcript: {

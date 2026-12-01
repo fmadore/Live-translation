@@ -901,7 +901,15 @@ export const fr: Messages = {
 		saving: 'Enregistrement…',
 		replace: 'Remplacer',
 		remove: 'Supprimer',
-		cancel: 'Annuler'
+		cancel: 'Annuler',
+		/** Asked before Remove deletes a stored key. */
+		removePrompt: {
+			title: (name: string) => `Supprimer la clé ${name} ?`,
+			body: (name: string) =>
+				`La clé ${name} sera supprimée du Gestionnaire d’informations d’identification Windows. Pour utiliser de nouveau ce moteur, il faudra la coller à nouveau.`,
+			confirm: 'Supprimer la clé',
+			cancel: 'Garder la clé'
+		}
 	},
 
 	transcript: {

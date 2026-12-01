@@ -75,6 +75,10 @@ export const macEn: MacMessages = {
 		saved: 'Saved in the macOS Keychain · read only by the Rust core',
 		desc: {
 			before: 'Stored in the macOS Keychain, used only from the Rust core. Needs access to'
+		},
+		removePrompt: {
+			body: (name: string) =>
+				`The ${name} key will be deleted from the macOS Keychain. To use this engine again, you will have to paste the key again.`
 		}
 	},
 	transcript: {
@@ -180,6 +184,10 @@ export const macFr: MacMessages = {
 		desc: {
 			before:
 				'Enregistrée dans le trousseau macOS, utilisée uniquement depuis le cœur Rust. Nécessite l’accès à'
+		},
+		removePrompt: {
+			body: (name: string) =>
+				`La clé ${name} sera supprimée du trousseau macOS. Pour utiliser de nouveau ce moteur, il faudra la coller à nouveau.`
 		}
 	},
 	transcript: {
@@ -285,6 +293,10 @@ export const macDe: MacMessages = {
 		desc: {
 			before:
 				'Im macOS-Schlüsselbund gespeichert, nur vom Rust-Kern verwendet. Benötigt Zugriff auf'
+		},
+		removePrompt: {
+			body: (name: string) =>
+				`Der ${name}-Schlüssel wird aus dem macOS-Schlüsselbund gelöscht. Um diese Engine wieder zu nutzen, müssen Sie den Schlüssel erneut einfügen.`
 		}
 	},
 	transcript: {
