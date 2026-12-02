@@ -136,7 +136,7 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 	},
 	gemini: {
 		id: 'gemini',
-		modelId: 'gemini-3.5-live-translate-preview',
+		modelId: 'gemini-4-live-translate',
 		hourlyRate: '$1.25–2.21',
 		hourlyEstimate: 1.73,
 		perStream: true,

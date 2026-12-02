@@ -33,7 +33,12 @@ product declaration, MSIX template or `bundle.config.json` change.
 
 ## On main after 1.17.0, for the next listing
 
-Nothing yet.
+- **Gemini 4 Live Translate**: Gemini translation moves from `gemini-3.5-live-translate-preview`
+  to the stable `gemini-4-live-translate`, which Google released on 2 December 2026 as a drop-in
+  upgrade. The languages (78), the price ($1.25–2.21 an hour) and the setup do not change, and
+  Google says the first translation arrives about twice as fast. Nothing changes in what is sent
+  or to whom, so the privacy policy keeps its date. What's new can say "Gemini translation now
+  uses Gemini 4 Live Translate" once a live session has confirmed it.
 
 ## What 1.16.0 adds
 

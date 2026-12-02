@@ -14,7 +14,7 @@ use crate::types::Origin;
 
 /// Dedicated speech-to-speech translate model; audio output is discarded after its
 /// transcription sidecar is extracted.
-pub const DEFAULT_TRANSLATE_MODEL: &str = "gemini-3.5-live-translate-preview";
+pub const DEFAULT_TRANSLATE_MODEL: &str = "gemini-4-live-translate";
 pub const DEFAULT_HOST: &str = "generativelanguage.googleapis.com";
 
 #[derive(Clone)]
