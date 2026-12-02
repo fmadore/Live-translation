@@ -1,22 +1,24 @@
-# Partner Center submission walkthrough — 1.17.0
+# Partner Center submission walkthrough — 1.17.1
 
-Target: **Live Translation & Subtitles 1.17.0**, Product ID `9PFB8LR3RR9X`. **Prepared on
-30 November 2026; not yet submitted.**
+Target: **Live Translation & Subtitles 1.17.1**, Product ID `9PFB8LR3RR9X`. **Prepared on
+2 December 2026; not yet submitted.**
 The Store serves 1.16.1 (MSIX 1.16.1.0), read from the installed package with `Get-AppxPackage`
-on 30 November 2026; 1.17.0.0 replaces it. Keep this walkthrough as the template for the
-next submission. The combined x64 + ARM64 bundle will be at
-`https://github.com/fmadore/Live-translation/releases/download/v1.17.0/Live.Translation_1.17.0.msixbundle`
+on 30 November 2026; 1.17.1.0 replaces it (1.17.0 was never submitted). Keep this walkthrough as
+the template for the next submission. The combined x64 + ARM64 bundle will be at
+`https://github.com/fmadore/Live-translation/releases/download/v1.17.1/Live.Translation_1.17.1.msixbundle`
 once the tag is built.
-The [release handoff](store-updates.md#release-1170-handoff) has the package evidence and
+The [release handoff](store-updates.md#release-1171-handoff) has the package evidence and
 outstanding acceptance checks.
 
-**For 1.17.0, follow the steps below with these differences:** the package and version are
-`Live.Translation_1.17.0.msixbundle` and **1.17.0.0**; in each language, replace *What's new*,
-the description (its fifth paragraph, on accessibility, gains the window's own text size), the
-accessibility feature line (the eighteenth) and the certification notes' first paragraph
-([store-listing.md](store-listing.md)). The screenshots, their captions, the short
-descriptions and the keywords stay as 1.16.1 left them. The rest of this page was written for
-1.16.0 and is kept as it was.
+**For 1.17.1, follow the steps below with these differences:** the package and version are
+`Live.Translation_1.17.1.msixbundle` and **1.17.1.0**; in each language, replace *What's new*,
+the description (its fifth paragraph, on accessibility, gains the window's own text size, as
+prepared for 1.17.0), the accessibility feature line (the eighteenth) and the certification
+notes' first paragraph ([store-listing.md](store-listing.md)). Under **Pricing and
+properties**, set the Privacy URL to `https://live-translation.frederickmadore.com/privacy.html`
+and the Website to `https://live-translation.frederickmadore.com/`. The screenshots, their
+captions, the short descriptions and the keywords stay as 1.16.1 left them. The rest of this
+page was written for 1.16.0 and is kept as it was.
 
 1.16.0 adds OpenAI subtitles (OpenAI's `gpt-live-transcribe`, on the same key as OpenAI
 translation) and **Continue with offline Whisper**, a banner that offers to carry on a source

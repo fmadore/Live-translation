@@ -1,17 +1,21 @@
-# Partner Center listing text — 1.17.0
+# Partner Center listing text — 1.17.1
 
-Written for **1.17.0 / MSIX 1.17.0.0**, prepared on 30 November 2026. The Store serves 1.16.1
+Written for **1.17.1 / MSIX 1.17.1.0**, prepared on 2 December 2026. The Store serves 1.16.1
 (MSIX 1.16.1.0), read from the installed package on 30 November 2026
-([handoff](store-updates.md#release-1170-handoff)). For 1.17.0, What's new is replaced in all
-three languages: the operator window's own Text size, then the Loudspeakers? reminder in the
-pre-flight checklist, then a sentence summing up 1.16 for users updating from 1.15. The
-accessibility sentence of each description (its fifth paragraph) and the accessibility feature
-line add the window's own text size, so the list stays at twenty. The certification notes'
-first paragraph says what changed since 1.16.1. The short descriptions, keywords, requirements,
-screenshots and trademark line are unchanged; the French and German sentences new in 1.17.0
-need the maintainer's review. Paste each block into its named field after the
-[release checks](store-updates.md). These descriptions lead with the actual captioning
-workflow; the scripted demo is a secondary setup aid.
+([handoff](store-updates.md#release-1171-handoff)). 1.17.0 was prepared but never submitted, so
+1.17.1 is the next submission and its What's new covers both: a new first paragraph on Gemini 4
+Live Translate and the confirmation before Remove, then 1.17.0's Text size and Loudspeakers?
+paragraphs and the summary of 1.16, unchanged. The certification notes' first paragraph says
+what changed since 1.16.1. Everything else is as 1.17.0 left it: the description's fifth
+paragraph and the accessibility feature line with the window's own text size. The short
+descriptions, keywords, requirements, screenshots and trademark line are unchanged. The French
+and German sentences new in 1.17.0 and 1.17.1 need the maintainer's review. Paste each block
+into its named field after the [release checks](store-updates.md). These descriptions lead with
+the actual captioning workflow; the scripted demo is a secondary setup aid.
+
+For 1.17.0 (never submitted), What's new was replaced in all three languages with the Text size
+and Loudspeakers? paragraphs and a summary of 1.16, and each description's accessibility
+sentence and the accessibility feature line added the window's own text size.
 
 For 1.16.1, only What's new and the certification notes' first paragraph changed, and the
 screenshots were retaken from 1.16.1 on 24 November 2026.
@@ -76,9 +80,11 @@ Requires Windows 11 and the Microsoft Edge WebView2 Runtime, with native x64 and
 Zoom is a trademark of Zoom Communications, Inc. Live Translation & Subtitles is not affiliated with or endorsed by Zoom.
 ```
 
-### What's new in this version — 1.17.0
+### What's new in this version — 1.17.1
 
 ```text
+Gemini translation now uses Google's new Gemini 4 Live Translate: the first translated words arrive sooner, with the same 78 languages, key and price. Remove beside a saved API key now asks before deleting it.
+
 Make the operator window's text larger or smaller with the new Text size setting in Settings › App: 90 to 150% on top of Windows' own text size, without changing any other app. The caption overlay keeps its own size.
 
 With both the microphone and system audio, the pre-flight checklist now asks whether the call plays through loudspeakers, and leaves out in one click the copy the room microphone picks up, so remote speakers are not captioned twice. With headphones, leave it off.
@@ -155,9 +161,11 @@ Nécessite Windows 11 et Microsoft Edge WebView2 Runtime, avec paquets natifs x6
 Zoom est une marque de Zoom Communications, Inc. Live Translation & Subtitles n'est ni affiliée à Zoom ni approuvée par Zoom.
 ```
 
-### Nouveautés de cette version — 1.17.0
+### Nouveautés de cette version — 1.17.1
 
 ```text
+La traduction Gemini utilise désormais le nouveau Gemini 4 Live Translate de Google : les premiers mots traduits arrivent plus tôt, avec les mêmes 78 langues, la même clé et le même tarif. Supprimer, à côté d'une clé API enregistrée, demande désormais confirmation avant de l'effacer.
+
 Agrandissez ou réduisez le texte de la fenêtre de contrôle avec le nouveau réglage Taille du texte, dans Paramètres › Application : de 90 à 150 % en plus de la taille du texte de Windows, sans rien changer aux autres applications. La surimpression des sous-titres garde sa propre taille.
 
 Avec le micro et l'audio système ensemble, la liste de vérification avant la séance demande désormais si l'appel passe par des haut-parleurs, et écarte en un clic la copie captée par le micro de la salle, pour que les intervenants à distance ne soient pas sous-titrés deux fois. Avec un casque, laissez-le désactivé.
@@ -234,9 +242,11 @@ Erfordert Windows 11 und die Microsoft Edge WebView2-Runtime, mit nativen Pakete
 Zoom ist eine Marke von Zoom Communications, Inc. Live Translation & Subtitles ist nicht mit Zoom verbunden und wird nicht von Zoom unterstützt.
 ```
 
-### Neu in dieser Version — 1.17.0
+### Neu in dieser Version — 1.17.1
 
 ```text
+Die Gemini-Übersetzung nutzt jetzt Googles neues Gemini 4 Live Translate: Die ersten übersetzten Wörter kommen früher, bei denselben 78 Sprachen, demselben Schlüssel und demselben Preis. „Entfernen“ neben einem gespeicherten API-Schlüssel fragt jetzt nach, bevor er gelöscht wird.
+
 Vergrößern oder verkleinern Sie den Text des Bedienfensters mit der neuen Einstellung „Textgröße“ unter Einstellungen › App: 90 bis 150 % zusätzlich zur Windows-Textgröße, ohne andere Apps zu verändern. Das Untertitel-Overlay behält seine eigene Größe.
 
 Mit Mikrofon und Systemaudio zusammen fragt die Prüfliste vor der Sitzung jetzt, ob der Anruf über Lautsprecher läuft, und lässt mit einem Klick die Kopie weg, die das Raummikrofon aufnimmt, damit entfernte Sprecher nicht doppelt untertitelt werden. Mit Kopfhörern bleibt es aus.
@@ -333,7 +343,7 @@ Zugriff auf die Audioquelle für Spracherkennung; ein Mikrofon ist nur für Mikr
 ## Notes for certification
 
 ```text
-Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 1.17.0.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 1.16.1, this update changes two things in the operator window, and nothing in what is sent or to whom: Settings › App › Text size makes the window's text 90 to 150% of the Windows text size (the caption overlay keeps its own size), and, when both the microphone and system audio are captured, the pre-flight checklist shows a Loudspeakers? row whose button turns on the existing option that leaves out the call heard by the room microphone; it is a reminder and never blocks Start. The privacy policy is unchanged. 1.16.1 put Gemini subtitles (the user's own Gemini key) on Google's VERBATIM transcription. 1.16.0 added OpenAI subtitles (OpenAI's gpt-live-transcribe on the user's own OpenAI key, covered by the same one-time question before audio first goes to OpenAI) and Continue with offline Whisper: when a cloud engine ends a source after a key, quota or billing error, or has been reconnecting for 30 seconds, a banner offers to continue the same session with an installed Whisper model; it never switches on its own and sends nothing new anywhere. It adds no capability and no product declaration. The test routes below are unchanged since 1.15.0.
+Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 1.17.1.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 1.16.1, this update changes five things, and nothing in what is sent or to whom: Gemini translation (the user's own Gemini key) uses Google's stable gemini-4-live-translate model in place of gemini-3.5-live-translate-preview, through the same Gemini Live API, with the same audio and languages; Remove beside a saved API key now asks for confirmation before deleting it from Windows Credential Manager; the privacy policy and Zoom guide links open https://live-translation.frederickmadore.com/ (the old github.io addresses redirect there); Settings › App › Text size makes the window's text 90 to 150% of the Windows text size (the caption overlay keeps its own size), and, when both the microphone and system audio are captured, the pre-flight checklist shows a Loudspeakers? row whose button turns on the existing option that leaves out the call heard by the room microphone; it is a reminder and never blocks Start. The privacy policy is unchanged. 1.16.1 put Gemini subtitles (the user's own Gemini key) on Google's VERBATIM transcription. 1.16.0 added OpenAI subtitles (OpenAI's gpt-live-transcribe on the user's own OpenAI key, covered by the same one-time question before audio first goes to OpenAI) and Continue with offline Whisper: when a cloud engine ends a source after a key, quota or billing error, or has been reconnecting for 30 seconds, a banner offers to continue the same session with an installed Whisper model; it never switches on its own and sends nothing new anywhere. It adds no capability and no product declaration. The test routes below are unchanged since 1.15.0.
 
 Optional Captions in Zoom (off until the user starts it): the Zoom captions button in the operator window's toolbar opens a dialog where the user pastes the caption link (API token) that a Zoom meeting's host copies with Show Captions > Set up manual captioner > Copy the API token, and chooses Start sharing. From then until Stop sharing or the app quits, the app posts finished caption text in one caption language over HTTPS directly to that zoom.us or zoomgov.com address, and Zoom shows it in the meeting's caption bar. This includes captions made offline with Whisper or by the built-in demo; no audio, API key or device information is sent, and nothing passes through a developer server. The dialog says that caption text is sent to Zoom above its Start sharing button, and the privacy policy describes the flow. The link is held in memory only and never saved. To exercise it, host a Zoom meeting (a free Basic account is enough) on an account whose settings have Manual captions on and the third-party caption API token allowed, copy the API token in the meeting, paste it, start sharing, choose Send test caption, then run the built-in demo or Whisper: attendees see the captions after choosing Show Captions. Without a Zoom meeting, open the dialog and paste any https address outside Zoom: it is refused locally with an explanation and nothing is sent. The rest of the app works the same whether or not Zoom is used. Zoom is named descriptively only; the app uses no Zoom logo and is not affiliated with Zoom Communications, Inc.
 

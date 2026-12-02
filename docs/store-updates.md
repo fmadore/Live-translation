@@ -9,6 +9,73 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 1.17.1 handoff
+
+**Prepared on 2 December 2026** in the release PR
+([#300](https://github.com/fmadore/Live-translation/pull/300)), which also carries the model
+change; not yet tagged. The Store serves **1.16.1.0**, read with `Get-AppxPackage` on the
+maintainer's ARM64 PC on 30 November 2026 (SignatureKind Store). 1.17.0 was published on GitHub
+but never submitted, so 1.17.1 replaces 1.16.1 directly and its What's new covers both. Target
+app version: **1.17.1**, MSIX **1.17.1.0**, in `Live.Translation_1.17.1.msixbundle`, with
+`Live.Translation_1.17.1_aarch64.dmg` for the Mac.
+
+**Why a patch release.** Google released Gemini 4 Live Translate on 2 December 2026 as the
+stable, drop-in successor to the preview model the app used; nothing else in the app's Gemini
+client changes.
+
+Since `v1.17.0`:
+
+- [#300](https://github.com/fmadore/Live-translation/pull/300): Gemini translation on
+  `gemini-4-live-translate` (was `gemini-3.5-live-translate-preview`): same endpoint, setup,
+  16 kHz PCM input, 78 target languages and token prices, checked against Google's model page and
+  Live translation guide on 2 December 2026 ([Gemini notes](gemini-live-api.md)). Gemini
+  Transcribe is unchanged.
+- [#299](https://github.com/fmadore/Live-translation/pull/299): Remove beside a saved API key
+  asks first (*Remove the … key?*, Keep key focused, Escape keeps it); EN/FR/DE, with the
+  Keychain wording on a Mac.
+- [#297](https://github.com/fmadore/Live-translation/pull/297),
+  [#298](https://github.com/fmadore/Live-translation/pull/298): the documentation site at
+  <https://live-translation.frederickmadore.com/>; the privacy policy in the provider question
+  and the Zoom guide in the Zoom dialog open there.
+
+**Changed under the surface:** no command, event, error id, capability, dependency or CSP
+change. New catalogue keys `removePrompt.*` (#299). The MSIX template, `bundle.config.json` and
+the package's capabilities are unchanged. The audio goes to the same Google API under the user's
+key, so [privacy.md](privacy.md) keeps its date.
+
+### Preparation
+
+- [x] #297, #298 and #299 merged on `main`.
+- [ ] The release PR (#300) merged with the version bump in the seven files of
+  [the route](#the-route), `CITATION.cff` (1.17.1, 2 December 2026) and
+  `docs/release-1.17.1.md`; `npm run verify` and `npm run verify:rust` pass locally (the style
+  suite needs Edge and was checked in Chromium for the Gemini engine card only) and its CI passes.
+- [ ] **Live check before the tag:** one Gemini translation session on `gemini-4-live-translate`
+  with a real key, in a release or dev build: captions arrive, the first words come sooner than
+  on 3.5, the original speech shows above the translation, and Stop mid-sentence still
+  translates the last words (the `audioStreamEnd` drain in the [Gemini notes](gemini-live-api.md)).
+- [ ] Remove on a saved key: Keep key and Escape keep it, Remove key deletes it (also the
+  `keyring-core` 1.1.0 check carried over from 1.17.0); the privacy link in the provider question
+  and the Zoom guide link open the new site.
+- [ ] The French and German What's new sentences new in 1.17.1 reviewed by the maintainer, with
+  1.17.0's.
+
+### Release and Store acceptance
+
+- [ ] Tag `v1.17.1` (annotated: "Live Translation & Subtitles v1.17.1") on the release PR's
+  merge; the workflow publishes the release with `docs/release-1.17.1.md` and six assets.
+- [ ] Verify the bundle at **1.17.1.0** with the [1.8.0 checks](#release-180-handoff), plus
+  `whisper-vulkan.exe` and `models/ggml-silero-v5.1.2.bin` in both packages; the disk image signed
+  and stapled.
+- [ ] Submit `Live.Translation_1.17.1.msixbundle` in Partner Center with the 1.17.1 What's new,
+  1.17.0's description sentence and feature line, and the certification notes
+  ([store-listing.md](store-listing.md)); set the Privacy URL and Website to the new site, as
+  1.17.0's handoff planned. Screenshots stay 1.16.1's. Rollout **gradual**, starting at 10%.
+- [ ] **Mac:** upload 1.17.1 from its tag with the *Mac App Store* workflow once 1.16.0's review
+  is decided ([status](mac-app-store.md)).
+- [ ] The open checks of the [1.17.0](#release-1170-handoff), [1.16.1](#release-1161-handoff) and
+  [1.16.0](#release-1160-handoff) handoffs carry over.
+
 ## Release 1.17.0 handoff
 
 **Prepared on 30 November 2026** in the release PR and tagged `v1.17.0` on `419e63e`, its merge;
@@ -83,7 +150,8 @@ is sent anywhere, so [privacy.md](privacy.md) keeps its date.
   publisher website in Partner Center's account settings, which winget shows, can follow.
   1.17.0's own privacy and Zoom guide links still point at GitHub, which keeps them; the next
   release opens the site's pages.
-- [ ] Submit `Live.Translation_1.17.0.msixbundle` in Partner Center with the 1.17.0 What's new,
+- [ ] ~~Submit `Live.Translation_1.17.0.msixbundle`~~ Not submitted: 1.17.1 goes in its place
+  ([its handoff](#release-1171-handoff)). Planned: submit it in Partner Center with the 1.17.0 What's new,
   description sentence, feature line and certification notes ([store-listing.md](store-listing.md));
   the screenshots stay 1.16.1's. Rollout **gradual**, starting at 10%.
 - [ ] **Mac:** 1.16.0 (build 9) is still *Waiting for Review* on 30 November 2026, a week after

@@ -25,6 +25,7 @@ Releases without prepared text keep an empty body.
 
 | Release | Date | Body | Summary |
 | --- | --- | --- | --- |
+| [v1.17.1](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1) | 2 December 2026 | [release-1.17.1.md](release-1.17.1.md) | Gemini translation on Gemini 4 Live Translate (`gemini-4-live-translate`); a confirmation before Remove deletes a saved API key; the privacy policy and Zoom guide links open the new documentation site. |
 | [v1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0) | 30 November 2026 | [release-1.17.0.md](release-1.17.0.md) | A text size of its own for the operator window (Windows and Mac); a Loudspeakers? reminder in the pre-flight checklist under Both sources. |
 | [v1.16.1](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1) | 24 November 2026 | [release-1.16.1.md](release-1.16.1.md) | Gemini subtitles on VERBATIM, a second or two after a pause, as 1.16.0 announced; words a final drops kept
 | [v1.16.0](https://github.com/fmadore/Live-translation/releases/tag/v1.16.0) | 23 November 2026 | [release-1.16.0.md](release-1.16.0.md) | OpenAI subtitles through gpt-live-transcribe; continue a cloud source with offline Whisper in the same session when its engine stops; Gemini subtitles that no longer repeat earlier speech; the first words after Start kept; the fixes of the 20 November audit. |
