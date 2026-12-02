@@ -5,7 +5,17 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 1.16.1 in the Store, 1.17.0 published
+## Current status — 1.16.1 in the Store, 1.17.1 prepared
+
+[**1.17.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1), prepared on
+2 December 2026 ([release notes](docs/release-1.17.1.md),
+[handoff](docs/store-updates.md#release-1171-handoff)), moves Gemini translation to Google's
+stable Gemini 4 Live Translate (`gemini-4-live-translate`, released the same day as a drop-in
+upgrade, [#300](https://github.com/fmadore/Live-translation/pull/300)), asks before Remove
+deletes a saved API key ([#299](https://github.com/fmadore/Live-translation/pull/299)), and opens
+the privacy policy and Zoom guide on the new documentation site
+([#297](https://github.com/fmadore/Live-translation/pull/297)). 1.17.0 was never submitted, so
+1.17.1 is the next Store submission and its What's new covers both.
 
 [**1.17.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0), published on
 30 November 2026 ([release notes](docs/release-1.17.0.md),
@@ -16,8 +26,8 @@ the pre-flight checklist under Both sources, which turns on the existing echo fi
 the room's loudspeakers is not captioned twice
 ([#284](https://github.com/fmadore/Live-translation/pull/284)). Its tag was the first real run of
 the release workflow's single Whisper Vulkan helper build
-([#293](https://github.com/fmadore/Live-translation/pull/293)), which passed. The Store
-submission is pending.
+([#293](https://github.com/fmadore/Live-translation/pull/293)), which passed. It was not
+submitted to the Store: 1.17.1 takes its place.
 
 The Store serves [**1.16.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)
 (24 November 2026, MSIX 1.16.1.0), read with `Get-AppxPackage` on the maintainer's ARM64 PC on
@@ -197,7 +207,7 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 
 ## Next
 
-### On main after 1.17.0
+### On main after 1.17.1
 
 Nothing yet.
 
@@ -354,7 +364,14 @@ glossaries, live corrections and offline text translation are not planned.
 
 ## Shipped
 
-- **1.17.0** (30 November 2026; published, Store submission pending): Settings › App › Text size for the operator window,
+- **1.17.1** (2 December 2026; prepared, Store submission pending): Gemini translation on
+  `gemini-4-live-translate` ([#300](https://github.com/fmadore/Live-translation/pull/300)); a
+  confirmation before Remove deletes a saved API key
+  ([#299](https://github.com/fmadore/Live-translation/pull/299)); the privacy policy and Zoom guide
+  links on the new documentation site
+  ([#297](https://github.com/fmadore/Live-translation/pull/297)). A live Gemini translation
+  session on the new model is still to do. [Release body](docs/release-1.17.1.md).
+- **1.17.0** (30 November 2026; published, never submitted: goes to the Store inside 1.17.1): Settings › App › Text size for the operator window,
   90 to 150% of the system's text size, the only factor on a Mac
   ([#283](https://github.com/fmadore/Live-translation/issues/283)); a Loudspeakers? row in the
   pre-flight checklist under Both sources

@@ -230,7 +230,7 @@ mod tests {
     #[test]
     fn live_translate_setup_matches_current_documented_shape() {
         let value = serde_json::to_value(SetupMessage::live_translate(
-            "gemini-3.5-live-translate-preview",
+            "gemini-4-live-translate",
             "en",
         ))
         .unwrap();

@@ -16,6 +16,12 @@ before the engine is ready (API key saved, Whisper model installed or demo selec
 requires a chosen application to be running; Rehearse plays the bundled sample instead, and the
 built-in demo has no rehearsal.
 
+A cloud engine's API key is pasted once, in its row of the pre-flight checklist, and kept in
+Windows Credential Manager (the Keychain on a Mac), never in a profile, export or log. **Remove**
+beside a saved key asks first: *Remove the … key?* names the engine and where the key is stored,
+**Keep key** has the focus and Escape keeps it, so a stray click does not cost a key you would have
+to fetch again from the provider. Both Gemini engines share one key, and so do both OpenAI engines.
+
 Fresh installations open on Whisper with Base and automatic language detection. The pre-flight
 checklist's Whisper row includes a direct download button showing the model's size
 (**Download Base (57 MiB)**) with progress and Cancel, synced with the model step. Switching modes

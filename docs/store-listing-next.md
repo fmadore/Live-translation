@@ -1,23 +1,43 @@
-# Next Store submission — 1.17.0
+# Next Store submission — 1.17.1
 
-**1.17.0 prepared on 30 November 2026; Store submission pending.** The Store serves
+**1.17.1 prepared on 2 December 2026; Store submission pending.** The Store serves
 **1.16.1.0**, read from the installed package with `Get-AppxPackage` on the maintainer's ARM64
-PC on 30 November 2026 (SignatureKind Store). The next submission is **1.17.0.0**, replacing it:
-one unsigned bundle with native x64 and ARM64 packages, at
-`https://github.com/fmadore/Live-translation/releases/download/v1.17.0/Live.Translation_1.17.0.msixbundle`
+PC on 30 November 2026 (SignatureKind Store). 1.17.0 was published on GitHub but never
+submitted; the next submission is **1.17.1.0**, replacing 1.16.1: one unsigned bundle with
+native x64 and ARM64 packages, at
+`https://github.com/fmadore/Live-translation/releases/download/v1.17.1/Live.Translation_1.17.1.msixbundle`
 once the tag is built.
 
-What's new is replaced in all three languages, the accessibility sentence of each description
-and the accessibility feature line add the window's own text size, and the certification notes'
+What's new is replaced in all three languages: a new first paragraph on Gemini 4 Live Translate
+and the confirmation before Remove, then 1.17.0's paragraphs unchanged. The certification notes'
 first paragraph says what changed since 1.16.1 ([store-listing.md](store-listing.md),
-[release notes](release-1.17.0.md)). The screenshots stay 1.16.1's: neither change shows in
-them (the Loudspeakers? row appears only under Both sources).
+[release notes](release-1.17.1.md)). The descriptions, features and screenshots stay as 1.17.0
+left them: neither 1.17.1 change shows in the screenshots.
 
 The positioning is unchanged. Lead the listing with offline Whisper captions, the transparent
 overlay and optional cloud translation; the scripted demo is a secondary way to try the display
 controls. New installations open on Whisper / Base / automatic detection, and existing saved
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
+
+## What 1.17.1 adds
+
+- **Gemini 4 Live Translate** ([#300](https://github.com/fmadore/Live-translation/pull/300)):
+  Gemini translation moves from `gemini-3.5-live-translate-preview` to the stable
+  `gemini-4-live-translate`, which Google released on 2 December 2026 as a drop-in upgrade. The
+  languages (78), the price ($1.25–2.21 an hour) and the setup do not change, and Google says the
+  first translation arrives about twice as fast.
+- **Remove asks first** ([#299](https://github.com/fmadore/Live-translation/pull/299)): Remove
+  beside a saved API key opens a confirmation; Keep key has the focus.
+- **The documentation site** ([#297](https://github.com/fmadore/Live-translation/pull/297)): the
+  privacy policy and Zoom guide links open https://live-translation.frederickmadore.com/.
+
+Nothing changes in what is sent or to whom, so the privacy policy keeps its date. No capability,
+product declaration, MSIX template or `bundle.config.json` change.
+
+## On main after 1.17.1, for the next listing
+
+Nothing yet.
 
 ## What 1.17.0 adds
 
@@ -30,10 +50,6 @@ listing is for Windows: 1.13 and later also ship a Mac app, which the listing do
 
 Nothing changes in what is sent or to whom, so the privacy policy keeps its date. No capability,
 product declaration, MSIX template or `bundle.config.json` change.
-
-## On main after 1.17.0, for the next listing
-
-Nothing yet.
 
 ## What 1.16.0 adds
 

@@ -5,19 +5,23 @@ cloud connection, see [local Whisper](local-whisper.md).
 
 | Model | Status | Mode it serves |
 | --- | --- | --- |
-| `gemini-3.5-live-translate-preview` | Preview | Translated captions |
+| `gemini-4-live-translate` | Stable | Translated captions |
 | `gemini-3.5-transcribe-live` | Stable | Same-language subtitles |
 
-Re-verified 27 August 2026 against Google’s
-[Live translation guide](https://ai.google.dev/gemini-api/docs/live-api/live-translate)
-(last updated 2026-07-23), the
+Live Translate re-verified 2 December 2026 against Google's
+[Gemini 4 Live Translate model page](https://aistudio.google.com/docs/models/gemini-4-live-translate)
+and [Live translation guide](https://aistudio.google.com/docs/live-api/live-translate)
+(the `ai.google.dev` guides now redirect to `aistudio.google.com/docs`). `gemini-4-live-translate`
+is stable and replaces `gemini-3.5-live-translate-preview` as a drop-in upgrade: same endpoint,
+setup, audio format and target languages, token prices unchanged ($3.50 / $21.00 per million,
+about $0.0368 a minute), and Google says it roughly halves the wait before the first
+translation. No live session has run on it yet. Transcribe was last re-verified 27 August 2026
+against the
 [Live transcription guide](https://ai.google.dev/gemini-api/docs/live-api/live-transcribe)
 (last updated 2026-08-26), the [model list](https://ai.google.dev/gemini-api/docs/models) and
-the [Live API reference](https://ai.google.dev/api/live). Live Translate is still preview with
-no stable equivalent (Transcribe went GA), so re-check it before an event; its wire format is
-unchanged since the 12 August 2026 verification.
+the [Live API reference](https://ai.google.dev/api/live).
 
-## Gemini 3.5 Live Translate
+## Gemini 4 Live Translate
 
 ### Connection and audio
 
@@ -25,7 +29,7 @@ unchanged since the 12 August 2026 verification.
 wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=<API_KEY>
 ```
 
-- Model: `gemini-3.5-live-translate-preview`, sent as `models/...` in setup.
+- Model: `gemini-4-live-translate`, sent as `models/...` in setup.
 - Input: mono PCM16 LE at 16 kHz, base64 in `realtimeInput.audio`.
 - Output modality: `AUDIO`. The app discards model audio and displays
   `outputTranscription`; this can still incur audio-output charges.
@@ -35,7 +39,7 @@ wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.G
 ```json
 {
   "setup": {
-    "model": "models/gemini-3.5-live-translate-preview",
+    "model": "models/gemini-4-live-translate",
     "generationConfig": {
       "responseModalities": ["AUDIO"],
       "translationConfig": {
@@ -371,7 +375,7 @@ end in continuous speech.
 ## Target-language catalog
 
 Rechecked against the [live translation guide](https://ai.google.dev/gemini-api/docs/live-api/live-translate)
-on 2026-09-22 (page updated 2026-09-16): 78 languages / 79 codes. The app shows one Norwegian
+on 2026-12-02 for `gemini-4-live-translate`, unchanged since 2026-09-22: 78 languages / 79 codes. The app shows one Norwegian
 row and sends `no`; `nb` is a search alias. The canonical catalog, with each code's provider
 memberships, is `src/lib/languages.json`; generated Rust and TypeScript types share it. This is
 documentation verification, not a live-speech pass; see [language coverage](language-coverage.md).

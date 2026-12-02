@@ -17,12 +17,14 @@ Free, with every feature included. If the app is useful to you, you can
 **Windows 11, native x64 and ARM64 · macOS 15+ on Apple silicon (in testing) · English, French
 and German interface · MIT licence**
 
-- **Latest release:** **[1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0)**
-  (30 November 2026; Microsoft Store submission pending). A text size of its own for the
-  operator window, on Windows and on the Mac, and a reminder in the pre-flight checklist to
-  leave out the call heard by the room microphone when it plays through loudspeakers
-  ([release notes](docs/release-1.17.0.md),
-  [Store handoff](docs/store-updates.md#release-1170-handoff)).
+- **Latest release:** **[1.17.1](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1)**
+  (2 December 2026; Microsoft Store submission pending). Gemini translation on Google's new
+  Gemini 4 Live Translate, a confirmation before Remove deletes a saved API key, and links that
+  open the new documentation site, on top of
+  [1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0)'s text size for the
+  operator window and loudspeakers reminder in the pre-flight checklist
+  ([release notes](docs/release-1.17.1.md),
+  [Store handoff](docs/store-updates.md#release-1171-handoff)).
 - **Microsoft Store:** **[1.16.1](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)**
   (24 November 2026) is currently live in the
   [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X): Gemini subtitles verbatim

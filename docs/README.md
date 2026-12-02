@@ -16,8 +16,11 @@ user guides the home page lists are in [`_data/guides.yml`](https://github.com/f
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
 These guides describe `main`, released as
-**[1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0)** (30 November
-2026; the Store submission is still to be made): a text size of its own for the operator window,
+**[1.17.1](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1)** (2 December
+2026; the Store submission is still to be made): Gemini translation on Gemini 4 Live Translate,
+a confirmation before Remove deletes a saved key, and links to the new documentation site, on
+top of **[1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0)**
+(30 November 2026, never submitted to the Store): a text size of its own for the operator window,
 and a Loudspeakers? reminder in the pre-flight checklist under Both sources. The version in the
 Store is **[1.16.1](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)**
 (24 November 2026, MSIX 1.16.1.0), read from the installed package on 30 November 2026: Gemini
@@ -76,12 +79,18 @@ The [6 October app review](app-review-2026-10-06.md) records the work in 1.7.0 a
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
 
-## Release 1.17.0 (30 November 2026, Store submission pending)
+## Release 1.17.1 (2 December 2026, Store submission pending)
+
+- [Release notes](release-1.17.1.md): Gemini translation on Gemini 4 Live Translate, a
+  confirmation before Remove deletes a saved key, and links to the new documentation site.
+- [Release handoff](store-updates.md#release-1171-handoff) and
+  [the Store copy](store-listing.md).
+
+## Release 1.17.0 (30 November 2026, published; goes to the Store inside 1.17.1)
 
 - [Release notes](release-1.17.0.md): a text size of its own for the operator window, and a
   Loudspeakers? reminder in the pre-flight checklist under Both sources.
-- [Release handoff](store-updates.md#release-1170-handoff) and
-  [the Store copy](store-listing.md).
+- [Release handoff](store-updates.md#release-1170-handoff).
 
 ## Release 1.16.1 (24 November 2026, live in the Store)
 
