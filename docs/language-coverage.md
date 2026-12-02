@@ -1,6 +1,6 @@
 # Caption languages
 
-Which spoken and translation languages each engine supports (current for 1.16.0). The dated
+Which spoken and translation languages each engine supports (current for 1.17.1). The dated
 verification notes below record the latest live checks rather than fresh endpoint probes.
 
 | Engine | Caption language control |
@@ -98,6 +98,11 @@ contrast/theme checks. Automated DOM assertions cannot establish what Narrator s
   value is preserved. Japanese and Arabic preview glyphs render, and Arabic stable reading aligns
   at the right edge with `dir="rtl"`. Reproduce with `/overlay?language=ja` or
   `/overlay?language=ar`; `he`, `fa` and `ur` previews are also available.
+- 2026-12-02: Gemini translation moved to Gemini 4 Live Translate (`gemini-4-live-translate`).
+  Google's table for it was compared code by code with the app's: the same 78 languages, with
+  `no`/`nb` on one row, so nothing changed in the selector (see
+  [Gemini API notes](gemini-live-api.md#target-language-catalog)). No live speech has run on the
+  new model yet.
 - **Pending:** real speech into a non-EN/FR target on both engines, native Narrator
   announcements and final MSIX checks. Keep #78 open and complete the live code probe and
   real-speech checks before Store submission.

@@ -29,7 +29,9 @@ Since `v1.17.0`:
   `gemini-4-live-translate` (was `gemini-3.5-live-translate-preview`): same endpoint, setup,
   16 kHz PCM input, 78 target languages and token prices, checked against Google's model page and
   Live translation guide on 2 December 2026 ([Gemini notes](gemini-live-api.md)). Gemini
-  Transcribe is unchanged.
+  Transcribe is unchanged. The site follows: the home page's engine table and API-key line, the
+  [meeting controls guide](usability.md) (saving and removing keys) and the
+  [caption languages guide](language-coverage.md) (the 2 December language check).
 - [#299](https://github.com/fmadore/Live-translation/pull/299): Remove beside a saved API key
   asks first (*Remove the … key?*, Keep key focused, Escape keeps it); EN/FR/DE, with the
   Keychain wording on a Mac.
