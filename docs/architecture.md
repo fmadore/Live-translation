@@ -119,6 +119,7 @@ The transcript is an explicit document with a saved state, not a scrolling side 
 | Google Gemini Live Translate | Translate | 16 kHz PCM16 | output transcription | audio stream end, drain to turn complete |
 | OpenAI Realtime | Translate | 24 kHz PCM16 | output transcript deltas | close and drain |
 | DeepL Voice API | Translate | 16 kHz PCM16 | concluded and tentative target segments, lines closed at a concluded sentence end | end of source media, drain to end of stream |
+| Qwen3.8-LiveTranslate | Translate | 16 kHz PCM16 | `response.text.delta` / `response.text.done` (text-only), source ASR via `conversation.item.input_audio_transcription.delta` | `session.finish`, drain to `session.finished` |
 | Mistral Voxtral Realtime 3 | Transcribe | 16 kHz PCM16 | transcription deltas, lines closed at detected turn ends | flush, end, drain |
 | Google Gemini Transcribe Live | Transcribe | 16 kHz PCM16 | interim/final input transcription | audio stream end, drain to final |
 | OpenAI Realtime transcription | Transcribe | 24 kHz PCM16 | transcription deltas, buffer committed by the client at pauses | commit, drain to its completion |

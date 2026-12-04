@@ -26,6 +26,7 @@ mod ondevice;
 mod openai;
 mod overlay;
 mod placement;
+mod qwen;
 mod realtime;
 mod recovery;
 mod secrets;

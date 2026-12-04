@@ -275,6 +275,7 @@ export const en = {
 		'openai-transcribe': 'OpenAI',
 		mistral: 'Voxtral',
 		deepl: 'DeepL',
+		qwen: 'Qwen',
 		ondevice: 'Built-in demo'
 	},
 
@@ -307,6 +308,7 @@ export const en = {
 			'openai-transcribe': 'OpenAI',
 			mistral: 'Mistral Voxtral',
 			deepl: 'DeepL',
+			qwen: 'Qwen LiveTranslate',
 			ondevice: 'Built-in demo'
 		},
 		/** Shown in the mono face under the vendor. Model ids are not translated; the
@@ -339,6 +341,7 @@ export const en = {
 				'Voxtral: billed per minute of audio streamed, for as long as the session stays open.',
 			deepl:
 				'DeepL: speech hours included in your paid API plan are used first; the rate is the reported price per extra hour of audio streamed.',
+			qwen: 'Qwen: Singapore Model Studio pricing per audio input and text output token; server-side speech detection skips silence.',
 			ondevice:
 				'Bundled demonstration: no live audio is captured, no service is contacted, and nothing is billed.'
 		}

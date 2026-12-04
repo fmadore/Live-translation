@@ -37,7 +37,14 @@ product declaration, MSIX template or `bundle.config.json` change.
 
 ## On main after 1.17.1, for the next listing
 
-Nothing yet.
+- **Qwen LiveTranslate** ([#302](https://github.com/fmadore/Live-translation/issues/302)): Alibaba
+  Cloud Model Studio's `qwen3.8-livetranslate-flash-realtime` (Singapore endpoint
+  `dashscope-intl.aliyuncs.com`, text captions only, $0.30–0.51/hr confirmed on a live session)
+  joins Gemini, OpenAI, DeepL and Whisper under Live translation, covering 60 languages including
+  Chinese, Cantonese, Japanese, Korean, Thai, Vietnamese, Indonesian, Malay, Filipino, Hindi,
+  Bengali and Urdu. Requires a Singapore Model Studio API key (stored in Credential Manager /
+  Keychain); sends entered names and terms as `translation.corpus.phrases`. Privacy policy
+  effective date updated to 3 December 2026.
 
 ## What 1.17.0 adds
 

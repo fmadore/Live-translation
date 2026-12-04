@@ -16,7 +16,7 @@ export const AI_CONSENT_KEY = 'privacy.aiConsent';
  *  prompt. */
 export const PRIVACY_POLICY_URL = 'https://live-translation.frederickmadore.com/privacy.html';
 
-const PROVIDERS = new Set(['Gemini', 'OpenAI', 'Mistral', 'DeepL']);
+const PROVIDERS = new Set(['Gemini', 'OpenAI', 'Mistral', 'DeepL', 'Qwen']);
 
 /** What was agreed to, validated: storage outlives updates and can hold anything. */
 export function loadAiConsent(): string[] {

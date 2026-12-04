@@ -79,6 +79,12 @@ export const TARGET_LANGUAGES = [
 	'vi',
 	'zu',
 	'pt',
-	'zh'
+	'zh',
+	'ast',
+	'bs',
+	'ceb',
+	'ky',
+	'tg',
+	'yue'
 ] as const;
 export type TargetLanguage = (typeof TARGET_LANGUAGES)[number];

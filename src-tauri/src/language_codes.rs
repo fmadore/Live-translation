@@ -161,6 +161,18 @@ pub enum TargetLanguage {
     Pt,
     #[serde(rename = "zh")]
     Zh,
+    #[serde(rename = "ast")]
+    Ast,
+    #[serde(rename = "bs")]
+    Bs,
+    #[serde(rename = "ceb")]
+    Ceb,
+    #[serde(rename = "ky")]
+    Ky,
+    #[serde(rename = "tg")]
+    Tg,
+    #[serde(rename = "yue")]
+    Yue,
 }
 
 impl TargetLanguage {
@@ -246,6 +258,12 @@ impl TargetLanguage {
             Self::Zu => "zu",
             Self::Pt => "pt",
             Self::Zh => "zh",
+            Self::Ast => "ast",
+            Self::Bs => "bs",
+            Self::Ceb => "ceb",
+            Self::Ky => "ky",
+            Self::Tg => "tg",
+            Self::Yue => "yue",
         }
     }
 
@@ -392,6 +410,69 @@ impl TargetLanguage {
                     | Self::Tr
                     | Self::Uk
                     | Self::Vi
+            ),
+            Provider::Qwen => matches!(
+                self,
+                Self::Af
+                    | Self::Ar
+                    | Self::Az
+                    | Self::Be
+                    | Self::Bn
+                    | Self::Bg
+                    | Self::Ca
+                    | Self::Hr
+                    | Self::Cs
+                    | Self::Da
+                    | Self::Nl
+                    | Self::En
+                    | Self::Et
+                    | Self::Fil
+                    | Self::Fi
+                    | Self::Fr
+                    | Self::Gl
+                    | Self::De
+                    | Self::El
+                    | Self::Gu
+                    | Self::He
+                    | Self::Hi
+                    | Self::Hu
+                    | Self::Is
+                    | Self::Id
+                    | Self::It
+                    | Self::Ja
+                    | Self::Jv
+                    | Self::Kn
+                    | Self::Kk
+                    | Self::Ko
+                    | Self::Lv
+                    | Self::Mk
+                    | Self::Ms
+                    | Self::Ml
+                    | Self::Mr
+                    | Self::No
+                    | Self::Fa
+                    | Self::Pl
+                    | Self::Pa
+                    | Self::Ro
+                    | Self::Ru
+                    | Self::Sk
+                    | Self::Sl
+                    | Self::Es
+                    | Self::Sw
+                    | Self::Sv
+                    | Self::Th
+                    | Self::Tr
+                    | Self::Uk
+                    | Self::Ur
+                    | Self::Vi
+                    | Self::Pt
+                    | Self::Zh
+                    | Self::Ast
+                    | Self::Bs
+                    | Self::Ceb
+                    | Self::Ky
+                    | Self::Tg
+                    | Self::Yue
             ),
             Provider::OnDevice => matches!(
                 self,

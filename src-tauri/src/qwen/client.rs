@@ -1,0 +1,535 @@
+//! Alibaba Cloud Model Studio Qwen3.8-LiveTranslate Realtime protocol: connection details and
+//! event handling for the shared realtime session runner (`crate::realtime`). Streams 16 kHz
+//! mono PCM16 chunks and turns `response.text.delta` / `response.text.done` into caption events
+//! while streaming source transcription from `conversation.item.input_audio_transcription.delta`.
+//!
+//! Connects to the international Singapore endpoint:
+//! `wss://dashscope-intl.aliyuncs.com/api-ws/v1/realtime?model=qwen3.8-livetranslate-flash-realtime`
+
+use std::time::Duration;
+
+use anyhow::Result;
+use tokio_tungstenite::tungstenite::handshake::client::Request;
+
+use super::protocol::{InputAudioAppend, ServerEvent, SessionUpdate};
+use crate::realtime::{
+    CaptionUpdate, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
+    bearer_request, ends_sentence, parse_or_log, provider_error,
+};
+use crate::types::{Origin, TargetLanguage};
+
+/// Realtime speech translation model (60 languages text output, 16 kHz mono PCM input).
+pub const DEFAULT_QWEN_MODEL: &str = "qwen3.8-livetranslate-flash-realtime";
+/// International (Singapore) Model Studio endpoint host.
+pub const DEFAULT_QWEN_HOST: &str = "dashscope-intl.aliyuncs.com";
+
+/// Safety-net idle boundary if speech pauses without ending on sentence punctuation before the
+/// server's 2.5 s `silence_duration_ms` fires `response.text.done`.
+const FINALIZE_AFTER: Duration = Duration::from_millis(1200);
+
+#[derive(Clone)]
+pub struct QwenConfig {
+    pub api_key: String,
+    pub model: String,
+    pub host: String,
+    pub target: TargetLanguage,
+    pub glossary: Vec<String>,
+    pub origin: Origin,
+    /// Loopback test override so contract tests can talk to a local `ws://127.0.0.1:...` server.
+    #[cfg(test)]
+    pub ws_url_override: Option<String>,
+}
+
+impl QwenConfig {
+    pub(crate) fn ws_url(&self) -> String {
+        #[cfg(test)]
+        if let Some(url) = &self.ws_url_override {
+            return url.clone();
+        }
+        format!(
+            "wss://{}/api-ws/v1/realtime?model={}",
+            self.host, self.model
+        )
+    }
+}
+
+impl RealtimeProtocol for QwenConfig {
+    const NAME: &'static str = "Qwen";
+
+    fn origin(&self) -> Origin {
+        self.origin
+    }
+
+    fn connect_request(&self) -> Result<Request> {
+        bearer_request(Self::NAME, &self.ws_url(), &self.api_key)
+    }
+
+    fn setup_json(&self) -> Result<Option<String>> {
+        let setup = SessionUpdate::translate(self.target, &self.glossary);
+        Ok(Some(serde_json::to_string(&setup)?))
+    }
+
+    fn wait_for_setup_complete(&self) -> bool {
+        true
+    }
+
+    fn audio_json(&self, base64_pcm: String) -> Result<String> {
+        Ok(serde_json::to_string(&InputAudioAppend::pcm16(base64_pcm))?)
+    }
+
+    fn closing_json(&mut self) -> Result<Vec<String>> {
+        Ok(vec![r#"{"type":"session.finish"}"#.to_string()])
+    }
+
+    fn handle_message(&mut self, text: &str, acc: &mut TurnAccumulator) -> MessageOutcome {
+        let Some(ev) = parse_or_log::<ServerEvent>(Self::NAME, text) else {
+            return MessageOutcome::default();
+        };
+
+        let kind = ev.kind.as_str();
+
+        // Source-ASR failure on one item is non-fatal: translation can continue.
+        if kind == "conversation.item.input_audio_transcription.failed" {
+            let origin = self.origin;
+            tracing::warn!(
+                ?origin,
+                error = ?ev.error,
+                "Qwen source transcription failed for an item"
+            );
+            return MessageOutcome::default();
+        }
+
+        if let Some(error) = ev.error {
+            return provider_error(self, Some("Qwen realtime error"), &error);
+        }
+
+        match kind {
+            "session.updated" => MessageOutcome::setup_complete(),
+            "session.finished" => MessageOutcome::control(MessageControl::Closed),
+            "conversation.item.input_audio_transcription.delta" => {
+                if let Some(delta) = ev.delta.as_deref()
+                    && !delta.is_empty()
+                {
+                    acc.source.push_str(delta);
+                    // Source transcription may lead translation; only target-text activity
+                    // restarts the idle-finalize timer.
+                    return MessageOutcome::caption(CaptionUpdate::Interim);
+                }
+                MessageOutcome::default()
+            }
+            "conversation.item.input_audio_transcription.completed" => {
+                if acc.source.is_empty()
+                    && let Some(transcript) = ev.transcript.as_deref()
+                    && !transcript.is_empty()
+                {
+                    acc.source.push_str(transcript);
+                    return MessageOutcome::caption(CaptionUpdate::Interim);
+                }
+                MessageOutcome::default()
+            }
+            "response.text.delta" => {
+                if let Some(delta) = ev.delta.as_deref()
+                    && !delta.is_empty()
+                {
+                    acc.text.push_str(delta);
+                    return MessageOutcome::activity(CaptionUpdate::Interim);
+                }
+                MessageOutcome::default()
+            }
+            // Confirmed live (3 Dec 2026): during continuous speech Qwen keeps one response open
+            // until 2.5 s of silence or `session.finish`, emitting `response.inference_unit_finished`
+            // after each incremental translation burst. Close the line whenever that burst ends a
+            // sentence so captions break cleanly instead of growing into multi-sentence paragraphs.
+            "response.inference_unit_finished" => {
+                if !acc.text.is_empty() && ends_sentence(&acc.text) {
+                    return MessageOutcome::caption(CaptionUpdate::Final);
+                }
+                MessageOutcome::default()
+            }
+            "response.text.done" => {
+                if acc.text.is_empty()
+                    && let Some(full) = ev.text.as_deref()
+                    && !full.is_empty()
+                {
+                    acc.text.push_str(full);
+                }
+                if !acc.is_empty() {
+                    return MessageOutcome::caption(CaptionUpdate::Final);
+                }
+                MessageOutcome::default()
+            }
+            _ => MessageOutcome::default(),
+        }
+    }
+
+    fn finalize_after(&self) -> Option<Duration> {
+        Some(FINALIZE_AFTER)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use futures_util::{SinkExt, StreamExt};
+    use tokio::net::TcpListener;
+    use tokio::sync::{mpsc, watch};
+    use tokio_tungstenite::accept_async;
+    use tokio_tungstenite::tungstenite::Message;
+    use tokio_util::sync::CancellationToken;
+
+    use super::*;
+    use crate::audio::AudioChunk;
+    use crate::realtime::test_support::{Emitted, Harness, handshake};
+    use crate::realtime::{Events, Signal, Track, run_session};
+    use crate::timing::SessionClock;
+    use crate::types::{Caption, SessionState, StatusUpdate};
+
+    #[derive(Clone, Debug)]
+    struct RecordedCaption {
+        text: String,
+        source_text: String,
+        final_: bool,
+    }
+
+    #[derive(Clone, Default)]
+    struct Recorder {
+        captions: Arc<Mutex<Vec<RecordedCaption>>>,
+        statuses: Arc<Mutex<Vec<StatusUpdate>>>,
+    }
+
+    impl Recorder {
+        fn captions(&self) -> Vec<RecordedCaption> {
+            self.captions.lock().unwrap().clone()
+        }
+
+        fn statuses(&self) -> Vec<StatusUpdate> {
+            self.statuses.lock().unwrap().clone()
+        }
+    }
+
+    impl Events for Recorder {
+        fn caption(&self, caption: Caption<'_>) {
+            self.captions.lock().unwrap().push(RecordedCaption {
+                text: caption.text.to_string(),
+                source_text: caption.source_text.to_string(),
+                final_: caption.final_,
+            });
+        }
+
+        fn status(&self, update: StatusUpdate) {
+            self.statuses.lock().unwrap().push(update);
+        }
+    }
+
+    fn config(api_key: &str) -> QwenConfig {
+        QwenConfig {
+            api_key: api_key.to_string(),
+            model: DEFAULT_QWEN_MODEL.to_string(),
+            host: DEFAULT_QWEN_HOST.to_string(),
+            target: TargetLanguage::En,
+            glossary: Vec::new(),
+            origin: Origin::System,
+            ws_url_override: None,
+        }
+    }
+
+    fn harness() -> Harness<QwenConfig> {
+        Harness::new(config(""))
+    }
+
+    #[test]
+    fn the_handshake_targets_singapore_with_bearer_header() {
+        let request = config("sk-dashscope-test").connect_request().unwrap();
+        assert_eq!(
+            handshake(request),
+            "wss://dashscope-intl.aliyuncs.com/api-ws/v1/realtime?model=qwen3.8-livetranslate-flash-realtime\n\
+             GET /api-ws/v1/realtime?model=qwen3.8-livetranslate-flash-realtime HTTP/1.1\r\n\
+             Host: dashscope-intl.aliyuncs.com\r\n\
+             Connection: Upgrade\r\n\
+             Upgrade: websocket\r\n\
+             Sec-WebSocket-Version: 13\r\n\
+             Sec-WebSocket-Key: <key>\r\n\
+             authorization: Bearer sk-dashscope-test\r\n\
+             \r\n"
+        );
+    }
+
+    #[test]
+    fn session_updated_completes_setup_and_session_finished_closes() {
+        let mut h = harness();
+        assert_eq!(
+            h.send(r#"{"type":"session.created","session":{"id":"sess_1"}}"#)
+                .signal,
+            Signal::None
+        );
+        assert_eq!(
+            h.send(r#"{"type":"session.updated","session":{"id":"sess_1"}}"#)
+                .signal,
+            Signal::SetupComplete
+        );
+        assert!(matches!(
+            h.send(r#"{"type":"session.finished"}"#).control,
+            MessageControl::Closed
+        ));
+    }
+
+    #[test]
+    fn inference_unit_finished_closes_only_on_sentence_boundary() {
+        let mut h = harness();
+        h.send(r#"{"type":"response.text.delta","delta":"Good evening"}"#);
+        assert_eq!(
+            h.send(r#"{"type":"response.inference_unit_finished"}"#)
+                .caption,
+            CaptionUpdate::None
+        );
+        h.send(r#"{"type":"response.text.delta","delta":" everyone."}"#);
+        assert_eq!(
+            h.send(r#"{"type":"response.inference_unit_finished"}"#)
+                .caption,
+            CaptionUpdate::Final
+        );
+        assert_eq!(
+            h.captions.last(),
+            Some(&Emitted::final_(0, "Good evening everyone.", ""))
+        );
+    }
+
+    #[test]
+    fn source_deltas_do_not_restart_timer_and_response_text_done_finalizes() {
+        let mut h = harness();
+        let src = h.send(
+            r#"{"type":"conversation.item.input_audio_transcription.delta","delta":"Bonjour"}"#,
+        );
+        assert_eq!(src.caption, CaptionUpdate::Interim);
+        assert_eq!(src.signal, Signal::None);
+
+        let tr = h.send(r#"{"type":"response.text.delta","delta":"Hello"}"#);
+        assert_eq!(tr.caption, CaptionUpdate::Interim);
+        assert_eq!(tr.signal, Signal::TranscriptActivity);
+
+        let done = h.send(r#"{"type":"response.text.done","text":"Hello"}"#);
+        assert_eq!(done.caption, CaptionUpdate::Final);
+
+        assert_eq!(
+            h.captions,
+            [
+                Emitted::interim(0, "", "Bonjour"),
+                Emitted::interim(0, "Hello", "Bonjour"),
+                Emitted::final_(0, "Hello", "Bonjour"),
+            ]
+        );
+    }
+
+    #[test]
+    fn response_text_done_fills_missing_translation_and_ignores_empty() {
+        let mut h = harness();
+        h.send(r#"{"type":"response.text.done","text":""}"#);
+        assert!(h.captions.is_empty());
+
+        h.send(
+            r#"{"type":"conversation.item.input_audio_transcription.completed","transcript":"Merci"}"#,
+        );
+        h.send(r#"{"type":"response.text.done","text":"Thank you"}"#);
+        assert_eq!(
+            h.captions,
+            [
+                Emitted::interim(0, "", "Merci"),
+                Emitted::final_(0, "Thank you", "Merci"),
+            ]
+        );
+    }
+
+    #[test]
+    fn transcription_failed_is_ignored_and_errors_are_classified() {
+        let mut h = harness();
+        assert!(matches!(
+            h.send(r#"{"type":"conversation.item.input_audio_transcription.failed","error":{"code":"asr_error","message":"failed"}}"#)
+                .control,
+            MessageControl::Continue
+        ));
+        for (error, expected) in [
+            (
+                r#"{"type":"server_error","code":"internal","message":"backend error"}"#,
+                "reconnect",
+            ),
+            (
+                r#"{"type":"rate_limit_error","code":"rate_limit_exceeded","message":"too many requests"}"#,
+                "reconnect",
+            ),
+            (
+                r#"{"type":"invalid_request_error","code":"invalid_api_key","message":"Invalid API key"}"#,
+                "fatal",
+            ),
+            (
+                r#"{"type":"invalid_request_error","code":"invalid_value","message":"Unsupported language"}"#,
+                "fatal",
+            ),
+            (
+                r#"{"type":"rate_limit_error","code":"quota_exceeded","message":"Insufficient quota"}"#,
+                "fatal",
+            ),
+        ] {
+            let frame = format!(r#"{{"type":"error","error":{error}}}"#);
+            let got = match h.send(&frame).control {
+                MessageControl::Reconnect => "reconnect",
+                MessageControl::Fatal(_) => "fatal",
+                _ => "other",
+            };
+            assert_eq!(got, expected, "error {error}");
+        }
+    }
+
+    #[test]
+    fn replays_recorded_fixture_frames() {
+        let mut h = harness();
+        for line in include_str!("fixtures/live-translate-en.jsonl").lines() {
+            if !line.trim().is_empty() {
+                h.send(line);
+            }
+        }
+        assert_eq!(
+            h.captions.last(),
+            Some(&Emitted::final_(
+                0,
+                "Good evening everyone.",
+                "Bonsoir tout le monde."
+            ))
+        );
+    }
+
+    /// Full loopback WebSocket contract test: connect, send `session.update`, wait for
+    /// `session.updated`, send audio as `input_audio_buffer.append`, receive captions, send
+    /// `session.finish` on Stop, and drain until `session.finished`.
+    #[tokio::test]
+    async fn loopback_session_streams_and_drains_through_session_finish() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (ready_tx, ready_rx) = tokio::sync::oneshot::channel();
+        let (audio_seen_tx, audio_seen_rx) = tokio::sync::oneshot::channel();
+
+        let server = tokio::spawn(async move {
+            let mut audio_seen_tx = Some(audio_seen_tx);
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut ws = accept_async(stream).await.unwrap();
+
+            ws.send(Message::Text(
+                r#"{"type":"session.created","session":{"id":"sess_loop"}}"#.into(),
+            ))
+            .await
+            .unwrap();
+
+            let setup: serde_json::Value = match ws.next().await.unwrap().unwrap() {
+                Message::Text(t) => serde_json::from_str(&t).unwrap(),
+                other => panic!("expected session.update text frame, got {other:?}"),
+            };
+            assert_eq!(setup["type"], "session.update");
+            assert_eq!(
+                setup["session"]["output_modalities"],
+                serde_json::json!(["text"])
+            );
+            assert_eq!(setup["session"]["translation"]["language"], "en");
+
+            ws.send(Message::Text(
+                r#"{"type":"session.updated","session":{"id":"sess_loop"}}"#.into(),
+            ))
+            .await
+            .unwrap();
+            let _ = ready_tx.send(());
+
+            let mut saw_audio = false;
+            let mut saw_finish = false;
+            while let Some(Ok(msg)) = ws.next().await {
+                if let Message::Text(t) = msg {
+                    let v: serde_json::Value = serde_json::from_str(&t).unwrap();
+                    match v["type"].as_str() {
+                        Some("input_audio_buffer.append") => {
+                            saw_audio = true;
+                            ws.send(Message::Text(
+                                r#"{"type":"conversation.item.input_audio_transcription.delta","delta":"Bonjour"}"#
+                                    .into(),
+                            ))
+                            .await
+                            .unwrap();
+                            ws.send(Message::Text(
+                                r#"{"type":"response.text.delta","delta":"Hello"}"#.into(),
+                            ))
+                            .await
+                            .unwrap();
+                            if let Some(tx) = audio_seen_tx.take() {
+                                let _ = tx.send(());
+                            }
+                        }
+                        Some("session.finish") => {
+                            saw_finish = true;
+                            ws.send(Message::Text(
+                                r#"{"type":"response.text.done","text":"Hello"}"#.into(),
+                            ))
+                            .await
+                            .unwrap();
+                            ws.send(Message::Text(r#"{"type":"session.finished"}"#.into()))
+                                .await
+                                .unwrap();
+                            break;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            assert!(saw_audio, "server never received audio");
+            assert!(saw_finish, "server never received session.finish");
+        });
+
+        let mut cfg = config("sk-loopback");
+        cfg.ws_url_override = Some(format!(
+            "ws://{addr}/api-ws/v1/realtime?model={DEFAULT_QWEN_MODEL}"
+        ));
+
+        let events = Recorder::default();
+        let (audio_tx, audio_rx) = mpsc::channel(4);
+        let cancel = CancellationToken::new();
+        let (_pause_tx, pause_rx) = watch::channel(false);
+
+        let runner = tokio::spawn(run_session(
+            events.clone(),
+            cfg,
+            audio_rx,
+            cancel.clone(),
+            SessionClock::start(),
+            pause_rx,
+            Track::default(),
+        ));
+
+        // Wait until setup is complete so the initial stale-audio drain does not drop our chunk.
+        tokio::time::timeout(Duration::from_secs(5), ready_rx)
+            .await
+            .unwrap()
+            .unwrap();
+        audio_tx
+            .send(AudioChunk {
+                pcm_le: vec![0; 3_200],
+            })
+            .await
+            .unwrap();
+        // Wait until the server has received the audio chunk and sent the deltas, then stop.
+        tokio::time::timeout(Duration::from_secs(5), audio_seen_rx)
+            .await
+            .unwrap()
+            .unwrap();
+        cancel.cancel();
+
+        runner.await.unwrap();
+        server.await.unwrap();
+
+        let states: Vec<SessionState> = events.statuses().into_iter().map(|s| s.state).collect();
+        assert!(states.contains(&SessionState::Running), "{states:?}");
+        assert!(
+            events
+                .captions()
+                .iter()
+                .any(|c| c.final_ && c.text == "Hello" && c.source_text == "Bonjour"),
+            "{:?}",
+            events.captions()
+        );
+    }
+}

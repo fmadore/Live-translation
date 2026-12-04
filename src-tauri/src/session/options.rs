@@ -121,6 +121,7 @@ mod tests {
             (Provider::Gemini, true),
             (Provider::OpenAi, true),
             (Provider::DeepL, true),
+            (Provider::Qwen, true),
             (Provider::GeminiTranscribe, false),
             (Provider::OpenAiTranscribe, false),
             (Provider::Mistral, false),

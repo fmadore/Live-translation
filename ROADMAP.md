@@ -7,6 +7,13 @@ history keep the detail.
 
 ## Current status — 1.16.1 in the Store, 1.17.1 prepared
 
+On `main` after 1.17.1: **Qwen LiveTranslate**
+([#302](https://github.com/fmadore/Live-translation/issues/302)) adds Alibaba Cloud Model Studio's
+`qwen3.8-livetranslate-flash-realtime` (Singapore endpoint `dashscope-intl.aliyuncs.com`, text
+captions only, 60 languages including Chinese, Cantonese, Japanese, Korean, Thai, Vietnamese,
+Indonesian, Malay, Filipino, Hindi, Bengali and Urdu, $0.30–0.51/hr confirmed live) with glossary
+support.
+
 [**1.17.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1), prepared on
 2 December 2026 ([release notes](docs/release-1.17.1.md),
 [handoff](docs/store-updates.md#release-1171-handoff)), moves Gemini translation to Google's

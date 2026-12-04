@@ -1,11 +1,10 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 23 November 2026 (adds OpenAI subtitles, sending audio, entered names and
-terms, and the chosen spoken language to OpenAI; clarifies that names and terms are sent to
-Mistral, Gemini Transcribe and OpenAI subtitles and used locally by Whisper)
+**Effective date:** 3 December 2026 (adds Qwen LiveTranslate via Alibaba Cloud Model Studio in
+Singapore, sending audio and any entered names and terms to Alibaba Cloud)
 
-Previous version: 16 November 2026 (added the optional new-version check for GitHub installs,
-optional system-wide shortcuts, and operator transcript markers)
+Previous version: 23 November 2026 (added OpenAI subtitles, sending audio, entered names and
+terms, and the chosen spoken language to OpenAI)
 
 ## What this app is
 
@@ -15,7 +14,7 @@ operation:
 - local multilingual speech transcription, or translation into English, using Whisper on your
   computer;
 - optional cloud captioning or translation through a provider you choose and configure: Google
-  Gemini, OpenAI, Mistral or DeepL; and
+  Gemini, OpenAI, Mistral, DeepL or Alibaba Cloud (Qwen LiveTranslate); and
 - a scripted demonstration of the caption display, overlay, timer, level meter, transcript and
   export workflow.
 
@@ -291,12 +290,19 @@ transcript and translation. Your DeepL key stays in Windows Credential Manager o
 Keychain and goes only to DeepL. DeepL Voice requires a paid DeepL API plan; the app refuses
 free-plan keys without sending audio.
 
+With **Qwen LiveTranslate** (translation only), audio from your chosen sources, the target caption
+language and any names and terms you entered are streamed to Alibaba Cloud Model Studio in the
+Singapore region (`dashscope-intl.aliyuncs.com`) under your own API key, and Alibaba Cloud returns
+the source transcript and text translation. Your API key stays in Windows Credential Manager or
+the macOS Keychain and goes only to Alibaba Cloud.
+
 Each provider's own terms and privacy policy apply:
 
 - [Google Privacy Policy](https://policies.google.com/privacy)
 - [OpenAI Privacy Policy](https://openai.com/policies/privacy-policy/)
 - [Mistral AI Privacy Policy](https://mistral.ai/terms/#privacy-policy)
 - [DeepL Privacy Policy](https://www.deepl.com/privacy)
+- [Alibaba Cloud Privacy Policy](https://www.alibabacloud.com/help/en/legal/latest/alibaba-cloud-international-website-privacy-policy)
 
 The built-in demonstration and local Whisper (both subtitles and English translation) contact none
 of these services. Captions shared with Zoom are governed by the

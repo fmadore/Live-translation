@@ -8,6 +8,7 @@ verification notes below record the latest live checks rather than fresh endpoin
 | Gemini Live Translate | 78 searchable translation targets |
 | OpenAI Realtime Translate | 13 searchable targets; endpoint code probe pending |
 | DeepL Voice | 42 searchable targets; spoken language detected automatically |
+| Qwen LiveTranslate | 60 searchable targets; spoken language detected automatically |
 | Local Whisper (subtitles) | 99 spoken languages or automatic detection; same-language subtitles |
 | Local Whisper (translation) | English only, translated from 99 spoken languages or automatic detection |
 | Built-in demo | English/French script buttons only |

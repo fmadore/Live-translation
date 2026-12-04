@@ -1,0 +1,8 @@
+{"event_id":"event_1","type":"session.created","session":{"id":"sess_fixture","object":"realtime.session","model":"qwen3.8-livetranslate-flash-realtime"}}
+{"event_id":"event_2","type":"session.updated","session":{"id":"sess_fixture","object":"realtime.session","model":"qwen3.8-livetranslate-flash-realtime","input_modalities":["audio"],"output_modalities":["text"],"translation":{"language":"en"}}}
+{"event_id":"event_3","type":"conversation.item.input_audio_transcription.delta","item_id":"item_1","content_index":0,"delta":"Bonsoir "}
+{"event_id":"event_4","type":"conversation.item.input_audio_transcription.delta","item_id":"item_1","content_index":0,"delta":"tout le monde."}
+{"event_id":"event_5","type":"response.text.delta","response_id":"resp_1","item_id":"item_2","output_index":0,"content_index":0,"delta":"Good evening "}
+{"event_id":"event_6","type":"response.text.delta","response_id":"resp_1","item_id":"item_2","output_index":0,"content_index":0,"delta":"everyone."}
+{"event_id":"event_7","type":"response.text.done","response_id":"resp_1","item_id":"item_2","output_index":0,"content_index":0,"text":"Good evening everyone."}
+{"event_id":"event_8","type":"session.finished"}

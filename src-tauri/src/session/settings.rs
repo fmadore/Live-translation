@@ -18,6 +18,7 @@ use crate::openai::{
     DEFAULT_OPENAI_HOST, DEFAULT_OPENAI_LIVE_TRANSCRIBE_MODEL, DEFAULT_OPENAI_TRANSCRIBE_MODEL,
     DEFAULT_OPENAI_TRANSLATE_MODEL, OpenAiConfig, OpenAiTranscribeConfig,
 };
+use crate::qwen::{DEFAULT_QWEN_HOST, DEFAULT_QWEN_MODEL, QwenConfig};
 use crate::types::{Provider, TargetLanguage};
 
 /// The selected provider's endpoint and model, with any environment overrides applied.
@@ -60,6 +61,12 @@ pub(super) enum ProviderSettings {
     },
     DeepL {
         host: String,
+    },
+    Qwen {
+        host: String,
+        model: String,
+        /// The session's glossary; see `with_glossary`.
+        glossary: Vec<String>,
     },
     OnDevice,
     Whisper,
@@ -122,6 +129,11 @@ impl ProviderSettings {
             Provider::DeepL => Self::DeepL {
                 host: host("DEEPL_API_HOST", DEFAULT_DEEPL_HOST),
             },
+            Provider::Qwen => Self::Qwen {
+                host: host("QWEN_WS_HOST", DEFAULT_QWEN_HOST),
+                model: value("QWEN_TRANSLATE_MODEL", DEFAULT_QWEN_MODEL),
+                glossary: Vec::new(),
+            },
             Provider::OnDevice => Self::OnDevice,
             Provider::Whisper | Provider::WhisperTranslate => Self::Whisper,
         })
@@ -143,6 +155,9 @@ impl ProviderSettings {
             }
             | Self::OpenAiTranscribe {
                 keywords: terms, ..
+            }
+            | Self::Qwen {
+                glossary: terms, ..
             } => *terms = glossary.to_vec(),
             Self::Gemini { .. }
             | Self::OpenAi { .. }
@@ -259,6 +274,20 @@ impl ProviderSettings {
                 }
                 .into_client(),
             ),
+            Self::Qwen {
+                host,
+                model,
+                glossary,
+            } => io.spawn_realtime(QwenConfig {
+                api_key,
+                model: model.clone(),
+                host: host.clone(),
+                target,
+                glossary: glossary.clone(),
+                origin,
+                #[cfg(test)]
+                ws_url_override: None,
+            }),
             Self::OnDevice => {
                 let config = OnDeviceConfig {
                     origin,

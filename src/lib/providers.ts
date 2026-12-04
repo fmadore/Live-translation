@@ -14,6 +14,7 @@ export function providerCanTranslate(provider: Provider): boolean {
 		provider === 'gemini' ||
 		provider === 'openai' ||
 		provider === 'deepl' ||
+		provider === 'qwen' ||
 		provider === 'whisper-translate'
 	);
 }
@@ -38,6 +39,7 @@ export function providerKeyName(provider: Provider): string {
 	if (provider === 'openai' || provider === 'openai-transcribe') return 'OpenAI';
 	if (provider === 'mistral') return 'Mistral';
 	if (provider === 'deepl') return 'DeepL';
+	if (provider === 'qwen') return 'Qwen';
 	return 'Gemini';
 }
 
@@ -97,6 +99,7 @@ export function providerTakesGlossary(provider: Provider): boolean {
 		provider === 'mistral' ||
 		provider === 'gemini-transcribe' ||
 		provider === 'openai-transcribe' ||
+		provider === 'qwen' ||
 		isLocalWhisper(provider)
 	);
 }
@@ -190,6 +193,18 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 		hourlyEstimate: 1.85,
 		perStream: true,
 		keyUrl: 'https://www.deepl.com/your-account/keys'
+	},
+	qwen: {
+		id: 'qwen',
+		modelId: 'qwen3.8-livetranslate-flash-realtime',
+		// Alibaba Cloud Model Studio Singapore list prices: $7.50/M audio input tokens and $20/M
+		// text output tokens (checked 2026-12-03). Live probe on `rehearsal-fr.wav` (23.23 s)
+		// measured 7.23 audio tokens/s ($0.20/hr) and 4.43 output text tokens/s ($0.32/hr) =
+		// $0.51/hr for continuous speech; server-side speech detection skips silence.
+		hourlyRate: '$0.30–0.51',
+		hourlyEstimate: 0.41,
+		perStream: true,
+		keyUrl: 'https://modelstudio.console.alibabacloud.com/ap-southeast-1/?tab=model#/api-key'
 	},
 	ondevice: {
 		id: 'ondevice',

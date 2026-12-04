@@ -994,6 +994,30 @@
 							</tr>
 							<tr>
 								<th scope="row">
+									Qwen LiveTranslate
+									<small
+										><a
+											href="https://modelstudio.console.alibabacloud.com/ap-southeast-1/?tab=model#/api-key"
+											>Get a key</a
+										></small
+									>
+								</th>
+								<td data-label="What it does">
+									<p>
+										Translation into 60 languages (including Chinese, Cantonese, Japanese, Korean,
+										Thai, Vietnamese, Indonesian, Malay, Filipino, Hindi, Bengali and Urdu); the
+										spoken language is detected. Text captions only
+										<span class="model mono">qwen3.8-livetranslate-flash-realtime</span>
+									</p>
+								</td>
+								<td data-label="Cost per hour"><span class="rate">$0.30–0.51</span></td>
+								<td data-label="Where the audio goes">
+									Streamed directly to Alibaba Cloud Model Studio (Singapore), under your own key
+									and Alibaba Cloud's terms.
+								</td>
+							</tr>
+							<tr>
+								<th scope="row">
 									Mistral
 									<small><a href="https://console.mistral.ai/api-keys">Get a key</a></small>
 								</th>
@@ -1040,6 +1064,15 @@
 								DeepL: not on DeepL's public pricing page, which sells speech hours inside its API
 								plans. The figure is the overage price per hour of speech to text that third parties
 								report, checked 11 November 2026.
+							</li>
+							<li>
+								Qwen LiveTranslate:
+								<a href="https://www.alibabacloud.com/help/en/model-studio/model-pricing"
+									>Alibaba Cloud Model Studio pricing</a
+								>
+								(Singapore region, checked 3 December 2026): $7.50 per million audio input tokens
+								and $20 per million text output tokens; silence is filtered out by server-side
+								speech detection.
 							</li>
 						</ul>
 					</div>
@@ -1109,6 +1142,12 @@
 							<a href="zoom-captions.html">
 								<strong>Captions in Zoom</strong>
 								<span>Send one caption language directly to a Zoom meeting's caption bar.</span>
+							</a>
+						</li>
+						<li>
+							<a href="qwen-livetranslate.html">
+								<strong>Qwen LiveTranslate setup</strong>
+								<span>Alibaba Cloud Model Studio API key (Singapore region) for 60 languages.</span>
 							</a>
 						</li>
 						<li>
