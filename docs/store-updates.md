@@ -9,12 +9,87 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 1.18.0 handoff
+
+**Prepared on 4 December 2026** in the release PR; not yet tagged. The Store serves **1.17.1.0**,
+live on 4 December 2026 as the maintainer reported ([1.17.1's handoff](#release-1171-handoff)).
+Target app version: **1.18.0**, MSIX **1.18.0.0**, in `Live.Translation_1.18.0.msixbundle`, with
+`Live.Translation_1.18.0_aarch64.dmg` for the Mac.
+
+**Why a minor release.** A new engine: Qwen LiveTranslate joins the translation engines.
+
+Since `v1.17.1`:
+
+- [#303](https://github.com/fmadore/Live-translation/pull/303) (closes
+  [#302](https://github.com/fmadore/Live-translation/issues/302)): Qwen LiveTranslate,
+  Alibaba Cloud Model Studio's `qwen3.8-livetranslate-flash-realtime` on the Singapore endpoint
+  (`wss://dashscope-intl.aliyuncs.com`), translation only, 60 caption languages, the spoken
+  language detected, names and terms sent as `translation.corpus.phrases`, the key in Credential
+  Manager or the Keychain as `qwen-api-key`. Pricing $7.50/M audio input and $20/M text output
+  tokens, $0.30–0.51 an hour measured live on 3 December 2026
+  ([API notes](qwen-livetranslate-api.md), [guide](qwen-livetranslate.md)).
+- [#304](https://github.com/fmadore/Live-translation/pull/304): a sentence followed by a pause
+  shown once, and no closing line repeating the whole original speech (Qwen's
+  `response.text.done` and transcription `completed` repeat text already streamed); an opt-in
+  live probe passed against the Singapore endpoint on 4 December 2026. Qwen named wherever the
+  README, site, citation, Zoom guide and issue template list the engines; the 4 December audit's
+  fixes (one `ChipList` behind the names-and-terms and filler-word lists, `idleCore` answering
+  every value-returning command).
+- [#301](https://github.com/fmadore/Live-translation/pull/301): `cross-spawn` 7.1.2 (development
+  only).
+
+**Changed under the surface:** a new provider id `qwen` on both sides of the contract
+(`types.rs`, `types.ts`), a `qwen` secret, and new catalogue keys for its name, vendor and rate
+note. No new command, event, error id, capability or CSP change: the core opens the WebSocket.
+The MSIX template, `bundle.config.json` and the package's capabilities are unchanged. The
+[privacy policy](privacy.md) is effective **3 December 2026** and names Alibaba Cloud; the
+release PR corrects two of its sentences on names and terms, which said no translation engine
+receives them.
+
+### Preparation
+
+- [x] #301, #303 and #304 merged on `main`, CI green on Linux, Windows x64, Windows ARM64 and
+  macOS on #304's head.
+- [ ] The release PR merged with the version bump in the seven files of [the route](#the-route),
+  `CITATION.cff` (1.18.0, 4 December 2026) and `docs/release-1.18.0.md`; `npm run verify`
+  passes locally; `npm run verify:rust` needs libclang on the maintainer's PC, so CI's Rust jobs
+  stand for it; its CI passes.
+- [ ] **Live check before the tag:** one Qwen translation session with a real Singapore key, in a
+  release or dev build on Windows: the provider question names Alibaba Cloud, captions arrive
+  sentence by sentence, a sentence followed by a pause shows once, the original speech shows
+  under the translation, the names and terms are kept, Stop ends on the last translated line,
+  and the cost estimate counts Qwen. A key from another region is refused with the app's message.
+- [ ] A second caption language with Qwen (two sessions per source), and Continue with offline
+  Whisper after a Qwen error (a revoked key).
+- [ ] The French and German sentences new in 1.18.0 (What's new, descriptions, feature line)
+  reviewed by the maintainer.
+
+### Release and Store acceptance
+
+- [ ] Tag `v1.18.0` (annotated: "Live Translation & Subtitles v1.18.0") on the release PR's
+  merge; the workflow publishes the release with `docs/release-1.18.0.md` and six assets.
+- [ ] Verify the bundle at **1.18.0.0** with the [1.8.0 checks](#release-180-handoff), plus
+  `whisper-vulkan.exe` and `models/ggml-silero-v5.1.2.bin` in both packages; the disk image signed
+  and stapled.
+- [ ] Submit `Live.Translation_1.18.0.msixbundle` in Partner Center with the 1.18.0 What's new,
+  descriptions, cloud translation feature line and certification notes
+  ([store-listing.md](store-listing.md)), and *Generative AI* and *Personal-information
+  transmission* naming Qwen ([walkthrough](partner-center-walkthrough.md#pricing-and-properties)).
+  Screenshots stay 1.16.1's. Rollout **gradual**, starting at 10%.
+- [ ] **Mac:** Qwen has not been tried in the Mac app. Before the first Mac App Store upload that
+  carries it, a Qwen session on a Mac, and the listing and review note changes drafted in
+  [store-listing-next.md](store-listing-next.md#qwen-in-the-store-copy).
+- [ ] The open checks of the [1.17.1](#release-1171-handoff), [1.17.0](#release-1170-handoff),
+  [1.16.1](#release-1161-handoff) and [1.16.0](#release-1160-handoff) handoffs carry over.
+
 ## Release 1.17.1 handoff
 
 **Prepared on 2 December 2026** in the release PR
 ([#300](https://github.com/fmadore/Live-translation/pull/300)), which also carries the model
-change; not yet tagged. The Store serves **1.16.1.0**, read with `Get-AppxPackage` on the
-maintainer's ARM64 PC on 30 November 2026 (SignatureKind Store). 1.17.0 was published on GitHub
+change, tagged `v1.17.1` on `6c3d683`, its merge, and published on 3 December 2026. **Live in the
+Store on 4 December 2026**, as the maintainer reported. When it was prepared, the Store served
+**1.16.1.0**, read with `Get-AppxPackage` on the maintainer's ARM64 PC on 30 November 2026
+(SignatureKind Store). 1.17.0 was published on GitHub
 but never submitted, so 1.17.1 replaces 1.16.1 directly and its What's new covers both. Target
 app version: **1.17.1**, MSIX **1.17.1.0**, in `Live.Translation_1.17.1.msixbundle`, with
 `Live.Translation_1.17.1_aarch64.dmg` for the Mac.
@@ -48,7 +123,7 @@ key, so [privacy.md](privacy.md) keeps its date.
 ### Preparation
 
 - [x] #297, #298 and #299 merged on `main`.
-- [ ] The release PR (#300) merged with the version bump in the seven files of
+- [x] The release PR (#300) merged on 2 December 2026 with the version bump in the seven files of
   [the route](#the-route), `CITATION.cff` (1.17.1, 2 December 2026) and
   `docs/release-1.17.1.md`; `npm run verify` and `npm run verify:rust` pass locally (the style
   suite needs Edge and was checked in Chromium for the Gemini engine card only) and its CI passes.
@@ -64,12 +139,13 @@ key, so [privacy.md](privacy.md) keeps its date.
 
 ### Release and Store acceptance
 
-- [ ] Tag `v1.17.1` (annotated: "Live Translation & Subtitles v1.17.1") on the release PR's
-  merge; the workflow publishes the release with `docs/release-1.17.1.md` and six assets.
+- [x] Tag `v1.17.1` (annotated: "Live Translation & Subtitles v1.17.1") on the release PR's
+  merge; the workflow published the release with `docs/release-1.17.1.md` on 3 December 2026.
 - [ ] Verify the bundle at **1.17.1.0** with the [1.8.0 checks](#release-180-handoff), plus
   `whisper-vulkan.exe` and `models/ggml-silero-v5.1.2.bin` in both packages; the disk image signed
   and stapled.
-- [ ] Submit `Live.Translation_1.17.1.msixbundle` in Partner Center with the 1.17.1 What's new,
+- [x] Submit `Live.Translation_1.17.1.msixbundle` in Partner Center: live on 4 December 2026, as
+  the maintainer reported. Submitted with the 1.17.1 What's new,
   1.17.0's description sentence and feature line, and the certification notes
   ([store-listing.md](store-listing.md)); set the Privacy URL and Website to the new site, as
   1.17.0's handoff planned. Screenshots stay 1.16.1's. Rollout **gradual**, starting at 10%.

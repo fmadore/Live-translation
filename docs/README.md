@@ -16,14 +16,17 @@ user guides the home page lists are in [`_data/guides.yml`](https://github.com/f
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
 These guides describe `main`, released as
-**[1.17.1](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1)** (2 December
-2026; the Store submission is still to be made): Gemini translation on Gemini 4 Live Translate,
-a confirmation before Remove deletes a saved key, and links to the new documentation site, on
-top of **[1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0)**
-(30 November 2026, never submitted to the Store): a text size of its own for the operator window,
-and a Loudspeakers? reminder in the pre-flight checklist under Both sources. The version in the
-Store is **[1.16.1](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)**
-(24 November 2026, MSIX 1.16.1.0), read from the installed package on 30 November 2026: Gemini
+**[1.18.0](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0)** (4 December
+2026; the Store submission is still to be made): Qwen LiveTranslate (Alibaba Cloud Model Studio)
+as a fifth translation engine, in 60 caption languages. The version in the Store is
+**[1.17.1](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1)** (2 December 2026,
+MSIX 1.17.1.0, live on 4 December 2026): Gemini translation on Gemini 4 Live Translate, a
+confirmation before Remove deletes a saved key, and links to the new documentation site, on top
+of **[1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0)** (30 November
+2026, never submitted on its own): a text size of its own for the operator window, and a
+Loudspeakers? reminder in the pre-flight checklist under Both sources. Before it, the Store
+served **[1.16.1](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)**
+(24 November 2026, MSIX 1.16.1.0): Gemini
 subtitles on Google's VERBATIM mode, a second or two after a pause, on top of
 **[1.16.0](https://github.com/fmadore/Live-translation/releases/tag/v1.16.0)**'s OpenAI
 subtitles, continuing a cloud source with offline Whisper in the same session when its engine
@@ -73,7 +76,7 @@ The [6 October app review](app-review-2026-10-06.md) records the work in 1.7.0 a
   [one-click fallback engine](decisions/2026-11-23-fallback-engine.md) for a cloud source that
   ends mid-session (proposed, [#248](https://github.com/fmadore/Live-translation/issues/248)).
 - Provider integration notes: [Gemini](gemini-live-api.md), [OpenAI translation](openai-realtime-api.md), [OpenAI subtitles](openai-transcribe-api.md), [Mistral](mistral-realtime-api.md), [DeepL](deepl-voice-api.md), [Qwen LiveTranslate](qwen-livetranslate-api.md).
-  Research for a possible fifth engine, not built:
+  Research for a possible sixth cloud engine, not built:
   [Soniox](soniox-realtime-api.md) ([#250](https://github.com/fmadore/Live-translation/issues/250)).
 - [Security policy](https://github.com/fmadore/Live-translation/blob/main/SECURITY.md),
   [roadmap](https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md) and
@@ -81,12 +84,18 @@ The [6 October app review](app-review-2026-10-06.md) records the work in 1.7.0 a
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
 
-## Release 1.17.1 (2 December 2026, Store submission pending)
+## Release 1.18.0 (4 December 2026, Store submission pending)
+
+- [Release notes](release-1.18.0.md): Qwen LiveTranslate (Alibaba Cloud Model Studio, Singapore)
+  as a fifth translation engine, in 60 caption languages.
+- [Release handoff](store-updates.md#release-1180-handoff) and
+  [the Store copy](store-listing.md).
+
+## Release 1.17.1 (2 December 2026, live in the Store)
 
 - [Release notes](release-1.17.1.md): Gemini translation on Gemini 4 Live Translate, a
   confirmation before Remove deletes a saved key, and links to the new documentation site.
-- [Release handoff](store-updates.md#release-1171-handoff) and
-  [the Store copy](store-listing.md).
+- [Release handoff](store-updates.md#release-1171-handoff).
 
 ## Release 1.17.0 (30 November 2026, published; goes to the Store inside 1.17.1)
 
@@ -94,7 +103,7 @@ The [6 October app review](app-review-2026-10-06.md) records the work in 1.7.0 a
   Loudspeakers? reminder in the pre-flight checklist under Both sources.
 - [Release handoff](store-updates.md#release-1170-handoff).
 
-## Release 1.16.1 (24 November 2026, live in the Store)
+## Release 1.16.1 (24 November 2026, in the Store until 1.17.1)
 
 - [Release notes](release-1.16.1.md): Gemini subtitles on Google's VERBATIM mode, as 1.16.0
   announced, and a segment Gemini ends without a final kept.

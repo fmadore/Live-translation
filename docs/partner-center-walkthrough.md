@@ -1,24 +1,28 @@
-# Partner Center submission walkthrough — 1.17.1
+# Partner Center submission walkthrough — 1.18.0
 
-Target: **Live Translation & Subtitles 1.17.1**, Product ID `9PFB8LR3RR9X`. **Prepared on
-2 December 2026; not yet submitted.**
-The Store serves 1.16.1 (MSIX 1.16.1.0), read from the installed package with `Get-AppxPackage`
-on 30 November 2026; 1.17.1.0 replaces it (1.17.0 was never submitted). Keep this walkthrough as
-the template for the next submission. The combined x64 + ARM64 bundle will be at
-`https://github.com/fmadore/Live-translation/releases/download/v1.17.1/Live.Translation_1.17.1.msixbundle`
+Target: **Live Translation & Subtitles 1.18.0**, Product ID `9PFB8LR3RR9X`. **Prepared on
+4 December 2026; not yet submitted.**
+The Store serves 1.17.1 (MSIX 1.17.1.0), live as the maintainer reported on 4 December 2026;
+1.18.0.0 replaces it. Keep this walkthrough as the template for the next submission. The combined
+x64 + ARM64 bundle will be at
+`https://github.com/fmadore/Live-translation/releases/download/v1.18.0/Live.Translation_1.18.0.msixbundle`
 once the tag is built.
-The [release handoff](store-updates.md#release-1171-handoff) has the package evidence and
+The [release handoff](store-updates.md#release-1180-handoff) has the package evidence and
 outstanding acceptance checks.
 
-**For 1.17.1, follow the steps below with these differences:** the package and version are
-`Live.Translation_1.17.1.msixbundle` and **1.17.1.0**; in each language, replace *What's new*,
-the description (its fifth paragraph, on accessibility, gains the window's own text size, as
-prepared for 1.17.0), the accessibility feature line (the eighteenth) and the certification
-notes' first paragraph ([store-listing.md](store-listing.md)). Under **Pricing and
-properties**, set the Privacy URL to `https://live-translation.frederickmadore.com/privacy.html`
-and the Website to `https://live-translation.frederickmadore.com/`. The screenshots, their
+**For 1.18.0, follow the steps below with these differences:** the package and version are
+`Live.Translation_1.18.0.msixbundle` and **1.18.0.0**; in each language, replace *What's new*,
+the description (its first and fourth paragraphs name Qwen LiveTranslate among the translation
+engines), the cloud translation feature line (the fourth) and the certification notes' first
+paragraph and *Optional cloud features* ([store-listing.md](store-listing.md)). Under
+**Pricing and properties**, *Generative AI* and *Personal-information transmission* name Qwen, as in the
+table below. The Privacy URL and Website stay as 1.17.1 set them. The screenshots, their
 captions, the short descriptions and the keywords stay as 1.16.1 left them. The rest of this
 page was written for 1.16.0 and is kept as it was.
+
+For 1.17.1, the differences were What's new, the description's fifth paragraph and the
+accessibility feature line (the window's own text size, from 1.17.0), the certification notes'
+first paragraph, and the Privacy URL and Website moved to the new documentation site.
 
 1.16.0 adds OpenAI subtitles (OpenAI's `gpt-live-transcribe`, on the same key as OpenAI
 translation) and **Continue with offline Whisper**, a banner that offers to carry on a source
@@ -98,8 +102,8 @@ chosen provider. Keep the publisher, product name and identity unchanged.
 | Support | `https://github.com/fmadore/Live-translation/issues` |
 | Purchases outside Microsoft commerce | **Ticked since 1.11.0; leave it ticked** (Product declarations, below): the Buy Me a Coffee link; provider dependencies and charges disclosed in the listing. Captions in Zoom involves no payment |
 | Accessibility certification | Do not claim certification without a completed audit |
-| Generative AI | Yes: optional Gemini/OpenAI/DeepL translation and local Whisper translation into English generate text |
-| Personal-information transmission | Cloud modes send selected audio directly to third parties, after the app asks once for each provider, and Mistral, Gemini and OpenAI subtitles also receive any names and terms entered (OpenAI also the chosen spoken language); local Whisper sends nothing, including after the switch to offline Whisper. From 1.12.0, Captions in Zoom, once the user starts it, sends caption text (never audio), including Whisper's, directly to Zoom |
+| Generative AI | Yes: optional Gemini/OpenAI/DeepL/Qwen translation and local Whisper translation into English generate text |
+| Personal-information transmission | Cloud modes send selected audio directly to third parties, after the app asks once for each provider, and Mistral, Gemini and OpenAI subtitles and Qwen translation (from 1.18.0) also receive any names and terms entered (OpenAI also the chosen spoken language); local Whisper sends nothing, including after the switch to offline Whisper. From 1.12.0, Captions in Zoom, once the user starts it, sends caption text (never audio), including Whisper's, directly to Zoom |
 | Recommended memory | 8 GB; Large v3 Turbo takes about 1 GB more; model, processor and graphics processor determine Whisper speed |
 
 ### Product declarations: the support link

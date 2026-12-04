@@ -5,29 +5,33 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 1.16.1 in the Store, 1.17.1 prepared
+## Current status — 1.17.1 in the Store, 1.18.0 prepared
 
-On `main` after 1.17.1: **Qwen LiveTranslate**
-([#302](https://github.com/fmadore/Live-translation/issues/302)) adds Alibaba Cloud Model Studio's
+[**1.18.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0), prepared on
+4 December 2026 ([release notes](docs/release-1.18.0.md),
+[handoff](docs/store-updates.md#release-1180-handoff)), adds **Qwen LiveTranslate**
+([#302](https://github.com/fmadore/Live-translation/issues/302),
+[#303](https://github.com/fmadore/Live-translation/pull/303)): Alibaba Cloud Model Studio's
 `qwen3.8-livetranslate-flash-realtime` (Singapore endpoint `dashscope-intl.aliyuncs.com`, text
 captions only, 60 languages including Chinese, Cantonese, Japanese, Korean, Thai, Vietnamese,
-Indonesian, Malay, Filipino, Hindi, Bengali and Urdu, $0.30–0.51/hr confirmed live) with glossary
-support. Before it ships: a sentence followed by a pause no longer shows twice, and a session
-no longer ends on an untranslated line repeating the whole original speech (Qwen's
+Indonesian, Malay, Filipino, Hindi, Bengali and Urdu, $0.30–0.51/hr confirmed live) with
+glossary support. Before the release, a sentence followed by a pause no longer shows twice, and
+a session no longer ends on an untranslated line repeating the whole original speech (Qwen's
 `response.text.done` and transcription `completed` repeat the whole text after its lines have
-closed; confirmed fixed on the live service on 4 December 2026), Qwen is named
-wherever the README, home page, citation and issue template list the engines, and the Store copy
-to change is drafted in [store-listing-next.md](docs/store-listing-next.md).
+closed; confirmed fixed on the live service on 4 December 2026,
+[#304](https://github.com/fmadore/Live-translation/pull/304)). A Qwen session in a release
+build, and on a Mac, is still to do.
 
 [**1.17.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1), prepared on
-2 December 2026 ([release notes](docs/release-1.17.1.md),
+2 December 2026, published on 3 December and live in the Store on 4 December 2026 as the
+maintainer reported ([release notes](docs/release-1.17.1.md),
 [handoff](docs/store-updates.md#release-1171-handoff)), moves Gemini translation to Google's
 stable Gemini 4 Live Translate (`gemini-4-live-translate`, released the same day as a drop-in
 upgrade, [#300](https://github.com/fmadore/Live-translation/pull/300)), asks before Remove
 deletes a saved API key ([#299](https://github.com/fmadore/Live-translation/pull/299)), and opens
 the privacy policy and Zoom guide on the new documentation site
 ([#297](https://github.com/fmadore/Live-translation/pull/297)). 1.17.0 was never submitted, so
-1.17.1 is the next Store submission and its What's new covers both.
+1.17.1 was the Store submission and its What's new covered both.
 
 [**1.17.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0), published on
 30 November 2026 ([release notes](docs/release-1.17.0.md),
@@ -41,7 +45,7 @@ the release workflow's single Whisper Vulkan helper build
 ([#293](https://github.com/fmadore/Live-translation/pull/293)), which passed. It was not
 submitted to the Store: 1.17.1 takes its place.
 
-The Store serves [**1.16.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)
+Before it, the Store served [**1.16.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)
 (24 November 2026, MSIX 1.16.1.0), read with `Get-AppxPackage` on the maintainer's ARM64 PC on
 30 November 2026 (SignatureKind Store) ([release notes](docs/release-1.16.1.md),
 [handoff](docs/store-updates.md#release-1161-handoff)). It puts Gemini Transcribe on VERBATIM:
@@ -219,7 +223,7 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 
 ## Next
 
-### On main after 1.17.1
+### On main after 1.18.0
 
 Nothing yet.
 
@@ -376,7 +380,14 @@ glossaries, live corrections and offline text translation are not planned.
 
 ## Shipped
 
-- **1.17.1** (2 December 2026; prepared, Store submission pending): Gemini translation on
+- **1.18.0** (4 December 2026; prepared, Store submission pending): Qwen LiveTranslate
+  (Alibaba Cloud Model Studio, Singapore) as a fifth translation engine, in 60 caption
+  languages, with names and terms
+  ([#302](https://github.com/fmadore/Live-translation/issues/302),
+  [#303](https://github.com/fmadore/Live-translation/pull/303),
+  [#304](https://github.com/fmadore/Live-translation/pull/304)). A Qwen session in a release
+  build is still to do. [Release body](docs/release-1.18.0.md).
+- **1.17.1** (2 December 2026; live in the Store from 4 December 2026): Gemini translation on
   `gemini-4-live-translate` ([#300](https://github.com/fmadore/Live-translation/pull/300)); a
   confirmation before Remove deletes a saved API key
   ([#299](https://github.com/fmadore/Live-translation/pull/299)); the privacy policy and Zoom guide

@@ -17,20 +17,18 @@ Free, with every feature included. If the app is useful to you, you can
 **Windows 11, native x64 and ARM64 · macOS 15+ on Apple silicon (in testing) · English, French
 and German interface · MIT licence**
 
-- **Latest release:** **[1.17.1](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1)**
-  (2 December 2026; Microsoft Store submission pending). Gemini translation on Google's new
-  Gemini 4 Live Translate, a confirmation before Remove deletes a saved API key, and links that
-  open the new documentation site, on top of
-  [1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0)'s text size for the
-  operator window and loudspeakers reminder in the pre-flight checklist
-  ([release notes](docs/release-1.17.1.md),
-  [Store handoff](docs/store-updates.md#release-1171-handoff)).
-- **Microsoft Store:** **[1.16.1](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)**
-  (24 November 2026) is currently live in the
-  [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X): Gemini subtitles verbatim
-  a second or two after a pause, on top of 1.16.0's OpenAI live subtitles, one-click fallback to
-  offline Whisper when a cloud engine drops out mid-session, buffered opening words after Start,
-  and fixes from the 20 November audit ([release notes](docs/release-1.16.1.md)).
+- **Latest release:** **[1.18.0](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0)**
+  (4 December 2026; Microsoft Store submission pending). Qwen LiveTranslate from Alibaba Cloud as
+  a fifth translation engine: live captions in 60 languages, Chinese, Japanese, Korean, Thai,
+  Vietnamese, Hindi and Urdu among them, with your own Model Studio key
+  ([release notes](docs/release-1.18.0.md),
+  [Store handoff](docs/store-updates.md#release-1180-handoff)).
+- **Microsoft Store:** **[1.17.1](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1)**
+  (2 December 2026) is currently live in the
+  [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X): Gemini translation on
+  Google's Gemini 4 Live Translate, a confirmation before Remove deletes a saved API key, and
+  links to the new documentation site, on top of 1.17.0's text size for the operator window and
+  loudspeakers reminder in the pre-flight checklist ([release notes](docs/release-1.17.1.md)).
 - **macOS:** Each GitHub release includes a notarised disk image, tested on an M2 Mac mini running
   macOS 26 ([macOS notes](docs/macos.md)). A free Mac App Store build (1.16.0) is currently in
   Apple's review ([submission notes](docs/mac-app-store.md)).
