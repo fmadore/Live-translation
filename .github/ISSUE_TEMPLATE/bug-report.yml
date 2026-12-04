@@ -67,9 +67,12 @@ body:
       label: Provider
       options:
         - Built-in demo
+        - Local Whisper
         - Gemini
         - OpenAI
+        - DeepL
         - Mistral
+        - Qwen LiveTranslate
         - Not applicable
   - type: textarea
     id: diagnostics

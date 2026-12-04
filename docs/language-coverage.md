@@ -104,6 +104,13 @@ contrast/theme checks. Automated DOM assertions cannot establish what Narrator s
   `no`/`nb` on one row, so nothing changed in the selector (see
   [Gemini API notes](gemini-live-api.md#target-language-catalog)). No live speech has run on the
   new model yet.
+- 2026-12-03: Qwen LiveTranslate (`qwen3.8-livetranslate-flash-realtime`) added for translation
+  with all 60 of its text-output languages, from
+  [Alibaba Cloud's model page](https://www.alibabacloud.com/help/en/model-studio/qwen3-8-livetranslate-flash-realtime)
+  (`sources.qwen` in the catalogue). Norwegian goes out as `nb`, mapped from the catalogue's `no`.
+  Qwen detects the spoken language. A live check streamed the French rehearsal recording into
+  English; no other target has been tried with real speech. See the
+  [Qwen LiveTranslate API notes](qwen-livetranslate-api.md).
 - **Pending:** real speech into a non-EN/FR target on both engines, native Narrator
   announcements and final MSIX checks. Keep #78 open and complete the live code probe and
   real-speech checks before Store submission.

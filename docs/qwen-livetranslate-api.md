@@ -39,6 +39,17 @@ and [Server events](https://www.alibabacloud.com/help/en/model-studio/live-trans
    until 2.5 s of silence or `session.finish`, the client closes a caption line on
    `response.inference_unit_finished` whenever `ends_sentence(&acc.text)` holds, with
    `response.text.done` and a 1.2 s idle timer as fallbacks.
+   `response.text.done` carries the **whole** response's text, not what is left of it. A
+   response that streamed deltas has usually had its lines closed already (the idle timer fires
+   before the server's 2.5 s silence), so `QwenClient` remembers whether the open response
+   streamed text: if it did and the line is empty, `done` closes nothing; if a tail is still
+   open, `done` closes the tail; only a response that streamed no delta is filled from `text`.
+   `conversation.item.input_audio_transcription.completed` is handled the same way: its
+   `transcript` is the whole item, so it fills the source only for an item that streamed no
+   delta. Before 4 December 2026 (unreleased), every sentence followed by a pause was shown
+   twice, and a session ended on a caption with no translation whose original speech repeated
+   the whole passage; `live_session_shows_each_sentence_once_after_a_pause` in `live_probe.rs`
+   checks both against the live service.
 6. On Pause or Stop, send `{"type":"session.finish"}` and drain until `session.finished`.
 
 ## Live probe measurements (3 December 2026)

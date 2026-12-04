@@ -92,8 +92,9 @@ export function spokenLanguageFor(
 }
 
 /** Whether the engine takes the setup's names and terms: Voxtral's `context_bias`, Gemini
- *  Transcribe's `customVocabulary`, OpenAI's `keywords` and Whisper's decoder prompt. The
- *  translation models document no vocabulary field. Mirrors `Provider::takes_glossary`. */
+ *  Transcribe's `customVocabulary`, OpenAI's `keywords`, Qwen's `translation.corpus.phrases`
+ *  and Whisper's decoder prompt. The other translation models document no vocabulary field.
+ *  Mirrors `Provider::takes_glossary`. */
 export function providerTakesGlossary(provider: Provider): boolean {
 	return (
 		provider === 'mistral' ||

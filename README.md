@@ -2,8 +2,8 @@
 
 Live captions over meetings, lectures, video calls and slides on Windows and macOS. Run speech
 transcription locally with **Whisper**, or translate into English offline and into dozens of other
-languages with your own **Google Gemini**, **OpenAI** or **DeepL** API key, all in a transparent
-overlay.
+languages with your own **Google Gemini**, **OpenAI**, **DeepL** or **Qwen** (Alibaba Cloud)
+API key, all in a transparent overlay.
 
 <a href="https://apps.microsoft.com/detail/9PFB8LR3RR9X?referrer=appbadge&mode=direct"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" height="48"></a>&nbsp;&nbsp;<a href="https://buymeacoffee.com/fmadore"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="48"></a>
 
@@ -46,12 +46,16 @@ and German interface · MIT licence**
 - **Offline translation into English.** Whisper translates speech from any of its 99 languages into
   English locally, with no API key (Large v3 Turbo only transcribes). Pick Small for translation,
   as Tiny and Base translate poorly.
-- **Cloud translation and subtitles.** Translate into 78 languages with Gemini, 42 with DeepL or
-  13 with OpenAI using your own API key and internet connection (provider usage charges apply).
-  DeepL requires a paid DeepL API plan and is marked experimental because it has not yet run in a
-  live session. Gemini, Mistral and OpenAI also provide same-language subtitles, with OpenAI
-  reusing its translation key. A custom list of names and terms helps Gemini, Mistral, OpenAI and
-  Whisper spell speaker names, institutions and jargon accurately. If a cloud engine stops
+- **Cloud translation and subtitles.** Translate into 78 languages with Gemini, 60 with Qwen
+  LiveTranslate, 42 with DeepL or 13 with OpenAI using your own API key and internet connection
+  (provider usage charges apply). Qwen LiveTranslate, through Alibaba Cloud Model Studio's
+  Singapore region, adds many Asian languages, including Chinese, Cantonese, Japanese, Korean,
+  Thai, Vietnamese, Indonesian, Hindi, Bengali and Urdu, at about $0.30 to $0.51 an hour
+  ([setup guide](docs/qwen-livetranslate.md)). DeepL requires a paid DeepL API plan and is marked
+  experimental because it has not yet run in a live session. Gemini, Mistral and OpenAI also
+  provide same-language subtitles, with OpenAI reusing its translation key. A custom list of names
+  and terms helps Gemini, Mistral, OpenAI, Qwen and Whisper spell speaker names, institutions and
+  jargon accurately. If a cloud engine stops
   mid-session, you can switch to offline Whisper in one click without ending the session.
 - **Flexible audio capture.** Capture a microphone, system audio, a single application (its process
   tree on Windows, or the app and its helpers on macOS), or microphone and system audio together.
@@ -88,8 +92,8 @@ and German interface · MIT licence**
    installs the Store package.
 2. For offline captions, choose **Subtitles → Whisper**, pick your audio source and spoken
    language, then click **Download model**. Base balances speed and accuracy; try Tiny on slower
-   hardware. For translation, choose **Live translation**, then pick Gemini, OpenAI or DeepL with
-   your API key and target language, or **Local Whisper** for offline translation into English.
+   hardware. For translation, choose **Live translation**, then pick Gemini, OpenAI, DeepL or Qwen
+   LiveTranslate with your API key and target language, or **Local Whisper** for offline translation into English.
 3. Test the audio source, start the session, and use **Move overlay** to position the captions.
    Lock the overlay when you are ready to make it click-through again.
 4. Click **Pause** during breaks. Cloud connections close after their final turn, and Whisper stops

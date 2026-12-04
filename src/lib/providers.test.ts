@@ -130,7 +130,7 @@ describe('the spoken languages an engine can be told', () => {
 		expect(gemini).toHaveLength(71);
 		const whisper = whisperLanguages.map((l) => l.code);
 		expect(gemini?.every((code) => whisper.includes(code))).toBe(true);
-		for (const provider of ['mistral', 'gemini', 'openai', 'deepl', 'ondevice'] as const)
+		for (const provider of ['mistral', 'gemini', 'openai', 'deepl', 'qwen', 'ondevice'] as const)
 			expect(spokenLanguagesOf(provider)).toBeNull();
 	});
 
@@ -145,11 +145,12 @@ describe('the spoken languages an engine can be told', () => {
 });
 
 describe('providerTakesGlossary', () => {
-	it('is true for the speech engines and false for the translation models and the demo', () => {
+	it('is true for the speech engines and Qwen, false for the other translation models and the demo', () => {
 		for (const provider of [
 			'mistral',
 			'gemini-transcribe',
 			'openai-transcribe',
+			'qwen',
 			'whisper',
 			'whisper-translate'
 		] as const)

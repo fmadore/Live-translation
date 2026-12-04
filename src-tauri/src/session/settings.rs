@@ -141,8 +141,8 @@ impl ProviderSettings {
 
     /// Add the session's glossary for the realtime clients that send it: Mistral as
     /// `context_bias`, Gemini Transcribe as `customVocabulary`, OpenAI's transcription as
-    /// `keywords`. Local Whisper takes it from the start options
-    /// (`SessionBuilder::add_local_source`); the translation clients ignore it.
+    /// `keywords`, Qwen as `translation.corpus.phrases`. Local Whisper takes it from the start
+    /// options (`SessionBuilder::add_local_source`); the other translation clients ignore it.
     pub(super) fn with_glossary(mut self, glossary: &[String]) -> Self {
         match &mut self {
             Self::Mistral {
@@ -278,16 +278,19 @@ impl ProviderSettings {
                 host,
                 model,
                 glossary,
-            } => io.spawn_realtime(QwenConfig {
-                api_key,
-                model: model.clone(),
-                host: host.clone(),
-                target,
-                glossary: glossary.clone(),
-                origin,
-                #[cfg(test)]
-                ws_url_override: None,
-            }),
+            } => io.spawn_realtime(
+                QwenConfig {
+                    api_key,
+                    model: model.clone(),
+                    host: host.clone(),
+                    target,
+                    glossary: glossary.clone(),
+                    origin,
+                    #[cfg(test)]
+                    ws_url_override: None,
+                }
+                .into_client(),
+            ),
             Self::OnDevice => {
                 let config = OnDeviceConfig {
                     origin,
@@ -412,7 +415,17 @@ mod tests {
                 .with_spoken_language(Some("fr")),
             ProviderSettings::resolve_with(Provider::Mistral, none).unwrap()
         );
-        // The translation models document no vocabulary field.
+        // Qwen, alone among the translation models, takes it as `translation.corpus.phrases`.
+        let ProviderSettings::Qwen {
+            glossary: phrases, ..
+        } = ProviderSettings::resolve_with(Provider::Qwen, none)
+            .unwrap()
+            .with_glossary(&glossary)
+        else {
+            panic!("wrong provider settings")
+        };
+        assert_eq!(phrases, glossary);
+        // The other translation models document no vocabulary field.
         for provider in [Provider::Gemini, Provider::OpenAi, Provider::DeepL] {
             assert_eq!(
                 ProviderSettings::resolve_with(provider, none)

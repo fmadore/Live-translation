@@ -19,7 +19,7 @@
 			"note": "42 of DeepL's 48 Voice translation targets. Not in the catalog yet: Irish, Maltese, Tagalog, and the Canadian French, Latin American Spanish and British English variants. Spoken languages that DeepL transcribes through a partner are not auto-detected."
 		},
 		"qwen": {
-			"url": "https://www.alibabacloud.com/help/en/model-studio/qwen3-5-livetranslate-flash-realtime",
+			"url": "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-livetranslate-flash-realtime",
 			"verified": "2026-12-03",
 			"note": "All 60 text-output languages of qwen3.8-livetranslate-flash-realtime. Norwegian is listed as nb on the wire and mapped from no."
 		}

@@ -308,7 +308,12 @@ describe('values that come back from disk', () => {
 // invisible to every test here, which is precisely how the failures in #24 arrived.
 describe('the overlay stylesheet', () => {
 	// Every file that paints part of the overlay window.
-	const style = ['+page.svelte', 'OverlayCaptionLine.svelte', 'OverlayMoveChrome.svelte']
+	const style = [
+		'+page.svelte',
+		'OverlayCaptionLine.svelte',
+		'OverlayMoveChrome.svelte',
+		'OverlayNotice.svelte'
+	]
 		.map((file) => readFileSync(new URL(`../routes/overlay/${file}`, import.meta.url), 'utf8'))
 		.map((source) => source.slice(source.indexOf('<style>')))
 		.join('\n');

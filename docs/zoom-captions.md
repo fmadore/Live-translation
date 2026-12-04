@@ -70,9 +70,9 @@ without printing the link.
 
 Only finalised text is sent, so attendees never see shifting interim hypotheses:
 
-- **Gemini Live Translate, OpenAI and Mistral** append text without revising earlier words, so
-  each completed sentence goes out as soon as the next begins. A stretch of 160 characters without
-  sentence-ending punctuation is sent up to its last whole word.
+- **Gemini Live Translate, OpenAI, Mistral and Qwen LiveTranslate** append text without revising
+  earlier words, so each completed sentence goes out as soon as the next begins. A stretch of
+  160 characters without sentence-ending punctuation is sent up to its last whole word.
 - **Gemini Transcribe Live** and **DeepL** revise tentative text before finalising, so only their
   finalised lines are shared.
 - **Local Whisper** emits finalised lines only.

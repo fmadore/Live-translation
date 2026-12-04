@@ -22,8 +22,9 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
    applies a Kaiser-windowed sinc anti-alias filter when downsampling, resamples to the
    provider rate by linear interpolation, converts to mono PCM16 and forms roughly 100 ms
    chunks. Real-time callbacks write only to bounded channels.
-2. **Provider sessions.** Gemini Live Translate, OpenAI and DeepL Voice produce translated
-   captions; Mistral Voxtral and Gemini Transcribe Live produce same-language captions. One async
+2. **Provider sessions.** Gemini Live Translate, OpenAI, DeepL Voice and Qwen LiveTranslate
+   produce translated captions; Mistral Voxtral, Gemini Transcribe Live and OpenAI's
+   transcription produce same-language captions. One async
    client runs per selected source and owns setup, timeouts, backoff, reconnect classification,
    audio pumping, turn finalization, and graceful shutdown.
 3. **Built-in demonstration.** The compatibility provider id `ondevice` starts

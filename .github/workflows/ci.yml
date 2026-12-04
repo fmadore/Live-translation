@@ -32,9 +32,10 @@ jobs:
   # a CI run on it has concluded `success`, and a run whose jobs were skipped concludes
   # `success` too, so a docs-only commit on main would otherwise pass that check on the
   # strength of whatever main's last code commit did, failed or not. Main always gets the full
-  # run, and its caches stay warm. `frontend` and the cheap jobs always run (vitest reads the
-  # version files, CITATION.cff and source; no test reads docs/ or a Markdown file today: a
-  # test that starts to must take its file out of the pattern below).
+  # run, and its caches stay warm. `frontend` and the cheap jobs always run, which matters:
+  # vitest reads the version files, CITATION.cff and source, and `docsLinks.test.ts` reads every
+  # page under docs/, so a prose-only pull request is still checked there. A slow job's test
+  # that starts to read docs/ or a Markdown file must take its file out of the pattern below.
   # No branch rule requires these checks today. If one is added, a skipped job reports success
   # to it, though a skipped matrix job reports under its unexpanded name ("rust"), not as
   # "rust (windows-latest)".

@@ -21,6 +21,30 @@ source-language transcript to the operator's monitor alongside the translation.
    Windows Credential Manager or the macOS Keychain and is read only by the native Rust core.
 3. Pick your target caption language (and an optional second caption language) and press **Start**.
 
+## How the captions behave
+
+- **The spoken language is detected.** There is no spoken-language choice for Qwen: pick only
+  the caption language.
+- **A line ends with its sentence.** Qwen translates in short bursts; the app closes a caption
+  line when a burst ends a sentence, or after about a second of silence, so captions break into
+  sentences instead of growing into paragraphs.
+- **The original speech can show under the translation.** Qwen streams its transcript of what
+  was said, which the operator window shows, and the overlay too when **Show the original speech
+  under translations** is on ([caption layout](caption-layout.md#original-speech-under-translations)).
+- **Translation only.** Qwen has no same-language subtitles mode; for subtitles, use Whisper,
+  Gemini, Mistral or OpenAI.
+- **Two caption languages, two sessions.** A second caption language opens a second Qwen session
+  for each audio source, and each session is billed.
+- **If Qwen stops mid-session** (a refused key, exhausted quota or a network failure that does
+  not recover), the app offers to continue that source with offline Whisper
+  ([when a cloud engine stops](local-whisper.md#when-a-cloud-engine-stops-continue-with-whisper)).
+
+## If the key is refused
+
+Model Studio keys belong to one region. The app connects only to the Singapore endpoint, so a
+key created in another region (Beijing, for example) is refused there: create one in the
+Singapore console linked above.
+
 ## Glossary (names and terms)
 
 Any names, acronyms or terms you enter in **Names and terms** are sent to Qwen at session start

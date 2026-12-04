@@ -46,6 +46,41 @@ product declaration, MSIX template or `bundle.config.json` change.
   Keychain); sends entered names and terms as `translation.corpus.phrases`. Privacy policy
   effective date updated to 3 December 2026.
 
+### Qwen in the Store copy, drafted for the release that ships it
+
+1.17.1's copy in [store-listing.md](store-listing.md) and [mac-app-store.md](mac-app-store.md)
+does not mention Qwen and must not until the build that has it is submitted. When that release is
+prepared, these are the lines that name engines, with their replacements:
+
+- **Description, translation paragraph** (English, French, German): the opening sentence becomes
+  *For multilingual rooms, translate live into 78 languages with Gemini, 60 with Qwen
+  LiveTranslate (Alibaba Cloud), 42 with DeepL or 13 with OpenAI.* / *Pour un public multilingue,
+  traduisez en direct vers 78 langues avec Gemini, 60 avec Qwen LiveTranslate (Alibaba Cloud), 42
+  avec DeepL ou 13 avec OpenAI.* / *Für ein mehrsprachiges Publikum übersetzen Sie live in
+  78 Sprachen mit Gemini, 60 mit Qwen LiveTranslate (Alibaba Cloud), 42 mit DeepL oder 13 mit
+  OpenAI.* In the same paragraph, the names-and-terms sentence adds Qwen after OpenAI.
+- **Features, cloud translation line** (157, 158 and 166 characters of 200): *Cloud translation
+  with your own Gemini, OpenAI, DeepL or Qwen key (DeepL: paid API plan, experimental); provider
+  usage charges apply; optional spending guard* / *Traduction cloud avec votre clé Gemini, OpenAI,
+  DeepL ou Qwen (DeepL : forfait API payant, expérimental) ; frais fournisseur possibles ;
+  garde-fou de dépenses* / *Cloud-Übersetzung mit eigenem Gemini-, OpenAI-, DeepL- oder
+  Qwen-Schlüssel (DeepL: kostenpflichtiger API-Tarif, experimentell); Kosten möglich; optionale
+  Kostenbremse*
+- **Notes for certification:** *Gemini/OpenAI/DeepL/Qwen translation*; add Qwen
+  (Alibaba Cloud Model Studio, Singapore region, `qwen3.8-livetranslate-flash-realtime`) to the
+  providers the app asks about once before the first session; and replace the last clause of the
+  names-and-terms sentence: the list is now also shown for Qwen and sent to Alibaba Cloud with the
+  session, so *the translation engines are not sent them* becomes *Qwen receives them too; the
+  other translation engines are not sent them*.
+- **Partner Center** ([walkthrough](partner-center-walkthrough.md)): *Generative AI* names Qwen
+  among the translation engines, and *Personal-information transmission* adds Qwen to the engines
+  that receive the names and terms.
+- **Mac App Store:** the promotional text becomes *Live captions over your slides, calls and
+  videos. Transcribe offline with Whisper on Apple silicon, or use your own Gemini, OpenAI, DeepL
+  or Qwen key to translate live.* (168 characters of 170); the review note's *Google Gemini, OpenAI and DeepL for translation* adds Qwen.
+- **Screenshots:** none shows the engine list's new Qwen card; no change is needed for the
+  submission.
+
 ## What 1.17.0 adds
 
 - **Text size** ([#283](https://github.com/fmadore/Live-translation/issues/283)): Settings ›

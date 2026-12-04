@@ -293,6 +293,20 @@ mod tests {
             assert!(start(provider, serde_json::json!(["Voxtral", "IWAC"])).is_ok());
             assert!(start(provider, serde_json::json!(["Voxtral", " "])).is_err());
         }
+        // Qwen is a translation engine that sends it too.
+        let translate = |glossary: serde_json::Value| {
+            let options: StartOptions = serde_json::from_value(serde_json::json!({
+                "source": "microphone",
+                "targetLanguage": "en",
+                "provider": "qwen",
+                "mode": "translate",
+                "glossary": glossary,
+            }))
+            .unwrap();
+            validate_start(&options)
+        };
+        assert!(translate(serde_json::json!(["Voxtral", "IWAC"])).is_ok());
+        assert!(translate(serde_json::json!(["Voxtral", " "])).is_err());
         // Kept with the setup for when such an engine is chosen again, not sent anywhere else.
         assert!(start("ondevice", serde_json::json!([" "])).is_ok());
     }
