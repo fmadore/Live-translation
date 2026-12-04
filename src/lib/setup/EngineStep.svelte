@@ -18,7 +18,7 @@
 	// Each mode is served by its own backends; this step lists the ones for the current mode.
 	const modeProviders = $derived<Provider[]>(
 		$options.mode === 'translate'
-			? ['gemini', 'openai', 'deepl', 'whisper-translate']
+			? ['gemini', 'openai', 'deepl', 'qwen', 'whisper-translate']
 			: ['whisper', 'mistral', 'gemini-transcribe', 'openai-transcribe', 'ondevice']
 	);
 </script>

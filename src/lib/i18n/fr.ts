@@ -263,6 +263,7 @@ export const fr: Messages = {
 		'openai-transcribe': 'OpenAI',
 		mistral: 'Voxtral',
 		deepl: 'DeepL',
+		qwen: 'Qwen',
 		ondevice: 'Démo intégrée'
 	},
 
@@ -295,6 +296,7 @@ export const fr: Messages = {
 			'openai-transcribe': 'OpenAI',
 			mistral: 'Mistral Voxtral',
 			deepl: 'DeepL',
+			qwen: 'Qwen LiveTranslate',
 			ondevice: 'Démo intégrée'
 		},
 		/** Shown in the mono face under the vendor. Model ids are not translated; the
@@ -326,6 +328,7 @@ export const fr: Messages = {
 			mistral: 'Voxtral : facturé à la minute d’audio transmis, tant que la session reste ouverte.',
 			deepl:
 				'DeepL : les heures de parole incluses dans votre forfait API payant sont utilisées d’abord ; le tarif est le prix rapporté par heure supplémentaire d’audio transmis.',
+			qwen: 'Qwen : tarification Alibaba Cloud Model Studio (Singapour) par jeton d’audio entrant et de texte sortant ; la détection vocale côté serveur ignore les silences.',
 			ondevice:
 				'Démonstration intégrée : aucun audio en direct n’est capté, aucun service n’est contacté et rien n’est facturé.'
 		}

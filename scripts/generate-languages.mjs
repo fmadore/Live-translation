@@ -33,10 +33,10 @@ ${codes.map((c) => `            Self::${variant(c)} => "${c}",`).join('\n')}
 
     pub fn supported_by(self, provider: Provider) -> bool {
         match provider {
-${['gemini', 'openai', 'deepl', 'ondevice', 'whisper-translate']
+${['gemini', 'openai', 'deepl', 'qwen', 'ondevice', 'whisper-translate']
 	.map(
 		(p) =>
-			`            Provider::${{ gemini: 'Gemini', openai: 'OpenAi', deepl: 'DeepL', ondevice: 'OnDevice', 'whisper-translate': 'WhisperTranslate' }[p]} => matches!(\n                self,\n                ${catalog.languages
+			`            Provider::${{ gemini: 'Gemini', openai: 'OpenAi', deepl: 'DeepL', qwen: 'Qwen', ondevice: 'OnDevice', 'whisper-translate': 'WhisperTranslate' }[p]} => matches!(\n                self,\n                ${catalog.languages
 				.filter((l) => l.providers.includes(p))
 				.map((l) => `Self::${variant(l.code)}`)
 				.join('\n                    | ')}\n            ),`

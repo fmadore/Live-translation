@@ -41,6 +41,7 @@ export const PROVIDERS = [
 	'openai-transcribe',
 	'mistral',
 	'deepl',
+	'qwen',
 	'ondevice',
 	'whisper',
 	'whisper-translate'

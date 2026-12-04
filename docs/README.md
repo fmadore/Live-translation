@@ -57,6 +57,8 @@ The [6 October app review](app-review-2026-10-06.md) records the work in 1.7.0 a
 - [Caption layout](caption-layout.md): overlay placement, reading modes and filler-word lists.
 - [Captions in Zoom](zoom-captions.md): sharing one caption language with a Zoom meeting's
   caption bar (from 1.12.0).
+- [Qwen LiveTranslate](qwen-livetranslate.md): setting up an Alibaba Cloud Model Studio API key
+  (Singapore region) for 60 languages.
 - [Transcript export](transcript-export.md) and [optional history](transcript-history.md).
 - [Privacy](privacy.md), [accessibility checks](accessibility.md) and [interface localization](localization.md).
 
@@ -70,7 +72,7 @@ The [6 October app review](app-review-2026-10-06.md) records the work in 1.7.0 a
 - Design notes in [decisions/](decisions/): the
   [one-click fallback engine](decisions/2026-11-23-fallback-engine.md) for a cloud source that
   ends mid-session (proposed, [#248](https://github.com/fmadore/Live-translation/issues/248)).
-- Provider integration notes: [Gemini](gemini-live-api.md), [OpenAI translation](openai-realtime-api.md), [OpenAI subtitles](openai-transcribe-api.md), [Mistral](mistral-realtime-api.md), [DeepL](deepl-voice-api.md).
+- Provider integration notes: [Gemini](gemini-live-api.md), [OpenAI translation](openai-realtime-api.md), [OpenAI subtitles](openai-transcribe-api.md), [Mistral](mistral-realtime-api.md), [DeepL](deepl-voice-api.md), [Qwen LiveTranslate](qwen-livetranslate-api.md).
   Research for a possible fifth engine, not built:
   [Soniox](soniox-realtime-api.md) ([#250](https://github.com/fmadore/Live-translation/issues/250)).
 - [Security policy](https://github.com/fmadore/Live-translation/blob/main/SECURITY.md),

@@ -47,6 +47,7 @@ mod language_tests {
                 ("gemini", Provider::Gemini),
                 ("openai", Provider::OpenAi),
                 ("deepl", Provider::DeepL),
+                ("qwen", Provider::Qwen),
                 ("ondevice", Provider::OnDevice),
                 ("whisper-translate", Provider::WhisperTranslate),
             ] {
@@ -119,6 +120,8 @@ pub enum Provider {
     /// out so the serde string stays `deepl` whatever the casing rule.
     #[serde(rename = "deepl")]
     DeepL,
+    /// Alibaba Cloud Model Studio Qwen3.8-LiveTranslate (Singapore region, text captions only).
+    Qwen,
     /// Bundled deterministic demonstration. Keyless, offline, same-language only.
     OnDevice,
     Whisper,
@@ -139,6 +142,7 @@ impl Provider {
             | Provider::GeminiTranscribe
             | Provider::Mistral
             | Provider::DeepL
+            | Provider::Qwen
             | Provider::OnDevice
             | Provider::Whisper
             | Provider::WhisperTranslate => 16_000,
@@ -157,7 +161,11 @@ impl Provider {
     pub fn can_translate(self) -> bool {
         matches!(
             self,
-            Provider::Gemini | Provider::OpenAi | Provider::DeepL | Provider::WhisperTranslate
+            Provider::Gemini
+                | Provider::OpenAi
+                | Provider::DeepL
+                | Provider::Qwen
+                | Provider::WhisperTranslate
         )
     }
 
@@ -167,12 +175,16 @@ impl Provider {
         matches!(self, Provider::Whisper | Provider::WhisperTranslate)
     }
 
-    /// Whether the engine takes the session's names and terms (`glossary`). The translation
-    /// models document no vocabulary field, and the demo recognises nothing.
+    /// Whether the engine takes the session's names and terms (`glossary`). The other
+    /// translation models document no vocabulary field, and the demo recognises nothing; Qwen
+    /// takes them as `translation.corpus.phrases`.
     pub fn takes_glossary(self) -> bool {
         matches!(
             self,
-            Provider::Mistral | Provider::GeminiTranscribe | Provider::OpenAiTranscribe
+            Provider::Mistral
+                | Provider::GeminiTranscribe
+                | Provider::OpenAiTranscribe
+                | Provider::Qwen
         ) || self.is_local_whisper()
     }
 
@@ -214,6 +226,7 @@ mod provider_tests {
             Provider::Mistral,
             Provider::GeminiTranscribe,
             Provider::OpenAiTranscribe,
+            Provider::Qwen,
             Provider::Whisper,
             Provider::WhisperTranslate,
         ] {

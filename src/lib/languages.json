@@ -17,6 +17,11 @@
 			"url": "https://developers.deepl.com/docs/voice/supported-voice-languages",
 			"verified": "2026-11-11",
 			"note": "42 of DeepL's 48 Voice translation targets. Not in the catalog yet: Irish, Maltese, Tagalog, and the Canadian French, Latin American Spanish and British English variants. Spoken languages that DeepL transcribes through a partner are not auto-detected."
+		},
+		"qwen": {
+			"url": "https://www.alibabacloud.com/help/en/model-studio/qwen3-5-livetranslate-flash-realtime",
+			"verified": "2026-12-03",
+			"note": "All 60 text-output languages of qwen3.8-livetranslate-flash-realtime. Norwegian is listed as nb on the wire and mapped from no."
 		}
 	},
 	"languages": [
@@ -24,7 +29,7 @@
 			"code": "af",
 			"english": "Afrikaans",
 			"endonym": "Afrikaans",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "ak",
@@ -48,7 +53,7 @@
 			"code": "ar",
 			"english": "Arabic",
 			"endonym": "العربية",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "hy",
@@ -60,7 +65,7 @@
 			"code": "az",
 			"english": "Azerbaijani",
 			"endonym": "azərbaycan",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "eu",
@@ -72,19 +77,19 @@
 			"code": "be",
 			"english": "Belarusian",
 			"endonym": "беларуская",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "bn",
 			"english": "Bengali",
 			"endonym": "বাংলা",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "bg",
 			"english": "Bulgarian",
 			"endonym": "български",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "my",
@@ -96,7 +101,7 @@
 			"code": "ca",
 			"english": "Catalan",
 			"endonym": "català",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "zh-Hans",
@@ -114,61 +119,61 @@
 			"code": "hr",
 			"english": "Croatian",
 			"endonym": "hrvatski",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "cs",
 			"english": "Czech",
 			"endonym": "čeština",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "da",
 			"english": "Danish",
 			"endonym": "dansk",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "nl",
 			"english": "Dutch",
 			"endonym": "Nederlands",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "en",
 			"english": "English",
 			"endonym": "English",
-			"providers": ["gemini", "openai", "ondevice", "whisper-translate", "deepl"]
+			"providers": ["gemini", "openai", "ondevice", "whisper-translate", "deepl", "qwen"]
 		},
 		{
 			"code": "et",
 			"english": "Estonian",
 			"endonym": "eesti",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "fil",
 			"english": "Filipino",
 			"endonym": "Filipino",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "fi",
 			"english": "Finnish",
 			"endonym": "suomi",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "fr",
 			"english": "French",
 			"endonym": "français",
-			"providers": ["gemini", "openai", "ondevice", "deepl"]
+			"providers": ["gemini", "openai", "ondevice", "deepl", "qwen"]
 		},
 		{
 			"code": "gl",
 			"english": "Galician",
 			"endonym": "galego",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "ka",
@@ -180,19 +185,19 @@
 			"code": "de",
 			"english": "German",
 			"endonym": "Deutsch",
-			"providers": ["gemini", "openai", "deepl"]
+			"providers": ["gemini", "openai", "deepl", "qwen"]
 		},
 		{
 			"code": "el",
 			"english": "Greek",
 			"endonym": "Ελληνικά",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "gu",
 			"english": "Gujarati",
 			"endonym": "ગુજરાતી",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "ha",
@@ -204,61 +209,61 @@
 			"code": "he",
 			"english": "Hebrew",
 			"endonym": "עברית",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "hi",
 			"english": "Hindi",
 			"endonym": "हिन्दी",
-			"providers": ["gemini", "openai", "deepl"]
+			"providers": ["gemini", "openai", "deepl", "qwen"]
 		},
 		{
 			"code": "hu",
 			"english": "Hungarian",
 			"endonym": "magyar",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "is",
 			"english": "Icelandic",
 			"endonym": "íslenska",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "id",
 			"english": "Indonesian",
 			"endonym": "Indonesia",
-			"providers": ["gemini", "openai", "deepl"]
+			"providers": ["gemini", "openai", "deepl", "qwen"]
 		},
 		{
 			"code": "it",
 			"english": "Italian",
 			"endonym": "italiano",
-			"providers": ["gemini", "openai", "deepl"]
+			"providers": ["gemini", "openai", "deepl", "qwen"]
 		},
 		{
 			"code": "ja",
 			"english": "Japanese",
 			"endonym": "日本語",
-			"providers": ["gemini", "openai", "deepl"]
+			"providers": ["gemini", "openai", "deepl", "qwen"]
 		},
 		{
 			"code": "jv",
 			"english": "Javanese",
 			"endonym": "Jawa",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "kn",
 			"english": "Kannada",
 			"endonym": "ಕನ್ನಡ",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "kk",
 			"english": "Kazakh",
 			"endonym": "қазақ тілі",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "km",
@@ -276,7 +281,7 @@
 			"code": "ko",
 			"english": "Korean",
 			"endonym": "한국어",
-			"providers": ["gemini", "openai", "deepl"]
+			"providers": ["gemini", "openai", "deepl", "qwen"]
 		},
 		{
 			"code": "lo",
@@ -288,7 +293,7 @@
 			"code": "lv",
 			"english": "Latvian",
 			"endonym": "latviešu",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "lt",
@@ -300,25 +305,25 @@
 			"code": "mk",
 			"english": "Macedonian",
 			"endonym": "македонски",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "ms",
 			"english": "Malay",
 			"endonym": "Melayu",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "ml",
 			"english": "Malayalam",
 			"endonym": "മലയാളം",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "mr",
 			"english": "Marathi",
 			"endonym": "मराठी",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "mn",
@@ -336,20 +341,20 @@
 			"code": "no",
 			"english": "Norwegian",
 			"endonym": "norsk",
-			"providers": ["gemini", "deepl"],
+			"providers": ["gemini", "deepl", "qwen"],
 			"aliases": ["nb", "Bokmål"]
 		},
 		{
 			"code": "fa",
 			"english": "Persian",
 			"endonym": "فارسی",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "pl",
 			"english": "Polish",
 			"endonym": "polski",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "pt-BR",
@@ -367,19 +372,19 @@
 			"code": "pa",
 			"english": "Punjabi",
 			"endonym": "ਪੰਜਾਬੀ",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "ro",
 			"english": "Romanian",
 			"endonym": "română",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "ru",
 			"english": "Russian",
 			"endonym": "русский",
-			"providers": ["gemini", "openai", "deepl"]
+			"providers": ["gemini", "openai", "deepl", "qwen"]
 		},
 		{
 			"code": "sr",
@@ -403,19 +408,19 @@
 			"code": "sk",
 			"english": "Slovak",
 			"endonym": "slovenčina",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "sl",
 			"english": "Slovenian",
 			"endonym": "slovenščina",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "es",
 			"english": "Spanish",
 			"endonym": "español",
-			"providers": ["gemini", "openai", "deepl"]
+			"providers": ["gemini", "openai", "deepl", "qwen"]
 		},
 		{
 			"code": "su",
@@ -427,13 +432,13 @@
 			"code": "sw",
 			"english": "Swahili",
 			"endonym": "Kiswahili",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "sv",
 			"english": "Swedish",
 			"endonym": "svenska",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "ta",
@@ -451,25 +456,25 @@
 			"code": "th",
 			"english": "Thai",
 			"endonym": "ไทย",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "tr",
 			"english": "Turkish",
 			"endonym": "Türkçe",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "uk",
 			"english": "Ukrainian",
 			"endonym": "українська",
-			"providers": ["gemini", "deepl"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "ur",
 			"english": "Urdu",
 			"endonym": "اردو",
-			"providers": ["gemini"]
+			"providers": ["gemini", "qwen"]
 		},
 		{
 			"code": "uz",
@@ -481,7 +486,7 @@
 			"code": "vi",
 			"english": "Vietnamese",
 			"endonym": "Tiếng Việt",
-			"providers": ["gemini", "openai", "deepl"]
+			"providers": ["gemini", "openai", "deepl", "qwen"]
 		},
 		{
 			"code": "zu",
@@ -493,13 +498,49 @@
 			"code": "pt",
 			"english": "Portuguese",
 			"endonym": "português",
-			"providers": ["openai"]
+			"providers": ["openai", "qwen"]
 		},
 		{
 			"code": "zh",
 			"english": "Chinese",
 			"endonym": "中文",
-			"providers": ["openai"]
+			"providers": ["openai", "qwen"]
+		},
+		{
+			"code": "ast",
+			"english": "Asturian",
+			"endonym": "asturianu",
+			"providers": ["qwen"]
+		},
+		{
+			"code": "bs",
+			"english": "Bosnian",
+			"endonym": "bosanski",
+			"providers": ["qwen"]
+		},
+		{
+			"code": "ceb",
+			"english": "Cebuano",
+			"endonym": "Cebuano",
+			"providers": ["qwen"]
+		},
+		{
+			"code": "ky",
+			"english": "Kyrgyz",
+			"endonym": "кыргызча",
+			"providers": ["qwen"]
+		},
+		{
+			"code": "tg",
+			"english": "Tajik",
+			"endonym": "тоҷикӣ",
+			"providers": ["qwen"]
+		},
+		{
+			"code": "yue",
+			"english": "Cantonese",
+			"endonym": "粵語",
+			"providers": ["qwen"]
 		}
 	]
 }

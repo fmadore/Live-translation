@@ -26,6 +26,7 @@ it('offers each engine the languages of the provider catalog', () => {
 	expect(languageRows('gemini', [], '', 'en')).toHaveLength(78);
 	expect(languageRows('openai', [], '', 'en')).toHaveLength(13);
 	expect(languageRows('deepl', [], '', 'en')).toHaveLength(42);
+	expect(languageRows('qwen', [], '', 'en')).toHaveLength(60);
 	expect(languageRows('ondevice', [], '', 'en').map((r) => r.code)).toEqual(['en', 'fr']);
 	expect(languageRows('whisper-translate', [], '', 'en').map((r) => r.code)).toEqual(['en']);
 });
