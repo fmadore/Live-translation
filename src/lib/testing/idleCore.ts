@@ -6,7 +6,7 @@
 //
 // Test-only. Nothing in the app imports this, so it never reaches the bundle.
 
-import type { HistoryListing } from '../history';
+import type { BatchDeletion, BatchExport, ExportFile, HistoryListing } from '../history';
 import type { Placement } from '../profiles';
 import type {
 	ApplicationList,
@@ -34,7 +34,8 @@ export type CommandHandler = (args: Record<string, unknown>) => unknown;
 
 /** The core on a machine with one microphone, one output and one display, no saved key, no
  *  Whisper model and nothing to recover. A command not listed here answers `null`, as the
- *  core's unit-returning ones do. */
+ *  core's unit-returning ones do; every command that returns a value is listed, as
+ *  `idleCore.test.ts` checks against `tauri.ts`. */
 export const IDLE_CORE: Readonly<Record<string, CommandHandler>> = {
 	whisper_cpu_support: (): WhisperCpuSupport => ({ supported: true, missing: [] }),
 	whisper_models: (): WhisperModelInfo[] => [],
@@ -74,6 +75,25 @@ export const IDLE_CORE: Readonly<Record<string, CommandHandler>> = {
 		dropped: 0
 	}),
 	save_transcript: ({ filename }) => `C:\\Users\\Operator\\Documents\\${String(filename)}`,
+	// Every file of a batch is written and every session deleted, as on a healthy disk; the
+	// export's folder is the one the save dialog would offer.
+	export_transcripts: ({ files }): BatchExport => ({
+		directory: 'C:\\Users\\Operator\\Documents',
+		written: (files as ExportFile[]).map((file) => file.filename),
+		failed: []
+	}),
+	delete_histories: ({ ids }): BatchDeletion => ({ deleted: ids as string[], failed: [] }),
+	write_recovery: () => 'C:\\Users\\Operator\\AppData\\Local\\Live Translation\\recovery.json',
+	// The display the overlay came from is still there.
+	undo_overlay_move: () => true,
+	// Zoom takes the link: sharing starts with nothing sent yet.
+	start_zoom_captions: ({ lane, origins }): ZoomStatus => ({
+		state: 'sharing',
+		lane: lane as ZoomStatus['lane'],
+		origins: origins as ZoomStatus['origins'],
+		sent: 0,
+		dropped: 0
+	}),
 	// The system-wide keys: held while wanted, as on a machine where no other app has them.
 	set_global_shortcuts: ({ enabled, sessionActive }): GlobalShortcutStatus => ({
 		registered: enabled && sessionActive ? ['toggle-pause', 'toggle-overlay'] : [],

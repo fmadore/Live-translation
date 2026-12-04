@@ -759,6 +759,7 @@ mod tests {
             Provider::OpenAi,
             Provider::OpenAiTranscribe,
             Provider::Mistral,
+            Provider::Qwen,
         ] {
             assert!(interims_only_grow(provider), "{provider:?}");
         }

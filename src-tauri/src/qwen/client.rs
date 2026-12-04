@@ -41,6 +41,19 @@ pub struct QwenConfig {
 }
 
 impl QwenConfig {
+    /// The protocol the realtime runner drives for this source, with nothing received yet.
+    pub fn into_client(self) -> QwenClient {
+        QwenClient {
+            config: self,
+            streamed: false,
+            source_streamed: false,
+        }
+    }
+
+    pub(crate) fn connect_request(&self) -> Result<Request> {
+        bearer_request(QwenClient::NAME, &self.ws_url(), &self.api_key)
+    }
+
     pub(crate) fn ws_url(&self) -> String {
         #[cfg(test)]
         if let Some(url) = &self.ws_url_override {
@@ -53,19 +66,36 @@ impl QwenConfig {
     }
 }
 
-impl RealtimeProtocol for QwenConfig {
+/// One Qwen source: its configuration, plus what the current response and the current
+/// transcribed item have streamed.
+///
+/// Qwen ends both with the whole text again (`response.text.done`, and
+/// `conversation.item.input_audio_transcription.completed`), long after the lines that
+/// streamed it have closed. Taken as it comes, that whole text is a second caption.
+pub struct QwenClient {
+    config: QwenConfig,
+    /// Whether the open response has sent `response.text.delta` text. Its lines are closed as
+    /// they stream (at `response.inference_unit_finished` on a sentence end, or by the idle
+    /// timer), so the full text that `response.text.done` repeats is already on screen.
+    streamed: bool,
+    /// The same for the source transcript: whether the open item has sent deltas, so its
+    /// `completed` transcript is already on screen under the lines it went with.
+    source_streamed: bool,
+}
+
+impl RealtimeProtocol for QwenClient {
     const NAME: &'static str = "Qwen";
 
     fn origin(&self) -> Origin {
-        self.origin
+        self.config.origin
     }
 
     fn connect_request(&self) -> Result<Request> {
-        bearer_request(Self::NAME, &self.ws_url(), &self.api_key)
+        self.config.connect_request()
     }
 
     fn setup_json(&self) -> Result<Option<String>> {
-        let setup = SessionUpdate::translate(self.target, &self.glossary);
+        let setup = SessionUpdate::translate(self.config.target, &self.config.glossary);
         Ok(Some(serde_json::to_string(&setup)?))
     }
 
@@ -90,7 +120,7 @@ impl RealtimeProtocol for QwenConfig {
 
         // Source-ASR failure on one item is non-fatal: translation can continue.
         if kind == "conversation.item.input_audio_transcription.failed" {
-            let origin = self.origin;
+            let origin = self.config.origin;
             tracing::warn!(
                 ?origin,
                 error = ?ev.error,
@@ -104,13 +134,18 @@ impl RealtimeProtocol for QwenConfig {
         }
 
         match kind {
-            "session.updated" => MessageOutcome::setup_complete(),
+            "session.updated" => {
+                self.streamed = false;
+                self.source_streamed = false;
+                MessageOutcome::setup_complete()
+            }
             "session.finished" => MessageOutcome::control(MessageControl::Closed),
             "conversation.item.input_audio_transcription.delta" => {
                 if let Some(delta) = ev.delta.as_deref()
                     && !delta.is_empty()
                 {
                     acc.source.push_str(delta);
+                    self.source_streamed = true;
                     // Source transcription may lead translation; only target-text activity
                     // restarts the idle-finalize timer.
                     return MessageOutcome::caption(CaptionUpdate::Interim);
@@ -118,7 +153,9 @@ impl RealtimeProtocol for QwenConfig {
                 MessageOutcome::default()
             }
             "conversation.item.input_audio_transcription.completed" => {
-                if acc.source.is_empty()
+                // Filled only for an item that streamed no delta, as `response.text.done` is.
+                if !std::mem::take(&mut self.source_streamed)
+                    && acc.source.is_empty()
                     && let Some(transcript) = ev.transcript.as_deref()
                     && !transcript.is_empty()
                 {
@@ -132,6 +169,7 @@ impl RealtimeProtocol for QwenConfig {
                     && !delta.is_empty()
                 {
                     acc.text.push_str(delta);
+                    self.streamed = true;
                     return MessageOutcome::activity(CaptionUpdate::Interim);
                 }
                 MessageOutcome::default()
@@ -146,12 +184,20 @@ impl RealtimeProtocol for QwenConfig {
                 }
                 MessageOutcome::default()
             }
+            // `text` is the whole response, not what is left of it. A response that streamed
+            // deltas has had its earlier lines closed already, so only an open tail is closed
+            // here; the full text fills the line only when no delta carried it.
             "response.text.done" => {
-                if acc.text.is_empty()
-                    && let Some(full) = ev.text.as_deref()
-                    && !full.is_empty()
-                {
-                    acc.text.push_str(full);
+                let streamed = std::mem::take(&mut self.streamed);
+                if acc.text.is_empty() {
+                    if streamed {
+                        return MessageOutcome::default();
+                    }
+                    if let Some(full) = ev.text.as_deref()
+                        && !full.is_empty()
+                    {
+                        acc.text.push_str(full);
+                    }
                 }
                 if !acc.is_empty() {
                     return MessageOutcome::caption(CaptionUpdate::Final);
@@ -234,8 +280,8 @@ mod tests {
         }
     }
 
-    fn harness() -> Harness<QwenConfig> {
-        Harness::new(config(""))
+    fn harness() -> Harness<QwenClient> {
+        Harness::new(config("").into_client())
     }
 
     #[test]
@@ -337,6 +383,77 @@ mod tests {
                 Emitted::interim(0, "", "Merci"),
                 Emitted::final_(0, "Thank you", "Merci"),
             ]
+        );
+    }
+
+    // A sentence followed by a pause: the line closes at the burst's end, then the server's
+    // 2.5 s silence closes the response with its full text. One final, not two.
+    #[test]
+    fn response_text_done_after_a_closed_line_adds_no_second_final() {
+        let mut h = harness();
+        h.send(r#"{"type":"response.text.delta","delta":"Good evening everyone."}"#);
+        h.send(r#"{"type":"response.inference_unit_finished"}"#);
+        // The next item's source transcript can arrive before the response closes.
+        h.send(r#"{"type":"conversation.item.input_audio_transcription.delta","delta":"Merci"}"#);
+        let done = h.send(r#"{"type":"response.text.done","text":"Good evening everyone."}"#);
+        assert_eq!(done.caption, CaptionUpdate::None);
+
+        let finals: Vec<_> = h.captions.iter().filter(|c| c.final_).collect();
+        assert_eq!(finals, [&Emitted::final_(0, "Good evening everyone.", "")]);
+
+        // The next response starts afresh: done without deltas still fills the line.
+        h.send(r#"{"type":"response.text.done","text":"Thank you"}"#);
+        assert_eq!(
+            h.captions.last(),
+            Some(&Emitted::final_(1, "Thank you", "Merci"))
+        );
+    }
+
+    // Two sentences in one response, the second still open when the response closes: done
+    // closes the tail only.
+    #[test]
+    fn response_text_done_closes_only_the_open_tail() {
+        let mut h = harness();
+        h.send(r#"{"type":"response.text.delta","delta":"Good evening."}"#);
+        h.send(r#"{"type":"response.inference_unit_finished"}"#);
+        h.send(r#"{"type":"response.text.delta","delta":" Welcome"}"#);
+        let done = h.send(r#"{"type":"response.text.done","text":"Good evening. Welcome"}"#);
+        assert_eq!(done.caption, CaptionUpdate::Final);
+
+        let finals: Vec<_> = h
+            .captions
+            .iter()
+            .filter(|c| c.final_)
+            .map(|c| c.text.as_str())
+            .collect();
+        assert_eq!(finals, ["Good evening.", " Welcome"]);
+    }
+
+    // The live order: the source streams, the lines close with their translations, and only
+    // then does the item's `completed` transcript arrive with all of it. Nothing is left over
+    // to become a caption with no translation and the whole passage as its original speech.
+    #[test]
+    fn a_completed_transcript_after_streamed_deltas_is_not_kept() {
+        let mut h = harness();
+        h.send(
+            r#"{"type":"conversation.item.input_audio_transcription.delta","delta":"Bonsoir."}"#,
+        );
+        h.send(r#"{"type":"response.text.delta","delta":"Good evening."}"#);
+        h.send(r#"{"type":"response.inference_unit_finished"}"#);
+        h.send(r#"{"type":"conversation.item.input_audio_transcription.completed","transcript":"Bonsoir."}"#);
+        h.send(r#"{"type":"response.text.done","text":"Good evening."}"#);
+        h.finalize_idle();
+        assert_eq!(
+            h.captions.iter().filter(|c| c.final_).collect::<Vec<_>>(),
+            [&Emitted::final_(0, "Good evening.", "Bonsoir.")]
+        );
+
+        // An item that streamed nothing still brings its transcript.
+        h.send(r#"{"type":"conversation.item.input_audio_transcription.completed","transcript":"Merci"}"#);
+        h.send(r#"{"type":"response.text.done","text":"Thank you"}"#);
+        assert_eq!(
+            h.captions.last(),
+            Some(&Emitted::final_(1, "Thank you", "Merci"))
         );
     }
 
@@ -492,7 +609,7 @@ mod tests {
 
         let runner = tokio::spawn(run_session(
             events.clone(),
-            cfg,
+            cfg.into_client(),
             audio_rx,
             cancel.clone(),
             SessionClock::start(),

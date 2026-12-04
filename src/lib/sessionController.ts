@@ -23,12 +23,12 @@ export function createSessionController(
 		startSession: (options: StartOptions) => Promise<void>;
 		stopSession: () => Promise<void>;
 		pauseSession: (paused: boolean) => Promise<void>;
+		/** Optional: a port without it, the default's included, uses `api.switchSourceEngine`. */
 		switchSourceEngine?: (request: SourceSwitch) => Promise<void>;
 	} = {
 		startSession: api.startSession,
 		stopSession: api.stopSession,
-		pauseSession: api.pauseSession,
-		switchSourceEngine: api.switchSourceEngine
+		pauseSession: api.pauseSession
 	}
 ) {
 	const busy = writable(false);

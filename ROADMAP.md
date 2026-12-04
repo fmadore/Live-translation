@@ -12,7 +12,12 @@ On `main` after 1.17.1: **Qwen LiveTranslate**
 `qwen3.8-livetranslate-flash-realtime` (Singapore endpoint `dashscope-intl.aliyuncs.com`, text
 captions only, 60 languages including Chinese, Cantonese, Japanese, Korean, Thai, Vietnamese,
 Indonesian, Malay, Filipino, Hindi, Bengali and Urdu, $0.30–0.51/hr confirmed live) with glossary
-support.
+support. Before it ships: a sentence followed by a pause no longer shows twice, and a session
+no longer ends on an untranslated line repeating the whole original speech (Qwen's
+`response.text.done` and transcription `completed` repeat the whole text after its lines have
+closed; confirmed fixed on the live service on 4 December 2026), Qwen is named
+wherever the README, home page, citation and issue template list the engines, and the Store copy
+to change is drafted in [store-listing-next.md](docs/store-listing-next.md).
 
 [**1.17.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1), prepared on
 2 December 2026 ([release notes](docs/release-1.17.1.md),

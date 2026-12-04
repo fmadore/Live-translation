@@ -20,7 +20,6 @@ use super::protocol::{InputAudioAppend, SessionUpdate};
 use super::{DEFAULT_QWEN_HOST, DEFAULT_QWEN_MODEL, QwenConfig};
 use crate::audio::fixture::load_fixture;
 use crate::audio::resample::f32_to_pcm16_le;
-use crate::realtime::RealtimeProtocol;
 use crate::types::{Origin, Provider, TargetLanguage};
 
 const FIXTURE: &str = "resources/fixtures/rehearsal-fr.wav";
@@ -187,5 +186,112 @@ async fn live_probe_singapore_rehearsal() -> anyhow::Result<()> {
         !translation.trim().is_empty(),
         "expected non-empty translation"
     );
+    Ok(())
+}
+
+/// The app's own client through the session runner, with a pause after the speech long enough
+/// for Qwen to close its response (2.5 s of silence): the case where `response.text.done`
+/// repeated the whole response as a second final. Prints every final; fails if one repeats.
+///
+/// ```text
+/// cargo test --manifest-path src-tauri/Cargo.toml --lib qwen::live_probe::live_session -- --ignored --nocapture
+/// ```
+#[tokio::test]
+#[ignore = "streams the bundled fixture to Alibaba Cloud Model Studio and bills the key; run with --ignored"]
+async fn live_session_shows_each_sentence_once_after_a_pause() -> anyhow::Result<()> {
+    use std::sync::{Arc, Mutex};
+
+    use tokio::sync::{mpsc, watch};
+    use tokio_util::sync::CancellationToken;
+
+    use crate::audio::AudioChunk;
+    use crate::realtime::{Events, Track, run_session};
+    use crate::timing::SessionClock;
+    use crate::types::{Caption, StatusUpdate};
+
+    #[derive(Clone, Default)]
+    struct Finals(Arc<Mutex<Vec<String>>>);
+
+    impl Events for Finals {
+        fn caption(&self, caption: Caption<'_>) {
+            if caption.final_ {
+                println!(
+                    "final: {:?} (original speech: {:?})",
+                    caption.text, caption.source_text
+                );
+                assert!(
+                    !caption.text.trim().is_empty() || caption.source_text.trim().is_empty(),
+                    "original speech with no translation: {:?}",
+                    caption.source_text
+                );
+                self.0.lock().unwrap().push(caption.text.trim().to_string());
+            }
+        }
+
+        fn status(&self, update: StatusUpdate) {
+            println!("status: {:?}", update.state);
+        }
+    }
+
+    let _ = dotenvy::dotenv();
+    let config = QwenConfig {
+        api_key: crate::secrets::resolve_api_key(Provider::Qwen)?,
+        model: std::env::var("QWEN_TRANSLATE_MODEL")
+            .unwrap_or_else(|_| DEFAULT_QWEN_MODEL.to_string()),
+        host: std::env::var("QWEN_WS_HOST").unwrap_or_else(|_| DEFAULT_QWEN_HOST.to_string()),
+        target: TargetLanguage::En,
+        glossary: Vec::new(),
+        origin: Origin::System,
+        ws_url_override: None,
+    };
+
+    let finals = Finals::default();
+    let (audio_tx, audio_rx) = mpsc::channel(64);
+    let cancel = CancellationToken::new();
+    let (_pause_tx, pause_rx) = watch::channel(false);
+    let runner = tokio::spawn(run_session(
+        finals.clone(),
+        config.into_client(),
+        audio_rx,
+        cancel.clone(),
+        SessionClock::start(),
+        pause_rx,
+        Track::default(),
+    ));
+
+    let samples = load_fixture(std::path::Path::new(FIXTURE))?;
+    let chunk = crate::audio::chunk_samples(RATE);
+    // The speech, then six seconds of silence: past the server's 2.5 s response close.
+    let silence = vec![0.0_f32; RATE as usize * 6];
+    for part in samples.chunks(chunk).chain(silence.chunks(chunk)) {
+        let mut pcm = Vec::new();
+        f32_to_pcm16_le(part, &mut pcm);
+        if audio_tx.send(AudioChunk { pcm_le: pcm }).await.is_err() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    cancel.cancel();
+    tokio::time::timeout(DEADLINE, runner).await??;
+
+    let finals = finals.0.lock().unwrap().clone();
+    for (index, line) in finals.iter().enumerate() {
+        println!("final {index}: {line}");
+    }
+    assert!(!finals.is_empty(), "expected at least one final caption");
+    let mut seen = std::collections::HashSet::new();
+    for line in finals.iter().filter(|line| !line.is_empty()) {
+        assert!(seen.insert(line.clone()), "shown twice: {line:?}");
+    }
+    // A repeated response is the earlier lines joined, so it contains them. Short lines
+    // ("Yes.") could turn up inside others honestly, so only longer ones are checked.
+    let joined = finals.join(" ");
+    for line in finals.iter().filter(|line| line.chars().count() > 12) {
+        assert_eq!(
+            joined.matches(line.as_str()).count(),
+            1,
+            "{line:?} appears again inside another final: {finals:?}"
+        );
+    }
     Ok(())
 }
