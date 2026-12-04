@@ -196,8 +196,8 @@ developer never receives, copies, proxies or stores your keys.
 The app stores ordinary interface preferences locally on your device:
 
 - **Setup and engines:** the last mode, provider, Whisper model and spoken language, audio source,
-  caption languages, names and terms entered for Mistral, Gemini Transcribe, OpenAI subtitles and
-  local Whisper, and which cloud providers you have agreed to send audio to.
+  caption languages, names and terms entered for Mistral, Gemini Transcribe, OpenAI subtitles,
+  Qwen and local Whisper, and which cloud providers you have agreed to send audio to.
 - **Overlay and reading:** overlay position and size for up to eight display arrangements
   (recorded as display positions, resolutions and scaling so it reopens in the same spot), caption
   size, layout (Fit window, Compact or Stable reading), compact line width, caption hold time and
@@ -282,7 +282,8 @@ With Mistral, Gemini or OpenAI subtitles, any names and terms you entered are se
 provider at session start alongside the audio to guide spelling; enter only names you are
 comfortable sharing with that provider. With OpenAI subtitles, your chosen spoken language (if set)
 is sent too, using the same API key as OpenAI translation. Local Whisper uses names and terms on
-your computer alone, and cloud translation engines do not receive them.
+your computer alone. Qwen LiveTranslate receives them too (below); Gemini, OpenAI and DeepL
+translation do not.
 
 With **DeepL** (translation only), audio from your chosen sources and the target caption language
 are streamed to DeepL SE (Cologne, Germany) while the session runs, and DeepL returns the source
