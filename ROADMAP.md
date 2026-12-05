@@ -229,9 +229,9 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   output's PulseAudio or PipeWire monitor, microphones through the same server, device changes,
   export through the desktop portal, links through `xdg-open`, the overlay kept out of the
   keyboard while click-through, wording for any desktop in all three languages, and `.deb`,
-  `.rpm` and AppImage bundles built and started by a Linux test build workflow. Still to do:
-  a first run on a real desktop (X11 and Wayland), application capture through PipeWire, the
-  Vulkan helper in the bundles, updates, and a place in the release workflow.
+  `.rpm` and AppImage bundles built and started by a Linux test build workflow, which also
+  bundles the Whisper Vulkan helper. Still to do: a first run on a real desktop (X11 and
+  Wayland), application capture through PipeWire, updates, and a place in the release workflow.
 
 ### The 20 November audit
 

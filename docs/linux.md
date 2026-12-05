@@ -23,7 +23,7 @@ Nothing has run on a real Linux desktop yet, and no Linux package is published. 
 | Transcript export | the XDG desktop portal's file chooser (rfd); atomic write | to test |
 | External links | `xdg-open` | to test |
 | API keys | the Secret Service (GNOME Keyring or KWallet), keyring's zbus backend | to test |
-| Local Whisper | CPU; the Vulkan helper builds and passes its tests on Linux but is not bundled yet | CPU path tested in CI |
+| Local Whisper | Vulkan helper beside the app, as on Windows, with the CPU as fallback | helper's Linux release build tested on Mesa's software renderer; a real graphics processor to test |
 | Global shortcuts | Tauri's global-shortcut plugin (X11 only) | to test; not on Wayland |
 | Interface | wording for any desktop in EN/FR/DE (`i18n/linux.ts`); Ctrl shortcuts as on Windows | unit-tested |
 | Packaging | `.deb`, `.rpm` and AppImage (`tauri.linux.conf.json`); `linux.yml` builds them | built in CI; to install on a real system |
@@ -65,9 +65,22 @@ Nothing has run on a real Linux desktop yet, and no Linux package is published. 
   bare X11 window manager without one (or Xvfb) draws the overlay's background black.
 - **The tray needs AppIndicator.** Tauri's tray on Linux loads `libayatana-appindicator3` at
   run time, and the app stops at launch without it, so the `.deb` (Tauri adds it there) and the
-`.rpm` (`tauri.linux.conf.json`) depend on it. GNOME
-  shows the icon only with the AppIndicator extension (Ubuntu ships it); the window and the
-  overlay work without it.
+  `.rpm` (`tauri.linux.conf.json`) depend on it. GNOME shows the icon only with the
+  AppIndicator extension (Ubuntu ships it); the window and the overlay work without it.
+- **Whisper on the graphics processor through the Windows helper.** The Vulkan helper
+  (`whisper-vulkan`) builds on Linux with the distribution's Vulkan headers and `glslc`, and the
+  packages install it beside the app, in `/usr/bin`, where `gpu::helper_path` already looks on
+  every system but macOS. The packages only recommend the Vulkan loader (`libvulkan1`,
+  `vulkan-loader`): without it the helper cannot start and Whisper runs on the processor, as on
+  a Windows PC without one. The device rules are the same; Mesa's names (`AMD Radeon RX 6600
+  (RADV NAVI23)`) rank as Windows' do, and its software renderer, llvmpipe, is never chosen.
+  The helper ends when its input closes, so with the app; Linux has no job object for one stuck
+  in a hung driver call, and `PR_SET_PDEATHSIG` is not used because it fires when the thread
+  that started the helper ends, not the app.
+- **PulseAudio's disconnect line is not logged.** The PulseAudio client logs every connection
+  it closes as an error, and cpal opens one for each device list, so the presence checks would
+  print it every few seconds of a session. The default log filter leaves that target out; a
+  server that really goes away is reported by the capture.
 
 ## Building
 
@@ -76,13 +89,19 @@ Install the Tauri prerequisites, as CI does on Ubuntu 24.04:
 ```sh
 sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev libsoup-3.0-dev \
   libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev pkg-config cmake \
-  clang libclang-dev
+  clang libclang-dev libvulkan-dev glslc
 npm ci
 npm run tauri dev
 ```
 
 `npx tauri build` merges `src-tauri/tauri.linux.conf.json` and writes `.deb`, `.rpm` and
-AppImage bundles under `src-tauri/target/release/bundle/`. The
+AppImage bundles under `src-tauri/target/release/bundle/`. With the Whisper helper:
+
+```sh
+node scripts/build-whisper-vulkan.mjs x86_64-unknown-linux-gnu
+npx tauri build --config src-tauri/tauri.vulkan.conf.json
+```
+ The
 [Linux test build workflow](https://github.com/fmadore/Live-translation/blob/main/.github/workflows/linux.yml)
 builds them on Ubuntu 22.04, so the AppImage runs on that release's glibc and later ones, starts
 the app under a virtual X server, and uploads the packages as a workflow artifact.
@@ -115,13 +134,13 @@ one KDE Plasma system:
    are written.
 8. The support link and the Zoom guide open in the default browser, from the `.deb` and from
    the AppImage (whose environment can leak into the browser it starts).
-9. Local Whisper on the CPU: download Base and caption a minute of speech.
+9. Local Whisper: download Base and caption a minute of speech. The setup names the graphics
+   processor the latest session used; switch it off and the same minute runs on the processor.
 10. The global Pause and overlay keys under X11.
 
 ## Still to do
 
 - Run the checklist above, and note on this page what passed.
-- Bundle the Whisper Vulkan helper (`tauri.vulkan.conf.json`) for Linux.
 - Application capture through PipeWire.
 - Decide how Linux copies hear of a new version (`update::installed_from_github` says no for
   now) and whether to publish to Flathub, whose sandbox would need the portals for audio too.
