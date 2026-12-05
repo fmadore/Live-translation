@@ -2,12 +2,15 @@ name: Vulkan SDK
 description: >-
   LunarG's Vulkan SDK for the runner's own architecture, checked against the SHA-256 LunarG
   publishes, for building the Whisper Vulkan helper (headers, the loader's import library and
-  the shader compiler). The same version and hashes as Kalamu's llama.yml.
+  the shader compiler). The same version and Windows hashes as Kalamu's llama.yml. On Linux
+  (x64), the SDK's tarball: Ubuntu 22.04, which the Linux test build runs on for its glibc, has
+  no glslc package.
 
 runs:
   using: composite
   steps:
-    - name: Install the Vulkan SDK
+    - name: Install the Vulkan SDK (Windows)
+      if: runner.os == 'Windows'
       shell: pwsh
       env:
         VULKAN_SDK_VERSION: "1.4.363.1"
@@ -31,3 +34,42 @@ runs:
         if ($LASTEXITCODE -ne 0) { throw "The Vulkan SDK did not install ($LASTEXITCODE)." }
         "VULKAN_SDK=$root" >> $env:GITHUB_ENV
         "$root\Bin" >> $env:GITHUB_PATH
+
+    # LunarG's Linux SDK ships built binaries (glslc among them) for Ubuntu 22.04 and later. The
+    # helper links the loader by its soname, libvulkan.so.1, so it loads the system's at run time.
+    - name: Install the Vulkan SDK (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        VULKAN_SDK_VERSION: "1.4.363.1"
+        # Pinned once a run has printed it; until then, the hash LunarG publishes beside the
+        # download is the check.
+        EXPECTED_SHA256: ""
+      run: |
+        if [ "$RUNNER_ARCH" != X64 ]; then
+          echo "::error::The Linux Vulkan SDK is set up for x64 runners only."
+          exit 1
+        fi
+        name="vulkansdk-linux-x86_64-$VULKAN_SDK_VERSION.tar.xz"
+        archive="$RUNNER_TEMP/$name"
+        curl -fsSL --retry 5 --retry-delay 15 --retry-all-errors -o "$archive" \
+          "https://sdk.lunarg.com/sdk/download/$VULKAN_SDK_VERSION/linux/$name"
+        expected="$EXPECTED_SHA256"
+        if [ -z "$expected" ]; then
+          expected=$(curl -fsSL --retry 5 --retry-delay 15 --retry-all-errors \
+            "https://sdk.lunarg.com/sdk/sha/$VULKAN_SDK_VERSION/linux/$name.txt" | grep -oE '[0-9a-f]{64}' | head -n 1)
+        fi
+        actual=$(sha256sum "$archive" | cut -d ' ' -f 1)
+        echo "$name: SHA-256 $actual"
+        if [ -z "$expected" ] || [ "$actual" != "$expected" ]; then
+          echo "::error::$name has SHA-256 $actual, expected ${expected:-a published hash}."
+          exit 1
+        fi
+        root="$RUNNER_TEMP/VulkanSDK"
+        mkdir -p "$root"
+        tar -xJf "$archive" -C "$root"
+        sdk="$root/$VULKAN_SDK_VERSION/x86_64"
+        test -x "$sdk/bin/glslc" || { echo "::error::The SDK has no glslc at $sdk/bin."; exit 1; }
+        echo "VULKAN_SDK=$sdk" >> "$GITHUB_ENV"
+        echo "$sdk/bin" >> "$GITHUB_PATH"
+        "$sdk/bin/glslc" --version

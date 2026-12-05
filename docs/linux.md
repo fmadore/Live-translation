@@ -68,7 +68,9 @@ Nothing has run on a real Linux desktop yet, and no Linux package is published. 
   `.rpm` (`tauri.linux.conf.json`) depend on it. GNOME shows the icon only with the
   AppIndicator extension (Ubuntu ships it); the window and the overlay work without it.
 - **Whisper on the graphics processor through the Windows helper.** The Vulkan helper
-  (`whisper-vulkan`) builds on Linux with the distribution's Vulkan headers and `glslc`, and the
+  (`whisper-vulkan`) builds on Linux with the distribution's Vulkan headers and `glslc` (Ubuntu
+  23.04 and later package it; the test build, on 22.04, takes LunarG's Linux SDK through the
+  same `vulkan-sdk` action as Windows), and the
   packages install it beside the app, in `/usr/bin`, where `gpu::helper_path` already looks on
   every system but macOS. The packages only recommend the Vulkan loader (`libvulkan1`,
   `vulkan-loader`): without it the helper cannot start and Whisper runs on the processor, as on

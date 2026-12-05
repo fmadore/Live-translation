@@ -43,14 +43,15 @@ jobs:
 
       # The Tauri prerequisites as in ci.yml, with what bundling needs on top: AppIndicator for
       # the tray (the AppImage carries it), librsvg for the icons, rpm for the .rpm, and the
-      # Vulkan headers and shader compiler for the Whisper helper. Then what the start below
-      # runs under: a virtual X server, a D-Bus session and PulseAudio.
+      # Vulkan loader the helper is checked against (its headers and shader compiler come from
+      # LunarG's SDK below). Then what the start below runs under: a virtual X server, a D-Bus
+      # session and PulseAudio.
       - name: Install Tauri system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev \
             libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev \
-            librsvg2-dev pkg-config cmake clang libclang-dev rpm file libvulkan-dev glslc \
+            librsvg2-dev pkg-config cmake clang libclang-dev rpm file libvulkan1 \
             xvfb xauth dbus-x11 pulseaudio
 
       - name: Install Rust (rust-toolchain.toml)
@@ -72,6 +73,9 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - name: Vulkan SDK
+        uses: ./.github/actions/vulkan-sdk
 
       # The Whisper helper for the graphics processor, as a sidecar in src-tauri/binaries/.
       - name: Build the Whisper Vulkan helper
