@@ -156,7 +156,9 @@ fn on_mta_thread<T: Send + 'static>(
         .name("enumerate-audio-outputs".into())
         .spawn(move || {
             let _apartment = super::com::Apartment::mta()?;
-            work()
+            // A COM error can carry an error-info object; flatten it to text here so nothing
+            // from the apartment outlives the leave.
+            work().map_err(|error| anyhow::anyhow!("{error:#}"))
         })?
         .join()
         .map_err(|_| anyhow::anyhow!("audio output enumeration thread panicked"))?
@@ -199,7 +201,9 @@ mod tests {
                 assert!(on_mta_thread(|| Ok(wasapi::initialize_sta().is_err())).unwrap());
             }
             assert_eq!(wasapi::initialize_mta().0, RPC_E_CHANGED_MODE);
-            wasapi::deinitialize();
+            // SAFETY: balances the successful `initialize_sta` above on this thread (the
+            // failed MTA joins need no balancing), and no COM object from it is still alive.
+            unsafe { wasapi::deinitialize() };
         })
         .join()
         .unwrap();
