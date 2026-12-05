@@ -105,15 +105,21 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "== .deb"
           dpkg-deb --info "$deb"
-          dpkg-deb --field "$deb" Depends | grep -q libayatana-appindicator3-1 \
+          # Listings are read whole first: under the step's `pipefail`, `grep -q` quitting at its
+          # match would fail the pipe with the lister's SIGPIPE.
+          deb_depends=$(dpkg-deb --field "$deb" Depends)
+          grep -q libayatana-appindicator3-1 <<< "$deb_depends" \
             || { echo "::error::The .deb does not depend on AppIndicator; the tray would stop the app."; exit 1; }
-          rpm -qp --requires "$rpm" | grep -q libayatana-appindicator-gtk3 \
+          rpm_requires=$(rpm -qp --requires "$rpm")
+          grep -q libayatana-appindicator-gtk3 <<< "$rpm_requires" \
             || { echo "::error::The .rpm does not depend on AppIndicator; the tray would stop the app."; exit 1; }
-          dpkg-deb --contents "$deb" | grep -q '/usr/bin/whisper-vulkan$' \
+          deb_files=$(dpkg-deb --contents "$deb")
+          grep -Eq '(^|[ /])usr/bin/whisper-vulkan$' <<< "$deb_files" \
             || { echo "::error::The .deb lacks the Whisper Vulkan helper."; exit 1; }
           echo "== .rpm"
-          rpm -qp --requires "$rpm"
-          rpm -qp --list "$rpm" | grep -q '^/usr/bin/whisper-vulkan$' \
+          echo "$rpm_requires"
+          rpm_files=$(rpm -qp --list "$rpm")
+          grep -q '^/usr/bin/whisper-vulkan$' <<< "$rpm_files" \
             || { echo "::error::The .rpm lacks the Whisper Vulkan helper."; exit 1; }
           echo "== executables"
           helper="$(dirname "$exe")/whisper-vulkan"
@@ -122,7 +128,8 @@ jobs:
           for binary in "$exe" "$helper"; do
             objdump -T "$binary" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1
           done
-          ldd "$helper" | grep -q 'libvulkan.so.1' \
+          helper_libs=$(ldd "$helper")
+          grep -q 'libvulkan.so.1' <<< "$helper_libs" \
             || { echo "::error::The helper does not load the Vulkan loader."; exit 1; }
 
       # A real start: the windows open, the webview loads, the tray icon is made, and the audio
