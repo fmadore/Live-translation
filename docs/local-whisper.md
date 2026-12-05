@@ -239,10 +239,11 @@ starts, and again if the graphics processor fails mid-session. The log names the
 - **macOS: Metal, in the app.** Every Apple silicon Mac has a graphics processor, and whisper.cpp
   runs on it with Metal, its shaders built into the app, as in Kalamu. `build.rs` links clang's
   runtime library, which Metal's version checks need.
-- **Windows: Vulkan, in a helper program.** whisper.cpp's Vulkan backend calls the Vulkan loader
+- **Windows and Linux: Vulkan, in a helper program.** whisper.cpp's Vulkan backend calls the Vulkan loader
   (`vulkan-1.dll`, installed by graphics drivers) directly: an app linking it would not start on
   a PC without one, and would initialise Vulkan even to run on the processor. So Vulkan lives in
-  `whisper-vulkan.exe` (`src-tauri/whisper-vulkan/`), installed beside the app. A session
+  `whisper-vulkan.exe` (`src-tauri/whisper-vulkan/`), installed beside the app; on Linux, where
+  the loader is `libvulkan.so.1`, `whisper-vulkan` in `/usr/bin`. A session
   starts it, sends it the model to load and each window to decode over standard input and
   output, and stops it when it ends. The decoding parameters and the messages are one file,
   `whisper-vulkan/src/engine.rs`, compiled into both, so a window is decoded the same way
@@ -335,7 +336,7 @@ so they do not compete for the same cores with capture and the interface.
 `whisper-rs` 0.16.0 vendors whisper.cpp 1.8.3 through `whisper-rs-sys` 0.15.0, both pinned
 exactly in `Cargo.toml`. The CPU backend is statically linked, with Metal added on macOS. No
 Python, CUDA or Whisper model is bundled in the installer; the speech-detection model and, on
-Windows, the Vulkan helper are. Model loading uses Rust’s filesystem API so non-ASCII Windows
+Windows and in the Linux test build, the Vulkan helper are. Model loading uses Rust’s filesystem API so non-ASCII Windows
 usernames work.
 
 Install LLVM/Clang with libclang, CMake and Ninja alongside the normal Rust/Tauri Windows
@@ -366,8 +367,10 @@ The script builds in `\wv` at the root of the drive (the runner's temporary fold
 its Vulkan shader generator exceed Windows' 260-character path limit and the build fails.
 
 To try it from a development build, copy `src-tauri/binaries/whisper-vulkan-<target>.exe` beside
-the app's executable as `whisper-vulkan.exe`. On Linux, `cargo build -p whisper-vulkan` needs
-the distribution's Vulkan headers and `glslc`.
+the app's executable as `whisper-vulkan.exe`. On Linux the same script takes
+`x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu`, needs the distribution's Vulkan
+headers and `glslc` rather than LunarG's SDK, and builds in `src-tauri/target`
+([Linux notes](linux.md#building)).
 
 The native Windows ARM64 backend requires Clang; plain MSVC cannot compile this version of
 GGML’s ARM CPU code. CI and release packaging use native Windows x64 and ARM64 runners with

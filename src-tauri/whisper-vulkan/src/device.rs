@@ -116,6 +116,31 @@ mod tests {
         assert_eq!(choose(&layered, false), Some(1));
     }
 
+    /// Linux names devices by their Mesa driver (RADV, ANV) or NVIDIA's, with the chip in
+    /// brackets; the same rules hold.
+    #[test]
+    fn linux_driver_names_rank_as_the_windows_ones_do() {
+        let amd = [
+            device("AMD Radeon Graphics (RADV RENOIR)", 4 * GIB),
+            device("AMD Radeon RX 6600 (RADV NAVI23)", 8 * GIB),
+        ];
+        assert_eq!(choose(&amd, false), Some(1));
+        let intel = [
+            device("Intel(R) UHD Graphics 620 (KBL GT2)", 8 * GIB),
+            device("Intel(R) Arc(tm) A770 Graphics (DG2)", 16 * GIB),
+        ];
+        assert_eq!(choose(&intel, false), Some(1));
+        assert_eq!(rank("NVIDIA GeForce RTX 3060"), 0);
+        // Mesa's software renderer, which a machine without a graphics processor lists.
+        assert_eq!(
+            choose(
+                &[device("llvmpipe (LLVM 15.0.7, 256 bits)", 8 * GIB)],
+                false
+            ),
+            None
+        );
+    }
+
     #[test]
     fn software_small_and_wrong_devices_are_left_out() {
         let none = [
