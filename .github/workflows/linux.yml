@@ -97,6 +97,8 @@ jobs:
           dpkg-deb --info "$deb"
           dpkg-deb --field "$deb" Depends | grep -q libayatana-appindicator3-1 \
             || { echo "::error::The .deb does not depend on AppIndicator; the tray would stop the app."; exit 1; }
+          rpm -qp --requires "$rpm" | grep -q libayatana-appindicator-gtk3 \
+            || { echo "::error::The .rpm does not depend on AppIndicator; the tray would stop the app."; exit 1; }
           echo "== .rpm"
           rpm -qp --requires "$rpm"
           echo "== executable"
@@ -115,8 +117,9 @@ jobs:
             --load="module-null-sink sink_name=speakers sink_properties=device.description=Speakers"
           pactl list short sinks
           log="$RUNNER_TEMP/start.log"
-          RUST_LOG=live_translation_lib=debug,warn dbus-run-session -- \
-            xvfb-run -a "$EXE" > "$log" 2>&1 &
+          # The display first, so the D-Bus session and the portals it starts inherit it.
+          RUST_LOG=live_translation_lib=debug,warn xvfb-run -a \
+            dbus-run-session -- "$EXE" > "$log" 2>&1 &
           pid=$!
           sleep 25
           if ! kill -0 "$pid" 2>/dev/null; then

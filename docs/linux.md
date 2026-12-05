@@ -9,8 +9,9 @@ one public function behind `#[cfg(target_os = "linux")]`, beside the Windows and
 **Beta, not released.** Before this work the Rust core already compiled, linted and passed its
 tests on Linux in CI (the `ubuntu-24.04` lane), but every feature that touches the system was a
 stub. Those stubs are now filled in for an X11-first beta. System audio capture has been tested
-against a PulseAudio server with virtual outputs. Nothing has run on a real Linux desktop yet,
-and no Linux package is published. *Tested* below means a check in a container, not a meeting.
+against a PulseAudio server with virtual outputs, and the release build was bundled and started
+under Xvfb: the window renders, and the microphone list leaves the outputs' monitors out.
+Nothing has run on a real Linux desktop yet, and no Linux package is published. *Tested* below means a check in a container, not a meeting.
 
 | Area | Linux implementation | State |
 | --- | --- | --- |
@@ -60,8 +61,11 @@ and no Linux package is published. *Tested* below means a check in a container, 
   which Tauri's plugin does not use. Until the overlay is tried there, run the app under XWayland
   (`GDK_BACKEND=x11`) on a Wayland session. A layer-shell overlay (KDE, wlroots compositors) is a
   possible later step; GNOME has no such protocol.
+- **The overlay's transparency needs a compositor.** GNOME and KDE Plasma always composite; a
+  bare X11 window manager without one (or Xvfb) draws the overlay's background black.
 - **The tray needs AppIndicator.** Tauri's tray on Linux loads `libayatana-appindicator3` at
-  run time, and the app stops at launch without it, so the `.deb` and `.rpm` depend on it. GNOME
+  run time, and the app stops at launch without it, so the `.deb` (Tauri adds it there) and the
+`.rpm` (`tauri.linux.conf.json`) depend on it. GNOME
   shows the icon only with the AppIndicator extension (Ubuntu ships it); the window and the
   overlay work without it.
 

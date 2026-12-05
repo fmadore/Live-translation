@@ -9,7 +9,7 @@
     ],
     "linux": {
       "deb": {
-        "depends": ["libayatana-appindicator3-1", "xdg-utils"],
+        "depends": ["xdg-utils"],
         "section": "sound"
       },
       "rpm": {
