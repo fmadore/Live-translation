@@ -231,7 +231,10 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   keyboard while click-through, wording for any desktop in all three languages, and `.deb`,
   `.rpm` and AppImage bundles built and started by a Linux test build workflow, which also
   bundles the Whisper Vulkan helper. Still to do: a first run on a real desktop (X11 and
-  Wayland), application capture through PipeWire, updates, and a place in the release workflow.
+  Wayland), application capture through PipeWire, the overlay and shortcuts under Wayland
+  ([#314](https://github.com/fmadore/Live-translation/issues/314)), Flathub and updates
+  ([#315](https://github.com/fmadore/Live-translation/issues/315)), and a place in the release
+  workflow.
 
 ### The 20 November audit
 
