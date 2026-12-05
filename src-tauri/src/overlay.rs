@@ -16,6 +16,11 @@
 //! screen). It stays when the operator hides the app (⌘H). So there is no raising timer on
 //! macOS; the level holds. While click-through it cannot become the key window, so showing or
 //! raising it never takes the keyboard from the presenter's application.
+//!
+//! On Linux the overlay keeps Tauri's always-on-top flag (re-asserted by the same timer) and,
+//! while click-through, refuses focus (GTK's `accept-focus`), as on macOS. An X11 window
+//! manager honours both. Wayland gives an application no say over stacking: whether the
+//! overlay stays on top there is the compositor's choice (`docs/linux.md`).
 
 use std::time::Duration;
 
@@ -184,15 +189,16 @@ pub fn set_no_activate(window: &WebviewWindow, enabled: bool) {
 
     // macOS: a window that cannot become key takes no keystrokes and never pulls the
     // keyboard from the slides, which is what no-activate gives on Windows. Tao's `focusable`
-    // flag is that, through `canBecomeKeyWindow`.
-    #[cfg(target_os = "macos")]
+    // flag is that, through `canBecomeKeyWindow`. On Linux the same flag is GTK's
+    // `accept-focus`, which an X11 window manager honours when it maps or raises the window.
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     {
         if let Err(error) = window.set_focusable(!enabled) {
             tracing::warn!("could not change whether the overlay takes focus: {error}");
         }
     }
 
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         let _ = (window, enabled);
     }

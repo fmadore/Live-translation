@@ -1,18 +1,18 @@
 //! Native Save As and atomic transcript writes. Only the operator may invoke this.
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 use std::io;
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 use std::path::Path;
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 use std::sync::atomic::{AtomicU64, Ordering};
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 static NEXT_FILE: AtomicU64 = AtomicU64::new(0);
 
 /// `atomic_file::replace_via`, staged under a hidden name of this process's own. The folder is
 /// the operator's, so a name derived from the target's could already belong to one of their
 /// files; this one cannot, and would be refused rather than truncated if it somehow existed.
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn atomic_write(path: &Path, content: &[u8]) -> io::Result<()> {
     let parent = path
         .parent()
@@ -27,7 +27,7 @@ fn atomic_write(path: &Path, content: &[u8]) -> io::Result<()> {
 
 /// The Save dialog's filter for a suggested file name: the format's name and its extension.
 /// `None` for an extension the renderer never asks for.
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn format_filter(filename: &str) -> Option<(&'static str, &str)> {
     let extension = Path::new(filename).extension()?.to_str()?;
     let label = match extension {
@@ -42,7 +42,7 @@ fn format_filter(filename: &str) -> Option<(&'static str, &str)> {
 
 /// The folder the last successful export went to, from the preference file, when it still
 /// exists. A missing, unreadable or malformed preference is no preference.
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn remembered_directory(preference: &Path) -> Option<std::path::PathBuf> {
     let bytes = std::fs::read(preference).ok()?;
     serde_json::from_slice::<std::path::PathBuf>(&bytes)
@@ -51,7 +51,7 @@ fn remembered_directory(preference: &Path) -> Option<std::path::PathBuf> {
 }
 
 /// The preference file in the app's data folder, if it has one.
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn directory_preference(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     use tauri::Manager;
     app.path()
@@ -61,7 +61,7 @@ fn directory_preference(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
 }
 
 /// Where a Save or folder dialog opens: the remembered folder while it exists, else Documents.
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn initial_directory(
     app: &tauri::AppHandle,
     preference: Option<&Path>,
@@ -74,7 +74,7 @@ fn initial_directory(
 
 /// Remember `dir` for the next dialog, written whole or not at all. A failure is ignored: a
 /// preference must not undo the export that has just succeeded.
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn remember_directory(preference: &Path, dir: &Path) {
     if let Some(parent) = preference.parent() {
         let _ = std::fs::create_dir_all(parent);
@@ -84,7 +84,7 @@ fn remember_directory(preference: &Path, dir: &Path) {
     }
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 pub fn save(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
@@ -93,7 +93,8 @@ pub fn save(
 ) -> Result<Option<String>, crate::errors::AppError> {
     use crate::errors::{AppError, id};
     // A dedicated thread keeps the dialog's STA isolated from audio workers' COM state. On
-    // macOS rfd runs the panel on the main thread and waits for it here.
+    // macOS rfd runs the panel on the main thread and waits for it here; on Linux it asks the
+    // XDG desktop portal over D-Bus and waits for the answer.
     std::thread::spawn(move || {
         let Some((label, extension)) = format_filter(&filename) else {
             return Err(AppError::with(
@@ -109,8 +110,8 @@ pub fn save(
         if let Some(dir) = initial_directory(&app, preference.as_deref()) {
             dialog = dialog.set_directory(dir);
         }
-        // Windows' IFileSaveDialog and macOS's NSSavePanel supply the normal overwrite
-        // confirmation.
+        // Windows' IFileSaveDialog, macOS's NSSavePanel and the desktop portal's file chooser
+        // on Linux supply the normal overwrite confirmation.
         let Some(path) = dialog.save_file() else {
             return Ok(None);
         };
@@ -138,7 +139,7 @@ pub fn save(
 /// the staging file cannot be created in its folder. Only then is the file written in place,
 /// which leaves a partly written transcript if the disk fails mid-write, but never one from
 /// another session. Outside the sandbox nothing changes.
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn write_export(path: &Path, content: &[u8]) -> io::Result<()> {
     match atomic_write(path, content) {
         #[cfg(target_os = "macos")]
@@ -152,7 +153,10 @@ fn write_export(path: &Path, content: &[u8]) -> io::Result<()> {
 
 /// One transcript of a batch export: its suggested file name and its formatted text.
 #[derive(Debug, serde::Deserialize)]
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+#[cfg_attr(
+    not(any(windows, target_os = "macos", target_os = "linux")),
+    allow(dead_code)
+)]
 pub struct ExportFile {
     pub filename: String,
     pub content: String,
@@ -170,7 +174,7 @@ pub struct BatchExport {
 
 /// A name the renderer may ask for: a bare file name, not hidden, in one of the four formats.
 /// Anything with a separator or a `..` would be a path, and is refused.
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn plain_name(filename: &str) -> bool {
     !filename.starts_with('.')
         && !filename.contains(['/', '\\', ':'])
@@ -181,8 +185,9 @@ fn plain_name(filename: &str) -> bool {
 /// A name in `dir` that neither an existing file nor an earlier file of this batch has:
 /// `name.ext`, then `name (2).ext`, `name (3).ext`… A batch never overwrites the operator's
 /// files, since there is no dialog to confirm it file by file. Names are compared without case,
-/// as Windows and macOS compare them; `taken` starts as the folder's own names, lowercased.
-#[cfg(any(windows, target_os = "macos", test))]
+/// as Windows and macOS compare them (and so on Linux too, where a transcript folder may be
+/// copied to either); `taken` starts as the folder's own names, lowercased.
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn free_name(
     dir: &Path,
     filename: &str,
@@ -209,7 +214,7 @@ fn free_name(
 
 /// Write every file into `dir`, each under a free name. A file that cannot be written is
 /// reported and the others still are. `write` is `write_export`, a parameter for the tests.
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn write_files(
     dir: &Path,
     files: Vec<ExportFile>,
@@ -256,7 +261,7 @@ fn write_files(
 }
 
 /// Ask for a folder, then write every transcript into it. `None` when the operator cancels.
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 pub fn save_many(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
@@ -284,7 +289,7 @@ pub fn save_many(
     .map_err(|_| AppError::with(id::TASK_FAILED, "folder dialog thread panicked"))?
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn save_many(
     _: tauri::AppHandle,
     _: tauri::WebviewWindow,
@@ -292,11 +297,11 @@ pub fn save_many(
 ) -> Result<Option<BatchExport>, crate::errors::AppError> {
     Err(crate::errors::AppError::with(
         crate::errors::id::TRANSCRIPT_WRITE,
-        "native transcript export requires Windows or macOS",
+        "native transcript export requires Windows, macOS or Linux",
     ))
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn save(
     _: tauri::AppHandle,
     _: tauri::WebviewWindow,
@@ -305,7 +310,7 @@ pub fn save(
 ) -> Result<Option<String>, crate::errors::AppError> {
     Err(crate::errors::AppError::with(
         crate::errors::id::TRANSCRIPT_WRITE,
-        "native transcript export requires Windows or macOS",
+        "native transcript export requires Windows, macOS or Linux",
     ))
 }
 

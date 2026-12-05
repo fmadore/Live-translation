@@ -6,24 +6,38 @@
 
 import { derived, writable } from 'svelte/store';
 import { readStored, writeStored } from '../persisted';
-import { isMac } from '../platform';
+import { isLinux, isMac } from '../platform';
 import { de } from './de';
 import { en, type Messages } from './en';
 import { fr } from './fr';
+import { linuxDe, linuxEn, linuxFr } from './linux';
 import { macDe, macEn, macFr, withOverrides } from './mac';
 
 export const LOCALES = ['en', 'fr', 'de'] as const;
 export type Locale = (typeof LOCALES)[number];
 
 /** The catalogs as this system reads them: on a Mac, with the messages that name Windows
- *  places in macOS's words (`mac.ts`). Exported for the tests. */
-export function catalogsFor(mac: boolean): Record<Locale, Messages> {
-	return mac
-		? { en: withOverrides(en, macEn), fr: withOverrides(fr, macFr), de: withOverrides(de, macDe) }
-		: { en, fr, de };
+ *  places in macOS's words (`mac.ts`); on Linux, in words that hold on any desktop
+ *  (`linux.ts`). Exported for the tests. */
+export function catalogsFor(mac: boolean, linux = false): Record<Locale, Messages> {
+	if (mac) {
+		return {
+			en: withOverrides(en, macEn),
+			fr: withOverrides(fr, macFr),
+			de: withOverrides(de, macDe)
+		};
+	}
+	if (linux) {
+		return {
+			en: withOverrides(en, linuxEn),
+			fr: withOverrides(fr, linuxFr),
+			de: withOverrides(de, linuxDe)
+		};
+	}
+	return { en, fr, de };
 }
 
-const CATALOGS: Record<Locale, Messages> = catalogsFor(isMac);
+const CATALOGS: Record<Locale, Messages> = catalogsFor(isMac, isLinux);
 
 /** Each language's name in its own language — a selector that says "French" to someone who
  *  cannot read English has not helped them. */

@@ -15,6 +15,9 @@ packaging. This file and the docs win where they differ, and every rule here hol
   macOS port is built, signed and launched in CI and has had one first run on a real Mac
   ([docs/macos.md](docs/macos.md), #195): every change must keep it compiling, and a pull
   request says what has not been tried on a Mac.
+- A Linux port is in beta ([docs/linux.md](docs/linux.md)): system audio from a PulseAudio or
+  PipeWire monitor, built and started by `linux.yml`, not released. Its code sits beside the
+  others behind `#[cfg(target_os = "linux")]`, and its wording is in `src/lib/i18n/linux.ts`.
 - CI runs Rust on Linux, Windows x64, Windows ARM64 and macOS. Code a Windows PC cannot compile
   (the `macos_impl` modules) is checked there before merging.
 - What differs between systems is written per feature, not in a `platform/` layer: one public

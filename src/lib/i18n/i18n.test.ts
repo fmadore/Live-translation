@@ -3,6 +3,7 @@ import { de } from './de';
 import { en } from './en';
 import { fr } from './fr';
 import { get } from 'svelte/store';
+import { linuxDe, linuxEn, linuxFr } from './linux';
 import { macDe, macEn, macFr } from './mac';
 import {
 	catalogsFor,
@@ -179,7 +180,7 @@ describe('French typography', () => {
 	});
 
 	it('uses a non-breaking space before its double punctuation', () => {
-		for (const message of [...strings(fr), ...strings(macFr)]) {
+		for (const message of [...strings(fr), ...strings(macFr), ...strings(linuxFr)]) {
 			expect(message, `"${message}" has an ordinary space before its punctuation`).not.toMatch(
 				/ [:;?!]/
 			);
@@ -187,7 +188,7 @@ describe('French typography', () => {
 	});
 
 	it('uses the typographic apostrophe', () => {
-		for (const message of [...strings(fr), ...strings(macFr)]) {
+		for (const message of [...strings(fr), ...strings(macFr), ...strings(linuxFr)]) {
 			expect(message, `"${message}" uses a straight apostrophe`).not.toMatch(/\w'\w/);
 		}
 	});
@@ -371,5 +372,51 @@ describe('the Mac wording', () => {
 		expect(mac.en.key.saved).toBe(macEn.key?.saved);
 		expect(mac.en.key.title('Gemini')).toBe(en.key.title('Gemini'));
 		expect(mac.en.keys.space).toBe(en.keys.space);
+	});
+});
+
+// On Linux the same messages are replaced in words that hold on any desktop (`linux.ts`), under
+// the same rules as on a Mac.
+describe('the Linux wording', () => {
+	const OVERRIDES = { en: linuxEn, fr: linuxFr, de: linuxDe } as const;
+
+	it.each(Object.keys(OVERRIDES) as (keyof typeof OVERRIDES)[])(
+		'replaces only messages %s has, with the same kind of message',
+		(code) => {
+			const base = { en, fr, de }[code];
+			for (const path of paths(OVERRIDES[code])) {
+				const original = at(base, path);
+				const replacement = at(OVERRIDES[code], path);
+				expect(typeof original, `${path} is not a message in ${code}`).toBe(typeof replacement);
+				if (typeof original === 'function' && typeof replacement === 'function') {
+					expect(replacement.length, path).toBe(original.length);
+				}
+			}
+		}
+	);
+
+	it('replaces the same messages in every language', () => {
+		expect(paths(linuxFr).sort()).toEqual(paths(linuxEn).sort());
+		expect(paths(linuxDe).sort()).toEqual(paths(linuxEn).sort());
+	});
+
+	it('leaves no Windows place, and no WASAPI, behind on Linux', () => {
+		const windowsy =
+			/Windows|WASAPI|this PC|ce PC|diesem PC|ms-settings|Credential|Infobereich|zone de notification|notification area|taskbar|Taskleiste|barre des tâches/;
+		for (const [code, catalog] of Object.entries(catalogsFor(false, true))) {
+			for (const path of paths(catalog)) {
+				let message = at(catalog, path);
+				if (typeof message === 'function') message = message(2, 'X');
+				if (typeof message !== 'string') continue;
+				expect(message, `${code}: ${path}`).not.toMatch(windowsy);
+			}
+		}
+	});
+
+	it('keeps the Windows key names and lets a Mac win', () => {
+		const linux = catalogsFor(false, true);
+		expect(linux.en.key.saved).toBe(linuxEn.key?.saved);
+		expect(linux.en.keys.ctrl).toBe(en.keys.ctrl);
+		expect(catalogsFor(true, true).en.key.saved).toBe(macEn.key?.saved);
 	});
 });
