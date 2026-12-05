@@ -69,7 +69,7 @@ pub fn list_input_devices() -> Result<Vec<AudioDevice>> {
         for device in devices {
             let name = device.to_string();
             if let Ok(id) = device.id()
-                && !super::is_own_device(&id.to_string())
+                && !super::hidden_input(&id)
             {
                 let is_default = Some(&id) == default_id.as_ref();
                 out.push(AudioDevice {
@@ -91,11 +91,7 @@ fn pick_device(name: Option<&str>) -> Result<cpal::Device> {
     let mut inputs = host
         .input_devices()
         .context("failed to enumerate input devices")?
-        .filter(|device| {
-            !device
-                .id()
-                .is_ok_and(|id| super::is_own_device(&id.to_string()))
-        })
+        .filter(|device| !device.id().is_ok_and(|id| super::hidden_input(&id)))
         .peekable();
     if inputs.peek().is_none() {
         return Err(super::CaptureLost::NoMicrophone.into());
@@ -156,8 +152,9 @@ pub fn run_microphone(
     }
 }
 
-/// Open `device` in its default format, feeding every buffer it delivers to `state`.
-fn open_stream(
+/// Open `device` in its default format, feeding every buffer it delivers to `state`. Also the
+/// Linux system-audio source's, which records an output's monitor as an input.
+pub(super) fn open_stream(
     device: &cpal::Device,
     config: cpal::SupportedStreamConfig,
     mut state: CaptureState,
@@ -169,9 +166,10 @@ fn open_stream(
         rate = config.sample_rate(),
         channels,
         ?sample_format,
-        "starting microphone capture"
+        "starting {} capture",
+        state.origin_name()
     );
-    let config: cpal::StreamConfig = config.into();
+    let config = buffered(device, config.into());
 
     match sample_format {
         // Already the pipeline's format: no conversion, so no copy through the scratch buffer.
@@ -198,6 +196,32 @@ fn open_stream(
         other => return Err(anyhow!("unsupported sample format: {other:?}")),
     }
     .context("failed to build input stream")
+}
+
+/// The configuration to open `device` with: its default, except on Linux's PulseAudio host,
+/// which is asked for 20 ms fragments (`pulse_fragment`).
+fn buffered(device: &cpal::Device, config: cpal::StreamConfig) -> cpal::StreamConfig {
+    #[cfg(target_os = "linux")]
+    if device
+        .id()
+        .is_ok_and(|id| id.host() == cpal::HostId::PulseAudio)
+    {
+        return cpal::StreamConfig {
+            buffer_size: cpal::BufferSize::Fixed(pulse_fragment(config.sample_rate)),
+            ..config
+        };
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = device;
+    config
+}
+
+/// Linux: the frames PulseAudio is asked to deliver at a time, 20 ms of them. Left to its
+/// default, a record stream's fragment is the server's whole buffer, about two seconds, so
+/// speech reached the provider seconds late and in bursts.
+#[cfg(target_os = "linux")]
+fn pulse_fragment(rate: u32) -> u32 {
+    (rate / 50).max(1)
 }
 
 /// Park while the caller's stream runs, until `cancel` fires or `device` disappears. The
@@ -298,6 +322,14 @@ impl CaptureState {
             peak_accum: 0.0,
             sq_sum: 0.0,
             sq_count: 0,
+        }
+    }
+
+    /// What the log calls this capture.
+    fn origin_name(&self) -> &'static str {
+        match self.origin {
+            Origin::Microphone => "microphone",
+            Origin::System => "system audio",
         }
     }
 
@@ -546,6 +578,15 @@ mod tests {
         spans(u32::MIN, u32::MAX);
         spans(u64::MIN, u64::MAX);
         spans(-1.0_f64, 1.0_f64);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn pulseaudio_delivers_20_ms_at_a_time() {
+        assert_eq!(pulse_fragment(48_000), 960);
+        assert_eq!(pulse_fragment(44_100), 882);
+        assert_eq!(pulse_fragment(16_000), 320);
+        assert_eq!(pulse_fragment(1), 1);
     }
 
     #[test]

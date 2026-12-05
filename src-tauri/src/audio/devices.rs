@@ -8,9 +8,12 @@ use crate::types::AudioDevice;
 /// Bumped each time Windows reports an endpoint change, after the watcher's debounce.
 static CHANGES: AtomicU64 = AtomicU64::new(0);
 
-// Only the Windows and macOS watchers report changes; elsewhere the fallback interval does the
-// work.
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+// Only the Windows, macOS and Linux watchers report changes; elsewhere the fallback interval
+// does the work.
+#[cfg_attr(
+    not(any(windows, target_os = "macos", target_os = "linux")),
+    allow(dead_code)
+)]
 fn note_change() {
     CHANGES.fetch_add(1, Ordering::Relaxed);
 }
@@ -67,13 +70,124 @@ pub fn park_while_present(
     Ok(())
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 #[allow(
     clippy::unnecessary_wraps,
     reason = "the Windows build's signature, which can fail"
 )]
 pub fn list_outputs() -> anyhow::Result<Vec<AudioDevice>> {
     Ok(Vec::new())
+}
+
+/// Linux: the outputs whose monitor the system-audio source records, as cpal's PulseAudio host
+/// lists them (`pulseaudio:<sink name>`), which `pick_monitor` takes back. Empty when there is
+/// no PulseAudio or PipeWire server and cpal fell back to ALSA, which has no monitors.
+#[cfg(target_os = "linux")]
+pub fn list_outputs() -> anyhow::Result<Vec<AudioDevice>> {
+    use anyhow::Context;
+    use cpal::traits::{DeviceTrait, HostTrait};
+    let Some(host) = linux_impl::pulse_host() else {
+        return Ok(Vec::new());
+    };
+    let default_id = host
+        .default_output_device()
+        .and_then(|device| device.id().ok());
+    let mut out = Vec::new();
+    for device in host
+        .output_devices()
+        .context("failed to enumerate output devices")?
+    {
+        if let Ok(id) = device.id() {
+            out.push(AudioDevice {
+                is_default: Some(&id) == default_id.as_ref(),
+                id: id.to_string(),
+                name: device.to_string(),
+            });
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(target_os = "linux")]
+pub use linux_impl::{output_present, pick_monitor};
+
+#[cfg(target_os = "linux")]
+mod linux_impl {
+    use anyhow::{Context, Result};
+    use cpal::traits::{DeviceTrait, HostTrait};
+
+    /// cpal's default host when it is the PulseAudio one, which a PulseAudio or PipeWire
+    /// server gives; `None` on a system with ALSA alone.
+    pub(super) fn pulse_host() -> Option<cpal::Host> {
+        let host = cpal::default_host();
+        (host.id() == cpal::HostId::PulseAudio).then_some(host)
+    }
+
+    /// The monitor source of the output with this id, or of the default output as it is now,
+    /// and that output's id for the presence check. The capture stays on that output; it never
+    /// follows a later default.
+    pub fn pick_monitor(id: Option<&str>) -> Result<(cpal::DeviceId, cpal::Device)> {
+        let host = pulse_host().context(
+            "system audio capture needs a PulseAudio or PipeWire sound server; only ALSA was found",
+        )?;
+        let output = match id {
+            Some(wanted) => host
+                .output_devices()
+                .context("failed to enumerate output devices")?
+                .find(|device| device.id().is_ok_and(|id| id.to_string() == wanted))
+                .ok_or(crate::audio::CaptureLost::OutputDisconnected)?,
+            None => host
+                .default_output_device()
+                .context("no default output device")?,
+        };
+        let output_id = output
+            .id()
+            .context("failed to identify the output device")?;
+        let monitor = monitor_name(output_id.id());
+        let source = host
+            .input_devices()
+            .context("failed to enumerate input devices")?
+            .find(|device| device.id().is_ok_and(|id| id.id() == monitor))
+            .with_context(|| format!("the output has no monitor source ({monitor})"))?;
+        Ok((output_id, source))
+    }
+
+    /// The name PulseAudio and pipewire-pulse give an output's monitor source.
+    pub(super) fn monitor_name(output: &str) -> String {
+        format!("{output}{}", crate::audio::MONITOR_SUFFIX)
+    }
+
+    /// Whether the output with this id is still there, for the capture's presence check.
+    pub fn output_present(id: &cpal::DeviceId) -> Result<bool> {
+        let host = pulse_host().context("the PulseAudio or PipeWire server has gone")?;
+        Ok(host
+            .output_devices()
+            .context("failed to check output availability")?
+            .any(|device| device.id().is_ok_and(|found| &found == id)))
+    }
+
+    /// What the device lists show, for the watcher to compare: every device's id and name,
+    /// and which input and output are the defaults.
+    pub(super) fn snapshot(host: &cpal::Host) -> Option<Vec<String>> {
+        let mut seen: Vec<String> = host
+            .devices()
+            .ok()?
+            .map(|device| {
+                let id = device.id().map(|id| id.to_string()).unwrap_or_default();
+                format!("{id}\t{device}")
+            })
+            .collect();
+        seen.sort();
+        for default in [host.default_input_device(), host.default_output_device()] {
+            seen.push(
+                default
+                    .and_then(|device| device.id().ok())
+                    .map(|id| format!("default\t{id}"))
+                    .unwrap_or_default(),
+            );
+        }
+        Some(seen)
+    }
 }
 
 /// The outputs whose mix the system-audio source can tap, through cpal's Core Audio host.
@@ -210,8 +324,40 @@ mod tests {
     }
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn watch(_app: tauri::AppHandle) {}
+
+/// Linux: cpal's PulseAudio host does not pass the server's change events on, so a worker
+/// lists the devices every couple of seconds over one connection and, when what the lists show
+/// has changed (a device, a name, a default), tells the capture threads and the interface as
+/// the other systems' watchers do. Nothing runs on an audio callback.
+#[cfg(target_os = "linux")]
+pub fn watch(app: tauri::AppHandle) {
+    use tauri::Emitter;
+    let Some(host) = linux_impl::pulse_host() else {
+        tracing::info!("no PulseAudio or PipeWire server: audio devices are not watched");
+        return;
+    };
+    let result = std::thread::Builder::new()
+        .name("audio-device-events".into())
+        .spawn(move || {
+            let mut last = linux_impl::snapshot(&host);
+            loop {
+                std::thread::sleep(Duration::from_secs(2));
+                let now = linux_impl::snapshot(&host);
+                if now.is_some() && now != last {
+                    note_change();
+                    let _ = app.emit(crate::types::events::AUDIO_DEVICES_CHANGED, ());
+                }
+                if now.is_some() {
+                    last = now;
+                }
+            }
+        });
+    if let Err(error) = result {
+        tracing::warn!("Audio-device watcher unavailable: {error}");
+    }
+}
 
 /// macOS: Core Audio reports a device added or removed, or a new default input or output, on
 /// its own notification thread. As on Windows, the callback only wakes this worker, which
@@ -418,6 +564,20 @@ mod presence_tests {
         // PKEY_AudioEndpoint_FormFactor, and a Bluetooth battery level's key.
         assert!(!is_name(0x1da5_d803_d492_4edd_8c23_e0c0_ffee_7f0e, 0));
         assert!(!is_name(0x104e_a319_6ee2_4701_bd47_8ddb_f425_bbe5, 2));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_outputs_monitor_is_named_after_it() {
+        let monitor = linux_impl::monitor_name("alsa_output.usb-Focusrite-00.analog-stereo");
+        assert_eq!(
+            monitor,
+            "alsa_output.usb-Focusrite-00.analog-stereo.monitor"
+        );
+        assert!(crate::audio::is_monitor(&cpal::DeviceId::new(
+            cpal::HostId::PulseAudio,
+            monitor
+        )));
     }
 
     #[test]

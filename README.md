@@ -141,7 +141,8 @@ rustup installs on first use), Visual Studio C++ Build Tools and the Windows SDK
 also requires LLVM/Clang with libclang, CMake and Ninja; follow the
 [native compiler setup](docs/local-whisper.md#building) before building the desktop app. On macOS
 (Apple silicon), install Xcode Command Line Tools, rustup, Node and CMake (required by Whisper's
-native build; already present on CI runners); see [macOS](docs/macos.md).
+native build; already present on CI runners); see [macOS](docs/macos.md). On Linux (a beta, not
+released), install the WebKitGTK and AppIndicator packages listed in [Linux](docs/linux.md#building).
 
 ```powershell
 npm ci

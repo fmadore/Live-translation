@@ -1,0 +1,129 @@
+# Live Translation on Linux
+
+This page records what the Linux port does, why, how to build and try it, and what is still to
+check on a real desktop. It follows the [macOS port](macos.md), whose per-feature layout it uses:
+one public function behind `#[cfg(target_os = "linux")]`, beside the Windows and macOS ones.
+
+## Status (5 December 2026)
+
+**Beta, not released.** Before this work the Rust core already compiled, linted and passed its
+tests on Linux in CI (the `ubuntu-24.04` lane), but every feature that touches the system was a
+stub. Those stubs are now filled in for an X11-first beta. System audio capture has been tested
+against a PulseAudio server with virtual outputs, and the release build was bundled and started
+under Xvfb: the window renders, and the microphone list leaves the outputs' monitors out.
+Nothing has run on a real Linux desktop yet, and no Linux package is published. *Tested* below means a check in a container, not a meeting.
+
+| Area | Linux implementation | State |
+| --- | --- | --- |
+| Microphone | cpal's PulseAudio host (PipeWire through pipewire-pulse); ALSA when no server | lists and opens through the server; capture to test on hardware |
+| System audio | the chosen output's `.monitor` source, through the same host (`audio/loopback.rs`) | tested on PulseAudio 16 with null sinks |
+| Application capture | not offered (`applications::list` says unsupported) | to do: a PipeWire node per application |
+| Device changes | a worker lists devices every 2 s and compares (`audio/devices.rs`) | to test |
+| Caption overlay | Tauri's always-on-top and click-through; no focus while click-through (GTK `accept-focus`) | to test on X11 and Wayland |
+| Transcript export | the XDG desktop portal's file chooser (rfd); atomic write | to test |
+| External links | `xdg-open` | to test |
+| API keys | the Secret Service (GNOME Keyring or KWallet), keyring's zbus backend | to test |
+| Local Whisper | CPU; the Vulkan helper builds and passes its tests on Linux but is not bundled yet | CPU path tested in CI |
+| Global shortcuts | Tauri's global-shortcut plugin (X11 only) | to test; not on Wayland |
+| Interface | wording for any desktop in EN/FR/DE (`i18n/linux.ts`); Ctrl shortcuts as on Windows | unit-tested |
+| Packaging | `.deb`, `.rpm` and AppImage (`tauri.linux.conf.json`); `linux.yml` builds them | built in CI; to install on a real system |
+
+## Decisions
+
+- **System audio from the output's monitor, through PulseAudio's protocol.** Every PulseAudio
+  output (sink) has a monitor source carrying everything played to it, named `<output>.monitor`,
+  and PipeWire's PulseAudio server (pipewire-pulse, the default on current Ubuntu, Fedora and
+  Debian) gives the same. cpal 0.18's `pulseaudio` feature is a client written in Rust, so the
+  app links no `libpulse`; with it, cpal's default host on Linux is PulseAudio when a server
+  answers and ALSA otherwise. The output list is the server's outputs; capture opens the chosen
+  output's monitor as an input and never follows a later default, as on the other systems.
+  Monitors are left out of the microphone list (`audio::hidden_input`).
+- **20 ms fragments.** Left to its default, a PulseAudio record stream delivers the server's
+  whole buffer at a time, about two seconds, so speech reached the provider late and in bursts.
+  Capture asks for 20 ms fragments on that host (`capture::pulse_fragment`), for the microphone
+  too. The stream can still take up to a second or two to start, while cpal waits for the server
+  to report it started; that was seen with null sinks and is to be measured on hardware.
+- **No application capture yet.** PipeWire can record one application's stream node, but cpal
+  does not reach it and the PulseAudio protocol has no equivalent of a monitor per client.
+  It needs a native PipeWire client. Until then the interface says it is not available, and
+  `applications::validate` refuses it before a session starts.
+- **Devices are polled, not watched.** cpal's PulseAudio host does not pass the server's
+  subscription events on, so a worker lists the devices every two seconds over one connection
+  and, when an id, a name or a default has changed, does what the Windows and macOS watchers do:
+  it bumps the presence counter and tells the interface.
+- **Dialogs through the desktop portal.** rfd's default Linux backend asks the XDG desktop
+  portal over D-Bus, which works from any thread and leaves GTK's main loop, which Tauri runs,
+  alone. GNOME, KDE Plasma and most other desktops ship a portal; a bare window manager may
+  need `xdg-desktop-portal-gtk`.
+- **X11 first.** The overlay relies on staying on top, letting clicks through and not taking
+  focus. An X11 window manager honours all three. Wayland gives an application no say over
+  stacking: GNOME ignores always-on-top, and global shortcuts need the GlobalShortcuts portal,
+  which Tauri's plugin does not use. Until the overlay is tried there, run the app under XWayland
+  (`GDK_BACKEND=x11`) on a Wayland session. A layer-shell overlay (KDE, wlroots compositors) is a
+  possible later step; GNOME has no such protocol.
+- **The overlay's transparency needs a compositor.** GNOME and KDE Plasma always composite; a
+  bare X11 window manager without one (or Xvfb) draws the overlay's background black.
+- **The tray needs AppIndicator.** Tauri's tray on Linux loads `libayatana-appindicator3` at
+  run time, and the app stops at launch without it, so the `.deb` (Tauri adds it there) and the
+`.rpm` (`tauri.linux.conf.json`) depend on it. GNOME
+  shows the icon only with the AppIndicator extension (Ubuntu ships it); the window and the
+  overlay work without it.
+
+## Building
+
+Install the Tauri prerequisites, as CI does on Ubuntu 24.04:
+
+```sh
+sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev libsoup-3.0-dev \
+  libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev pkg-config cmake \
+  clang libclang-dev
+npm ci
+npm run tauri dev
+```
+
+`npx tauri build` merges `src-tauri/tauri.linux.conf.json` and writes `.deb`, `.rpm` and
+AppImage bundles under `src-tauri/target/release/bundle/`. The
+[Linux test build workflow](https://github.com/fmadore/Live-translation/blob/main/.github/workflows/linux.yml)
+builds them on Ubuntu 22.04, so the AppImage runs on that release's glibc and later ones, starts
+the app under a virtual X server, and uploads the packages as a workflow artifact.
+
+The system-audio path has two tests that need a sound server and are ignored by default. With
+something playing to the default output:
+
+```sh
+cargo test --manifest-path src-tauri/Cargo.toml --all-features -- --ignored live_sound_server
+```
+
+## First run checklist
+
+To try on a real desktop, ideally Ubuntu 24.04 (GNOME, PipeWire) under both X11 and Wayland, and
+one KDE Plasma system:
+
+1. Install the `.deb` (or run the AppImage) and launch it from the application menu. The tray
+   icon appears (on GNOME, with the AppIndicator extension).
+2. Microphone: the list shows the desktop's names for the inputs and no `Monitor of …` entry;
+   Test audio moves the meter within a fraction of a second of speaking.
+3. System audio: the output list matches the Sound settings; play a video and run Test audio,
+   then a session. Change the default output while it runs: capture stays on the chosen one.
+   Unplug a USB or Bluetooth output being captured: the session reports the output disconnected.
+4. Plug a headset in while the window is open: the lists update within a few seconds.
+5. Save a key, quit, relaunch: the key is still there (Secret Service), and Remove deletes it.
+6. Overlay on X11: stays above a full-screen browser and a presentation, lets clicks through,
+   does not take the keyboard; move mode drags and resizes it. Then the same under Wayland, and
+   under Wayland with `GDK_BACKEND=x11`.
+7. Export a transcript and save several from History: the portal's dialogs open, and the files
+   are written.
+8. The support link and the Zoom guide open in the default browser, from the `.deb` and from
+   the AppImage (whose environment can leak into the browser it starts).
+9. Local Whisper on the CPU: download Base and caption a minute of speech.
+10. The global Pause and overlay keys under X11.
+
+## Still to do
+
+- Run the checklist above, and note on this page what passed.
+- Bundle the Whisper Vulkan helper (`tauri.vulkan.conf.json`) for Linux.
+- Application capture through PipeWire.
+- Decide how Linux copies hear of a new version (`update::installed_from_github` says no for
+  now) and whether to publish to Flathub, whose sandbox would need the portals for audio too.
+- Add Linux to the release workflow, the README and the home page once a build has run on a
+  real desktop.

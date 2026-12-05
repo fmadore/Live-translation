@@ -1,0 +1,152 @@
+name: Linux test build
+
+# The Linux beta for trying on a real desktop (docs/linux.md): `.deb`, `.rpm` and AppImage
+# bundles built on Ubuntu 22.04, started under a virtual X server with a PulseAudio server, and
+# uploaded as a workflow artifact. Not part of a release: release.yml builds no Linux package.
+#
+# Built on 22.04 rather than ci.yml's 24.04 so the AppImage, which bundles most libraries but
+# not glibc, runs on 22.04 and every later release. x64 only for now.
+
+on:
+  workflow_dispatch:
+  # Any branch of this repository, as for the macOS test build. Branches only: a tag push
+  # would build the same commit again.
+  push:
+    branches: ["**"]
+    paths:
+      - .github/workflows/linux.yml
+      - src-tauri/**
+      - src/**
+      - package.json
+      - package-lock.json
+
+permissions:
+  contents: read
+
+# A branch's new push supersedes its running build; each main commit runs to the end.
+concurrency:
+  group: linux-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build, start and upload (x64)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The Tauri prerequisites as in ci.yml, with what bundling needs on top: AppIndicator for
+      # the tray (the AppImage carries it), librsvg for the icons, rpm for the .rpm. Then what
+      # the start below runs under: a virtual X server, a D-Bus session and PulseAudio.
+      - name: Install Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev \
+            libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev pkg-config cmake clang libclang-dev rpm file \
+            xvfb xauth dbus-x11 pulseaudio
+
+      - name: Install Rust (rust-toolchain.toml)
+        run: rustup toolchain install
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          # As in ci.yml; the shared key keeps this release-profile cache apart from its tests'.
+          prefix-key: whisper-cpu-${{ runner.arch }}-v2
+          shared-key: linux-release
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # `tauri.linux.conf.json` is merged on Linux: the three bundles and their dependencies.
+      - name: Build the packages
+        run: npx tauri build
+
+      - name: Inspect the packages
+        id: bundle
+        run: |
+          bundle="src-tauri/target/release/bundle"
+          deb=$(ls "$bundle"/deb/*.deb)
+          rpm=$(ls "$bundle"/rpm/*.rpm)
+          appimage=$(ls "$bundle"/appimage/*.AppImage)
+          exe="src-tauri/target/release/live-translation"
+          for file in "$deb" "$rpm" "$appimage" "$exe"; do
+            test -f "$file" || { echo "::error::Missing $file"; ls -R "$bundle"; exit 1; }
+          done
+          {
+            echo "deb=$deb"
+            echo "rpm=$rpm"
+            echo "appimage=$appimage"
+            echo "exe=$exe"
+          } >> "$GITHUB_OUTPUT"
+          echo "== .deb"
+          dpkg-deb --info "$deb"
+          dpkg-deb --field "$deb" Depends | grep -q libayatana-appindicator3-1 \
+            || { echo "::error::The .deb does not depend on AppIndicator; the tray would stop the app."; exit 1; }
+          rpm -qp --requires "$rpm" | grep -q libayatana-appindicator-gtk3 \
+            || { echo "::error::The .rpm does not depend on AppIndicator; the tray would stop the app."; exit 1; }
+          echo "== .rpm"
+          rpm -qp --requires "$rpm"
+          echo "== executable"
+          file "$exe"
+          # The newest glibc symbol the executable needs: it must not pass 22.04's 2.35.
+          objdump -T "$exe" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1
+
+      # A real start: the windows open, the webview loads, the tray icon is made, and the audio
+      # lists come from a PulseAudio server with one virtual output. It runs for 25 seconds,
+      # then is stopped; an exit before that fails the job.
+      - name: Start the app
+        env:
+          EXE: ${{ steps.bundle.outputs.exe }}
+        run: |
+          pulseaudio --start --exit-idle-time=-1 \
+            --load="module-null-sink sink_name=speakers sink_properties=device.description=Speakers"
+          pactl list short sinks
+          log="$RUNNER_TEMP/start.log"
+          # The display first, so the D-Bus session and the portals it starts inherit it.
+          RUST_LOG=live_translation_lib=debug,warn xvfb-run -a \
+            dbus-run-session -- "$EXE" > "$log" 2>&1 &
+          pid=$!
+          sleep 25
+          if ! kill -0 "$pid" 2>/dev/null; then
+            echo "::error::The app exited during startup."
+            cat "$log"
+            exit 1
+          fi
+          pkill -f "$EXE" || true
+          wait "$pid" 2>/dev/null || true
+          echo "== log"
+          cat "$log"
+
+      - name: Pack the artifact
+        env:
+          DEB: ${{ steps.bundle.outputs.deb }}
+          RPM: ${{ steps.bundle.outputs.rpm }}
+          APPIMAGE: ${{ steps.bundle.outputs.appimage }}
+        run: |
+          out="$RUNNER_TEMP/artifact"
+          mkdir -p "$out"
+          cp "$DEB" "$RPM" "$APPIMAGE" "$out/"
+          git rev-parse HEAD > "$out/commit.txt"
+          ls -la "$out"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: live-translation-linux-${{ github.sha }}
+          path: ${{ runner.temp }}/artifact/
+          retention-days: 14
+          if-no-files-found: error

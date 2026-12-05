@@ -107,11 +107,31 @@ pub(crate) fn open(url: &str) -> Result<(), AppError> {
     }
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+/// Linux: `xdg-open`, which every desktop provides, hands the page to the default browser. Its
+/// exit is awaited on a thread of its own, so a browser it happens to run in the foreground
+/// never holds this one; only a failure to start it is reported.
+#[cfg(target_os = "linux")]
+pub(crate) fn open(url: &str) -> Result<(), AppError> {
+    use std::process::{Command, Stdio};
+
+    let mut child = Command::new("xdg-open")
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| AppError::with(id::OPEN_LINK, format!("xdg-open could not start: {e}")))?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub(crate) fn open(_url: &str) -> Result<(), AppError> {
     Err(AppError::with(
         id::OPEN_LINK,
-        "opening a browser is only implemented on Windows and macOS",
+        "opening a browser is only implemented on Windows, macOS and Linux",
     ))
 }
 

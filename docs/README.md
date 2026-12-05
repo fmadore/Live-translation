@@ -72,6 +72,8 @@ The [6 October app review](app-review-2026-10-06.md) records the work in 1.7.0 a
   on a Mac ([#195](https://github.com/fmadore/Live-translation/issues/195)), and the
   [Mac App Store submission](mac-app-store.md), with its
   [decision record](decisions/2026-11-05-mac-app-store.md).
+- [Linux port](linux.md): the beta's system audio (an output's PulseAudio or PipeWire
+  monitor), what is still a stub, the test build and the checklist for a first run on a desktop.
 - Design notes in [decisions/](decisions/): the
   [one-click fallback engine](decisions/2026-11-23-fallback-engine.md) for a cloud source that
   ends mid-session (proposed, [#248](https://github.com/fmadore/Live-translation/issues/248)).

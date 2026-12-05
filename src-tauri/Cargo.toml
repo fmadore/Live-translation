@@ -79,6 +79,15 @@ tauri-plugin-global-shortcut = "2.4.1"
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 rfd = { version = "0.18.0", default-features = false }
 
+# Linux: cpal's PulseAudio host, a protocol client in Rust that also speaks to PipeWire through
+# pipewire-pulse. It lists devices by the names the desktop shows, and records an output's
+# `.monitor` source, which is the system-audio source there. rfd's default backend asks the
+# XDG desktop portal for its dialogs over D-Bus, from any thread and without touching the GTK
+# main loop Tauri runs.
+[target.'cfg(target_os = "linux")'.dependencies]
+cpal = { version = "0.18", features = ["pulseaudio"] }
+rfd = "0.18.0"
+
 # Public AppKit for the caption overlay's window level and Spaces (`src/overlay.rs`), opening
 # the app's fixed pages in the browser (`src/support.rs`) and listing running applications
 # (`src/audio/applications.rs`); Core Audio for the system-audio tap (`src/audio/tap.rs`) and

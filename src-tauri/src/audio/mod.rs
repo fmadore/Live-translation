@@ -1,5 +1,5 @@
 //! Audio capture: microphone (cpal, cross-platform) and system loopback (WASAPI on Windows, a
-//! Core Audio process tap on macOS).
+//! Core Audio process tap on macOS, an output's PulseAudio or PipeWire monitor on Linux).
 //! Both feed a uniform stream of mono PCM-16 chunks to the active translation client at the
 //! provider's input rate (16 kHz for Gemini, 24 kHz for OpenAI), and emit a level meter to the
 //! UI. The target rate is chosen per session and threaded into capture.
@@ -41,7 +41,7 @@ pub struct AudioChunk {
     not(any(windows, target_os = "macos")),
     allow(
         dead_code,
-        reason = "only the Windows and macOS system captures can lose an application or output"
+        reason = "only the Windows and macOS system captures can lose an application"
     )
 )]
 pub enum CaptureLost {
@@ -76,6 +76,28 @@ pub fn is_own_device(id: &str) -> bool {
     id.contains(OWN_DEVICE_UID_PREFIX)
 }
 
+/// Linux: whether an input is an output's monitor, the source PulseAudio (and PipeWire, through
+/// pipewire-pulse) names `<output>.monitor` and that carries everything played to that output.
+/// It is what the system-audio source records, so it is never offered as a microphone.
+#[cfg(target_os = "linux")]
+pub fn is_monitor(id: &cpal::DeviceId) -> bool {
+    id.host() == cpal::HostId::PulseAudio && id.id().ends_with(MONITOR_SUFFIX)
+}
+
+/// The suffix PulseAudio and pipewire-pulse give an output's monitor source.
+#[cfg(target_os = "linux")]
+pub const MONITOR_SUFFIX: &str = ".monitor";
+
+/// Whether an input is left out of the microphones: one of this app's own tap devices (macOS)
+/// or an output's monitor (Linux).
+pub fn hidden_input(id: &cpal::DeviceId) -> bool {
+    #[cfg(target_os = "linux")]
+    if is_monitor(id) {
+        return true;
+    }
+    is_own_device(&id.to_string())
+}
+
 pub use capture::list_input_devices;
 
 pub mod applications;
@@ -95,5 +117,23 @@ mod tests {
         assert!(is_own_device("io.github.fmadore.live-translation.tap.1.3"));
         assert!(!is_own_device("coreaudio:BuiltInSpeakerDevice"));
         assert!(!is_own_device("{0.0.1.00000000}.{6f1d5c3e}"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_outputs_monitor_is_hidden_from_the_microphones_and_a_microphone_is_not() {
+        use cpal::{DeviceId, HostId};
+        let monitor = DeviceId::new(
+            HostId::PulseAudio,
+            "alsa_output.pci-0000_00_1f.3.analog-stereo.monitor",
+        );
+        let microphone = DeviceId::new(
+            HostId::PulseAudio,
+            "alsa_input.pci-0000_00_1f.3.analog-stereo",
+        );
+        assert!(is_monitor(&monitor) && hidden_input(&monitor));
+        assert!(!is_monitor(&microphone) && !hidden_input(&microphone));
+        // An ALSA device is never a PulseAudio monitor, whatever its name.
+        assert!(!is_monitor(&DeviceId::new(HostId::Alsa, "hw:0,0.monitor")));
     }
 }

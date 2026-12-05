@@ -9,6 +9,9 @@
 //!   selected output, or of one application and its helper processes. macOS asks once for
 //!   *System Audio Recording* (`NSAudioCaptureUsageDescription` in `Info.plist`); no screen
 //!   content is captured.
+//! - **Linux** records the selected output's monitor source through cpal's PulseAudio host,
+//!   which PipeWire serves as well (pipewire-pulse): everything played to that output, with no
+//!   permission to ask for. One application's output is not offered there yet.
 //! - Elsewhere it is a stub.
 //!
 //! Everything downstream (resampling, chunking, leveling via `CaptureState`) is shared
@@ -29,7 +32,7 @@ fn decodes_samples(float: bool, bits: u16) -> bool {
     matches!((float, bits), (true, 32) | (false, 16 | 32))
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn run_system_loopback(
     _device_id: Option<String>,
     _capture: super::applications::SystemCapture,
@@ -38,7 +41,107 @@ pub fn run_system_loopback(
     _chunk_tx: crate::audio::sink::AudioSink,
     _cancel: &CancellationToken,
 ) -> Result<()> {
-    anyhow::bail!("System (loopback) capture is only supported on Windows and macOS")
+    anyhow::bail!("System (loopback) capture is only supported on Windows, macOS and Linux")
+}
+
+#[cfg(target_os = "linux")]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the Windows build's signature, which consumes them"
+)]
+pub fn run_system_loopback(
+    device_id: Option<String>,
+    capture: super::applications::SystemCapture,
+    target_rate: u32,
+    level_tx: Sender<AudioLevel>,
+    chunk_tx: crate::audio::sink::AudioSink,
+    cancel: &CancellationToken,
+) -> Result<()> {
+    linux_impl::run(
+        device_id.as_deref(),
+        &capture,
+        target_rate,
+        level_tx,
+        chunk_tx,
+        cancel,
+    )
+}
+
+#[cfg(target_os = "linux")]
+mod linux_impl {
+    use std::time::Duration;
+
+    use anyhow::{Context, Result};
+    use cpal::traits::{DeviceTrait, StreamTrait};
+    use tokio::sync::mpsc::Sender;
+    use tokio_util::sync::CancellationToken;
+
+    use crate::audio::applications::SystemCapture;
+    use crate::audio::capture::{CaptureState, open_stream};
+    use crate::audio::devices::{output_present, park_while_present, pick_monitor};
+    use crate::types::{AudioLevel, Origin};
+
+    /// How often the recorded output's presence is checked, unless the device watcher reports
+    /// a change first.
+    const CHECK_INTERVAL: Duration = Duration::from_secs(2);
+
+    pub fn run(
+        device_id: Option<&str>,
+        capture: &SystemCapture,
+        target_rate: u32,
+        level_tx: Sender<AudioLevel>,
+        chunk_tx: crate::audio::sink::AudioSink,
+        cancel: &CancellationToken,
+    ) -> Result<()> {
+        // `applications::validate` refuses one application before a session starts; this
+        // only holds the line should anything get past it. Never widened to the output mix.
+        if let SystemCapture::Application { .. } = capture {
+            anyhow::bail!("application capture is not available on Linux");
+        }
+        let (output, monitor) = pick_monitor(device_id)?;
+        let config = monitor
+            .default_input_config()
+            .context("failed to read the monitor's format")?;
+        let state = CaptureState::new(
+            Origin::System,
+            config.sample_rate(),
+            target_rate,
+            level_tx,
+            chunk_tx,
+        );
+        let stream_cancel = cancel.clone();
+        let (error_tx, error_rx) = std::sync::mpsc::sync_channel(1);
+        let on_error = move |error: cpal::Error| {
+            // An overrun is a quality notice: cpal goes on delivering buffers after it.
+            if matches!(
+                error.kind(),
+                cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied
+            ) {
+                return;
+            }
+            // Never block the stream's callback on reporting, nor emit from it.
+            let _ = error_tx.try_send(anyhow::anyhow!("system audio stream error: {error}"));
+            stream_cancel.cancel();
+        };
+        let stream = open_stream(&monitor, config, state, on_error)?;
+        stream
+            .play()
+            .context("failed to start system audio capture")?;
+        tracing::info!(output = %output, "capturing an output's monitor");
+        park_while_present(cancel, CHECK_INTERVAL, || {
+            anyhow::ensure!(
+                output_present(&output)?,
+                crate::audio::CaptureLost::OutputDisconnected
+            );
+            Ok(())
+        })?;
+        drop(stream);
+        tracing::info!("system audio capture stopped");
+        match error_rx.try_recv() {
+            Ok(error) => Err(error),
+            Err(_) => Ok(()),
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -778,5 +881,79 @@ mod format_tests {
         ] {
             assert!(!decodes_samples(float, bits), "float {float}, {bits}-bit");
         }
+    }
+}
+
+/// Against a live sound server, so ignored by default; CI has none. With something playing
+/// to the default output, run `cargo test --all-features -- --ignored live_sound_server`.
+#[cfg(all(test, target_os = "linux"))]
+mod live_sound_server {
+    use std::time::Duration;
+
+    use tokio::sync::mpsc::channel;
+    use tokio_util::sync::CancellationToken;
+
+    use crate::audio::applications::SystemCapture;
+
+    #[test]
+    #[ignore = "needs a PulseAudio or PipeWire server with audio playing"]
+    fn records_what_plays_to_the_default_output() {
+        let outputs = crate::audio::devices::list_outputs().unwrap();
+        assert!(
+            outputs.iter().any(|output| output.is_default),
+            "{outputs:?}"
+        );
+        let microphones = crate::audio::list_input_devices().unwrap();
+        assert!(
+            microphones
+                .iter()
+                .all(|input| !input.id.ends_with(crate::audio::MONITOR_SUFFIX)),
+            "{microphones:?}"
+        );
+
+        let (level_tx, mut levels) = channel(64);
+        let (chunk_tx, mut chunks) = channel(64);
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
+        let timer = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(3000));
+            stop.cancel();
+        });
+        super::run_system_loopback(
+            None,
+            SystemCapture::Output,
+            16_000,
+            level_tx,
+            chunk_tx.into(),
+            &cancel,
+        )
+        .unwrap();
+        timer.join().unwrap();
+
+        let mut received = 0;
+        while let Ok(chunk) = chunks.try_recv() {
+            assert_eq!(chunk.pcm_le.len(), 2 * crate::audio::chunk_samples(16_000));
+            received += 1;
+        }
+        let mut peak = 0f32;
+        while let Ok(level) = levels.try_recv() {
+            peak = peak.max(level.peak);
+        }
+        // A second of the three at least: the stream starts after the server says so, which
+        // can take a second of its own.
+        assert!(received >= 10, "only {received} chunks in 3 s");
+        assert!(peak > 0.05, "nothing heard (peak {peak})");
+    }
+
+    #[test]
+    #[ignore = "needs a PulseAudio or PipeWire server"]
+    fn an_output_that_is_not_there_is_reported_as_disconnected() {
+        let error = crate::audio::devices::pick_monitor(Some("pulseaudio:no-such-output"))
+            .err()
+            .unwrap();
+        assert_eq!(
+            error.downcast_ref::<crate::audio::CaptureLost>(),
+            Some(&crate::audio::CaptureLost::OutputDisconnected)
+        );
     }
 }
