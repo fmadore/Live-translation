@@ -29,6 +29,9 @@ impl Apartment {
 
 impl Drop for Apartment {
     fn drop(&mut self) {
-        wasapi::deinitialize();
+        // SAFETY: a guard exists only after `initialize_mta` succeeded, and it is not `Send`,
+        // so this leave balances that join on the same thread. Callers declare the guard
+        // before any COM object they create, so those objects are released first.
+        unsafe { wasapi::deinitialize() };
     }
 }

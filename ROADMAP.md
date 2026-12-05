@@ -190,9 +190,9 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 - **Audio** ([#27](https://github.com/fmadore/Live-translation/issues/27),
   [#28](https://github.com/fmadore/Live-translation/issues/28)): the application isolation
   matrix and the [hardware matrix](docs/audio-device-testing.md) — Teams/Zoom, browser child
-  processes, device changes, sleep/wake and mixed-DPI displays. System capture on wasapi 0.27
-  has been tested on ARM64 hardware but not on x64, and a 24-bit microphone has not been
-  tried.
+  processes, device changes, sleep/wake and mixed-DPI displays. System capture was tested on
+  ARM64 hardware with wasapi 0.27, not yet with 0.28, and not on x64; a 24-bit microphone has
+  not been tried.
 - **Export and responsive captions** ([#26](https://github.com/fmadore/Live-translation/issues/26),
   [#77](https://github.com/fmadore/Live-translation/issues/77)): the remaining
   [export checks](docs/transcript-export.md); user feedback, packaged Windows checks and fresh
