@@ -59,8 +59,9 @@ Nothing has run on a real Linux desktop yet, and no Linux package is published. 
   focus. An X11 window manager honours all three. Wayland gives an application no say over
   stacking: GNOME ignores always-on-top, and global shortcuts need the GlobalShortcuts portal,
   which Tauri's plugin does not use. Until the overlay is tried there, run the app under XWayland
-  (`GDK_BACKEND=x11`) on a Wayland session. A layer-shell overlay (KDE, wlroots compositors) is a
-  possible later step; GNOME has no such protocol.
+  (`GDK_BACKEND=x11`) on a Wayland session. A layer-shell overlay (KDE, wlroots compositors) and
+  shortcuts through the portal are the planned next step
+  ([#314](https://github.com/fmadore/Live-translation/issues/314)); GNOME has no such protocol.
 - **The overlay's transparency needs a compositor.** GNOME and KDE Plasma always composite; a
   bare X11 window manager without one (or Xvfb) draws the overlay's background black.
 - **The tray needs AppIndicator.** Tauri's tray on Linux loads `libayatana-appindicator3` at
@@ -144,7 +145,10 @@ one KDE Plasma system:
 
 - Run the checklist above, and note on this page what passed.
 - Application capture through PipeWire.
-- Decide how Linux copies hear of a new version (`update::installed_from_github` says no for
-  now) and whether to publish to Flathub, whose sandbox would need the portals for audio too.
+- The overlay and global shortcuts under Wayland
+  ([#314](https://github.com/fmadore/Live-translation/issues/314)).
+- Publish on Flathub, which would also deliver updates
+  ([#315](https://github.com/fmadore/Live-translation/issues/315)); decide how the other
+  packages hear of a new version (`update::installed_from_github` says no for now).
 - Add Linux to the release workflow, the README and the home page once a build has run on a
   real desktop.
