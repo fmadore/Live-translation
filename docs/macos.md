@@ -20,7 +20,7 @@ those runs, not a real meeting.
 | --- | --- | --- |
 | Microphone | cpal (Core Audio), as on Windows | error paths tested (no microphone); capture to test |
 | System audio | Core Audio process tap on the chosen output (`audio/tap.rs`) | tested, direct and sandboxed |
-| Application capture | a tap of the application's process and its helpers | tested (direct) |
+| Application capture | a tap of the application's process and its helpers | tested (direct, notarised) |
 | Device changes | Core Audio notifications, as Windows' endpoint notifications | tested |
 | Caption overlay | screen-saver window level, every Space, beside full-screen apps; not key while click-through | level, transparency, move mode, click-through, full screen tested; Spaces to test |
 | Transcript export | native Save panel (`NSSavePanel`, through rfd); atomic write | tested, direct and sandboxed |
@@ -368,8 +368,26 @@ display rather than at the bottom, and at its level it covers the operator windo
 Start, so a session that waited on the permission question begins minutes in. The interface
 calls the system-audio speaker "Remote" where exports say "System".
 
-**Not done in that run:** sleep, Spaces (one desktop), cloud engines, the microphone, one
-application, the sandboxed build, and the operator features of 1.15.0 to 1.17.0.
+**Later the same day, passed:** *one application* (QuickTime Player, one process): its speech
+was captioned while a sentence `afplay` played at the same time was left out; quitting QuickTime
+ended the session with "The application being captioned has closed…" and kept the transcript,
+never widening to the whole output; with the permission refused, the silence hint appears in this
+mode too. **Sleep**: the Mac slept for five minutes in the middle of a session (all output audio)
+and, once woken, the next sentence was captioned in the same session with no restart. **The
+operator features of 1.15.0 to 1.17.0**: ⌘⇧M marker, ⌘F find, the overlay notice (gone at Stop),
+⌃⌥⇧P and ⌃⌥⇧O with another application in front, Text size (130%), and several saved sessions
+saved to a folder (a second save named the copies "(2)", nothing overwritten) and deleted with one
+question.
+
+**Found, not fixed:** after a Rehearse, the pre-flight row reads "System audio was receiving
+sound" with a tick although System Audio Recording was refused and every real session received
+only zeros: the sample's levels arrive as the system source and latch the check
+(`preflightController.svelte.ts`, `noteLevel`; Windows too). The application menu has no
+Settings… (⌘,) item, and the application chosen for *one application* is not kept across a
+relaunch.
+
+**Not done in that run:** Spaces (one desktop), cloud engines and the spending guard, the
+microphone, the sandboxed build.
 
 ## Not done yet
 
