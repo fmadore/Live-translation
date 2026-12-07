@@ -514,7 +514,9 @@ release page, and downloads nothing; there is no updater plugin and no signed up
   pattern: on Windows a process without package identity (`GetCurrentPackageFullName` answers
   `APPMODEL_ERROR_NO_PACKAGE`; any other answer counts as identity), so every MSIX, the Store's
   and the sideloaded test packages, is left out; on macOS any build but the sandboxed Mac App
-  Store one (`support::app_store_build`); elsewhere never. The Mac App Store forbids another
+  Store one (`support::app_store_build`); on Linux every copy but a Flatpak (`/.flatpak-info`
+  marks one), since the `.deb`, `.rpm` and AppImage come from the releases page alone; elsewhere
+  never. The Mac App Store forbids another
   update channel (App Review Guideline 2.4.5(vii)); the Microsoft Store does not, but its build
   already updates, and a notice there would send people to an installer that puts a second copy
   beside it. A copy that is not eligible gets `UpdateStatus::default()` from every command and

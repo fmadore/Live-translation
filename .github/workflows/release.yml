@@ -1,7 +1,7 @@
 name: Release installers
 
-# Builds the x64 one-click installers and the signed, notarised macOS disk image and attaches
-# them to a draft GitHub release, then packages native x64 and ARM64 MSIX packages and combines
+# Builds the x64 one-click installers, the signed, notarised macOS disk image and the Linux
+# beta's packages and attaches them to a draft GitHub release, then packages native x64 and ARM64 MSIX packages and combines
 # them into one unsigned multi-architecture .msixbundle for the Microsoft Store (see
 # docs/microsoft-store.md, docs/packaging-msix.md, docs/store-updates.md and docs/macos.md).
 #
@@ -12,14 +12,18 @@ name: Release installers
 #                 Live.Translation_<version>.msixbundle   — the Store submission artifact
 #                 Live.Translation_<version>_aarch64.dmg  — the macOS disk image, Apple silicon,
 #                                                           signed and notarised (docs/macos.md)
+#                 Live.Translation_<version>_amd64.deb,
+#                 Live.Translation_<version>_x86_64.rpm,
+#                 Live.Translation_<version>_amd64.AppImage — the Linux beta, x64 (docs/linux.md)
 #
 # The Mac App Store build is uploaded by its own workflow, app-store.yml, run by hand.
 #
 # Normal flow:   git tag v0.1.2 && git push origin v0.1.2. `prepare` checks the tag against
 # the version files, waits for CI to pass on the tagged commit and creates the release as a
 # draft; `vulkan-helper` builds the Whisper Vulkan helper once per architecture for the Windows
-# jobs, `build` attaches the installers, `macos` the disk image, `msix` the x64 and ARM64
-# packages and `bundle` the Store bundle. Only then, and only with all six attached, does
+# jobs, `build` attaches the installers, `macos` the disk image, `linux-attach` the Linux
+# packages that `linux` (linux.yml) builds, `msix` the x64 and ARM64 packages and `bundle` the
+# Store bundle. Only then, and only with all nine attached, does
 # `bundle` publish the release, with docs/release-<version>.md from the tagged commit as its body. Until that last
 # step nothing is public, so a failed job leaves a draft to re-run rather than a spent version.
 # A hyphenated tag (v1.0.0-rc1, v0.5.4-arm64-check) is a pre-release or a build validation: it
@@ -453,6 +457,52 @@ jobs:
           spctl --assess --type execute --verbose=4 "$app"
           ls -l src-tauri/target/release/bundle/dmg/
 
+  # The Linux beta: linux.yml builds, checks and starts the three packages for the tag, and
+  # this job attaches them under fixed names (Tauri's carry the product name's space).
+  linux:
+    name: Linux packages
+    needs: prepare
+    uses: ./.github/workflows/linux.yml
+    with:
+      ref: ${{ inputs.tag || github.ref_name }}
+
+  linux-attach:
+    name: Attach the Linux packages
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+
+      - name: Download the packages
+        uses: actions/download-artifact@v8
+        with:
+          name: live-translation-linux-${{ inputs.tag || github.ref_name }}
+          path: linux
+
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          out="$RUNNER_TEMP/assets"
+          mkdir -p "$out"
+          # Exactly one of each, or the names below would hide a surprise.
+          for pattern in '*.deb' '*.rpm' '*.AppImage'; do
+            count=$(find linux -maxdepth 1 -name "$pattern" | wc -l)
+            [ "$count" -eq 1 ] || { echo "::error::Expected one $pattern, found $count."; ls -la linux; exit 1; }
+          done
+          cp linux/*.deb "$out/Live.Translation_${version}_amd64.deb"
+          cp linux/*.rpm "$out/Live.Translation_${version}_x86_64.rpm"
+          cp linux/*.AppImage "$out/Live.Translation_${version}_amd64.AppImage"
+          ls -la "$out"
+          gh release upload "$TAG" "$out"/* --clobber
+
   # Microsoft Store package. Tauri has no MSIX bundle target, so @choochmeque/tauri-windows-bundle
   # drives `tauri build --no-bundle` and then packs the payload with the Windows SDK's MakeAppx
   # (it finds the SDK through HKLM\SOFTWARE\Microsoft\Windows Kits\Installed Roots, which is
@@ -569,9 +619,9 @@ jobs:
   # (docs/store-updates.md).
   bundle:
     name: Store bundle (x64 + ARM64)
-    # Also waits for the installers and the disk image, so a release is published only with
-    # every asset.
-    needs: [build, msix, macos]
+    # Also waits for the installers, the disk image and the Linux packages, so a release is
+    # published only with every asset.
+    needs: [build, msix, macos, linux-attach]
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -643,7 +693,7 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
 
           # This job waits for every other, but each asset is still checked on the release itself,
-          # by its exact name, so a release never goes public without one of the six (an upload
+          # by its exact name, so a release never goes public without one of the nine (an upload
           # that failed silently, or a job's output renamed). Each name is listed with the job
           # that attaches it.
           $assets = @(gh release view $env:TAG --json assets --jq '.assets[].name')
@@ -652,6 +702,9 @@ jobs:
             "Live.Translation_${version}_x64-setup.exe" = 'build'
             "Live.Translation_${version}_x64_en-US.msi" = 'build'
             "Live.Translation_${version}_aarch64.dmg"   = 'macos'
+            "Live.Translation_${version}_amd64.deb"     = 'linux-attach'
+            "Live.Translation_${version}_x86_64.rpm"    = 'linux-attach'
+            "Live.Translation_${version}_amd64.AppImage" = 'linux-attach'
             "Live.Translation_${version}_x64.msix"      = 'msix (x64)'
             "Live.Translation_${version}_arm64.msix"    = 'msix (arm64)'
             "Live.Translation_${version}.msixbundle"    = 'bundle'

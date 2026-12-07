@@ -20,7 +20,8 @@ and German interface · MIT licence**
 - **Next release:** **1.18.1** (prepared on 7 December 2026; not yet tagged). The fixes from a
   day on a real Mac: the Mac overlay stays over full-screen apps again, a rehearsal no longer
   ticks the audio check, the overlay starts along the bottom of the screen, saved transcripts
-  say Room and Remote, and Settings… (⌘,) on a Mac ([release notes](docs/release-1.18.1.md),
+  say Room and Remote, and Settings… (⌘,) on a Mac; and a first Linux beta, as `.deb`, `.rpm`
+  and AppImage packages ([release notes](docs/release-1.18.1.md),
   [Store handoff](docs/store-updates.md#release-1181-handoff)).
 - **Latest release and Microsoft Store:**
   **[1.18.0](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0)** (4 December
@@ -141,8 +142,8 @@ rustup installs on first use), Visual Studio C++ Build Tools and the Windows SDK
 also requires LLVM/Clang with libclang, CMake and Ninja; follow the
 [native compiler setup](docs/local-whisper.md#building) before building the desktop app. On macOS
 (Apple silicon), install Xcode Command Line Tools, rustup, Node and CMake (required by Whisper's
-native build; already present on CI runners); see [macOS](docs/macos.md). On Linux (a beta, not
-released), install the WebKitGTK and AppIndicator packages listed in [Linux](docs/linux.md#building).
+native build; already present on CI runners); see [macOS](docs/macos.md). On Linux (a beta whose
+`.deb`, `.rpm` and AppImage come with each release), install the WebKitGTK and AppIndicator packages listed in [Linux](docs/linux.md#building).
 
 ```powershell
 npm ci

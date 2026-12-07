@@ -53,7 +53,8 @@
 		<link rel="canonical" href="https://live-translation.frederickmadore.com/" />
 		<!--
 			Structured data for search results: the site and the app. Keep it to what the page says
-			(free, Windows 11 and macOS 15 on Apple silicon, the Store and GitHub downloads); no
+			(free, Windows 11, macOS 15 on Apple silicon and a Linux beta, the Store and GitHub
+			downloads); no
 			version number or rating, which would go stale or could not be backed up.
 		-->
 		<script type="application/ld+json">
@@ -80,7 +81,7 @@
 						"url": "https://live-translation.frederickmadore.com/",
 						"description": "Free live captions over meetings, lectures, calls and slides. Transcribe offline with Whisper in 99 languages, translate into English locally, or use your own Google Gemini, OpenAI, DeepL, Qwen or Mistral API key.",
 						"applicationCategory": "MultimediaApplication",
-						"operatingSystem": "Windows 11, macOS 15",
+						"operatingSystem": "Windows 11, macOS 15, Linux",
 						"image": "https://live-translation.frederickmadore.com/assets/social-card.jpg",
 						"installUrl": "https://apps.microsoft.com/detail/9PFB8LR3RR9X",
 						"downloadUrl": "https://github.com/fmadore/Live-translation/releases/latest",
@@ -535,6 +536,11 @@
 					grid-template-columns: 1fr 1fr;
 				}
 			}
+			@media (min-width: 1040px) {
+				.requirements {
+					grid-template-columns: repeat(3, 1fr);
+				}
+			}
 			.requirements ul {
 				margin: 10px 0 0;
 				padding-left: 1.2em;
@@ -610,6 +616,7 @@
 						<li>Free, every feature included</li>
 						<li>Windows 11, x64 and ARM64</li>
 						<li>macOS on Apple silicon (new)</li>
+						<li>Linux, in beta</li>
 						<li>English, French and German interface</li>
 					</ul>
 					<p class="byline">
@@ -1234,6 +1241,24 @@
 							<div class="cta">
 								<a class="button" href="https://github.com/fmadore/Live-translation/releases/latest"
 									>Disk image on GitHub</a
+								>
+							</div>
+						</div>
+						<div class="card">
+							<h3>Linux (beta)</h3>
+							<ul>
+								<li>x64, as a <code>.deb</code>, an <code>.rpm</code> or an AppImage.</li>
+								<li>
+									A PulseAudio or PipeWire sound server; the overlay works best on an X11 session.
+								</li>
+								<li>
+									Tried on Ubuntu 24.04 with GNOME;
+									<a href="linux.html">the Linux notes</a> say what is still to test.
+								</li>
+							</ul>
+							<div class="cta">
+								<a class="button" href="https://github.com/fmadore/Live-translation/releases/latest"
+									>Packages on GitHub</a
 								>
 							</div>
 						</div>

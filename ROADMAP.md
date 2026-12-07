@@ -15,7 +15,10 @@ over full-screen apps again, broken since tao 0.37.3 in 1.17.0
 pre-flight audio check, the overlay starts along the bottom of the primary display, exports say
 Room and Remote as the interface does, and the Mac's application menu has Settings… (⌘,)
 ([#318](https://github.com/fmadore/Live-translation/pull/318)). Also Tauri 2.13, `wasapi` 0.28
-and `serde_json` 1.0.157 (RUSTSEC-2026-0649 and -0650).
+and `serde_json` 1.0.157 (RUSTSEC-2026-0649 and -0650). It is the first release with the Linux
+beta's `.deb`, `.rpm` and AppImage, which get the optional new-version notice
+([#321](https://github.com/fmadore/Live-translation/pull/321),
+[#322](https://github.com/fmadore/Live-translation/pull/322)).
 
 [**1.18.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0), published on
 4 December 2026 and live in the Store by 7 December 2026 as the maintainer reported
@@ -236,16 +239,17 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 
 ### On main after 1.18.1
 
-- **Linux beta, not released** ([Linux notes](docs/linux.md)): system audio from the chosen
-  output's PulseAudio or PipeWire monitor, microphones through the same server, device changes,
+- **Linux beta, attached to each release from 1.18.1** ([Linux notes](docs/linux.md)):
+  system audio from the chosen output's PulseAudio or PipeWire monitor, microphones through the same server, device changes,
   export through the desktop portal, links through `xdg-open`, the overlay kept out of the
   keyboard while click-through, wording for any desktop in all three languages, and `.deb`,
   `.rpm` and AppImage bundles built and started by a Linux test build workflow, which also
-  bundles the Whisper Vulkan helper. Still to do: a first run on a real desktop (X11 and
+  bundles the Whisper Vulkan helper. `release.yml` attaches the three packages to each release,
+  and they get the optional new-version notice. Still to do: a run on real hardware (X11 and
   Wayland), application capture through PipeWire, the overlay and shortcuts under Wayland
-  ([#314](https://github.com/fmadore/Live-translation/issues/314)), Flathub and updates
-  ([#315](https://github.com/fmadore/Live-translation/issues/315)), and a place in the release
-  workflow.
+  ([#314](https://github.com/fmadore/Live-translation/issues/314)), and a channel that updates
+  the app itself ([#315](https://github.com/fmadore/Live-translation/issues/315): Flathub refuses
+  AI-written manifests).
 
 ### The 20 November audit
 
@@ -402,7 +406,8 @@ glossaries, live corrections and offline text translation are not planned.
 
 - **1.18.1** (7 December 2026; prepared): the Mac overlay over full-screen apps again (#317); no
   audio tick from a rehearsal, the overlay starting along the bottom, Room and Remote in
-  exports, Settings… (⌘,) on a Mac (#318); Tauri 2.13 and `serde_json` 1.0.157.
+  exports, Settings… (⌘,) on a Mac (#318); Tauri 2.13 and `serde_json` 1.0.157; the first Linux
+  beta packages, with the new-version notice (#321, #322).
   [Release body](docs/release-1.18.1.md).
 - **1.18.0** (4 December 2026; live in the Store by 7 December 2026): Qwen LiveTranslate
   (Alibaba Cloud Model Studio, Singapore) as a fifth translation engine, in 60 caption

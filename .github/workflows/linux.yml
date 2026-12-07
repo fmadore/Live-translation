@@ -1,14 +1,22 @@
 name: Linux test build
 
-# The Linux beta for trying on a real desktop (docs/linux.md): `.deb`, `.rpm` and AppImage
-# bundles built on Ubuntu 22.04, started under a virtual X server with a PulseAudio server, and
-# uploaded as a workflow artifact. Not part of a release: release.yml builds no Linux package.
+# The Linux beta (docs/linux.md): `.deb`, `.rpm` and AppImage bundles built on Ubuntu 22.04,
+# checked, started under a virtual X server with a PulseAudio server, and uploaded as a workflow
+# artifact. On a branch push that is all; release.yml calls this workflow for a tag and attaches
+# the artifact's three packages to the release.
 #
 # Built on 22.04 rather than ci.yml's 24.04 so the AppImage, which bundles most libraries but
 # not glibc, runs on 22.04 and every later release. x64 only for now.
 
 on:
   workflow_dispatch:
+  # From release.yml, with the tag to build.
+  workflow_call:
+    inputs:
+      ref:
+        description: The tag to build.
+        required: true
+        type: string
   # Any branch of this repository, as for the macOS test build. Branches only: a tag push
   # would build the same commit again.
   push:
@@ -23,10 +31,11 @@ on:
 permissions:
   contents: read
 
-# A branch's new push supersedes its running build; each main commit runs to the end.
+# A branch's new push supersedes its running build; each main commit, and each release's call,
+# runs to the end.
 concurrency:
-  group: linux-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: linux-${{ inputs.ref || (github.ref == 'refs/heads/main' && github.sha || github.ref) }}
+  cancel-in-progress: ${{ inputs.ref == '' && github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -39,6 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       # The Tauri prerequisites as in ci.yml, with what bundling needs on top: AppIndicator for
@@ -170,9 +180,10 @@ jobs:
           git rev-parse HEAD > "$out/commit.txt"
           ls -la "$out"
 
+      # release.yml downloads it by this name.
       - uses: actions/upload-artifact@v7
         with:
-          name: live-translation-linux-${{ github.sha }}
+          name: live-translation-linux-${{ inputs.ref || github.sha }}
           path: ${{ runner.temp }}/artifact/
           retention-days: 14
           if-no-files-found: error
