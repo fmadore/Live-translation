@@ -27,6 +27,10 @@ export interface PreflightGates {
 	 *  failure is on screen, its Retry still needs the endpoint the operator chose. A test is
 	 *  allowed then — checking another microphone is exactly what the banner invites. */
 	holdSelection?: () => boolean;
+	/** A rehearsal is running: its levels come from the bundled sample recording, played as
+	 *  the system source, so they show on the meters but prove nothing about the room mic or
+	 *  the system capture, and never tick the audio check. */
+	rehearsing?: () => boolean;
 }
 
 // The pre-flight audio check's noise floor, and how long a source still counts as arriving
@@ -42,16 +46,18 @@ export class PreflightController {
 	readonly #desktop: boolean;
 	readonly #locked: () => boolean;
 	readonly #holdSelection: () => boolean;
+	readonly #rehearsing: () => boolean;
 	readonly #api: typeof api;
 
 	constructor(
 		desktop: boolean,
-		{ locked, holdSelection = () => false }: PreflightGates,
+		{ locked, holdSelection = () => false, rehearsing = () => false }: PreflightGates,
 		port = api
 	) {
 		this.#desktop = desktop;
 		this.#locked = locked;
 		this.#holdSelection = holdSelection;
+		this.#rehearsing = rehearsing;
 		this.#api = port;
 		// A browser preview has no engine to protect, so it counts as supported.
 		if (!desktop) this.whisperCpu = { supported: true, missing: [] };
@@ -152,7 +158,7 @@ export class PreflightController {
 			micLevel.set(level);
 			if (level.rms <= SIGNAL_RMS) return;
 			this.micSignal = true;
-			this.micVerified = true;
+			if (!this.#rehearsing()) this.micVerified = true;
 			clearTimeout(this.#micSignalTimer);
 			this.#micSignalTimer = setTimeout(() => (this.micSignal = false), SIGNAL_HOLD_MS);
 		} else {
@@ -165,7 +171,7 @@ export class PreflightController {
 			if (level.rms <= SIGNAL_RMS) return;
 			this.systemSilenced = false;
 			this.systemSignal = true;
-			this.systemVerified = true;
+			if (!this.#rehearsing()) this.systemVerified = true;
 			clearTimeout(this.#systemSignalTimer);
 			this.#systemSignalTimer = setTimeout(() => (this.systemSignal = false), SIGNAL_HOLD_MS);
 		}

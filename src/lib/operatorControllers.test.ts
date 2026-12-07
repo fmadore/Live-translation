@@ -39,6 +39,25 @@ it('expires live signal while retaining verification until the input changes', (
 	expect(vi.getTimerCount()).toBe(0);
 });
 
+it('never ticks the audio check from a rehearsal, whose sound is the bundled sample', () => {
+	vi.useFakeTimers();
+	let rehearsing = true;
+	const probe = createPreflightController(false, {
+		locked: () => false,
+		rehearsing: () => rehearsing
+	});
+	probe.noteLevel({ source: 'system', rms: 0.2, peak: 0.4 });
+	expect(probe.systemSignal).toBe(true);
+	expect(probe.systemVerified).toBe(false);
+	probe.noteLevel({ source: 'microphone', rms: 0.2, peak: 0.4 });
+	expect(probe.micVerified).toBe(false);
+	rehearsing = false;
+	probe.noteLevel({ source: 'system', rms: 0.2, peak: 0.4 });
+	expect(probe.systemVerified).toBe(true);
+	probe.dispose();
+	expect(vi.getTimerCount()).toBe(0);
+});
+
 it('holds the silenced warning while the core repeats it and drops it for real sound', () => {
 	vi.useFakeTimers();
 	const probe = createPreflightController(false, { locked: () => false });

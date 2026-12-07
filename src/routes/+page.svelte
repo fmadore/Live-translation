@@ -95,7 +95,8 @@
 	// automatic device fallback, which would otherwise turn the banner's Retry into a fallback.
 	const preflight = createPreflightController(!browserMode, {
 		locked: () => controlsLocked,
-		holdSelection: () => device.failed !== null || device.retrying
+		holdSelection: () => device.failed !== null || device.retrying,
+		rehearsing: () => launch.rehearsalRunning
 	});
 	const device = createDeviceFailure({
 		stop: () => session.stop(),
