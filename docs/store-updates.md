@@ -9,9 +9,74 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 1.18.1 handoff
+
+**Prepared on 7 December 2026** in the release PR; not yet tagged. The Store serves **1.18.0.0**,
+live on 7 December 2026 as the maintainer reported ([1.18.0's handoff](#release-1180-handoff)).
+Target app version: **1.18.1**, MSIX **1.18.1.0**, in `Live.Translation_1.18.1.msixbundle`, with
+`Live.Translation_1.18.1_aarch64.dmg` for the Mac.
+
+**Why a patch release.** Fixes found by the first full run on a Mac (M1 Mac mini, 7 December
+2026), with no new feature and nothing new sent anywhere.
+
+Since `v1.18.0`:
+
+- [#317](https://github.com/fmadore/Live-translation/pull/317): the Mac overlay stays over
+  full-screen apps again (tao 0.37.3), and the macOS test build fails when the overlay does not
+  become a panel.
+- [#318](https://github.com/fmadore/Live-translation/pull/318): a rehearsal no longer ticks the
+  pre-flight audio check; the overlay starts along the bottom of the primary display until it is
+  placed; saved transcripts label the sources Room and Remote, as the interface does; Settings…
+  (⌘,) in the Mac's application menu; serde_json 1.0.157 (RUSTSEC-2026-0649, -0650); the
+  [macOS notes](macos.md) record the run.
+- [#311](https://github.com/fmadore/Live-translation/pull/311): Tauri 2.13 and wasapi 0.28.
+- [#312](https://github.com/fmadore/Live-translation/pull/312),
+  [#313](https://github.com/fmadore/Live-translation/pull/313),
+  [#316](https://github.com/fmadore/Live-translation/pull/316): the Linux port in beta
+  ([linux.md](linux.md)), built by `linux.yml` and not released.
+- [#306](https://github.com/fmadore/Live-translation/pull/306),
+  [#309](https://github.com/fmadore/Live-translation/pull/309),
+  [#310](https://github.com/fmadore/Live-translation/pull/310): Dependabot bumps (CI and
+  development only).
+
+**Changed under the surface:** a new tray command `open-settings` on both sides of the contract
+(`tray.rs`, `types.ts`), sent only by the Mac's menu. No new command, event, error id, capability
+or CSP change. The MSIX template, `bundle.config.json` and the package's capabilities are
+unchanged. [privacy.md](privacy.md) keeps its date.
+
+### Preparation
+
+- [x] #317 merged on `main`; the fixes in #318 tried in a local build on the Mac on 7 December
+  2026 (overlay at the bottom, Settings…, no tick after a rehearsal).
+- [ ] #318 merged, CI green on Linux, Windows x64, Windows ARM64 and macOS.
+- [ ] The release PR merged with the version bump in the seven files of [the route](#the-route),
+  `CITATION.cff` (1.18.1, 7 December 2026) and `docs/release-1.18.1.md`; `npm run verify` and
+  `npm run verify:rust` pass; its CI passes.
+- [ ] **Windows check before the tag:** in a release build, a fresh profile's overlay opens along
+  the bottom of the primary display, a rehearsal leaves the system-audio check unticked until a
+  real session hears sound, and a saved transcript says Room and Remote.
+- [ ] The French and German What's new for 1.18.1 reviewed by the maintainer.
+
+### Release and Store acceptance
+
+- [ ] Tag `v1.18.1` (annotated: "Live Translation & Subtitles v1.18.1") on the release PR's
+  merge; the workflow publishes the release with `docs/release-1.18.1.md` and six assets.
+- [ ] Verify the bundle at **1.18.1.0** with the [1.8.0 checks](#release-180-handoff), plus
+  `whisper-vulkan.exe` and `models/ggml-silero-v5.1.2.bin` in both packages; the disk image signed
+  and stapled; the overlay over a full-screen app on a Mac.
+- [ ] Submit `Live.Translation_1.18.1.msixbundle` in Partner Center with the 1.18.1 What's new and
+  certification notes ([store-listing.md](store-listing.md)); everything else as 1.18.0 left it
+  ([walkthrough](partner-center-walkthrough.md)). Rollout **gradual**, starting at 10%.
+- [ ] The open checks of the [1.18.0](#release-1180-handoff), [1.17.1](#release-1171-handoff),
+  [1.17.0](#release-1170-handoff), [1.16.1](#release-1161-handoff) and
+  [1.16.0](#release-1160-handoff) handoffs carry over.
+
 ## Release 1.18.0 handoff
 
-**Prepared on 4 December 2026** in the release PR; not yet tagged. The Store serves **1.17.1.0**,
+**Prepared on 4 December 2026** in the release PR
+([#305](https://github.com/fmadore/Live-translation/pull/305)), tagged `v1.18.0` on `9fc5cf0`,
+its merge, on 4 December 2026. **Live in the Store by 7 December 2026**, as the maintainer
+reported. When it was prepared, the Store served **1.17.1.0**,
 live on 4 December 2026 as the maintainer reported ([1.17.1's handoff](#release-1171-handoff)).
 Target app version: **1.18.0**, MSIX **1.18.0.0**, in `Live.Translation_1.18.0.msixbundle`, with
 `Live.Translation_1.18.0_aarch64.dmg` for the Mac.
@@ -50,7 +115,7 @@ receives them.
 
 - [x] #301, #303 and #304 merged on `main`, CI green on Linux, Windows x64, Windows ARM64 and
   macOS on #304's head.
-- [ ] The release PR merged with the version bump in the seven files of [the route](#the-route),
+- [x] The release PR merged with the version bump in the seven files of [the route](#the-route),
   `CITATION.cff` (1.18.0, 4 December 2026) and `docs/release-1.18.0.md`; `npm run verify`
   passes locally; `npm run verify:rust` needs libclang on the maintainer's PC, so CI's Rust jobs
   stand for it; its CI passes.
@@ -66,12 +131,12 @@ receives them.
 
 ### Release and Store acceptance
 
-- [ ] Tag `v1.18.0` (annotated: "Live Translation & Subtitles v1.18.0") on the release PR's
+- [x] Tag `v1.18.0` (annotated: "Live Translation & Subtitles v1.18.0") on the release PR's
   merge; the workflow publishes the release with `docs/release-1.18.0.md` and six assets.
 - [ ] Verify the bundle at **1.18.0.0** with the [1.8.0 checks](#release-180-handoff), plus
   `whisper-vulkan.exe` and `models/ggml-silero-v5.1.2.bin` in both packages; the disk image signed
   and stapled.
-- [ ] Submit `Live.Translation_1.18.0.msixbundle` in Partner Center with the 1.18.0 What's new,
+- [x] Submit `Live.Translation_1.18.0.msixbundle` in Partner Center with the 1.18.0 What's new,
   descriptions, cloud translation feature line and certification notes
   ([store-listing.md](store-listing.md)), and *Generative AI* and *Personal-information
   transmission* naming Qwen ([walkthrough](partner-center-walkthrough.md#pricing-and-properties)).

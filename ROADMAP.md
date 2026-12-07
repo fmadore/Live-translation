@@ -5,10 +5,21 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 1.17.1 in the Store, 1.18.0 prepared
+## Current status — 1.18.0 in the Store, 1.18.1 prepared
 
-[**1.18.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0), prepared on
-4 December 2026 ([release notes](docs/release-1.18.0.md),
+**1.18.1**, prepared on 7 December 2026 ([release notes](docs/release-1.18.1.md),
+[handoff](docs/store-updates.md#release-1181-handoff)), carries the fixes from the 7 December run
+on an M1 Mac mini ([macOS notes](docs/macos.md#second-run-7-december-2026)): the Mac overlay stays
+over full-screen apps again, broken since tao 0.37.3 in 1.17.0
+([#317](https://github.com/fmadore/Live-translation/pull/317)); a rehearsal no longer ticks the
+pre-flight audio check, the overlay starts along the bottom of the primary display, exports say
+Room and Remote as the interface does, and the Mac's application menu has Settings… (⌘,)
+([#318](https://github.com/fmadore/Live-translation/pull/318)). Also Tauri 2.13, `wasapi` 0.28
+and `serde_json` 1.0.157 (RUSTSEC-2026-0649 and -0650).
+
+[**1.18.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0), published on
+4 December 2026 and live in the Store by 7 December 2026 as the maintainer reported
+([release notes](docs/release-1.18.0.md),
 [handoff](docs/store-updates.md#release-1180-handoff)), adds **Qwen LiveTranslate**
 ([#302](https://github.com/fmadore/Live-translation/issues/302),
 [#303](https://github.com/fmadore/Live-translation/pull/303)): Alibaba Cloud Model Studio's
@@ -223,7 +234,7 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 
 ## Next
 
-### On main after 1.18.0
+### On main after 1.18.1
 
 - **Linux beta, not released** ([Linux notes](docs/linux.md)): system audio from the chosen
   output's PulseAudio or PipeWire monitor, microphones through the same server, device changes,
@@ -389,7 +400,11 @@ glossaries, live corrections and offline text translation are not planned.
 
 ## Shipped
 
-- **1.18.0** (4 December 2026; prepared, Store submission pending): Qwen LiveTranslate
+- **1.18.1** (7 December 2026; prepared): the Mac overlay over full-screen apps again (#317); no
+  audio tick from a rehearsal, the overlay starting along the bottom, Room and Remote in
+  exports, Settings… (⌘,) on a Mac (#318); Tauri 2.13 and `serde_json` 1.0.157.
+  [Release body](docs/release-1.18.1.md).
+- **1.18.0** (4 December 2026; live in the Store by 7 December 2026): Qwen LiveTranslate
   (Alibaba Cloud Model Studio, Singapore) as a fifth translation engine, in 60 caption
   languages, with names and terms
   ([#302](https://github.com/fmadore/Live-translation/issues/302),
