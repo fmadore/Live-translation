@@ -4,29 +4,33 @@ This page records what the Linux port does, why, how to build and try it, and wh
 check on a real desktop. It follows the [macOS port](macos.md), whose per-feature layout it uses:
 one public function behind `#[cfg(target_os = "linux")]`, beside the Windows and macOS ones.
 
-## Status (5 December 2026)
+## Status (7 December 2026)
 
 **Beta, not released.** Before this work the Rust core already compiled, linted and passed its
 tests on Linux in CI (the `ubuntu-24.04` lane), but every feature that touches the system was a
 stub. Those stubs are now filled in for an X11-first beta. System audio capture has been tested
 against a PulseAudio server with virtual outputs, and the release build was bundled and started
 under Xvfb: the window renders, and the microphone list leaves the outputs' monitors out.
-Nothing has run on a real Linux desktop yet, and no Linux package is published. *Tested* below means a check in a container, not a meeting.
+On 7 December the `.deb` was installed and run through the [first run checklist](#first-run-checklist)
+on an Ubuntu 24.04 GNOME desktop (X11) in a Hyper-V virtual machine: no graphics processor and
+no sound card, so audio came from virtual devices and spoken text from `espeak-ng`. What that
+run found is under [the run on 7 December](#run-on-7-december-2026). No Linux package is
+published. *Tested* below means a check in a container or that virtual machine, not a meeting.
 
 | Area | Linux implementation | State |
 | --- | --- | --- |
 | Microphone | cpal's PulseAudio host (PipeWire through pipewire-pulse); ALSA when no server | lists and opens through the server; capture to test on hardware |
 | System audio | the chosen output's `.monitor` source, through the same host (`audio/loopback.rs`) | tested on PulseAudio 16 with null sinks |
 | Application capture | not offered (`applications::list` says unsupported) | to do: a PipeWire node per application |
-| Device changes | a worker lists devices every 2 s and compares (`audio/devices.rs`) | to test |
-| Caption overlay | Tauri's always-on-top and click-through; no focus while click-through (GTK `accept-focus`) | to test on X11 and Wayland |
-| Transcript export | the XDG desktop portal's file chooser (rfd); atomic write | to test |
-| External links | `xdg-open` | to test |
+| Device changes | a worker lists devices every 2 s and compares (`audio/devices.rs`) | tested in the VM: a new output listed within seconds; an unplugged captured output ends the session with its sentence |
+| Caption overlay | Tauri's always-on-top and click-through; no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 in the VM; Wayland to test |
+| Transcript export | the XDG desktop portal's file chooser (rfd); atomic write | tested in the VM (single export) |
+| External links | `xdg-open` | tested from the `.deb`; the AppImage to test |
 | API keys | the Secret Service (GNOME Keyring or KWallet), keyring's zbus backend | to test |
 | Local Whisper | Vulkan helper beside the app, as on Windows, with the CPU as fallback | helper's Linux release build tested on Mesa's software renderer; a real graphics processor to test |
-| Global shortcuts | Tauri's global-shortcut plugin (X11 only) | to test; not on Wayland |
+| Global shortcuts | Tauri's global-shortcut plugin (X11 only) | tested on GNOME X11 in the VM; not on Wayland |
 | Interface | wording for any desktop in EN/FR/DE (`i18n/linux.ts`); Ctrl shortcuts as on Windows | unit-tested |
-| Packaging | `.deb`, `.rpm` and AppImage (`tauri.linux.conf.json`); `linux.yml` builds them | built in CI; to install on a real system |
+| Packaging | `.deb`, `.rpm` and AppImage (`tauri.linux.conf.json`); `linux.yml` builds them | built in CI; the `.deb` installed with `apt` on Ubuntu 24.04 |
 
 ## Decisions
 
@@ -85,6 +89,25 @@ Nothing has run on a real Linux desktop yet, and no Linux package is published. 
   print it every few seconds of a session. The default log filter leaves that target out; a
   server that really goes away is reported by the capture.
 
+- **WebKit's accelerated compositing is off.** With it on, the overlay drew its captions in
+  colour but with an alpha of zero on every pixel, so the transparent window showed nothing
+  during a session; move mode, drawn without a composited layer, was visible. Seen with
+  WebKitGTK 2.52 on GNOME X11 without a graphics processor; whether a real one avoids it is
+  not known. WebKit reads `WEBKIT_DISABLE_COMPOSITING_MODE` as the process starts, so setting
+  it from `run` came too late: unless the user has set it, the app starts itself again once
+  with `WEBKIT_DISABLE_COMPOSITING_MODE=1` (`exec`, same process id and arguments), before any
+  window exists. `xdg-open` is started without it. The operator window has nothing that needs
+  the GPU.
+- **The operator window fits the display at launch.** It opens at 1200×820 with a 980×660
+  minimum. On a work area smaller than that (Ubuntu's dock leaves 958 px of a 1024×768 screen,
+  a 1366×768 laptop about 740 px of height), the title bar and controls were off screen and
+  the window manager could not bring them back while the minimum was larger. `window_fit`
+  shrinks it, and its minimum when need be, to the work area and centres it there; a window
+  that fits is left where the system put it. At launch on Linux the window has not been laid
+  out, so the size comes from `tauri.conf.json` and room is kept for a title bar not yet
+  drawn; one line in the log gives the sizes it found. On every system, as a small Windows laptop has the
+  same problem.
+
 ## Building
 
 Install the Tauri prerequisites, as CI does on Ubuntu 24.04:
@@ -141,9 +164,38 @@ one KDE Plasma system:
    processor the latest session used; switch it off and the same minute runs on the processor.
 10. The global Pause and overlay keys under X11.
 
+## Run on 7 December 2026
+
+The `.deb` from `linux.yml` (1.18.1, `6b1b297`), installed with `apt` on Ubuntu 24.04 with
+GNOME on X11, in a Hyper-V virtual machine at 1024×768: no graphics processor, no sound card.
+Outputs were PulseAudio null sinks on PipeWire 1.0.5, the microphone a remapped null sink, and
+the speech an `espeak-ng` recording played into them.
+
+| Item | Result |
+| --- | --- |
+| 1. Install and launch | passed: `apt` resolved every dependency; launched from the app grid; tray icon in the top bar (Ubuntu's AppIndicator extension) |
+| 2. Microphone | passed: the desktop's names, no monitor; Test audio shows sound at once |
+| 3. System audio | passed: captures the chosen output's monitor; stays on it when the default changes; removing it ends the session with *The output being captioned was disconnected…* (below the transcript on a small screen) |
+| 4. Plugging in | passed: a new output listed within seconds, without Refresh |
+| 5. Keys | not run: the test account has no login keyring and no key was typed |
+| 6. Overlay on X11 | passed after the compositing fix above: above a full-screen window, clicks pass through, never takes the keyboard; move mode drags and resizes from the window edge. Wayland not run |
+| 7. Export | passed for one transcript: the portal's dialog, file written; saving from History not run |
+| 8. Links | passed from the `.deb` once the system had a default browser; the AppImage not run |
+| 9. Local Whisper | passed on the processor (Base, about 25 s behind on four virtual cores); a graphics processor not available |
+| 10. Global keys | passed: Ctrl+Alt+Shift+P paused and Ctrl+Alt+Shift+O hid and showed the overlay from a full-screen terminal |
+
+Both fixes under [Decisions](#decisions) were then checked with a build of this branch,
+started with nothing set by hand: the overlay showed its captions during a
+session, and the operator window opened at 958×688 beside the dock with its title bar and
+controls on the screen.
+
+Also seen: whisper.cpp writes its progress to standard error, which a desktop session sends to
+the user's journal, several lines a second while captioning.
+
 ## Still to do
 
-- Run the checklist above, and note on this page what passed.
+- The checklist items not run above: the keys, Wayland, the AppImage, History export, and a
+  real graphics processor and microphone.
 - Application capture through PipeWire.
 - The overlay and global shortcuts under Wayland
   ([#314](https://github.com/fmadore/Live-translation/issues/314)).

@@ -39,6 +39,7 @@ mod tray;
 mod types;
 mod update;
 mod whisper;
+mod window_fit;
 mod zoom;
 
 use tauri::{Emitter, Manager};
@@ -118,8 +119,45 @@ fn may_log(target: &str, level: tracing::Level) -> bool {
         })
 }
 
+/// The WebKitGTK variable that turns off its accelerated compositing.
+#[cfg(target_os = "linux")]
+pub(crate) const WEBKIT_COMPOSITING_VAR: &str = "WEBKIT_DISABLE_COMPOSITING_MODE";
+
+/// Linux: render every page without WebKitGTK's accelerated compositing, unless the user has
+/// set the variable themselves. With it, the overlay's captions are drawn on a composited layer
+/// whose alpha comes out as zero, so a transparent window shows nothing at all: seen on Ubuntu
+/// 24.04 (GNOME, X11, WebKitGTK 2.52) without a graphics processor (docs/linux.md). The
+/// operator window loses nothing it needs: it has no animation heavy enough to want the GPU.
+///
+/// Setting the variable from here is too late: WebKit has already read it by the time `run`
+/// starts, and the overlay stayed blank although its web processes inherited it. So the app
+/// starts itself again, once, with the variable in its environment: `exec` replaces this
+/// process, keeping its id and arguments, before any window or thread exists. If that fails,
+/// the app carries on as it is.
+#[cfg(target_os = "linux")]
+fn restart_without_webkit_compositing() {
+    use std::os::unix::process::CommandExt;
+
+    if std::env::var_os(WEBKIT_COMPOSITING_VAR).is_some() {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let mut args = std::env::args_os();
+    let mut command = std::process::Command::new(exe);
+    if let Some(arg0) = args.next() {
+        command.arg0(arg0);
+    }
+    let error = command.args(args).env(WEBKIT_COMPOSITING_VAR, "1").exec();
+    eprintln!("could not restart with {WEBKIT_COMPOSITING_VAR}=1: {error}");
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    restart_without_webkit_compositing();
+
     // Load .env for development (GEMINI_API_KEY etc.); ignored if absent. Debug builds only:
     // `dotenv` searches the working directory and every parent, and an installed app should
     // not pick up whatever `.env` happens to sit above wherever it was launched from.
@@ -304,6 +342,8 @@ pub fn run() {
             // Before anything else: once a session is live, the tray is the only surface that
             // can stop it with the window hidden.
             tray::init(app.handle())?;
+            // A small display would otherwise leave the title bar and controls off screen.
+            window_fit::fit_operator_window(app.handle());
 
             // Make the overlay click-through from the start so it floats over slides
             // without ever stealing a click. Toggle via `set_overlay_click_through`.
