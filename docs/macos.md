@@ -5,14 +5,16 @@ records what the macOS port does, why, how to get a test build, and the checklis
 on a real Mac (a rented Scaleway Mac mini). The Mac App Store's own steps are in
 [mac-app-store.md](mac-app-store.md).
 
-## Status (11 November 2026)
+## Status (7 December 2026)
 
 **First run on a real Mac done; its bugs fixed.** CI compiles, lints and tests the Rust core on
 Apple silicon, runs the multilingual Whisper smoke test there, builds the app and starts it on
 the runner, in and out of the App Sandbox. On 10–11 November the app was built from source and
 driven on an M2 Mac mini (macOS 26.7.3, speakers and an HDMI display, no microphone), both the
 direct build and the sandboxed one, through the accessibility interface; see
-[First run](#first-run-1011-november-2026). *Tested* below means that run, not a real meeting.
+[First run](#first-run-1011-november-2026). On 7 December the notarised 1.18.0 disk image was
+run on an M1 Mac mini; see [Second run](#second-run-7-december-2026). *Tested* below means
+those runs, not a real meeting.
 
 | Area | macOS implementation | State |
 | --- | --- | --- |
@@ -22,12 +24,12 @@ direct build and the sandboxed one, through the accessibility interface; see
 | Device changes | Core Audio notifications, as Windows' endpoint notifications | tested |
 | Caption overlay | screen-saver window level, every Space, beside full-screen apps; not key while click-through | level, transparency, move mode, click-through, full screen tested; Spaces to test |
 | Transcript export | native Save panel (`NSSavePanel`, through rfd); atomic write | tested, direct and sandboxed |
-| External links | `NSWorkspace` opens the support page and the Zoom guide | to test |
+| External links | `NSWorkspace` opens the support page and the Zoom guide | tested (notarised) |
 | API keys | login Keychain (keyring's Apple backend) | tested, direct and sandboxed |
 | Local Whisper | Metal on the graphics processor (switch in the setup), CPU fallback with ARMv8.2 dot-product and FP16, and Accelerate's BLAS | tested (Metal, Base model) |
 | Quit and Dock | ⌘Q runs the tray's Quit (stop, finalize, ask); Dock icon reopens the window | tested |
 | Interface | macOS's words in EN/FR/DE (`i18n/mac.ts`); ⌘ shortcuts written ⇧⌘P | tested |
-| Packaging | `.app` and `.dmg`, ad hoc in CI; signed and notarised in each release | built locally; notarised build to test |
+| Packaging | `.app` and `.dmg`, ad hoc in CI; signed and notarised in each release | built locally; notarised 1.18.0 tested |
 | Mac App Store | free; sandboxed build, signing and upload workflow; no support link | sandbox spike tested, not submitted |
 
 ## Decisions
@@ -61,10 +63,11 @@ direct build and the sandboxed one, through the accessibility interface; see
     whole output. Safari plays through a WebKit process macOS shares with other apps, so it is
     captured with the output mode; the interface says so. This is not Windows' process tree,
     and browser tabs are not isolated.
-  - **A refused permission may look like silence.** Whether macOS fails the tap or feeds it
-    zeros when System Audio Recording is refused is one of the things to test; the level meter
-    shows it either way. The acceptance criterion is that a refusal never passes for a working
-    session, so this needs an answer before a release is announced.
+  - **A refused permission looks like silence.** macOS feeds the tap exact zeros when System
+    Audio Recording is refused, whether by "Don't Allow" or later in System Settings (which
+    also ends the running app). While something plays and only zeros arrive, the interface
+    names the setting to open, so a refusal never passes for a working session (tested in both
+    runs; see the first run's notes).
 - **Device changes** are reported by Core Audio property listeners (devices, default input,
   default output), which wake the capture threads' presence checks and refresh the interface's
   lists, as Windows' endpoint notifications do.
@@ -373,11 +376,6 @@ application, the sandboxed build, and the operator features of 1.15.0 to 1.17.0.
 1. **The rest of the first-run checklist** (above); then the decisions the issue leaves to
    evidence: the oldest macOS supported (14.6 if it runs there), and Whisper's speed on Metal,
    now on by default, measured against the CPU with the setup's graphics-processor switch.
-2. **A refused System Audio Recording permission** is now flagged while something plays (seen
-   after "Don't Allow"); still to check after turning it off in System Settings.
-3. **The Developer ID secrets** in this repository before the next release tag, or the release's
-   `macos` job stops (on purpose) and the release stays a draft until they are added and the
-   job is re-run.
-4. **The Mac App Store submission**: the steps in [mac-app-store.md](mac-app-store.md), the
+2. **The Mac App Store submission**: the steps in [mac-app-store.md](mac-app-store.md), the
    screenshots on a Mac, and a TestFlight run.
-5. **README badge and store link** once the Mac App Store version is public.
+3. **README badge and store link** once the Mac App Store version is public.
