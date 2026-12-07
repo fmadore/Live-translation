@@ -184,6 +184,11 @@ the speech an `espeak-ng` recording played into them.
 | 9. Local Whisper | passed on the processor (Base, about 25 s behind on four virtual cores); a graphics processor not available |
 | 10. Global keys | passed: Ctrl+Alt+Shift+P paused and Ctrl+Alt+Shift+O hid and showed the overlay from a full-screen terminal |
 
+Both fixes under [Decisions](#decisions) were then checked with a build of this branch,
+started with nothing set by hand: the overlay showed its captions during a
+session, and the operator window opened at 958×688 beside the dock with its title bar and
+controls on the screen.
+
 Also seen: whisper.cpp writes its progress to standard error, which a desktop session sends to
 the user's journal, several lines a second while captioning.
 
