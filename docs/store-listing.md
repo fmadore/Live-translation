@@ -1,18 +1,25 @@
-# Partner Center listing text — 1.18.0
+# Partner Center listing text — 1.18.1
 
-Written for **1.18.0 / MSIX 1.18.0.0**, prepared on 4 December 2026. The Store serves 1.17.1
-(MSIX 1.17.1.0), live as the maintainer reported on 4 December 2026
-([handoff](store-updates.md#release-1180-handoff)). As planned in
+Written for **1.18.1 / MSIX 1.18.1.0**, prepared on 7 December 2026. The Store serves 1.18.0
+(MSIX 1.18.0.0), live as the maintainer reported on 7 December 2026
+([handoff](store-updates.md#release-1181-handoff)). Only What's new and the certification notes'
+first paragraph change: What's new is replaced with one paragraph on the three fixes Windows users
+see (a rehearsal no longer ticks the audio check, the overlay starts along the bottom, saved
+transcripts say Room and Remote), then one line recalling Qwen from 1.18.0 (489, 561 and 539
+characters in English, French and German). The Mac-only fixes of 1.18.1 do not concern the Microsoft
+Store. The descriptions, features, short descriptions, keywords, requirements, screenshots and
+trademark line are as 1.18.0 left them. The French and German sentences new in 1.18.1 need the
+maintainer's review.
+
+For 1.18.0, as planned in
 [store-listing-next.md](store-listing-next.md#qwen-in-the-store-copy), each language names Qwen
 LiveTranslate (Alibaba Cloud) wherever the listing names the translation engines: the
 description's opening paragraph, its translation paragraph (60 languages, and the names-and-terms
 sentence) and the cloud translation feature line (157, 158 and 166 characters of 200). What's new
-is replaced with two paragraphs on Qwen alone, since 1.17.1 is what Store users have (677, 771
-and 758 characters in English, French and German). The certification notes' first paragraph says
-what changed since 1.17.1, and *Optional cloud features* adds Qwen: its key, the question asked
-before audio first goes to Alibaba Cloud and the names and terms it receives. The short
-descriptions, keywords, requirements, screenshots and trademark line are unchanged. The French
-and German sentences new in 1.18.0 need the maintainer's review. Paste each block into its named
+was replaced with two paragraphs on Qwen alone, since 1.17.1 was what Store users had. The
+certification notes' first paragraph said what changed since 1.17.1, and *Optional cloud
+features* added Qwen: its key, the question asked before audio first goes to Alibaba Cloud and
+the names and terms it receives. Paste each block into its named
 field after the [release checks](store-updates.md). These descriptions lead with the actual
 captioning workflow; the scripted demo is a secondary setup aid.
 
@@ -87,7 +94,15 @@ Requires Windows 11 and the Microsoft Edge WebView2 Runtime, with native x64 and
 Zoom is a trademark of Zoom Communications, Inc. Live Translation & Subtitles is not affiliated with or endorsed by Zoom.
 ```
 
-### What's new in this version — 1.18.0
+### What's new in this version — 1.18.1
+
+```text
+Fixes: a rehearsal no longer ticks the pre-flight audio check, which now waits for real sound from the room mic or the computer. Until you place it, the caption overlay now opens as a strip along the bottom of the main display, where subtitles are read, rather than in the middle of the screen. Saved transcripts name their speakers Room and Remote, as the window and the overlay do.
+
+Since 1.18.0: Qwen LiveTranslate from Alibaba Cloud joins Gemini, OpenAI and DeepL for live translation.
+```
+
+What's new in 1.18.0, kept for reference:
 
 ```text
 New: Qwen LiveTranslate from Alibaba Cloud joins Gemini, OpenAI and DeepL for live translation. With your own Alibaba Cloud Model Studio key (Singapore region), it captions into 60 languages, including Chinese, Cantonese, Japanese, Korean, Thai, Vietnamese, Indonesian, Hindi and Urdu, detects the spoken language on its own and costs about $0.30 to $0.51 an hour in provider charges. Your names and terms list helps it keep speaker names and acronyms consistent, and the original speech can show under the translation.
@@ -164,7 +179,15 @@ Nécessite Windows 11 et Microsoft Edge WebView2 Runtime, avec paquets natifs x6
 Zoom est une marque de Zoom Communications, Inc. Live Translation & Subtitles n'est ni affiliée à Zoom ni approuvée par Zoom.
 ```
 
-### Nouveautés de cette version — 1.18.0
+### Nouveautés de cette version — 1.18.1
+
+```text
+Corrections : une répétition ne coche plus la vérification audio avant séance, qui attend désormais un vrai son du micro de la salle ou de l'ordinateur. Tant que vous ne l'avez pas placée, la fenêtre des sous-titres s'ouvre en bandeau au bas de l'écran principal, là où se lisent les sous-titres, et non plus au milieu de l'écran. Les transcriptions enregistrées nomment leurs intervenants Salle et Distant, comme la fenêtre et les sous-titres.
+
+Depuis la 1.18.0 : Qwen LiveTranslate d'Alibaba Cloud rejoint Gemini, OpenAI et DeepL pour la traduction en direct.
+```
+
+Nouveautés de la 1.18.0, pour mémoire :
 
 ```text
 Nouveau : Qwen LiveTranslate d'Alibaba Cloud rejoint Gemini, OpenAI et DeepL pour la traduction en direct. Avec votre propre clé Alibaba Cloud Model Studio (région Singapour), il sous-titre vers 60 langues, dont le chinois, le cantonais, le japonais, le coréen, le thaï, le vietnamien, l'indonésien, l'hindi et l'ourdou, détecte seul la langue parlée et coûte environ 0,30 à 0,51 $ de l'heure en frais fournisseur. Votre liste de noms et termes l'aide à garder cohérents les noms d'intervenants et les sigles, et le texte original peut s'afficher sous la traduction.
@@ -241,7 +264,15 @@ Erfordert Windows 11 und die Microsoft Edge WebView2-Runtime, mit nativen Pakete
 Zoom ist eine Marke von Zoom Communications, Inc. Live Translation & Subtitles ist nicht mit Zoom verbunden und wird nicht von Zoom unterstützt.
 ```
 
-### Neu in dieser Version — 1.18.0
+### Neu in dieser Version — 1.18.1
+
+```text
+Korrekturen: Eine Probe hakt die Audioprüfung vor der Sitzung nicht mehr ab; sie wartet jetzt auf echten Ton vom Raummikrofon oder vom Computer. Solange Sie es nicht platziert haben, öffnet sich das Untertitelfenster als Streifen am unteren Rand des Hauptbildschirms, wo Untertitel gelesen werden, statt in der Bildschirmmitte. Gespeicherte Transkripte benennen die Sprecher mit Raum und Remote, wie das Fenster und die Untertitel.
+
+Seit 1.18.0: Qwen LiveTranslate von Alibaba Cloud ergänzt Gemini, OpenAI und DeepL für Live-Übersetzungen.
+```
+
+Neu in 1.18.0, zur Erinnerung:
 
 ```text
 Neu: Qwen LiveTranslate von Alibaba Cloud ergänzt Gemini, OpenAI und DeepL für Live-Übersetzungen. Mit Ihrem eigenen Schlüssel für Alibaba Cloud Model Studio (Region Singapur) untertitelt es in 60 Sprachen, darunter Chinesisch, Kantonesisch, Japanisch, Koreanisch, Thai, Vietnamesisch, Indonesisch, Hindi und Urdu, erkennt die gesprochene Sprache selbst und kostet beim Anbieter etwa 0,30 bis 0,51 $ pro Stunde. Ihre Liste mit Namen und Begriffen hilft, Namen von Vortragenden und Abkürzungen einheitlich zu halten, und der Originaltext kann unter der Übersetzung erscheinen.
@@ -338,7 +369,7 @@ Zugriff auf die Audioquelle für Spracherkennung; ein Mikrofon ist nur für Mikr
 ## Notes for certification
 
 ```text
-Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 1.18.0.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 1.17.1, this update adds one optional cloud engine for translation: Qwen LiveTranslate (Alibaba Cloud Model Studio, Singapore region, model qwen3.8-livetranslate-flash-realtime), on the user's own Model Studio API key, kept in Windows Credential Manager like the other keys. With it, the audio of the chosen sources, the caption language and any entered names and terms go directly from the PC to dashscope-intl.aliyuncs.com over a secure WebSocket, and nothing passes through a developer server; the privacy policy (effective 3 December 2026) names Alibaba Cloud as a recipient. Qwen is covered by the same one-time question before audio first goes to a provider, and by the offer to continue with offline Whisper when a cloud engine stops. It adds no capability and no product declaration. 1.17.1 moved Gemini translation to gemini-4-live-translate and asks before Remove deletes a saved API key; 1.17.0 added Settings › App › Text size and a Loudspeakers? reminder in the pre-flight checklist. The test routes below are unchanged since 1.15.0.
+Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 1.18.1.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 1.18.0, this update fixes three things and adds nothing: a rehearsal no longer ticks the pre-flight audio check; until the operator places it, the caption overlay opens as a strip along the bottom of the primary display instead of centred; and saved transcripts label the sources Room and Remote instead of Microphone and System. It adds no capability, no product declaration and no recipient of data, and the privacy policy is unchanged. 1.18.0 added one optional cloud engine for translation: Qwen LiveTranslate (Alibaba Cloud Model Studio, Singapore region, model qwen3.8-livetranslate-flash-realtime), on the user's own Model Studio API key, kept in Windows Credential Manager like the other keys. With it, the audio of the chosen sources, the caption language and any entered names and terms go directly from the PC to dashscope-intl.aliyuncs.com over a secure WebSocket, and nothing passes through a developer server; the privacy policy (effective 3 December 2026) names Alibaba Cloud as a recipient. Qwen is covered by the same one-time question before audio first goes to a provider, and by the offer to continue with offline Whisper when a cloud engine stops. 1.17.1 moved Gemini translation to gemini-4-live-translate and asks before Remove deletes a saved API key; 1.17.0 added Settings › App › Text size and a Loudspeakers? reminder in the pre-flight checklist. The test routes below are unchanged since 1.15.0.
 
 Optional Captions in Zoom (off until the user starts it): the Zoom captions button in the operator window's toolbar opens a dialog where the user pastes the caption link (API token) that a Zoom meeting's host copies with Show Captions > Set up manual captioner > Copy the API token, and chooses Start sharing. From then until Stop sharing or the app quits, the app posts finished caption text in one caption language over HTTPS directly to that zoom.us or zoomgov.com address, and Zoom shows it in the meeting's caption bar. This includes captions made offline with Whisper or by the built-in demo; no audio, API key or device information is sent, and nothing passes through a developer server. The dialog says that caption text is sent to Zoom above its Start sharing button, and the privacy policy describes the flow. The link is held in memory only and never saved. To exercise it, host a Zoom meeting (a free Basic account is enough) on an account whose settings have Manual captions on and the third-party caption API token allowed, copy the API token in the meeting, paste it, start sharing, choose Send test caption, then run the built-in demo or Whisper: attendees see the captions after choosing Show Captions. Without a Zoom meeting, open the dialog and paste any https address outside Zoom: it is refused locally with an explanation and nothing is sent. The rest of the app works the same whether or not Zoom is used. Zoom is named descriptively only; the app uses no Zoom logo and is not affiliated with Zoom Communications, Inc.
 
