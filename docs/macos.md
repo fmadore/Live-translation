@@ -20,7 +20,7 @@ direct build and the sandboxed one, through the accessibility interface; see
 | System audio | Core Audio process tap on the chosen output (`audio/tap.rs`) | tested, direct and sandboxed |
 | Application capture | a tap of the application's process and its helpers | tested (direct) |
 | Device changes | Core Audio notifications, as Windows' endpoint notifications | tested |
-| Caption overlay | screen-saver window level, every Space, beside full-screen apps; not key while click-through | level, transparency, move mode tested; click-through, Spaces, full screen to test |
+| Caption overlay | screen-saver window level, every Space, beside full-screen apps; not key while click-through | level, transparency, move mode, click-through, full screen tested; Spaces to test |
 | Transcript export | native Save panel (`NSSavePanel`, through rfd); atomic write | tested, direct and sandboxed |
 | External links | `NSWorkspace` opens the support page and the Zoom guide | to test |
 | API keys | login Keychain (keyring's Apple backend) | tested, direct and sandboxed |
@@ -332,6 +332,41 @@ stays in English when the interface is French or German.
 **Building locally:** `npm run tauri build` makes the disk image by asking Finder, through
 AppleScript, to lay out its window; from a terminal without the Automation permission that
 waits for an answer and then fails. `CI=true npm run tauri build` skips the layout, as CI does.
+
+## Second run (7 December 2026)
+
+An M1 Mac mini (Macmini9,1), macOS 26.7.3, speakers and an HDMI display, no microphone; the
+notarised 1.18.0 disk image from the release, started with `open` so that the app, not a
+terminal, owns its privacy permissions. Driven through the accessibility interface, so again
+"native automated test passed", not "real meeting passed".
+
+**Passed:** the System Audio Recording question at the first system-audio Start, with captions
+once it was answered and no restart; Whisper Base on Metal; the silence hint; **turning System
+Audio Recording off in System Settings** (macOS ends the running app at once, losing an unsaved
+transcript; after a relaunch nothing is asked, the tap delivers zeros and the hint names the
+setting within three seconds, so a refusal never passes for a working session); SRT and WebVTT
+export as well as TXT and Markdown, into a folder with accents, Replace asked; the support link
+and the Zoom guide open Safari; clicks on the overlay reach the window behind; ⌘Q asks about a
+live session, then about unsaved lines.
+
+**Found and fixed: the overlay left full-screen applications again from 1.17.0.** Every start
+logged `overlay stays a window: tao's window and the panel differ in layout`, and the window
+server showed the overlay on screen over the desktop and off screen over a full-screen
+TextEdit. `make_panel` looked for tao's ivar by its name, `focusable`; tao 0.37.3 (in 1.17.0)
+declares `TaoWindow` with objc2's `define_class!`, which keeps its state in one ivar named
+`ivars` and a `drop_flag`, so the check failed and the panel was skipped. The panel class now
+copies the layout of whatever tao class it finds (each ivar at its offset, with its encoding)
+and tao's own `canBecomeKeyWindow` and `canBecomeMainWindow`, and the swap still happens only
+when every offset matches. The *macOS test build* workflow now fails when that warning appears in either variant's startup log, so a tao update cannot skip the panel silently again.
+
+**Also seen, not fixed:** the overlay, not yet placed, sits in the middle of a 1920×1080
+display rather than at the bottom, and at its level it covers the operator window's own dialogs
+(the quit questions); it keeps the last caption after Stop. SRT and WebVTT times count from
+Start, so a session that waited on the permission question begins minutes in. The interface
+calls the system-audio speaker "Remote" where exports say "System".
+
+**Not done in that run:** sleep, Spaces (one desktop), cloud engines, the microphone, one
+application, the sandboxed build, and the operator features of 1.15.0 to 1.17.0.
 
 ## Not done yet
 

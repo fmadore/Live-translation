@@ -206,9 +206,10 @@ pub fn set_no_activate(window: &WebviewWindow, enabled: bool) {
 
 #[cfg(target_os = "macos")]
 mod macos {
+    use std::ffi::CString;
     use std::sync::OnceLock;
 
-    use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
+    use objc2::runtime::{AnyClass, AnyObject};
     use objc2::{ClassType, MainThreadMarker, sel};
     use objc2_app_kit::{
         NSPanel, NSScreenSaverWindowLevel, NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask,
@@ -246,12 +247,10 @@ mod macos {
         }
     }
 
-    /// The name tao gives the class of every window it makes, and of the ivar in which it
-    /// keeps whether the window may become key (`set_focusable`). WebKit observes the window
-    /// of a web view, so by the time the overlay is floated its class is the subclass
-    /// key-value observing makes, with the same layout.
-    const TAO_CLASSES: [&str; 2] = ["TaoWindow", "NSKVONotifying_TaoWindow"];
-    const FOCUSABLE: &std::ffi::CStr = c"focusable";
+    /// The name tao gives the class of every window it makes. WebKit observes the window of a
+    /// web view, so by the time the overlay is floated its class is the subclass key-value
+    /// observing makes (`NSKVONotifying_TaoWindow`), which adds no instance variables.
+    const TAO_CLASS: &str = "TaoWindow";
 
     /// Turn the overlay into a non-activating panel, once.
     ///
@@ -261,40 +260,34 @@ mod macos {
     /// full-screen Space only if it is a non-activating panel, whatever its level and
     /// collection behaviour. Tauri makes every window a `TaoWindow`, an `NSWindow` subclass,
     /// so the overlay's class is switched to an `NSPanel` subclass that keeps what tao's adds:
-    /// the `focusable` ivar, which tao writes in `set_focusable`, and `canBecomeKeyWindow` and
-    /// `canBecomeMainWindow` answering from it. tao's other override, `sendEvent:`, only
-    /// serves windows moved by their background, which the overlay is not.
+    /// its instance variables, at the same offsets, which tao writes in `set_focusable`, and
+    /// tao's own `canBecomeKeyWindow` and `canBecomeMainWindow`, which answer from them.
+    /// tao's other overrides are left out: `sendEvent:` only serves windows moved by their
+    /// background, which the overlay is not, and `setStyleMask:` sends to `NSWindow`'s
+    /// implementation, which would skip `NSPanel`'s when the panel's style is set below.
     ///
-    /// Done only when the two classes lay instances out alike (`NSPanel` adds nothing to
-    /// `NSWindow`'s size, and the ivar falls at the same offset); otherwise the overlay stays
-    /// a window and keeps the old behaviour. The window then leaves WebKit's key-value
-    /// observing subclass: tried with a web view in a prototype on macOS 26 (reload, close,
-    /// quit), and in the app, the overlay keeps drawing and placing captions.
+    /// The panel copies tao's layout rather than naming its ivars, because tao changes how it
+    /// declares them: 0.37.1 had one `BOOL` named `focusable`, 0.37.3 (`define_class!`) a
+    /// struct named `ivars` and a `drop_flag`, and naming the first made 1.17.0 to 1.18.0
+    /// skip the panel without anyone noticing. tao reads its ivars at offsets fixed when its
+    /// class was registered, so what matters is that every one of them sits at the same
+    /// offset in the panel, which is checked; otherwise the overlay stays a window and keeps
+    /// the old behaviour. The window then leaves WebKit's key-value observing subclass: tried
+    /// with a web view in a prototype on macOS 26 (reload, close, quit), and in the app, the
+    /// overlay keeps drawing and placing captions.
     fn make_panel(ns_window: &NSWindow) {
         let object: &AnyObject = ns_window.as_ref();
         let current = object.class();
-        if !current
-            .name()
-            .to_str()
-            .is_ok_and(|name| TAO_CLASSES.contains(&name))
-        {
+        let Some(tao) = tao_class(current) else {
             // Already a panel, or not a window tao made.
             tracing::debug!(class = ?current.name(), "overlay left as it is");
             return;
-        }
-        let Some(panel) = panel_class() else {
+        };
+        let Some(panel) = panel_class(tao) else {
             tracing::warn!("overlay stays a window: the panel class could not be made");
             return;
         };
-        let same_layout = current.instance_size() == panel.instance_size()
-            && match (
-                current.instance_variable(FOCUSABLE),
-                panel.instance_variable(FOCUSABLE),
-            ) {
-                (Some(ours), Some(theirs)) => ours.offset() == theirs.offset(),
-                _ => false,
-            };
-        if !same_layout {
+        if !same_layout(current, panel) || !same_layout(tao, panel) {
             tracing::warn!("overlay stays a window: tao's window and the panel differ in layout");
             return;
         }
@@ -313,34 +306,122 @@ mod macos {
         tracing::info!("overlay is a non-activating panel");
     }
 
-    /// `NSPanel`, plus tao's `focusable` ivar and the two methods that read it.
-    fn panel_class() -> Option<&'static AnyClass> {
-        static CLASS: OnceLock<Option<&'static AnyClass>> = OnceLock::new();
-        *CLASS.get_or_init(|| {
-            let mut builder = ClassBuilder::new(c"LiveTranslationOverlayPanel", NSPanel::class())?;
-            builder.add_ivar::<Bool>(FOCUSABLE);
-            // SAFETY: both methods take the receiver and selector and return a `BOOL`, as
-            // `canBecomeKeyWindow` and `canBecomeMainWindow` do.
-            unsafe {
-                builder.add_method(
-                    sel!(canBecomeKeyWindow),
-                    focusable as extern "C-unwind" fn(_, _) -> _,
-                );
-                builder.add_method(
-                    sel!(canBecomeMainWindow),
-                    focusable as extern "C-unwind" fn(_, _) -> _,
-                );
-            }
-            Some(builder.register())
+    /// tao's own window class: `class` itself or the key-value observing subclass of it.
+    fn tao_class(class: &AnyClass) -> Option<&AnyClass> {
+        let is_tao = |class: &AnyClass| class.name().to_str() == Ok(TAO_CLASS);
+        if is_tao(class) {
+            return Some(class);
+        }
+        let parent = class.superclass()?;
+        let observing = class
+            .name()
+            .to_str()
+            .is_ok_and(|name| name.strip_prefix("NSKVONotifying_") == Some(TAO_CLASS));
+        (observing && is_tao(parent)).then_some(parent)
+    }
+
+    /// Whether instances of `panel` have the size of `window`'s and every instance variable
+    /// `window`'s class and its subclasses up to `NSWindow` declare, at the same offset.
+    fn same_layout(window: &AnyClass, panel: &AnyClass) -> bool {
+        if window.instance_size() != panel.instance_size() {
+            return false;
+        }
+        own_ivars(window).iter().all(|(name, offset, _)| {
+            panel
+                .instance_variable(name)
+                .is_some_and(|ivar| ivar.offset() == *offset)
         })
     }
 
-    extern "C-unwind" fn focusable(this: &AnyObject, _: Sel) -> Bool {
-        match this.class().instance_variable(FOCUSABLE) {
-            // SAFETY: the ivar was declared as a `Bool` on this class.
-            Some(ivar) => unsafe { *ivar.load::<Bool>(this) },
-            None => Bool::NO,
+    /// The instance variables declared below `NSWindow` (tao's, in practice), with their
+    /// offsets and type encodings, by offset.
+    fn own_ivars(class: &AnyClass) -> Vec<(CString, isize, CString)> {
+        let mut ivars = Vec::new();
+        let mut next = Some(class);
+        while let Some(class) = next {
+            if class == NSWindow::class() {
+                break;
+            }
+            ivars.extend(class.instance_variables().iter().map(|ivar| {
+                (
+                    ivar.name().to_owned(),
+                    ivar.offset(),
+                    ivar.type_encoding().to_owned(),
+                )
+            }));
+            next = class.superclass();
         }
+        ivars.sort_by_key(|(_, offset, _)| *offset);
+        ivars
+    }
+
+    /// `NSPanel`, plus tao's instance variables at their offsets and tao's two methods that
+    /// read them. Made once, from the first tao class seen.
+    fn panel_class(tao: &AnyClass) -> Option<&'static AnyClass> {
+        static CLASS: OnceLock<Option<&'static AnyClass>> = OnceLock::new();
+        *CLASS.get_or_init(|| {
+            let ivars = own_ivars(tao);
+            let end = tao.instance_size();
+            // SAFETY: the runtime is given a live superclass and a fresh, NUL-terminated name;
+            // the pair is either registered below or disposed of.
+            let class = unsafe {
+                objc2::ffi::objc_allocateClassPair(
+                    NSPanel::class(),
+                    c"LiveTranslationOverlayPanel".as_ptr(),
+                    0,
+                )
+            };
+            if class.is_null() {
+                return None;
+            }
+            for (index, (name, offset, encoding)) in ivars.iter().enumerate() {
+                // Each ivar spans up to the next one (the last up to the end of the instance),
+                // so the panel's instances end where tao's do; the alignment is the largest
+                // that the offset allows, so the runtime places it at that very offset when
+                // the one before ends there. Whether it did is checked after registration.
+                let following = ivars
+                    .get(index + 1)
+                    .map_or(end, |(_, next, _)| usize::try_from(*next).unwrap_or(0));
+                let start = usize::try_from(*offset).ok()?;
+                let size = following.checked_sub(start).filter(|size| *size > 0)?;
+                let alignment = u8::try_from(start.trailing_zeros().min(3)).unwrap_or(0);
+                // SAFETY: `class` is allocated and not yet registered; the name and the type
+                // encoding are NUL-terminated. Nothing but tao's methods reads these bytes.
+                let added = unsafe {
+                    objc2::ffi::class_addIvar(
+                        class,
+                        name.as_ptr(),
+                        size,
+                        alignment,
+                        encoding.as_ptr(),
+                    )
+                };
+                if !added.as_bool() {
+                    // SAFETY: allocated above and never registered.
+                    unsafe { objc2::ffi::objc_disposeClassPair(class) };
+                    return None;
+                }
+            }
+            for selector in [sel!(canBecomeKeyWindow), sel!(canBecomeMainWindow)] {
+                let Some(method) = tao.instance_method(selector) else {
+                    continue;
+                };
+                // SAFETY: the implementation and its type encoding come from tao's class, an
+                // `NSWindow` subclass like this one, and read only the ivars copied above.
+                unsafe {
+                    objc2::ffi::class_addMethod(
+                        class,
+                        selector,
+                        method.implementation(),
+                        objc2::ffi::method_getTypeEncoding(method),
+                    );
+                }
+            }
+            // SAFETY: allocated above, with its ivars and methods added.
+            unsafe { objc2::ffi::objc_registerClassPair(class) };
+            // SAFETY: a registered class lives for the rest of the process.
+            Some(unsafe { &*class })
+        })
     }
 }
 
