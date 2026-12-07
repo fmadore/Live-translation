@@ -1,16 +1,22 @@
-# Partner Center submission walkthrough — 1.18.0
+# Partner Center submission walkthrough — 1.18.1
 
-Target: **Live Translation & Subtitles 1.18.0**, Product ID `9PFB8LR3RR9X`. **Prepared on
-4 December 2026; not yet submitted.**
-The Store serves 1.17.1 (MSIX 1.17.1.0), live as the maintainer reported on 4 December 2026;
-1.18.0.0 replaces it. Keep this walkthrough as the template for the next submission. The combined
+Target: **Live Translation & Subtitles 1.18.1**, Product ID `9PFB8LR3RR9X`. **Prepared on
+7 December 2026; not yet submitted.**
+The Store serves 1.18.0 (MSIX 1.18.0.0), live as the maintainer reported on 7 December 2026;
+1.18.1.0 replaces it. Keep this walkthrough as the template for the next submission. The combined
 x64 + ARM64 bundle will be at
-`https://github.com/fmadore/Live-translation/releases/download/v1.18.0/Live.Translation_1.18.0.msixbundle`
+`https://github.com/fmadore/Live-translation/releases/download/v1.18.1/Live.Translation_1.18.1.msixbundle`
 once the tag is built.
-The [release handoff](store-updates.md#release-1180-handoff) has the package evidence and
+The [release handoff](store-updates.md#release-1181-handoff) has the package evidence and
 outstanding acceptance checks.
 
-**For 1.18.0, follow the steps below with these differences:** the package and version are
+**For 1.18.1, follow the steps below with these differences:** the package and version are
+`Live.Translation_1.18.1.msixbundle` and **1.18.1.0**; in each language, replace only *What's
+new* and the certification notes' first paragraph ([store-listing.md](store-listing.md)).
+Everything else, *Pricing and properties* included, stays as 1.18.0 set it: 1.18.1 sends nothing
+new anywhere.
+
+For 1.18.0, the differences were: the package and version are
 `Live.Translation_1.18.0.msixbundle` and **1.18.0.0**; in each language, replace *What's new*,
 the description (its first and fourth paragraphs name Qwen LiveTranslate among the translation
 engines), the cloud translation feature line (the fourth) and the certification notes' first

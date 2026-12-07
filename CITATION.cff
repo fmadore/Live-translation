@@ -23,8 +23,8 @@ authors:
 repository-code: "https://github.com/fmadore/Live-translation"
 url: "https://github.com/fmadore/Live-translation"
 license: MIT
-version: 1.18.0
-date-released: 2026-12-04
+version: 1.18.1
+date-released: 2026-12-07
 keywords:
   - live captions
   - speech translation

@@ -15,10 +15,13 @@ heading, the section being read in the bar under the masthead and an *On this pa
 user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
-These guides describe `main`, released as
-**[1.18.0](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0)** (4 December
-2026; the Store submission is still to be made): Qwen LiveTranslate (Alibaba Cloud Model Studio)
-as a fifth translation engine, in 60 caption languages. The version in the Store is
+These guides describe `main`, prepared as **1.18.1** (7 December 2026, not yet tagged): the
+fixes from a day on a real Mac, among them the Mac overlay over full-screen apps again, no audio
+tick from a rehearsal, the overlay starting along the bottom and Room and Remote in saved
+transcripts. The version in the Store is
+**[1.18.0](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0)** (4 December 2026,
+MSIX 1.18.0.0, live by 7 December 2026): Qwen LiveTranslate (Alibaba Cloud Model Studio) as a
+fifth translation engine, in 60 caption languages. Before it, the Store served
 **[1.17.1](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1)** (2 December 2026,
 MSIX 1.17.1.0, live on 4 December 2026): Gemini translation on Gemini 4 Live Translate, a
 confirmation before Remove deletes a saved key, and links to the new documentation site, on top
@@ -86,14 +89,22 @@ The [6 October app review](app-review-2026-10-06.md) records the work in 1.7.0 a
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
 
-## Release 1.18.0 (4 December 2026, Store submission pending)
+## Release 1.18.1 (7 December 2026, prepared)
+
+- [Release notes](release-1.18.1.md): the Mac overlay over full-screen apps again, no audio tick
+  from a rehearsal, the overlay starting along the bottom, Room and Remote in saved transcripts,
+  Settings… (⌘,) on a Mac.
+- [Release handoff](store-updates.md#release-1181-handoff) and
+  [the Store copy](store-listing.md).
+
+## Release 1.18.0 (4 December 2026, live in the Store)
 
 - [Release notes](release-1.18.0.md): Qwen LiveTranslate (Alibaba Cloud Model Studio, Singapore)
   as a fifth translation engine, in 60 caption languages.
 - [Release handoff](store-updates.md#release-1180-handoff) and
   [the Store copy](store-listing.md).
 
-## Release 1.17.1 (2 December 2026, live in the Store)
+## Release 1.17.1 (2 December 2026, in the Store until 1.18.0)
 
 - [Release notes](release-1.17.1.md): Gemini translation on Gemini 4 Live Translate, a
   confirmation before Remove deletes a saved key, and links to the new documentation site.

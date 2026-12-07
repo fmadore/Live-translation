@@ -1,13 +1,18 @@
-# Next Store submission — 1.18.0
+# Next Store submission — 1.18.1
 
-**1.18.0 prepared on 4 December 2026; Store submission pending.** The Store serves
-**1.17.1.0**, live as the maintainer reported on 4 December 2026. The next submission is
-**1.18.0.0**, replacing 1.17.1: one unsigned bundle with native x64 and ARM64 packages, at
-`https://github.com/fmadore/Live-translation/releases/download/v1.18.0/Live.Translation_1.18.0.msixbundle`
+**1.18.1 prepared on 7 December 2026; Store submission pending.** The Store serves
+**1.18.0.0**, live as the maintainer reported on 7 December 2026. The next submission is
+**1.18.1.0**, replacing 1.18.0: one unsigned bundle with native x64 and ARM64 packages, at
+`https://github.com/fmadore/Live-translation/releases/download/v1.18.1/Live.Translation_1.18.1.msixbundle`
 once the tag is built.
 
-What's new is replaced in all three languages with two paragraphs on Qwen LiveTranslate. The
-descriptions and the cloud translation feature line name Qwen beside the other translation
+What's new is replaced in all three languages with one paragraph on the three fixes Windows users
+see, and the certification notes' first paragraph says what changed since 1.18.0
+([store-listing.md](store-listing.md), [release notes](release-1.18.1.md)). Nothing else in the
+listing changes.
+
+For 1.18.0, What's new was replaced in all three languages with two paragraphs on Qwen
+LiveTranslate. The descriptions and the cloud translation feature line name Qwen beside the other translation
 engines, and the certification notes say what changed since 1.17.1 and add Qwen to *Optional
 cloud features* ([store-listing.md](store-listing.md), [release notes](release-1.18.0.md)). The
 short descriptions, keywords and screenshots stay as they are.
@@ -17,6 +22,14 @@ overlay and optional cloud translation; the scripted demo is a secondary way to 
 controls. New installations open on Whisper / Base / automatic detection, and existing saved
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
+
+## What 1.18.1 changes
+
+- A rehearsal no longer ticks the pre-flight audio check; the overlay starts along the bottom of
+  the primary display until placed; exports say Room and Remote
+  ([#318](https://github.com/fmadore/Live-translation/pull/318)). The Mac's overlay over
+  full-screen apps ([#317](https://github.com/fmadore/Live-translation/pull/317)) and Settings…
+  (⌘,) do not concern the Microsoft Store.
 
 ## What 1.18.0 adds
 
