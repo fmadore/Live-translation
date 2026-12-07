@@ -116,6 +116,8 @@ pub(crate) fn open(url: &str) -> Result<(), AppError> {
 
     let mut child = Command::new("xdg-open")
         .arg(url)
+        // Set for this app's own WebKit (`lib.rs`), not for a browser that happens to use it.
+        .env_remove(crate::WEBKIT_COMPOSITING_VAR)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
