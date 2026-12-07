@@ -2,7 +2,8 @@
 
 The fixes from a day of testing the Mac app on a real Mac: the overlay stays over full-screen
 apps again, the pre-flight check no longer passes on a rehearsal, the overlay starts along the
-bottom of the screen, and saved transcripts name their speakers as the window does.
+bottom of the screen, and saved transcripts name their speakers as the window does. And a first
+Linux beta, as `.deb`, `.rpm` and AppImage packages.
 
 ## Fixes
 
@@ -28,17 +29,37 @@ bottom of the screen, and saved transcripts name their speakers as the window do
 - **Settings… (⌘,) on a Mac.** The application menu has it after *About*, where every Mac app
   does; the gear in the window still opens the same settings.
 
+## Linux, in beta
+
+The first release with Linux packages, for x64 computers: a `.deb` for Debian and Ubuntu, an
+`.rpm` for Fedora and openSUSE, and an AppImage for other distributions with glibc 2.35 or later.
+They record the microphone or the sound of an output through PulseAudio or PipeWire, keep API
+keys in the desktop's keyring, and run local Whisper on the graphics processor through Vulkan
+when there is one. It is a beta, tried on Ubuntu 24.04 with GNOME in a virtual machine but not
+yet on real hardware; the overlay works best on an X11 session, and capturing a single
+application is not offered yet
+([Linux notes](https://live-translation.frederickmadore.com/linux.html)).
+
+- **Hearing of new versions.** No package manager updates these packages, so, as the Windows
+  installer and the Mac disk image do, the app can check GitHub once a day for a newer release
+  if you turn it on, and says so with a link to the release page
+  ([#322](https://github.com/fmadore/Live-translation/pull/322)).
+- **Fixes from the first run on a desktop.** The overlay showed nothing on a desktop without a
+  graphics processor, and the window opened larger than a small screen, with its title bar out
+  of reach. The app now starts with WebKit's accelerated compositing off, and fits its window
+  to the screen at launch ([#321](https://github.com/fmadore/Live-translation/pull/321)).
+
 ## Under the surface
 
 - Tauri 2.13 and `wasapi` 0.28, the library behind Windows audio capture.
 - `serde_json` 1.0.157, for two advisories published on 7 December 2026 (RUSTSEC-2026-0649,
   RUSTSEC-2026-0650).
-- The start of a Linux port is in the source, built and started by its own test workflow; it is
-  not released ([Linux notes](https://live-translation.frederickmadore.com/linux.html)).
 
 No command, event, error id, capability or CSP change beyond one new tray command for the Mac's
-Settings…. Nothing new is sent anywhere, and the
-[privacy policy](https://live-translation.frederickmadore.com/privacy.html) is unchanged.
+Settings…. Nothing new is sent anywhere on Windows or macOS. The
+[privacy policy](https://live-translation.frederickmadore.com/privacy.html) now covers the Linux
+packages (effective 7 December 2026): their keyring, their data folder and the optional version
+check.
 
 Everything in [1.18.0](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0) is
 included: Qwen LiveTranslate as a fifth translation engine.
@@ -52,6 +73,9 @@ included: Qwen LiveTranslate as a fifth translation engine.
   installing outside the Store (they are unsigned).
 - **macOS 15 or later, Apple silicon:** `Live.Translation_1.18.1_aarch64.dmg`, signed with the
   developer's Developer ID and notarised by Apple.
+- **Linux (beta), x64:** `Live.Translation_1.18.1_amd64.deb`,
+  `Live.Translation_1.18.1_x86_64.rpm` or `Live.Translation_1.18.1_amd64.AppImage` (unsigned);
+  [installing](https://live-translation.frederickmadore.com/linux.html#installing).
 
 The [release handoff](https://github.com/fmadore/Live-translation/blob/main/docs/store-updates.md#release-1181-handoff)
 records the package checks and the remaining Store steps.
