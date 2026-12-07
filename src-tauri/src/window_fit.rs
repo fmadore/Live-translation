@@ -99,6 +99,27 @@ fn configured(app: &AppHandle, scale: f64) -> (Size, Size) {
     )
 }
 
+/// What the window manager adds around the window, from its inner and outer sizes. Before the
+/// window is mapped, GTK on X11 reports an outer size that has nothing to do with the window (a
+/// frame of four billion pixels was seen), and no title bar at all: a frame larger than
+/// `UNDRAWN_TITLE_BAR` on either side counts as unknown, and an unknown or missing title bar
+/// is reserved at that height.
+fn frame(inner: PhysicalSize<u32>, outer: PhysicalSize<u32>, scale: f64) -> Size {
+    let title_bar = (UNDRAWN_TITLE_BAR * scale).round();
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let title_bar = title_bar.max(0.0) as u32;
+    let width = outer.width.saturating_sub(inner.width);
+    let height = outer.height.saturating_sub(inner.height);
+    Size {
+        width: if width > title_bar { 0 } else { width },
+        height: if height == 0 || height > title_bar * 2 {
+            title_bar
+        } else {
+            height
+        },
+    }
+}
+
 fn apply(window: &WebviewWindow) -> tauri::Result<()> {
     let monitor = match window.current_monitor()? {
         Some(monitor) => Some(monitor),
@@ -129,20 +150,15 @@ fn apply(window: &WebviewWindow) -> tauri::Result<()> {
         height: configured.height.max(reported.height),
     };
     let outer = window.outer_size()?;
-    let mut frame = Size {
-        width: outer.width.saturating_sub(reported.width),
-        height: outer.height.saturating_sub(reported.height),
-    };
-    if frame.height == 0 {
-        let title_bar = (UNDRAWN_TITLE_BAR * scale).round();
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let title_bar = title_bar as u32;
-        frame.height = title_bar;
-    }
+    let frame = frame(reported, outer, scale);
     tracing::info!(
-        "operator window {}x{} (frame {}x{}) on a work area of {}x{} at {},{}",
+        "operator window {}x{} (reported {}x{}, outer {}x{}, frame {}x{}) on a work area of {}x{} at {},{}",
         inner.width,
         inner.height,
+        reported.width,
+        reported.height,
+        outer.width,
+        outer.height,
         frame.width,
         frame.height,
         area.size.width,
@@ -246,6 +262,35 @@ mod tests {
         );
         // Placed at the work area's own corner, clear of the dock and the top bar.
         assert_eq!((fitted.x, fitted.y), (66, 32));
+    }
+
+    #[test]
+    fn a_frame_measured_before_the_window_is_mapped_is_not_believed() {
+        let size = |width, height| PhysicalSize::new(width, height);
+        // A real GNOME frame: kept.
+        assert_eq!(
+            frame(size(1200, 820), size(1200, 857), 1.0),
+            Size {
+                width: 0,
+                height: 37
+            }
+        );
+        // No title bar yet: one is reserved.
+        assert_eq!(
+            frame(size(1200, 820), size(1200, 820), 2.0),
+            Size {
+                width: 0,
+                height: 96
+            }
+        );
+        // An outer size from nowhere, as GTK reports before the window is mapped.
+        assert_eq!(
+            frame(size(1, 1), size(4_294_966_042, 4_294_966_467), 1.0),
+            Size {
+                width: 0,
+                height: 48
+            }
+        );
     }
 
     #[test]
