@@ -500,7 +500,12 @@ async fn no_request_while_a_session_runs() {
 
 #[test]
 fn this_platform_is_eligible_only_where_a_github_release_exists() {
-    if cfg!(not(any(windows, target_os = "macos"))) {
+    // Linux: the release packages are, a Flatpak is not (its remote updates it). CI's runners
+    // are not Flatpaks, so this asks the copy the tests run as.
+    if cfg!(target_os = "linux") {
+        let flatpak = std::path::Path::new("/.flatpak-info").exists();
+        assert_eq!(installed_from_github(), !flatpak);
+    } else if cfg!(not(any(windows, target_os = "macos"))) {
         assert!(!installed_from_github());
     }
 }
