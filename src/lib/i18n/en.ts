@@ -1026,8 +1026,8 @@ export const en = {
 		title: 'Live captions transcript',
 		original: 'Original',
 		origin: {
-			microphone: 'Microphone',
-			system: 'System'
+			microphone: 'Room',
+			system: 'Remote'
 		}
 	},
 

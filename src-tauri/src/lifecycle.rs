@@ -130,14 +130,19 @@ pub fn show_operator_window(app: &AppHandle) {
 /// Id of the application menu's Quit on macOS.
 #[cfg(target_os = "macos")]
 const ID_APP_QUIT: &str = "app-quit";
+/// Id of the application menu's Settings… on macOS.
+#[cfg(target_os = "macos")]
+const ID_APP_SETTINGS: &str = "app-settings";
 
 /// macOS: Tauri's default application menu, which gives text fields their Edit shortcuts
 /// (⌘C, ⌘V for pasting an API key, ⌘A…), with its Quit replaced. The system's Quit ends the
 /// process at once; this one runs the same shutdown as Quit in the tray (`tray::request_quit`):
-/// stop the session, finalize, and ask about an unsaved transcript.
+/// stop the session, finalize, and ask about an unsaved transcript. Settings… (⌘,), where every
+/// Mac application has it, after About: the window opens its settings dialog
+/// (`TrayCommand::OpenSettings`).
 #[cfg(target_os = "macos")]
 pub fn install_app_menu(app: &tauri::App) -> tauri::Result<()> {
-    use tauri::menu::{Menu, MenuItem, MenuItemKind};
+    use tauri::menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem};
 
     let handle = app.handle();
     let menu = Menu::default(handle)?;
@@ -146,6 +151,20 @@ pub fn install_app_menu(app: &tauri::App) -> tauri::Result<()> {
         if let Some(quit) = app_menu.items()?.into_iter().last() {
             app_menu.remove(&quit)?;
         }
+        // About comes first; Settings… and a separator follow it, as in every Mac application.
+        app_menu.insert_items(
+            &[
+                &PredefinedMenuItem::separator(handle)?,
+                &MenuItem::with_id(
+                    handle,
+                    ID_APP_SETTINGS,
+                    "Settings…",
+                    true,
+                    Some("CmdOrCtrl+,"),
+                )?,
+            ],
+            1,
+        )?;
         let name = handle.package_info().name.clone();
         app_menu.append(&MenuItem::with_id(
             handle,
@@ -160,6 +179,9 @@ pub fn install_app_menu(app: &tauri::App) -> tauri::Result<()> {
         if event.id() == ID_APP_QUIT {
             show_operator_window(app);
             crate::tray::request_quit(app);
+        } else if event.id() == ID_APP_SETTINGS {
+            show_operator_window(app);
+            crate::tray::emit(app, crate::tray::TrayCommand::OpenSettings);
         }
     });
     Ok(())

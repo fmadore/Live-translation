@@ -11,6 +11,8 @@ interface QuitActions {
 	toggleOverlayVisible: () => Promise<void>;
 	/** Pause or resume, as the window's own shortcut does: only while a session runs. */
 	togglePause: () => Promise<void>;
+	/** Settings… (⌘,) in the macOS application menu: opens the settings dialog. */
+	openSettings: () => void;
 }
 
 /** Prompts and tray actions share one shutdown sequence; rendering only observes it.
@@ -150,6 +152,9 @@ class QuitController {
 				return;
 			case 'stop-session':
 				await this.#actions.stop();
+				return;
+			case 'open-settings':
+				this.#actions.openSettings();
 				return;
 			case 'quit':
 				// Quit from the tray is counted down on just like a window close.

@@ -104,7 +104,7 @@ describe('markers in an export', () => {
 	it('are a separator line in plain text', () => {
 		const text = formatTranscript(lines, 'text', at, DEFAULT_LABELS, { markers: [talk] });
 		expect(text).toBe(
-			'System\nFirst. Second.\n\n--- Talk 2 starts · 0:00:02 ---\n\nSystem\nFourth. Fifth.\n'
+			'Remote\nFirst. Second.\n\n--- Talk 2 starts · 0:00:02 ---\n\nRemote\nFourth. Fifth.\n'
 		);
 	});
 

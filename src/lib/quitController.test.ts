@@ -24,7 +24,8 @@ it('acknowledges repeated close requests without repeating the shutdown', async 
 	const controller = createQuitController({
 		stop: vi.fn(),
 		toggleOverlayVisible: vi.fn(),
-		togglePause: vi.fn()
+		togglePause: vi.fn(),
+		openSettings: vi.fn()
 	});
 	await controller.onCloseRequested();
 	await controller.onCloseRequested();
@@ -38,7 +39,8 @@ it('asks before stopping a live session, then retains unsaved text on save failu
 	const controller = createQuitController({
 		stop: vi.fn(),
 		toggleOverlayVisible: vi.fn(),
-		togglePause: vi.fn()
+		togglePause: vi.fn(),
+		openSettings: vi.fn()
 	});
 	await controller.onTrayCommand('quit');
 	expect(controller.sessionPrompt).toBe(true);
@@ -59,7 +61,8 @@ it('keeps a failed save as the core reported it, for the prompt to word', async 
 	const controller = createQuitController({
 		stop: vi.fn(),
 		toggleOverlayVisible: vi.fn(),
-		togglePause: vi.fn()
+		togglePause: vi.fn(),
+		openSettings: vi.fn()
 	});
 	await controller.onCloseRequested();
 	const failure = { id: 'error.transcriptWrite', detail: 'disk full' };
@@ -78,7 +81,8 @@ it('takes no other answer while one is being carried out', async () => {
 	const controller = createQuitController({
 		stop: vi.fn(),
 		toggleOverlayVisible: vi.fn(),
-		togglePause: vi.fn()
+		togglePause: vi.fn(),
+		openSettings: vi.fn()
 	});
 	await controller.onCloseRequested();
 	let finish!: (quit: boolean) => void;
@@ -103,7 +107,8 @@ it('the tray Quit with nothing live claims the close and goes straight to the un
 	const controller = createQuitController({
 		stop,
 		toggleOverlayVisible: vi.fn(),
-		togglePause: vi.fn()
+		togglePause: vi.fn(),
+		openSettings: vi.fn()
 	});
 	await controller.onTrayCommand('quit');
 	expect(mocks.acknowledgeClose).toHaveBeenCalledOnce();
@@ -119,7 +124,8 @@ it('choosing Quit on the tray explanation quits without marking the explanation 
 	const controller = createQuitController({
 		stop: vi.fn(),
 		toggleOverlayVisible: vi.fn(),
-		togglePause: vi.fn()
+		togglePause: vi.fn(),
+		openSettings: vi.fn()
 	});
 	await controller.onCloseRequested();
 	expect(controller.hidePrompt).toBe(true);
@@ -136,7 +142,8 @@ it('Escape on the tray explanation neither hides nor quits, and still owes the e
 	const controller = createQuitController({
 		stop: vi.fn(),
 		toggleOverlayVisible: vi.fn(),
-		togglePause: vi.fn()
+		togglePause: vi.fn(),
+		openSettings: vi.fn()
 	});
 	await controller.onCloseRequested();
 	await controller.onHideChoice('cancel');
@@ -154,7 +161,8 @@ it('a second close request while the session question is up claims the close but
 	const controller = createQuitController({
 		stop: vi.fn(),
 		toggleOverlayVisible: vi.fn(),
-		togglePause: vi.fn()
+		togglePause: vi.fn(),
+		openSettings: vi.fn()
 	});
 	await controller.onCloseRequested();
 	expect(controller.sessionPrompt).toBe(true);
@@ -171,13 +179,32 @@ it('a second close request while the session question is up claims the close but
 });
 
 it('hands the system-wide keys to the same actions as the window and the tray', async () => {
-	const actions = { stop: vi.fn(), toggleOverlayVisible: vi.fn(), togglePause: vi.fn() };
+	const actions = {
+		stop: vi.fn(),
+		toggleOverlayVisible: vi.fn(),
+		togglePause: vi.fn(),
+		openSettings: vi.fn()
+	};
 	const controller = createQuitController(actions);
 	await controller.onTrayCommand('toggle-pause');
 	await controller.onTrayCommand('toggle-overlay');
 	expect(actions.togglePause).toHaveBeenCalledTimes(1);
 	expect(actions.toggleOverlayVisible).toHaveBeenCalledTimes(1);
 	// Neither key reaches Stop, or the quit sequence.
+	expect(actions.stop).not.toHaveBeenCalled();
+	expect(mocks.acknowledgeClose).not.toHaveBeenCalled();
+});
+
+it('opens the settings from Settings… in the macOS application menu, and nothing else', async () => {
+	const actions = {
+		stop: vi.fn(),
+		toggleOverlayVisible: vi.fn(),
+		togglePause: vi.fn(),
+		openSettings: vi.fn()
+	};
+	const controller = createQuitController(actions);
+	await controller.onTrayCommand('open-settings');
+	expect(actions.openSettings).toHaveBeenCalledTimes(1);
 	expect(actions.stop).not.toHaveBeenCalled();
 	expect(mocks.acknowledgeClose).not.toHaveBeenCalled();
 });

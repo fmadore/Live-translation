@@ -28,15 +28,13 @@ describe('timed exports', () => {
 	};
 	it('orders overlapping sources by start and gives instant finalizations a positive duration', () => {
 		const result = formatTranscript([mic, system], 'srt');
-		expect(result).toContain('1\n00:00:00,000 --> 00:00:00,001\n[System] English');
-		expect(result).toContain(
-			'2\n00:00:01,000 --> 00:00:03,000\n[Microphone] Bonjour <room> & hello'
-		);
+		expect(result).toContain('1\n00:00:00,000 --> 00:00:00,001\n[Remote] English');
+		expect(result).toContain('2\n00:00:01,000 --> 00:00:03,000\n[Room] Bonjour <room> & hello');
 	});
 	it('writes WebVTT voice labels and hours beyond 24', () => {
 		const result = formatTranscript([{ ...mic, startMs: 90000000, endMs: 90001000 }], 'vtt');
 		expect(result).toContain('WEBVTT\n\n1\n25:00:00.000 --> 25:00:01.000');
-		expect(result).toContain('<v Microphone>');
+		expect(result).toContain('<v Room>');
 	});
 	// Review B9: SRT has no entities, so "Q&A" stays "Q&A"; WebVTT is markup and keeps its
 	// escaping. Neither lets a line of the text end the cue or pass for a timing line.
@@ -45,11 +43,11 @@ describe('timed exports', () => {
 		const options = { original: true };
 		const srt = formatTranscript([tricky], 'srt', undefined, DEFAULT_LABELS, options);
 		expect(srt).toBe(
-			'1\n00:00:01,000 --> 00:00:03,000\n[Microphone] Q&A -> next <b>bold</b>\n<i>Q & R -></i>\n'
+			'1\n00:00:01,000 --> 00:00:03,000\n[Room] Q&A -> next <b>bold</b>\n<i>Q & R -></i>\n'
 		);
 		const vtt = formatTranscript([tricky], 'vtt', undefined, DEFAULT_LABELS, options);
 		expect(vtt).toContain(
-			'<v Microphone>Q&amp;A --&gt; next &lt;b&gt;bold&lt;/b&gt;</v>\n<i>Q &amp; R --&gt;</i>'
+			'<v Room>Q&amp;A --&gt; next &lt;b&gt;bold&lt;/b&gt;</v>\n<i>Q &amp; R --&gt;</i>'
 		);
 		// One timing line per cue, and no blank line inside it.
 		expect(srt.match(/-->/g)).toHaveLength(1);
@@ -137,23 +135,23 @@ describe('groupTranscript', () => {
 describe('formatTranscript', () => {
 	it('exports plain text as labelled paragraphs without timestamps', () => {
 		expect(formatTranscript(lines, 'text')).toBe(
-			'Microphone\nÇa fonctionne.\n' +
-				'\nSystem\nLes sous-titres apparaissent sous.\n' +
-				'\nMicrophone\nLes fenêtres, ceci est un peu problématique.\n'
+			'Room\nÇa fonctionne.\n' +
+				'\nRemote\nLes sous-titres apparaissent sous.\n' +
+				'\nRoom\nLes fenêtres, ceci est un peu problématique.\n'
 		);
 	});
 
 	it('exports Markdown with a stable heading and bold source labels', () => {
 		const result = formatTranscript(lines, 'markdown', new Date('2026-09-21T10:00:00Z'));
 		expect(result).toContain('# Live captions transcript');
-		expect(result).toContain('**Microphone**');
-		expect(result).toContain('**System**');
+		expect(result).toContain('**Room**');
+		expect(result).toContain('**Remote**');
 		expect(result.indexOf('Ça fonctionne.')).toBeLessThan(
 			result.indexOf('Les sous-titres apparaissent sous.')
 		);
 		// The header keeps its export date — the transcript itself carries no clock times.
 		// Asserted on the body only, since `toLocaleString` renders the header per locale.
-		const body = result.slice(result.indexOf('**Microphone**'));
+		const body = result.slice(result.indexOf('**Room**'));
 		expect(body).not.toMatch(/\d{1,2}[:.h]\d{2}/);
 	});
 
@@ -237,11 +235,11 @@ describe('bilingual export', () => {
 	it('puts the original under each paragraph in text and Markdown', () => {
 		const options = { original: true };
 		expect(formatTranscript(translated, 'text', at, DEFAULT_LABELS, options)).toBe(
-			'Microphone\nWe begin with the colonial archive.\n' +
+			'Room\nWe begin with the colonial archive.\n' +
 				'Original: Nous commençons par l’archive coloniale.\n'
 		);
 		expect(formatTranscript(translated, 'markdown', at, DEFAULT_LABELS, options)).toContain(
-			'\n**Microphone**\n\nWe begin with the colonial archive.\n\n' +
+			'\n**Room**\n\nWe begin with the colonial archive.\n\n' +
 				'> *Original:* Nous commençons par l’archive coloniale.\n'
 		);
 	});
@@ -249,10 +247,10 @@ describe('bilingual export', () => {
 	it('sets the original as each cue’s italic second line in WebVTT and SubRip', () => {
 		const options = { original: true };
 		const vtt = formatTranscript(translated, 'vtt', at, DEFAULT_LABELS, options);
-		expect(vtt).toContain('<v Microphone>We begin with</v>\n<i>Nous commençons par</i>\n');
+		expect(vtt).toContain('<v Room>We begin with</v>\n<i>Nous commençons par</i>\n');
 		const srt = formatTranscript(translated, 'srt', at, DEFAULT_LABELS, options);
 		expect(srt).toContain(
-			'00:00:02,000 --> 00:00:03,000\n[Microphone] the colonial archive.\n<i>l’archive coloniale.</i>\n'
+			'00:00:02,000 --> 00:00:03,000\n[Room] the colonial archive.\n<i>l’archive coloniale.</i>\n'
 		);
 		// A line with no original gains no empty italic line.
 		const bare = formatTranscript(

@@ -86,7 +86,8 @@
 		// The system-wide Pause key, under the same conditions as the window's own.
 		togglePause: async () => {
 			if ($isRunning && !$sessionBusy) await session.pause(!$pauseRequested);
-		}
+		},
+		openSettings: () => (settingsOpen = true)
 	});
 	const sessionBusy = session.busy;
 	let profileBusy = $state(false);
@@ -95,7 +96,8 @@
 	// automatic device fallback, which would otherwise turn the banner's Retry into a fallback.
 	const preflight = createPreflightController(!browserMode, {
 		locked: () => controlsLocked,
-		holdSelection: () => device.failed !== null || device.retrying
+		holdSelection: () => device.failed !== null || device.retrying,
+		rehearsing: () => launch.rehearsalRunning
 	});
 	const device = createDeviceFailure({
 		stop: () => session.stop(),

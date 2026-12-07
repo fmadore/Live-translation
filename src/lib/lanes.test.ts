@@ -279,8 +279,8 @@ describe('a transcript in two languages', () => {
 
 	it('writes one section per language in Markdown and text, with the original once', () => {
 		const md = formatTranscript(lines, 'markdown', new Date(0), labels, { original: true });
-		expect(md).toContain('\n## French\n\n**Microphone**\n\nNous commençons par l’archive.\n');
-		expect(md).toContain('\n## English\n\n**Microphone**\n\nWe begin with the archive.\n');
+		expect(md).toContain('\n## French\n\n**Room**\n\nNous commençons par l’archive.\n');
+		expect(md).toContain('\n## English\n\n**Room**\n\nWe begin with the archive.\n');
 		expect(md.match(/Original:/g)).toHaveLength(1);
 		const text = formatTranscript(lines, 'text', new Date(0), labels);
 		expect(text.indexOf('FRENCH')).toBeLessThan(text.indexOf('ENGLISH'));
@@ -288,12 +288,10 @@ describe('a transcript in two languages', () => {
 
 	it('labels each timed cue with its language, and sets the original under the first', () => {
 		const srt = formatTranscript(lines, 'srt', new Date(0), labels, { original: true });
-		expect(srt).toContain(
-			'[Microphone · French] Nous commençons par\n<i>Nous commençons par</i>\n'
-		);
-		expect(srt).toContain('[Microphone · English] We begin with\n\n');
+		expect(srt).toContain('[Room · French] Nous commençons par\n<i>Nous commençons par</i>\n');
+		expect(srt).toContain('[Room · English] We begin with\n\n');
 		const vtt = formatTranscript(lines, 'vtt', new Date(0), labels);
-		expect(vtt).toContain('<v Microphone · English>the archive.</v>');
+		expect(vtt).toContain('<v Room · English>the archive.</v>');
 	});
 
 	it('leaves a one-language transcript exactly as it was', () => {
