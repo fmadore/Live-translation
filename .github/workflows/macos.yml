@@ -195,6 +195,13 @@ jobs:
             wait "$pid" 2>/dev/null || true
             echo "== $(basename "$app") log"
             cat "$log"
+            # The overlay becomes a non-activating panel so it stays over full-screen apps.
+            # When a tao update changes its window class, that step backs off with a warning
+            # and nothing else fails: 1.17.0 to 1.18.0 shipped that way.
+            if grep -q 'overlay stays a window' "$log"; then
+              echo "::error::$(basename "$app"): the overlay did not become a panel and will vanish over full-screen apps (overlay.rs, make_panel)."
+              return 1
+            fi
           }
           start "$DIRECT" "$RUNNER_TEMP/direct.log"
           start "$SANDBOXED" "$RUNNER_TEMP/sandbox.log"

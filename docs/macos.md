@@ -357,7 +357,7 @@ declares `TaoWindow` with objc2's `define_class!`, which keeps its state in one 
 `ivars` and a `drop_flag`, so the check failed and the panel was skipped. The panel class now
 copies the layout of whatever tao class it finds (each ivar at its offset, with its encoding)
 and tao's own `canBecomeKeyWindow` and `canBecomeMainWindow`, and the swap still happens only
-when every offset matches.
+when every offset matches. The *macOS test build* workflow now fails when that warning appears in either variant's startup log, so a tao update cannot skip the panel silently again.
 
 **Also seen, not fixed:** the overlay, not yet placed, sits in the middle of a 1920×1080
 display rather than at the bottom, and at its level it covers the operator window's own dialogs
