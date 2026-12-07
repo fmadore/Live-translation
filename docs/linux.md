@@ -93,15 +93,19 @@ published. *Tested* below means a check in a container or that virtual machine, 
   colour but with an alpha of zero on every pixel, so the transparent window showed nothing
   during a session; move mode, drawn without a composited layer, was visible. Seen with
   WebKitGTK 2.52 on GNOME X11 without a graphics processor; whether a real one avoids it is
-  not known. `run` sets `WEBKIT_DISABLE_COMPOSITING_MODE=1` before WebKit starts, unless the
-  user has set it, and `xdg-open` is started without it. The operator window has nothing that
-  needs the GPU.
+  not known. WebKit reads `WEBKIT_DISABLE_COMPOSITING_MODE` as the process starts, so setting
+  it from `run` came too late: unless the user has set it, the app starts itself again once
+  with `WEBKIT_DISABLE_COMPOSITING_MODE=1` (`exec`, same process id and arguments), before any
+  window exists. `xdg-open` is started without it. The operator window has nothing that needs
+  the GPU.
 - **The operator window fits the display at launch.** It opens at 1200×820 with a 980×660
   minimum. On a work area smaller than that (Ubuntu's dock leaves 958 px of a 1024×768 screen,
   a 1366×768 laptop about 740 px of height), the title bar and controls were off screen and
   the window manager could not bring them back while the minimum was larger. `window_fit`
   shrinks it, and its minimum when need be, to the work area and centres it there; a window
-  that fits is left where the system put it. On every system, as a small Windows laptop has the
+  that fits is left where the system put it. At launch on Linux the window has not been laid
+  out, so the size comes from `tauri.conf.json` and room is kept for a title bar not yet
+  drawn; one line in the log gives the sizes it found. On every system, as a small Windows laptop has the
   same problem.
 
 ## Building

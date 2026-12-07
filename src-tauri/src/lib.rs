@@ -128,19 +128,35 @@ pub(crate) const WEBKIT_COMPOSITING_VAR: &str = "WEBKIT_DISABLE_COMPOSITING_MODE
 /// whose alpha comes out as zero, so a transparent window shows nothing at all: seen on Ubuntu
 /// 24.04 (GNOME, X11, WebKitGTK 2.52) without a graphics processor (docs/linux.md). The
 /// operator window loses nothing it needs: it has no animation heavy enough to want the GPU.
+///
+/// Setting the variable from here is too late: WebKit has already read it by the time `run`
+/// starts, and the overlay stayed blank although its web processes inherited it. So the app
+/// starts itself again, once, with the variable in its environment: `exec` replaces this
+/// process, keeping its id and arguments, before any window or thread exists. If that fails,
+/// the app carries on as it is.
 #[cfg(target_os = "linux")]
-fn disable_webkit_compositing() {
-    if std::env::var_os(WEBKIT_COMPOSITING_VAR).is_none() {
-        // SAFETY: the first thing `run` does, before any thread exists that could read the
-        // environment at the same time.
-        unsafe { std::env::set_var(WEBKIT_COMPOSITING_VAR, "1") };
+fn restart_without_webkit_compositing() {
+    use std::os::unix::process::CommandExt;
+
+    if std::env::var_os(WEBKIT_COMPOSITING_VAR).is_some() {
+        return;
     }
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let mut args = std::env::args_os();
+    let mut command = std::process::Command::new(exe);
+    if let Some(arg0) = args.next() {
+        command.arg0(arg0);
+    }
+    let error = command.args(args).env(WEBKIT_COMPOSITING_VAR, "1").exec();
+    eprintln!("could not restart with {WEBKIT_COMPOSITING_VAR}=1: {error}");
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(target_os = "linux")]
-    disable_webkit_compositing();
+    restart_without_webkit_compositing();
 
     // Load .env for development (GEMINI_API_KEY etc.); ignored if absent. Debug builds only:
     // `dotenv` searches the working directory and every parent, and an installed app should

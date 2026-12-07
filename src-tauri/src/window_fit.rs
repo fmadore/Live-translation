@@ -64,29 +64,51 @@ fn fit(inner: Size, frame: Size, min: Size, area: Area) -> Option<Fitted> {
     })
 }
 
-/// The minimum `tauri.conf.json` gives the operator window, in physical pixels at `scale`.
-fn configured_min(app: &AppHandle, scale: f64) -> Size {
+/// What the window manager adds above a window whose frame it has not drawn yet, in logical
+/// pixels: a little more than GNOME's 37 px title bar, so the fitted window is never taller
+/// than the work area once it has one.
+const UNDRAWN_TITLE_BAR: f64 = 48.0;
+
+/// The size and minimum `tauri.conf.json` gives the operator window, in physical pixels at
+/// `scale`. Read from the configuration rather than the window: at launch on Linux the window
+/// has not been laid out yet, and reports a size it does not have.
+fn configured(app: &AppHandle, scale: f64) -> (Size, Size) {
     let window = app
         .config()
         .app
         .windows
         .iter()
         .find(|w| w.label == OPERATOR_LABEL);
-    let physical = |logical: Option<f64>| {
-        let pixels = (logical.unwrap_or(0.0) * scale).round();
-        // A configured minimum is a few hundred pixels: the cast cannot truncate.
+    let physical = |logical: f64| {
+        let pixels = (logical * scale).round();
+        // A configured size is a few hundred pixels: the cast cannot truncate.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let pixels = pixels.max(0.0) as u32;
         pixels
     };
-    Size {
-        width: physical(window.and_then(|w| w.min_width)),
-        height: physical(window.and_then(|w| w.min_height)),
-    }
+    let size = |w: Option<f64>, h: Option<f64>| Size {
+        width: physical(w.unwrap_or(0.0)),
+        height: physical(h.unwrap_or(0.0)),
+    };
+    (
+        size(window.map(|w| w.width), window.map(|w| w.height)),
+        size(
+            window.and_then(|w| w.min_width),
+            window.and_then(|w| w.min_height),
+        ),
+    )
 }
 
 fn apply(window: &WebviewWindow) -> tauri::Result<()> {
-    let Some(monitor) = window.current_monitor()?.or(window.primary_monitor()?) else {
+    let monitor = match window.current_monitor()? {
+        Some(monitor) => Some(monitor),
+        None => match window.primary_monitor()? {
+            Some(monitor) => Some(monitor),
+            None => window.available_monitors()?.into_iter().next(),
+        },
+    };
+    let Some(monitor) = monitor else {
+        tracing::info!("no display found to fit the operator window to");
         return Ok(());
     };
     let work = monitor.work_area();
@@ -98,17 +120,36 @@ fn apply(window: &WebviewWindow) -> tauri::Result<()> {
             height: work.size.height,
         },
     };
-    let inner = window.inner_size()?;
-    let outer = window.outer_size()?;
-    let frame = Size {
-        width: outer.width.saturating_sub(inner.width),
-        height: outer.height.saturating_sub(inner.height),
-    };
+    let scale = monitor.scale_factor();
+    let (configured, min) = configured(window.app_handle(), scale);
+    // The larger of the two, so a window the system already made bigger is measured as it is.
+    let reported = window.inner_size()?;
     let inner = Size {
-        width: inner.width,
-        height: inner.height,
+        width: configured.width.max(reported.width),
+        height: configured.height.max(reported.height),
     };
-    let min = configured_min(window.app_handle(), monitor.scale_factor());
+    let outer = window.outer_size()?;
+    let mut frame = Size {
+        width: outer.width.saturating_sub(reported.width),
+        height: outer.height.saturating_sub(reported.height),
+    };
+    if frame.height == 0 {
+        let title_bar = (UNDRAWN_TITLE_BAR * scale).round();
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let title_bar = title_bar as u32;
+        frame.height = title_bar;
+    }
+    tracing::info!(
+        "operator window {}x{} (frame {}x{}) on a work area of {}x{} at {},{}",
+        inner.width,
+        inner.height,
+        frame.width,
+        frame.height,
+        area.size.width,
+        area.size.height,
+        area.x,
+        area.y
+    );
     let Some(fitted) = fit(inner, frame, min, area) else {
         return Ok(());
     };
@@ -117,9 +158,7 @@ fn apply(window: &WebviewWindow) -> tauri::Result<()> {
         return Ok(());
     }
     tracing::info!(
-        "the operator window is larger than the work area ({}x{}): shrunk to {}x{}",
-        area.size.width,
-        area.size.height,
+        "the operator window is larger than the work area: shrunk to {}x{}",
         fitted.inner.width,
         fitted.inner.height
     );
