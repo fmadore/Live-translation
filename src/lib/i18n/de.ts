@@ -980,8 +980,8 @@ export const de: Messages = {
 		title: 'Transkript der Live-Untertitel',
 		original: 'Original',
 		origin: {
-			microphone: 'Mikrofon',
-			system: 'System'
+			microphone: 'Raum',
+			system: 'Remote'
 		}
 	},
 

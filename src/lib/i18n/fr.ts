@@ -990,8 +990,8 @@ export const fr: Messages = {
 		title: 'Transcription des sous-titres en direct',
 		original: 'Original',
 		origin: {
-			microphone: 'Microphone',
-			system: 'Système'
+			microphone: 'Salle',
+			system: 'Distant'
 		}
 	},
 

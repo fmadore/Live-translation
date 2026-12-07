@@ -192,7 +192,7 @@ export interface TranscriptLabels {
 /** English, for tests and for any caller with nothing better to pass. */
 export const DEFAULT_LABELS: TranscriptLabels = {
 	title: 'Live captions transcript',
-	origin: { microphone: 'Microphone', system: 'System' },
+	origin: { microphone: 'Room', system: 'Remote' },
 	original: 'Original',
 	tag: 'en-GB',
 	section: (n) => `Section ${n}`

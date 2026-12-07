@@ -17,8 +17,9 @@ the dialog is open stays unsaved and eligible for recovery. Writes go to a flush
 in the target folder before replacing the destination, so a failed write never truncates an
 existing file.
 
-Markdown and plain text preserve paragraph grouping and localised source labels. WebVTT uses voice
-tags, and SRT prefixes each cue with its localised source name. Both keep every finalised line,
+Markdown and plain text preserve paragraph grouping and localised source labels: **Room** for the
+microphone and **Remote** for system audio, the same words the window and the overlay use. WebVTT
+uses voice tags, and SRT prefixes each cue with its localised source name. Both keep every finalised line,
 order cues by start time, allow overlapping microphone and system cues, and support durations past
 24 hours. Single-frame turns get a minimum 1 ms duration.
 
