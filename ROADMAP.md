@@ -236,16 +236,17 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 
 ### On main after 1.18.1
 
-- **Linux beta, not released** ([Linux notes](docs/linux.md)): system audio from the chosen
-  output's PulseAudio or PipeWire monitor, microphones through the same server, device changes,
+- **Linux beta, attached to each release from the next tag** ([Linux notes](docs/linux.md)):
+  system audio from the chosen output's PulseAudio or PipeWire monitor, microphones through the same server, device changes,
   export through the desktop portal, links through `xdg-open`, the overlay kept out of the
   keyboard while click-through, wording for any desktop in all three languages, and `.deb`,
   `.rpm` and AppImage bundles built and started by a Linux test build workflow, which also
-  bundles the Whisper Vulkan helper. Still to do: a first run on a real desktop (X11 and
+  bundles the Whisper Vulkan helper. `release.yml` attaches the three packages to each release,
+  and they get the optional new-version notice. Still to do: a run on real hardware (X11 and
   Wayland), application capture through PipeWire, the overlay and shortcuts under Wayland
-  ([#314](https://github.com/fmadore/Live-translation/issues/314)), Flathub and updates
-  ([#315](https://github.com/fmadore/Live-translation/issues/315)), and a place in the release
-  workflow.
+  ([#314](https://github.com/fmadore/Live-translation/issues/314)), and a channel that updates
+  the app itself ([#315](https://github.com/fmadore/Live-translation/issues/315): Flathub refuses
+  AI-written manifests).
 
 ### The 20 November audit
 

@@ -1,15 +1,15 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 3 December 2026 (adds Qwen LiveTranslate via Alibaba Cloud Model Studio in
-Singapore, sending audio and any entered names and terms to Alibaba Cloud)
+**Effective date:** 7 December 2026 (adds the Linux beta packages published on GitHub: their
+keys in the desktop's keyring, their data folder, and the optional new-version check on them)
 
-Previous version: 23 November 2026 (added OpenAI subtitles, sending audio, entered names and
-terms, and the chosen spoken language to OpenAI)
+Previous version: 3 December 2026 (added Qwen LiveTranslate via Alibaba Cloud Model Studio in
+Singapore, sending audio and any entered names and terms to Alibaba Cloud)
 
 ## What this app is
 
-Live Translation & Subtitles is a desktop application for Windows and macOS with three modes of
-operation:
+Live Translation & Subtitles is a desktop application for Windows and macOS, with a Linux beta,
+with three modes of operation:
 
 - local multilingual speech transcription, or translation into English, using Whisper on your
   computer;
@@ -156,8 +156,8 @@ recording, is governed by Zoom's terms and the host's settings.
 
 Microsoft Store and Mac App Store builds update automatically and never run this check or display
 any setting for it, nor do the MSIX test packages attached to GitHub releases. Copies installed
-directly from GitHub (the Windows installer or MSI, or the Mac disk image) can optionally check
-for newer releases.
+directly from GitHub (the Windows installer or MSI, the Mac disk image, or the Linux `.deb`,
+`.rpm` or AppImage) can optionally check for newer releases.
 
 - **Off until you turn it on.** From the second launch, the start screen asks once: *Check for new
   versions? This asks GitHub once a day.*, with **Turn on** and **No thanks**. Nothing is sent
@@ -179,15 +179,16 @@ for newer releases.
   newest version seen and any dismissed version are stored locally in `update-check.json` inside
   the app's local application-data folder
   (`%LOCALAPPDATA%\io.github.fmadore.live-translation\` on Windows,
-  `~/Library/Application Support/io.github.fmadore.live-translation/` on macOS). It is never
-  uploaded.
+  `~/Library/Application Support/io.github.fmadore.live-translation/` on macOS,
+  `~/.local/share/io.github.fmadore.live-translation/` on Linux). It is never uploaded.
 
 The developer receives nothing from this check: the request goes straight to GitHub.
 
 ## API keys
 
 Local Whisper and the built-in demonstration need no API key. Optional provider keys are stored in
-Windows Credential Manager or the macOS Keychain and read only by the native application core.
+Windows Credential Manager, the macOS Keychain or, on Linux, the desktop's keyring (the Secret
+Service: GNOME Keyring or KWallet), and read only by the native application core.
 Each key is sent solely to the provider that issued it to authenticate live sessions. The
 developer never receives, copies, proxies or stores your keys.
 
@@ -234,7 +235,8 @@ Settings › App › *Use shortcuts while other apps are in front* is off by def
 and only while a session is running or paused, the app registers two fixed combinations with the
 operating system: Ctrl+Alt+Shift+P (pause or resume) and Ctrl+Alt+Shift+O (show or hide the
 overlay), or ⌃⌥⇧P and ⌃⌥⇧O on macOS. It uses the system's own hot-key API (`RegisterHotKey` on
-Windows, `RegisterEventHotKey` on macOS), not a keyboard hook or event tap. The app is notified
+Windows, `RegisterEventHotKey` on macOS, a key grab on the X11 display on Linux), not a keyboard
+hook or event tap. The app is notified
 only when one of those two combinations is pressed (and released on Windows); it never sees other
 keystrokes, what you type or which app is in front, and nothing is recorded or sent anywhere. Both
 shortcuts are released when the session stops, when the option is turned off or when the app
@@ -260,6 +262,16 @@ On first launch of the Mac App Store version, macOS migrates any existing disk-i
 into that container. Distribution through Apple (notarisation, App Store and TestFlight) involves
 Apple receiving the app package from the developer, never any user data; App Store downloads are
 governed by Apple's privacy policy.
+
+## Linux
+
+The Linux version is a beta, published as `.deb`, `.rpm` and AppImage packages on the project's
+GitHub releases page. It records the microphone or an output's monitor through the desktop's
+PulseAudio or PipeWire sound server, which asks for no permission. API keys are kept in the
+desktop's keyring through the Secret Service, and the data folder (Whisper models, optional
+history and recovery copy) lives at `~/.local/share/io.github.fmadore.live-translation`. The tray
+icon goes through the desktop's status-icon service (AppIndicator). Nothing else differs from the
+sections above.
 
 ## What the developer collects
 

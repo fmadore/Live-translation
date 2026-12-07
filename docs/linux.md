@@ -6,7 +6,10 @@ one public function behind `#[cfg(target_os = "linux")]`, beside the Windows and
 
 ## Status (7 December 2026)
 
-**Beta, not released.** Before this work the Rust core already compiled, linted and passed its
+**Beta, published with each release.** `release.yml` calls `linux.yml` for every tag and
+attaches its `.deb`, `.rpm` and AppImage (x64) to the GitHub release, and those copies can show
+the optional new-version notice, as the Windows installer and the Mac disk image do
+([Installing](#installing)). Before this work the Rust core already compiled, linted and passed its
 tests on Linux in CI (the `ubuntu-24.04` lane), but every feature that touches the system was a
 stub. Those stubs are now filled in for an X11-first beta. System audio capture has been tested
 against a PulseAudio server with virtual outputs, and the release build was bundled and started
@@ -14,8 +17,7 @@ under Xvfb: the window renders, and the microphone list leaves the outputs' moni
 On 7 December the `.deb` was installed and run through the [first run checklist](#first-run-checklist)
 on an Ubuntu 24.04 GNOME desktop (X11) in a Hyper-V virtual machine: no graphics processor and
 no sound card, so audio came from virtual devices and spoken text from `espeak-ng`. What that
-run found is under [the run on 7 December](#run-on-7-december-2026). No Linux package is
-published. *Tested* below means a check in a container or that virtual machine, not a meeting.
+run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* below means a check in a container or that virtual machine, not a meeting.
 
 | Area | Linux implementation | State |
 | --- | --- | --- |
@@ -108,6 +110,23 @@ published. *Tested* below means a check in a container or that virtual machine, 
   drawn; one line in the log gives the sizes it found. On every system, as a small Windows laptop has the
   same problem.
 
+## Installing
+
+Each [GitHub release](https://github.com/fmadore/Live-translation/releases/latest) from the
+first one after 7 December 2026 has three Linux packages for x64 computers:
+
+- **`.deb`** for Debian, Ubuntu and their derivatives:
+  `sudo apt install ./Live.Translation_<version>_amd64.deb`, which also installs AppIndicator
+  for the tray.
+- **`.rpm`** for Fedora and openSUSE: `sudo dnf install ./Live.Translation_<version>_x86_64.rpm`.
+- **AppImage** for any distribution with glibc 2.35 or later (Ubuntu 22.04 and later): make it
+  executable (`chmod +x`) and run it.
+
+No package manager updates them. From the second launch the app asks whether to check GitHub
+once a day for a newer release, and if one is out says so on the start screen with a link to
+its release page; nothing is downloaded or installed ([privacy](privacy.md)). A Flatpak is never
+asked (the app finds `/.flatpak-info`), since the remote it came from would update it.
+
 ## Building
 
 Install the Tauri prerequisites, as CI does on Ubuntu 24.04:
@@ -199,8 +218,8 @@ the user's journal, several lines a second while captioning.
 - Application capture through PipeWire.
 - The overlay and global shortcuts under Wayland
   ([#314](https://github.com/fmadore/Live-translation/issues/314)).
-- Publish on Flathub, which would also deliver updates
-  ([#315](https://github.com/fmadore/Live-translation/issues/315)); decide how the other
-  packages hear of a new version (`update::installed_from_github` says no for now).
-- Add Linux to the release workflow, the README and the home page once a build has run on a
-  real desktop.
+- A channel that updates the app itself: Flathub
+  ([#315](https://github.com/fmadore/Live-translation/issues/315)) is closed to it for now, as
+  its policy refuses AI-written manifests; a self-hosted Flatpak repository or an APT/RPM
+  repository would do it. Until then the release packages and the new-version notice stand in.
+- An ARM64 build.

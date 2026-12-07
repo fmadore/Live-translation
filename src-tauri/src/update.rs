@@ -8,9 +8,11 @@
 //! Store update theirs, and a notice there would send people to an installer that puts a second
 //! copy beside the store's (on the Mac, App Review Guideline 2.4.5(vii) forbids it outright).
 //! So the check is limited to a Windows installation without package identity (the NSIS and
-//! MSI installers; every MSIX, the Store's and the sideloaded test packages, has identity) and
-//! to the Mac disk image, the copy that is not sandboxed. Everything else, Linux included, is
-//! never eligible outside tests.
+//! MSI installers; every MSIX, the Store's and the sideloaded test packages, has identity), to
+//! the Mac disk image, the copy that is not sandboxed, and to Linux's `.deb`, `.rpm` and
+//! AppImage from the releases page, which no package manager updates. A Flatpak is left out:
+//! the remote it came from updates it (docs/linux.md). Everything else is never eligible
+//! outside tests.
 //!
 //! The core alone decides whether a request goes out. Its state (the operator's answer to
 //! *Check for new versions*, the launches counted until that answer, the last check's time, the
@@ -489,8 +491,15 @@ pub(crate) fn installed_from_github() -> bool {
     !crate::support::app_store_build()
 }
 
+/// The `.deb`, `.rpm` and AppImage, which are only published on the releases page. Not a
+/// Flatpak, which Flatpak marks with `/.flatpak-info` inside its sandbox and its remote updates.
+#[cfg(target_os = "linux")]
+pub(crate) fn installed_from_github() -> bool {
+    !Path::new("/.flatpak-info").exists()
+}
+
 /// No other system has a release to be told about.
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub(crate) fn installed_from_github() -> bool {
     false
 }
