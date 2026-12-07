@@ -362,11 +362,14 @@ copies the layout of whatever tao class it finds (each ivar at its offset, with 
 and tao's own `canBecomeKeyWindow` and `canBecomeMainWindow`, and the swap still happens only
 when every offset matches. The *macOS test build* workflow now fails when that warning appears in either variant's startup log, so a tao update cannot skip the panel silently again.
 
-**Also seen, not fixed:** the overlay, not yet placed, sits in the middle of a 1920×1080
-display rather than at the bottom, and at its level it covers the operator window's own dialogs
-(the quit questions); it keeps the last caption after Stop. SRT and WebVTT times count from
-Start, so a session that waited on the permission question begins minutes in. The interface
-calls the system-audio speaker "Remote" where exports say "System".
+**Also seen:** the overlay, not yet placed, sat in the middle of a 1920×1080 display, and at
+its level over the operator window's own dialogs (the quit questions); it now starts along the
+bottom of the primary display (`placement::place_new_overlay`). The last caption stays after
+Stop only for its hold time, as during a session, then fades. SRT and WebVTT times count from
+Start, as the session clock does, so a session that waited on the permission question begins
+minutes in; left so, since every other timing in the transcript uses that clock. The exports
+called the system-audio speaker "System" where the interface says "Remote"; they now use the
+interface's words, Room and Remote.
 
 **Later the same day, passed:** *one application* (QuickTime Player, one process): its speech
 was captioned while a sentence `afplay` played at the same time was left out; quitting QuickTime
@@ -379,12 +382,14 @@ operator features of 1.15.0 to 1.17.0**: ⌘⇧M marker, ⌘F find, the overlay 
 saved to a folder (a second save named the copies "(2)", nothing overwritten) and deleted with one
 question.
 
-**Found, not fixed:** after a Rehearse, the pre-flight row reads "System audio was receiving
+**Found and fixed:** after a Rehearse, the pre-flight row read "System audio was receiving
 sound" with a tick although System Audio Recording was refused and every real session received
-only zeros: the sample's levels arrive as the system source and latch the check
-(`preflightController.svelte.ts`, `noteLevel`; Windows too). The application menu has no
-Settings… (⌘,) item, and the application chosen for *one application* is not kept across a
-relaunch.
+only zeros: the sample's levels arrive as the system source and latched the check
+(`preflightController.svelte.ts`, `noteLevel`; Windows too). A rehearsal no longer ticks it. The
+application menu had no Settings… (⌘,) item; it now has one, after About. The application
+chosen for *one application* is not kept across a relaunch, as
+[application-capture.md](application-capture.md) decides: a process id means nothing after a
+restart.
 
 **Not done in that run:** Spaces (one desktop), cloud engines and the spending guard, the
 microphone, the sandboxed build.
