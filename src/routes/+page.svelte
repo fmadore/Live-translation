@@ -86,7 +86,8 @@
 		// The system-wide Pause key, under the same conditions as the window's own.
 		togglePause: async () => {
 			if ($isRunning && !$sessionBusy) await session.pause(!$pauseRequested);
-		}
+		},
+		openSettings: () => (settingsOpen = true)
 	});
 	const sessionBusy = session.busy;
 	let profileBusy = $state(false);

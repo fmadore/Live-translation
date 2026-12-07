@@ -529,7 +529,13 @@ export interface UpdateStatus {
  *  state that only the renderer holds. *Open* is absent on purpose: showing a window needs
  *  nothing from here, so the core does it itself and the menu keeps working even if this
  *  window is wedged. Mirrors `TrayCommand` in `src-tauri/src/tray.rs`. */
-export const TRAY_COMMANDS = ['toggle-overlay', 'toggle-pause', 'stop-session', 'quit'] as const;
+export const TRAY_COMMANDS = [
+	'toggle-overlay',
+	'toggle-pause',
+	'stop-session',
+	'open-settings',
+	'quit'
+] as const;
 export type TrayCommand = (typeof TRAY_COMMANDS)[number];
 
 /** The opt-in system-wide keys: Pause / resume and Show / hide overlay, never Start or Stop.
