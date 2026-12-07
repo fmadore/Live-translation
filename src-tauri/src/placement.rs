@@ -445,6 +445,34 @@ fn bottom_strip(display: &Display, strip_height: f64) -> Placement {
     }
 }
 
+/// Where a new overlay window starts: the bottom strip of the primary display, at the height it
+/// was created with (`tauri.conf.json`), where subtitles are read. A placement remembered from
+/// an earlier launch replaces it as the operator window mounts (`overlayController.svelte.ts`),
+/// so this is what a first launch, or a cleared placement, shows. Centred, as the window is
+/// created, captions sat in the middle of the slides and over the app's own dialogs.
+pub fn place_new_overlay(app: &AppHandle) -> Result<(), AppError> {
+    let win = overlay_window(app)?;
+    let monitor = app
+        .primary_monitor()
+        .map_err(|e| AppError::with(id::OVERLAY_WINDOW, e))?;
+    let Some(monitor) = monitor.or(win
+        .current_monitor()
+        .map_err(|e| AppError::with(id::OVERLAY_WINDOW, e))?)
+    else {
+        return Ok(());
+    };
+    let size = win
+        .inner_size()
+        .map_err(|e| AppError::with(id::OVERLAY_WINDOW, e))?;
+    let scale = monitor.scale_factor();
+    let height = if scale.is_finite() && scale > 0.0 {
+        f64::from(size.height) / scale
+    } else {
+        f64::from(size.height)
+    };
+    apply(&win, &bottom_strip(&Display::of(&monitor), height))
+}
+
 /// Stretch the overlay across the display it is on, as a strip along the bottom; see
 /// `bottom_strip`.
 #[tauri::command]

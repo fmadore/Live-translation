@@ -579,7 +579,9 @@ one per input event; move mode goes out as it stands when the push is sent. The 
 the hold time and the reading pace on to its captions only when they change, since setting
 them restarts every expiry timer and releases paced text.
 
-The overlay window is created centred (`tauri.conf.json`) and paints nothing until there are
+The overlay window is created centred (`tauri.conf.json`) and moved at once by the core to a strip
+along the bottom of the primary display (`placement::place_new_overlay`, the strip of Snap to
+bottom); it paints nothing until there are
 captions or move mode, neither of which can start before the operator window has mounted. So
 the remembered placement lives in the interface like any other preference:
 `overlayGeometry.ts` keeps physical rectangles under `overlay.geometry`, one per display layout

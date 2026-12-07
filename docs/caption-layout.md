@@ -25,8 +25,8 @@ display arrangements (for instance, on the projector whenever it is plugged in, 
 screen when it is not). The same applies mid-session: unplugging a projector moves an overlay that
 was on it back onto a connected display (resizing if needed), and reconnecting the projector
 returns it to its remembered spot—all without interrupting captioning. Unseen display setups open
-with your most recent placement constrained to the active work area, and first launch centres the
-overlay. A Windows display-scaling change counts as a distinct arrangement.
+with your most recent placement constrained to the active work area, and first launch puts the
+overlay in a strip along the bottom of the primary display, as **Snap to bottom** would. A Windows display-scaling change counts as a distinct arrangement.
 
 When both sources have visible captions, system audio sits above the microphone with origin labels
 and shares the available height; a single visible source uses the full strip without a label. If

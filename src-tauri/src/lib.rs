@@ -308,6 +308,10 @@ pub fn run() {
             // Make the overlay click-through from the start so it floats over slides
             // without ever stealing a click. Toggle via `set_overlay_click_through`.
             if let Some(window) = app.get_webview_window(OVERLAY_LABEL) {
+                // At the bottom of the primary display until a remembered placement replaces it.
+                if let Err(error) = placement::place_new_overlay(app.handle()) {
+                    tracing::warn!("could not place the overlay at the bottom: {error}");
+                }
                 let _ = window.set_ignore_cursor_events(true);
                 overlay::set_no_activate(&window, true);
                 overlay::raise(&window);

@@ -253,7 +253,8 @@ export function createOverlayController(port = api, schedule = beforeNextFrame) 
 
 	/** Put the overlay back where it was last placed on this display layout, or else where it
 	 *  was last placed at all — always through the core, which clamps it to a display that is
-	 *  there. With nothing remembered it stays where it was created, centred. */
+	 *  there. With nothing remembered it stays where the core put it at launch,
+	 *  along the bottom of the primary display (`placement::place_new_overlay`). */
 	function restorePlacement(): Promise<void> {
 		restoring = (async () => {
 			const stored = loadGeometry();
