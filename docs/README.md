@@ -15,43 +15,13 @@ heading, the section being read in the bar under the masthead and an *On this pa
 user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
-These guides describe `main`, prepared as **1.18.1** (7 December 2026, not yet tagged): the
-fixes from a day on a real Mac, among them the Mac overlay over full-screen apps again, no audio
-tick from a rehearsal, the overlay starting along the bottom and Room and Remote in saved
-transcripts. The version in the Store is
+These guides describe `main` (carrying the Linux release-packaging changes merged after
+**[1.18.1](https://github.com/fmadore/Live-translation/releases/tag/v1.18.1)**, tagged on
+7 December 2026). The Microsoft Store currently serves
 **[1.18.0](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0)** (4 December 2026,
-MSIX 1.18.0.0, live by 7 December 2026): Qwen LiveTranslate (Alibaba Cloud Model Studio) as a
-fifth translation engine, in 60 caption languages. Before it, the Store served
-**[1.17.1](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1)** (2 December 2026,
-MSIX 1.17.1.0, live on 4 December 2026): Gemini translation on Gemini 4 Live Translate, a
-confirmation before Remove deletes a saved key, and links to the new documentation site, on top
-of **[1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0)** (30 November
-2026, never submitted on its own): a text size of its own for the operator window, and a
-Loudspeakers? reminder in the pre-flight checklist under Both sources. Before it, the Store
-served **[1.16.1](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)**
-(24 November 2026, MSIX 1.16.1.0): Gemini
-subtitles on Google's VERBATIM mode, a second or two after a pause, on top of
-**[1.16.0](https://github.com/fmadore/Live-translation/releases/tag/v1.16.0)**'s OpenAI
-subtitles, continuing a cloud source with offline Whisper in the same session when its engine
-stops, a spoken language for Gemini subtitles, the first words after Start kept on cloud
-engines, and the fixes of the 20 November audit. Before
-it, the Store served **[1.15.0](https://github.com/fmadore/Live-translation/releases/tag/v1.15.0)**
-(17 November 2026, MSIX 1.15.0.0): a
-spending guard for cloud engines, markers and Find in the transcript, a notice on the overlay
-for breaks, opt-in system-wide Pause and overlay keys, several History sessions deleted or saved
-at once, and the fixes of the [16 November app review](app-review-2026-11-16.md), which also
-lists what is still to check by hand. It replaced
-**[1.14.0](https://github.com/fmadore/Live-translation/releases/tag/v1.14.0)** (13 November
-2026): DeepL as an experimental fourth cloud translation engine, Mistral reconnecting after a
-transcription timeout, and overlay rows that each show a line with both sources. Before it, the
-Store served **[1.13.1](https://github.com/fmadore/Live-translation/releases/tag/v1.13.1)** (11 November
-2026): the fixes from the Mac app's first run on a real Mac, on top of 1.13.0's Mac app, Whisper
-on the graphics processor, speech detection, Large v3 Turbo, names and terms for Gemini
-Transcribe and Whisper, and the question before audio first goes to a cloud provider. 1.10.0
-completed the fixes of the [22 October app review](app-review-2026-10-22.md), which also
-lists what is left. The [10 November app review](app-review-2026-11-10.md) lists the findings
-fixed in 1.13.0 and what is still to check by hand.
-The [6 October app review](app-review-2026-10-06.md) records the work in 1.7.0 and the feature candidates still open; the [22 September app review](app-review-2026-09-22.md), [archived reviews](archive/) and older release handoffs are historical records.
+MSIX 1.18.0.0, live by 7 December 2026). See the release sections below for each version's notes
+and Store handoff, and the [app reviews](app-review-2026-11-16.md) and [archive](archive/) for
+earlier audits.
 
 ## Using the app
 
@@ -62,11 +32,11 @@ The [6 October app review](app-review-2026-10-06.md) records the work in 1.7.0 a
 - [Meeting controls and profiles](usability.md): Pause, two caption languages and shortcuts.
 - [Caption layout](caption-layout.md): overlay placement, reading modes and filler-word lists.
 - [Captions in Zoom](zoom-captions.md): sharing one caption language with a Zoom meeting's
-  caption bar (from 1.12.0).
+  caption bar.
 - [Qwen LiveTranslate](qwen-livetranslate.md): setting up an Alibaba Cloud Model Studio API key
   (Singapore region) for 60 languages.
 - [Transcript export](transcript-export.md) and [optional history](transcript-history.md).
-- [Privacy](privacy.md), [accessibility checks](accessibility.md) and [interface localization](localization.md).
+- [Privacy](privacy.md), [accessibility checks](accessibility.md) and [interface localisation](localization.md).
 
 ## Development
 
@@ -76,10 +46,11 @@ The [6 October app review](app-review-2026-10-06.md) records the work in 1.7.0 a
   [Mac App Store submission](mac-app-store.md), with its
   [decision record](decisions/2026-11-05-mac-app-store.md).
 - [Linux port](linux.md): the beta's system audio (an output's PulseAudio or PipeWire
-  monitor), what is still a stub, the test build and the checklist for a first run on a desktop.
+  monitor), `.deb`/`.rpm`/AppImage packages, what is still to test and the checklist for a first
+  run on a desktop.
 - Design notes in [decisions/](decisions/): the
   [one-click fallback engine](decisions/2026-11-23-fallback-engine.md) for a cloud source that
-  ends mid-session (proposed, [#248](https://github.com/fmadore/Live-translation/issues/248)).
+  ends mid-session (shipped in 1.16.0, [#248](https://github.com/fmadore/Live-translation/issues/248)).
 - Provider integration notes: [Gemini](gemini-live-api.md), [OpenAI translation](openai-realtime-api.md), [OpenAI subtitles](openai-transcribe-api.md), [Mistral](mistral-realtime-api.md), [DeepL](deepl-voice-api.md), [Qwen LiveTranslate](qwen-livetranslate-api.md).
   Research for a possible sixth cloud engine, not built:
   [Soniox](soniox-realtime-api.md) ([#250](https://github.com/fmadore/Live-translation/issues/250)).
@@ -89,7 +60,7 @@ The [6 October app review](app-review-2026-10-06.md) records the work in 1.7.0 a
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
 
-## Release 1.18.1 (7 December 2026, prepared)
+## Release 1.18.1 (7 December 2026, tagged on GitHub)
 
 - [Release notes](release-1.18.1.md): the Mac overlay over full-screen apps again, no audio tick
   from a rehearsal, the overlay starting along the bottom, Room and Remote in saved transcripts,
@@ -148,11 +119,12 @@ The [6 October app review](app-review-2026-10-06.md) records the work in 1.7.0 a
 - [Release handoff](store-updates.md#release-1140-handoff); 1.14.0.0 is live in the Store, read
   from the installed package on 17 November 2026. [DeepL notes](deepl-voice-api.md).
 
-## Release 1.13.1 (tagged 11 November 2026, replaced by 1.14.0; in Mac App Review)
+## Release 1.13.1 (tagged 11 November 2026, replaced by 1.14.0)
 
 - [Release notes](release-1.13.1.md): the fixes from the Mac app's first run on a real Mac.
 - [Release handoff](store-updates.md#release-1131-handoff); 1.13.1.0 was live in the Store from
-  at least 13 November 2026 until 1.14.0.0 replaced it. 1.13.1 is the Mac build in App Review.
+  at least 13 November 2026 until 1.14.0.0 replaced it. The 1.13.1 Mac App Store submission was
+  withdrawn on 23 November and replaced by 1.16.0.
   [Mac App Store screenshots](store-screenshots/README.md#mac-app-store-english).
 
 ## Release 1.12.0 (tagged 27 October 2026, replaced by 1.13.1)

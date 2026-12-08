@@ -1,6 +1,11 @@
 # Live Translation & Subtitles
 
-Live captions over meetings, lectures, video calls and slides on Windows and macOS. Run speech
+[![Latest release](https://img.shields.io/github/v/release/fmadore/Live-translation)](https://github.com/fmadore/Live-translation/releases/latest)
+[![CI](https://github.com/fmadore/Live-translation/actions/workflows/ci.yml/badge.svg)](https://github.com/fmadore/Live-translation/actions/workflows/ci.yml)
+![Platforms: Windows, macOS, Linux](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-0f766e)
+[![MIT licence](https://img.shields.io/github/license/fmadore/Live-translation)](LICENSE)
+
+Live captions over meetings, lectures, video calls and slides on Windows, macOS and Linux (beta). Run speech
 transcription locally with **Whisper**, or translate into English offline and into dozens of other
 languages with your own **Google Gemini**, **OpenAI**, **DeepL** or **Qwen** (Alibaba Cloud)
 API key, all in a transparent overlay.
@@ -11,33 +16,39 @@ Free, with every feature included. If the app is useful to you, you can
 [support its development](#support-development).
 
 [Website](https://live-translation.frederickmadore.com/) ·
+[Download](#download) ·
 [GitHub releases](https://github.com/fmadore/Live-translation/releases) ·
 [Privacy](docs/privacy.md) · [Documentation](docs/README.md)
 
-**Windows 11, native x64 and ARM64 · macOS 15+ on Apple silicon (in testing) · English, French
-and German interface · MIT licence**
+**Windows 11, native x64 and ARM64 · macOS 15+ on Apple silicon (in testing) · Linux x64 (beta) ·
+English, French and German interface · MIT licence**
 
-- **Next release:** **1.18.1** (prepared on 7 December 2026; not yet tagged). The fixes from a
-  day on a real Mac: the Mac overlay stays over full-screen apps again, a rehearsal no longer
-  ticks the audio check, the overlay starts along the bottom of the screen, saved transcripts
-  say Room and Remote, and Settings… (⌘,) on a Mac; and a first Linux beta, as `.deb`, `.rpm`
-  and AppImage packages ([release notes](docs/release-1.18.1.md),
+## Download
+
+| Platform | How to install | Notes |
+| --- | --- | --- |
+| **Windows 11** (x64, ARM64) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) · `winget install 9PFB8LR3RR9X` · [EXE / MSI on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Store builds are signed and update automatically; GitHub installers are unsigned with an opt-in daily version check. |
+| **macOS 15+** (Apple silicon) | [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Signed and notarised, tested on M1 and M2 Mac minis ([macOS notes](docs/macos.md)). Free Mac App Store build (1.16.0) is in Apple's review ([submission notes](docs/mac-app-store.md)). |
+| **Linux** (x64, beta) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan helper and opt-in version check. |
+
+- **Latest GitHub release:**
+  **[1.18.1](https://github.com/fmadore/Live-translation/releases/tag/v1.18.1)** (7 December
+  2026) — the fixes from a day on a real Mac: the Mac overlay stays over full-screen apps again, a
+  rehearsal no longer ticks the audio check, the overlay starts along the bottom of the screen,
+  saved transcripts say Room and Remote, and Settings… (⌘,) on a Mac ([release notes](docs/release-1.18.1.md),
   [Store handoff](docs/store-updates.md#release-1181-handoff)).
-- **Latest release and Microsoft Store:**
+- **Microsoft Store:**
   **[1.18.0](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0)** (4 December
   2026) is currently live in the
   [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X): Qwen LiveTranslate from
   Alibaba Cloud as a fifth translation engine, live captions in 60 languages, Chinese, Japanese,
   Korean, Thai, Vietnamese, Hindi and Urdu among them, with your own Model Studio key
   ([release notes](docs/release-1.18.0.md)).
-- **macOS:** Each GitHub release includes a notarised disk image, tested on an M2 Mac mini running
-  macOS 26 ([macOS notes](docs/macos.md)). A free Mac App Store build (1.16.0) is currently in
-  Apple's review ([submission notes](docs/mac-app-store.md)).
 
 ## What it does
 
 - **Offline subtitles.** Whisper runs locally with 99 spoken languages or automatic detection,
-  using your graphics processor when available (Metal on macOS, Vulkan on Windows) and falling back
+  using your graphics processor when available (Metal on macOS, Vulkan on Windows and Linux) and falling back
   to the CPU otherwise. Download Tiny (31 MiB), Base (57 MiB), Small (182 MiB) or Large v3 Turbo
   (547 MiB) once, then caption completely offline with no account or API key. Built-in speech
   detection skips silence and music before Whisper processes them. Speed and accuracy depend on
@@ -57,7 +68,7 @@ and German interface · MIT licence**
   jargon accurately. If a cloud engine stops
   mid-session, you can switch to offline Whisper in one click without ending the session.
 - **Flexible audio capture.** Capture a microphone, system audio, a single application (its process
-  tree on Windows, or the app and its helpers on macOS), or microphone and system audio together.
+  tree on Windows, or the app and its helpers on macOS; not yet on Linux), or microphone and system audio together.
   When capturing both, an echo filter suppresses the remote call picked up by the room microphone
   so the call is captioned once. Check input levels before going live.
 - **Captions where people look.** Place a transparent, always-on-top, click-through overlay over
@@ -75,20 +86,17 @@ and German interface · MIT licence**
   the last 5, 10 or 30 minutes as plain text, and export to text, Markdown, SRT or WebVTT. Optional
   local history adds session titles, search and reopening; optional crash recovery protects unsaved
   captions. Both are off by default.
-- **Captions in Zoom** (since 1.12.0). Send one caption language directly to a Zoom meeting's
-  built-in caption bar using the API token copied by the host, so attendees simply turn captions on
+- **Captions in Zoom.** Send one caption language directly to a Zoom meeting's
+  built-in caption bar using the API token copied by the host, so attendees turn captions on
   in Zoom. Only caption text leaves the app, and only once you start sharing
   ([guide](docs/zoom-captions.md)). Zoom is a trademark of Zoom Communications, Inc.; this
   project is not affiliated with Zoom.
 
 ## Start captioning
 
-1. Install from the [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) or grab an
-   installer from [GitHub releases](https://github.com/fmadore/Live-translation/releases) (Whisper
-   requires 1.6.0+, and offline English translation requires 1.7.0+). Store packages are signed and
-   update automatically; GitHub installers are unsigned and can check for new releases once a day
-   if you opt in (see [new versions](#new-versions)). From a terminal, `winget install 9PFB8LR3RR9X`
-   installs the Store package.
+1. [Download and install](#download) the app for your system (Windows, macOS or Linux). Copies
+   installed from GitHub can check for new releases once a day if you opt in (see
+   [new versions](#new-versions)).
 2. For offline captions, choose **Subtitles → Whisper**, pick your audio source and spoken
    language, then click **Download model**. Base balances speed and accuracy; try Tiny on slower
    hardware. For translation, choose **Live translation**, then pick Gemini, OpenAI, DeepL or Qwen
@@ -108,21 +116,21 @@ kept on upgrade. A scripted English/French demo lets you test the overlay with z
 With Whisper, audio never leaves your computer. Pending speech sits in a temporary file that is
 deleted automatically when closed, never as a saved recording. Models download from Hugging Face
 only when you ask for them and are verified by SHA-256 before use. Cloud engines stream audio
-directly to the provider you choose, and API keys stay in Windows Credential Manager or the macOS
-Keychain. The developer receives no audio, keys, transcripts or telemetry.
+directly to the provider you choose, and API keys stay in Windows Credential Manager, the macOS
+Keychain or, on Linux, the desktop's keyring (Secret Service). The developer receives no audio, keys, transcripts or telemetry.
 See the [privacy policy](docs/privacy.md) for full details on temporary storage, history and
 recovery.
 
 ## New versions
 
 Microsoft Store and Mac App Store copies update automatically. Copies installed from GitHub (the
-Windows installer or MSI, or the Mac disk image) do not self-update, but can notify you when a new
+Windows installer or MSI, the Mac disk image, or the Linux `.deb`, `.rpm` or AppImage) do not self-update, but can notify you when a new
 release is out. From the second launch, the start screen asks once: *Check for new versions? This
 asks GitHub once a day.* If you click **Turn on**, the app checks GitHub's latest release at most
 once a day, a few seconds after launch and never during a session. When an update is available, it
 shows *Version X.Y.Z is available* with **Release notes** (opening GitHub in your browser) and
 **Not now** (dismissed until the next version). You download and install updates yourself. The
-check stays off until you enable it and can be toggled under **Settings › App › Updates**. The
+check stays off until you enable it and can be toggled under **Settings → App → Updates**. The
 request sends only the app's name and version; see the
 [privacy policy](docs/privacy.md#new-version-check-copies-installed-from-github). Store copies
 never check.
@@ -132,7 +140,7 @@ never check.
 Live Translation & Subtitles is free, and every captioning, translation and export feature stays
 free. If the app helps you, you can support its development on
 [Buy Me a Coffee](https://buymeacoffee.com/fmadore). Contributions are optional and unlock no extra
-features; cloud providers bill their own usage separately. The same link appears under Settings ›
+features; cloud providers bill their own usage separately. The same link appears under Settings →
 App, except in the Mac App Store build.
 
 ## Build and contribute
@@ -174,8 +182,9 @@ window's styles and overflow in Edge, while `npm run test:e2e` builds a debug co
 drives it end to end (requiring the Rust toolchain); both test the output of the latest
 `npm run build`. CI checks the frontend, Rust on Linux, Windows x64/ARM64 and macOS, both
 Playwright suites, dependencies and workflows, and reports coverage (`npm run test:coverage`
-locally); every push also builds a Mac test app. Tagged releases produce installers, a combined
-Store bundle and a notarised Mac disk image; Partner Center and App Store submissions are triggered
+locally); every push also builds Mac and Linux test packages. Tagged releases produce Windows
+installers, a combined Store bundle, a notarised Mac disk image and Linux `.deb`, `.rpm` and
+AppImage packages; Partner Center and App Store submissions are triggered
 manually.
 
 Originally created for the workshop *Digital Humanities and Artificial Intelligence in African

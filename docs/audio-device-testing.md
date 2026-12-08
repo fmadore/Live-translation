@@ -1,12 +1,12 @@
 # Audio devices and native acceptance
 
-Device handling arrived in 1.2.1/1.2.2. The hardware matrix below remains **pending** for the
-1.12.0 packages; automated tests and browser previews do not replace it. Repeat key cases with
+Device handling arrived in 1.2.1/1.2.2. The hardware matrix below remains **pending** for
+packaged releases; automated tests and browser previews do not replace it. Repeat key cases with
 local Whisper as well as a cloud engine, including Pause and Stop with pending audio.
 
-1.7.0 makes three of these cases more pressing. System capture runs on wasapi 0.27, and its
+System capture runs on `wasapi` 0.28, and its
 loopback runner was split into named steps with a shared COM guard; the maintainer tested system
-audio on ARM64 on 20 October 2026, and x64 is still to be tested. Microphones that deliver 24-bit
+audio on ARM64 on 20 October 2026 (on 0.27), and x64 is still to be tested. Microphones that deliver 24-bit
 samples, previously refused, now go through one generic stream builder. And Stop gives up on a
 capture thread after three seconds instead of waiting forever on a device that stops responding.
 
@@ -66,5 +66,5 @@ and a live session; use Both to verify that the unaffected source continues.
 | Quit during refresh or preflight | No late UI mutation; capture shuts down; app exits normally | Pending |
 | System audio and local Whisper together, on a busy machine (B5) | Captions keep up without gaps or garbled stretches; the log shows at most one data-discontinuity warning per 10 s | Pending |
 
-For every session failure, check that finalized transcript text survives Retry and Default
+For every session failure, check that finalised transcript text survives Retry and Default
 fallback, and that the original provider connection drains before the replacement starts.

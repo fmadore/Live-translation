@@ -5,9 +5,10 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 1.18.0 in the Store, 1.18.1 prepared
+## Current status — 1.18.0 in the Store, 1.18.1 tagged on GitHub
 
-**1.18.1**, prepared on 7 December 2026 ([release notes](docs/release-1.18.1.md),
+[**1.18.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.18.1), tagged on
+7 December 2026 ([release notes](docs/release-1.18.1.md),
 [handoff](docs/store-updates.md#release-1181-handoff)), carries the fixes from the 7 December run
 on an M1 Mac mini ([macOS notes](docs/macos.md#second-run-7-december-2026)): the Mac overlay stays
 over full-screen apps again, broken since tao 0.37.3 in 1.17.0
@@ -214,15 +215,15 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   across launches with a 150% laptop and a 100% projector and its recovery when a display is
   unplugged mid-session.
 
-- **Next test session: screenshots and the guides on the site.** The next hands-on session in
-  the installed app (Windows and Mac) also takes a fresh set of screenshots: the Windows set in
-  the [Store listing](docs/store-listing.md) and on the [home page](https://live-translation.frederickmadore.com/)
-  still shows 1.7.1, from before the Live and Transcript tabs. Above all, it is the occasion to
-  enrich and much improve the user guides the site links to (local Whisper, application capture,
-  Zoom, meeting controls, caption layout, languages, export, history, accessibility): task by
-  task, with what to click, a screenshot of each step and what to do when it goes wrong, in
-  place of today's mix of user steps, release notes and developers' checks. Each guide's
-  developer and verification notes move to the developers' pages it links to.
+- **Next test session: guides on the site.** The Windows screenshots in the
+  [Store listing](docs/store-listing.md) and on the [home page](https://live-translation.frederickmadore.com/)
+  were updated to 1.16.1 on 24 November 2026. The next hands-on session in the installed app
+  (Windows, Mac and Linux) is the occasion to enrich and improve the user guides the site links to
+  (local Whisper, application capture, Zoom, Qwen, meeting controls, caption layout, languages,
+  export, history, accessibility): task by task, with what to click, screenshots of each step and
+  what to do when it goes wrong, in place of today's mix of user steps, release notes and
+  developers' checks. Each guide's developer and verification notes move to the developers' pages
+  it links to.
 
 ## Planning conventions
 
@@ -404,7 +405,7 @@ glossaries, live corrections and offline text translation are not planned.
 
 ## Shipped
 
-- **1.18.1** (7 December 2026; prepared): the Mac overlay over full-screen apps again (#317); no
+- **1.18.1** (7 December 2026; tagged on GitHub): the Mac overlay over full-screen apps again (#317); no
   audio tick from a rehearsal, the overlay starting along the bottom, Room and Remote in
   exports, Settings… (⌘,) on a Mac (#318); Tauri 2.13 and `serde_json` 1.0.157; the first Linux
   beta packages, with the new-version notice (#321, #322).

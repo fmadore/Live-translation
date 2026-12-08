@@ -24,7 +24,7 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="light dark" />
-		<title>Live Translation &amp; Subtitles: live captions for Windows and Mac</title>
+		<title>Live Translation &amp; Subtitles: live captions for Windows, Mac and Linux</title>
 		<meta
 			name="description"
 			content="Free live captions over meetings, lectures, calls and slides. Transcribe offline with Whisper in 99 languages, translate into English locally, or use your own cloud API key."
@@ -680,8 +680,8 @@
 							<span class="mark" aria-hidden="true"></span>
 							<h3>Your choice of audio</h3>
 							<p>
-								Listen to a room microphone, your computer's system audio, a single application, or
-								the microphone and system audio together.
+								Listen to a room microphone, your computer's system audio, a single application
+								(Windows and macOS), or the microphone and system audio together.
 							</p>
 						</article>
 						<article class="card">
@@ -881,9 +881,9 @@
 						</li>
 					</ol>
 					<p class="small">
-						The Windows screenshots show version 1.7.1, from before the Live and Transcript tabs;
-						the Mac screenshots were taken in November 2026. The speech is a synthesised talk; no
-						real meeting or API key is shown.
+						The Windows screenshots show version 1.16.1 (November 2026); the Mac screenshots were
+						taken in November 2026. The speech is a synthesised talk; no real meeting or API key is
+						shown.
 					</p>
 				</div>
 			</section>
@@ -1055,10 +1055,11 @@
 								Gemini and OpenAI: the
 								<a href="https://ai.google.dev/gemini-api/docs/pricing">Gemini API pricing</a> and
 								<a href="https://developers.openai.com/api/docs/pricing">OpenAI API pricing</a>
-								pages, Gemini translation checked 2 December 2026 and the rest 27 August 2026.
-								Gemini is a range because its output is billed only while it translates; OpenAI's
-								translation figure includes the transcript of the original speech, billed on top of
-								the translation. OpenAI subtitles are $0.017 per minute, checked 23 November 2026.
+								pages, checked 2 December 2026 for Gemini translation, 27 August 2026 for Gemini
+								subtitles and 23 November 2026 for OpenAI. Gemini is a range because its output is
+								billed only while it translates; OpenAI's translation figure includes the transcript
+								of the original speech, billed on top of the translation, and OpenAI subtitles are
+								$0.017 per minute.
 							</li>
 							<li>
 								Mistral: the
@@ -1110,8 +1111,8 @@
 						</li>
 						<li>
 							<strong>API keys stay in system storage.</strong> Keys live in Windows Credential
-							Manager or the macOS Keychain and are sent only to the provider that issued them.
-							Remove asks before it deletes one.
+							Manager, the macOS Keychain or, on Linux, the desktop's keyring (Secret Service), and
+							are sent only to the provider that issued them. Remove asks before it deletes one.
 						</li>
 						<li>
 							<strong>Transcripts stay local.</strong> Nothing is written to disk unless you save an

@@ -1,13 +1,15 @@
 # Capturing one application
 
-Capture audio from a single open application instead of everything playing on your computer.
+Capture audio from a single open application instead of everything playing on your computer
+(available on Windows and macOS; on Linux, capture an output device instead, as single-application
+capture through PipeWire is not yet implemented — see [Linux notes](linux.md)).
 
 For **System** or **Both** sources, choose **System capture → One application**, select an open
 window, and run the level-only audio test before starting a live session. Click **Refresh
 devices**, which also reloads the application list, to update it. The other option, **All audio
 on the selected output**, listens to your default or chosen output device as usual. Rehearsal and the built-in demonstration use
 their own bundled audio and never capture applications. Local Whisper receives the same selected
-process tree as any cloud engine; see [local Whisper](local-whisper.md) for offline buffering and
+application audio as any cloud engine; see [local Whisper](local-whisper.md) for offline buffering and
 setup.
 
 ![System audio with System capture set to One application and no application chosen yet: the System audio check asks to choose an application before Start.](assets/guides/application-capture.png)
@@ -16,29 +18,36 @@ The list shows accessible processes with visible top-level windows, identified b
 PID. Multiple windows belonging to one process share a single entry; background-only and
 inaccessible processes are omitted.
 
-Building the list opens a `PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE` handle on each
+On Windows, building the list opens a `PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE` handle on each
 listed process to read its start time and check whether it is still running; that handle cannot
 read memory or run code. Handles are opened only while **One application** is selected (when you
 choose that mode or click **Refresh devices**), so capturing the full output never opens a
-handle on another process—the safer choice for games whose anti-cheat software monitors process
+handle on another process — the safer choice for games whose anti-cheat software monitors process
 handles.
 
 ## Capture scope and lifecycle
 
-- WASAPI captures only the selected process and its child processes.
+- **Windows:** WASAPI captures the selected process and its child processes. Requires Windows
+  build 20348 or later. Process loopback runs independently of a render endpoint, using explicit
+  48 kHz stereo float audio and a 20 ms shared/event buffer.
+- **macOS:** a Core Audio process tap captures the selected application and its helper processes
+  (those whose bundle identifier extends the application's, such as browser and Electron helpers).
+  Safari plays through a shared system WebKit process and cannot be isolated on its own; capture
+  the full output device for Safari instead. Requires macOS 15 or later and *System Audio
+  Recording* permission; no screen content is ever recorded. See [macOS notes](macos.md).
+- **Linux:** not offered yet; choose **All audio on the selected output** instead.
 - Notifications from that application are included. In a browser, one process may host several
   tabs; individual tabs cannot be isolated.
 - The capture mode is remembered across launches, but the chosen process is not: select the
   application again after restarting the app. Selecting a process does not start capture.
-- The app checks both the process ID and its creation timestamp and keeps a live handle open, so
-  PID reuse cannot silently redirect capture to a different program.
+- The app checks both the process ID and its creation timestamp (keeping a live handle open on
+  Windows, or checking `proc_pidinfo` on macOS), so PID reuse cannot silently redirect capture to
+  a different program.
 - If the selected application closes mid-session, that source stops while a working microphone
   keeps running. The recovery action stops and drains the session, preserves the transcript and
   prompts you to pick a new source.
-- A missing selection, unsupported Windows version or capture failure never falls back to all
+- A missing selection, unsupported operating system or capture failure never falls back to all
   system audio automatically; only you can switch modes.
-- Requires Windows build 20348 or later. Process loopback runs independently of a render endpoint,
-  using explicit 48 kHz stereo float audio and a 20 ms shared/event buffer.
 - The existing resampling, metering, bounded queues and provider clients are reused. Process
   enumeration never runs inside the real-time audio callback.
 - Only the operator window can enumerate applications; the overlay has no permission to invoke it.

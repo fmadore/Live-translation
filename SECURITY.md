@@ -14,7 +14,8 @@ rather than opening a public issue. Expect an acknowledgement within a week.
 ## How this app handles credentials
 
 - Provider API keys (Gemini, OpenAI, DeepL, Mistral, Qwen) are stored in the OS credential store —
-  Windows Credential Manager or the macOS Keychain — and are read only by the Rust core. They are never written to
+  Windows Credential Manager, the macOS Keychain or, on Linux, the desktop's keyring (Secret
+  Service) — and are read only by the Rust core. They are never written to
   frontend storage, application settings, transcript files or logs.
 - The webview runs under a restrictive CSP (`connect-src 'self'`); all provider WebSocket
   traffic originates from Rust, not the frontend.
@@ -34,9 +35,9 @@ request carries the app's name and version and nothing else, and the release pag
 is built by the core from the version number. The developer receives no audio, keys or transcripts.
 
 Save as writes text, Markdown, SRT or VTT to the folder the user selects in the native
-Windows or macOS dialog. The optional local recovery copy is off by default and stores finalized
+Windows, macOS or Linux desktop-portal dialog. The optional local recovery copy is off by default and stores finalised
 caption text on the same computer. Saved transcripts and recovery data are not uploaded.
-Optional session history is also off by default. It stores unencrypted finalized text
+Optional session history is also off by default. It stores unencrypted finalised text
 locally until the user deletes it; disabling history stops new saves but retains existing
 sessions. Meeting profiles store setup preferences and device identifiers, never API keys
 or transcript contents.

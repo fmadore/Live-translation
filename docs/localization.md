@@ -1,4 +1,4 @@
-# Localization
+# Localisation
 
 The rule the whole design follows: **the interface language is not the caption language.** An
 operator running a French-language event may be working in English, or the other way round.
@@ -12,6 +12,8 @@ Nothing here touches `options.targetLanguage`, and the language selector is deli
 | `src/lib/i18n/en.ts` | The English catalogue, and the shape every other catalogue has to match. `Messages` is `typeof en`. |
 | `src/lib/i18n/fr.ts` | French. Typed as `Messages`, so a missing, extra or wrongly shaped key fails `npm run check`. |
 | `src/lib/i18n/de.ts` | German. Same contract as French. |
+| `src/lib/i18n/mac.ts` | macOS wording overrides in all three languages (Keychain, menu bar, System Settings, ⌘ shortcuts). |
+| `src/lib/i18n/linux.ts` | Linux wording overrides in all three languages (desktop keyring, PulseAudio/PipeWire). |
 | `src/lib/i18n/index.ts` | The `locale` store, `t` (the active catalogue), `localeTag`, detection and persistence. |
 | `src-tauri/src/errors.rs` | The ids the core reports failures under. It never writes a sentence. |
 | `src/lib/errors.ts` | Turns an id plus its technical detail into one line the operator can read. |
@@ -120,7 +122,7 @@ The German Store copy (description, features, short description, release note an
 descriptions) is in `docs/store-listing.md`. Still open:
 
 - A native German speaker reviews the catalogue and the Store copy.
-- **German subtitles are unverified.** Both subtitle engines detect the spoken language and
+- **German subtitles are unverified.** All four subtitle engines detect the spoken language and
   Gemini documents over 70, so they most likely work already. Nobody has put German speech in
   front of them, so nothing claims it. It would be the strongest line a German listing could
   carry.
@@ -153,4 +155,4 @@ Caption languages have their own catalogue, `src/lib/languages.json`, independen
 interface: choosing one never changes the interface language. UI catalogues contain only the
 selector's copy; language names come from `Intl.DisplayNames` in the interface locale. The
 catalogue, search, favourites and text direction are described in
-[language coverage](language-coverage.md#catalog).
+[language coverage](language-coverage.md#catalogue).

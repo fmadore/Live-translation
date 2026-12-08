@@ -1,6 +1,6 @@
 # Captions in Zoom
 
-Send live captions straight into a Zoom meeting's built-in caption bar, so attendees simply turn
+Send live captions straight into a Zoom meeting's built-in caption bar, so attendees turn
 captions on in Zoom with nothing to install. This uses Zoom's third-party closed-captioning
 interface, documented in
 [Zoom's support article](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0060368)

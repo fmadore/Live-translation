@@ -7,7 +7,7 @@ overlay from the keyboard.
 ## Session controls
 
 Start and Stop sit in a persistent action bar right below the app header, staying visible while
-either column scrolls—including in the single-column layout at narrow widths or enlarged text
+either column scrolls — including in the single-column layout at narrow widths or enlarged text
 sizes. Rehearse sits beside Start; setup, live captions and the transcript stay below.
 
 Start, Rehearse and Ctrl+Shift+Space share one rule: nothing starts while another start, stop or
@@ -17,7 +17,7 @@ requires a chosen application to be running; Rehearse plays the bundled sample i
 built-in demo has no rehearsal.
 
 A cloud engine's API key is pasted once, in its row of the pre-flight checklist, and kept in
-Windows Credential Manager (the Keychain on a Mac), never in a profile, export or log. **Remove**
+Windows Credential Manager (the Keychain on a Mac, or the desktop's keyring on Linux), never in a profile, export or log. **Remove**
 beside a saved key asks first: *Remove the … key?* names the engine and where the key is stored,
 **Keep key** has the focus and Escape keeps it, so a stray click does not cost a key you would have
 to fetch again from the provider. Both Gemini engines share one key, and so do both OpenAI engines.
@@ -140,8 +140,9 @@ The pre-flight cost row and the running rail both mark the rate **×2 sources** 
 In **Settings → Reading**, **Show the original speech under translations** adds a smaller
 source-text line when the provider supplies one. It works in Fit window and Compact, not
 Stable reading. This display choice is separate from **Include original speech** in the
-export controls. Neither option creates missing source text. Local Whisper transcribes in
-the spoken language and does not offer translation targets.
+export controls. Neither option creates missing source text. Local Whisper translates into
+English only (with no second caption language and no separate original-speech line), and
+Whisper subtitles transcribe in the spoken language.
 
 ### Settings and history
 
@@ -164,9 +165,9 @@ for session titles, full-text search and inclusive date and language filters.
 
 **Settings → App → Text size** makes the operator window's text larger or smaller: 90%, 100%
 (the default), 115%, 130% or 150%. On Windows it applies on top of Windows' own text size
-(Settings > Accessibility > Text size), so 100% is the window exactly as Windows sizes it and
-130% with Windows at 150% draws it at 195%; the window never goes past 225%. On a Mac it is the
-only text size setting the window has. The layout grows and shrinks with the text, and the two
+(Settings → Accessibility → Text size), so 100% is the window exactly as Windows sizes it and
+130% with Windows at 150% draws it at 195%; the window never goes past 225%. On macOS and Linux
+it is the only text size setting the window has. The layout grows and shrinks with the text, and the two
 columns stack into one when they no longer fit. The choice applies at once and is kept for the
 next start. It does not change the caption overlay, whose captions keep their own size under
 **Settings → Captions**. See [accessibility](accessibility.md#text-size-in-the-app).
@@ -266,7 +267,7 @@ pass the first time and a lookup per paragraph after that.
 ## Verification
 
 Automated tests cover interim batching without starvation, independent sources, immediate
-finalization, stop cancellation, preference validation, profile round trips and hardware checks,
+finalisation, stop cancellation, preference validation, profile round trips and hardware checks,
 profile controls, safe placement, the placement remembered per display layout (its signature,
 saving, the eight-layout cap and the launch restore), concurrent history renames, search,
 keyboard guards and live status classification. Gemini tests cover final/interim
