@@ -29,7 +29,7 @@ English, French and German interface · MIT licence**
 | --- | --- | --- |
 | **Windows 11** (x64, ARM64) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) · `winget install 9PFB8LR3RR9X` · [EXE / MSI on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Store builds are signed and update automatically; GitHub installers are unsigned with an opt-in daily version check. |
 | **macOS 15+** (Apple silicon) | [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Signed and notarised, tested on M1 and M2 Mac minis ([macOS notes](docs/macos.md)). Free Mac App Store build (1.16.0) is in Apple's review ([submission notes](docs/mac-app-store.md)). |
-| **Linux** (x64, beta) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan helper and opt-in version check. |
+| **Linux** (x64, beta) | `.deb`, `.rpm` or AppImage on GitHub, from the release after 1.18.1 ([installing](docs/linux.md#installing)) | PulseAudio or PipeWire sound server; X11 recommended. Includes the Whisper Vulkan helper and opt-in version check. Until that release, test builds only. |
 
 - **Latest GitHub release:**
   **[1.18.1](https://github.com/fmadore/Live-translation/releases/tag/v1.18.1)** (7 December
@@ -151,7 +151,7 @@ also requires LLVM/Clang with libclang, CMake and Ninja; follow the
 [native compiler setup](docs/local-whisper.md#building) before building the desktop app. On macOS
 (Apple silicon), install Xcode Command Line Tools, rustup, Node and CMake (required by Whisper's
 native build; already present on CI runners); see [macOS](docs/macos.md). On Linux (a beta whose
-`.deb`, `.rpm` and AppImage come with each release), install the WebKitGTK and AppIndicator packages listed in [Linux](docs/linux.md#building).
+`.deb`, `.rpm` and AppImage come with each release after 1.18.1), install the WebKitGTK and AppIndicator packages listed in [Linux](docs/linux.md#building).
 
 ```powershell
 npm ci

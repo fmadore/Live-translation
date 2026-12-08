@@ -14,12 +14,10 @@ packages are built.
 **Prepared on 7 December 2026** in the release PR; not yet tagged. The Store serves **1.18.0.0**,
 live on 7 December 2026 as the maintainer reported ([1.18.0's handoff](#release-1180-handoff)).
 Target app version: **1.18.1**, MSIX **1.18.1.0**, in `Live.Translation_1.18.1.msixbundle`, with
-`Live.Translation_1.18.1_aarch64.dmg` for the Mac and, new in this release, the Linux beta's
-`Live.Translation_1.18.1_amd64.deb`, `_x86_64.rpm` and `_amd64.AppImage`.
+`Live.Translation_1.18.1_aarch64.dmg` for the Mac.
 
 **Why a patch release.** Fixes found by the first full run on a Mac (M1 Mac mini, 7 December
-2026), with no new feature for Windows or the Mac and nothing new sent from them. The Linux beta
-ships with it, as packages on the release only: the Store listing does not change.
+2026), with no new feature and nothing new sent anywhere.
 
 Since `v1.18.0`:
 
@@ -35,12 +33,7 @@ Since `v1.18.0`:
 - [#312](https://github.com/fmadore/Live-translation/pull/312),
   [#313](https://github.com/fmadore/Live-translation/pull/313),
   [#316](https://github.com/fmadore/Live-translation/pull/316): the Linux port in beta
-  ([linux.md](linux.md)), built by `linux.yml`.
-- [#321](https://github.com/fmadore/Live-translation/pull/321): on Linux, the overlay's captions
-  on a desktop without a graphics processor (WebKit compositing off), and the operator window
-  fitted to small screens at launch (on every system).
-- [#322](https://github.com/fmadore/Live-translation/pull/322): `release.yml` attaches the Linux
-  packages, and Linux copies get the optional new-version notice.
+  ([linux.md](linux.md)), built by `linux.yml` and not released.
 - [#306](https://github.com/fmadore/Live-translation/pull/306),
   [#309](https://github.com/fmadore/Live-translation/pull/309),
   [#310](https://github.com/fmadore/Live-translation/pull/310): Dependabot bumps (CI and
@@ -49,8 +42,7 @@ Since `v1.18.0`:
 **Changed under the surface:** a new tray command `open-settings` on both sides of the contract
 (`tray.rs`, `types.ts`), sent only by the Mac's menu. No new command, event, error id, capability
 or CSP change. The MSIX template, `bundle.config.json` and the package's capabilities are
-unchanged. [privacy.md](privacy.md) has a new date, 7 December 2026, for the Linux packages
-alone; nothing it says about Windows or the Mac changes, so the Store's privacy answers stand.
+unchanged. [privacy.md](privacy.md) keeps its date.
 
 ### Preparation
 
@@ -64,14 +56,11 @@ alone; nothing it says about Windows or the Mac changes, so the Store's privacy 
   the bottom of the primary display, a rehearsal leaves the system-audio check unticked until a
   real session hears sound, and a saved transcript says Room and Remote.
 - [ ] The French and German What's new for 1.18.1 reviewed by the maintainer.
-- [ ] #322 merged; the `.deb` from `linux.yml` on the release PR's merge installed in the Linux
-  virtual machine ([linux.md](linux.md)): the window fits, the overlay shows captions.
 
 ### Release and Store acceptance
 
 - [ ] Tag `v1.18.1` (annotated: "Live Translation & Subtitles v1.18.1") on the release PR's
-  merge; the workflow publishes the release with `docs/release-1.18.1.md` and nine assets, the
-  three Linux packages among them (the first release to run `linux` and `linux-attach`).
+  merge; the workflow publishes the release with `docs/release-1.18.1.md` and six assets.
 - [ ] Verify the bundle at **1.18.1.0** with the [1.8.0 checks](#release-180-handoff), plus
   `whisper-vulkan.exe` and `models/ggml-silero-v5.1.2.bin` in both packages; the disk image signed
   and stapled; the overlay over a full-screen app on a Mac.
