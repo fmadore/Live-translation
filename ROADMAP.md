@@ -16,10 +16,7 @@ over full-screen apps again, broken since tao 0.37.3 in 1.17.0
 pre-flight audio check, the overlay starts along the bottom of the primary display, exports say
 Room and Remote as the interface does, and the Mac's application menu has Settings… (⌘,)
 ([#318](https://github.com/fmadore/Live-translation/pull/318)). Also Tauri 2.13, `wasapi` 0.28
-and `serde_json` 1.0.157 (RUSTSEC-2026-0649 and -0650). It is the first release with the Linux
-beta's `.deb`, `.rpm` and AppImage, which get the optional new-version notice
-([#321](https://github.com/fmadore/Live-translation/pull/321),
-[#322](https://github.com/fmadore/Live-translation/pull/322)).
+and `serde_json` 1.0.157 (RUSTSEC-2026-0649 and -0650).
 
 [**1.18.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0), published on
 4 December 2026 and live in the Store by 7 December 2026 as the maintainer reported
@@ -240,7 +237,8 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 
 ### On main after 1.18.1
 
-- **Linux beta, attached to each release from 1.18.1** ([Linux notes](docs/linux.md)):
+- **Linux beta, attached to each release from the one after 1.18.1** ([Linux notes](docs/linux.md);
+  1.18.1 was tagged before the Linux jobs were added to the release workflow):
   system audio from the chosen output's PulseAudio or PipeWire monitor, microphones through the same server, device changes,
   export through the desktop portal, links through `xdg-open`, the overlay kept out of the
   keyboard while click-through, wording for any desktop in all three languages, and `.deb`,
@@ -407,8 +405,7 @@ glossaries, live corrections and offline text translation are not planned.
 
 - **1.18.1** (7 December 2026; tagged on GitHub): the Mac overlay over full-screen apps again (#317); no
   audio tick from a rehearsal, the overlay starting along the bottom, Room and Remote in
-  exports, Settings… (⌘,) on a Mac (#318); Tauri 2.13 and `serde_json` 1.0.157; the first Linux
-  beta packages, with the new-version notice (#321, #322).
+  exports, Settings… (⌘,) on a Mac (#318); Tauri 2.13 and `serde_json` 1.0.157.
   [Release body](docs/release-1.18.1.md).
 - **1.18.0** (4 December 2026; live in the Store by 7 December 2026): Qwen LiveTranslate
   (Alibaba Cloud Model Studio, Singapore) as a fifth translation engine, in 60 caption

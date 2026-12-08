@@ -112,8 +112,11 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
 
 ## Installing
 
-Each [GitHub release](https://github.com/fmadore/Live-translation/releases/latest) from 1.18.1
-on has three Linux packages for x64 computers:
+Each [GitHub release](https://github.com/fmadore/Live-translation/releases/latest) after 1.18.1
+has three Linux packages for x64 computers. 1.18.1 has none: it was tagged before the release
+workflow built them. Until the next release, the packages of the
+[Linux test build](https://github.com/fmadore/Live-translation/actions/workflows/linux.yml) on
+`main` are the latest (a workflow artifact, downloaded while signed in to GitHub).
 
 - **`.deb`** for Debian, Ubuntu and their derivatives:
   `sudo apt install ./Live.Translation_<version>_amd64.deb`, which also installs AppIndicator
