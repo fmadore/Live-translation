@@ -51,7 +51,7 @@ excludes new audio from recognition and temporary storage while keeping input me
 If a cloud source stops mid-session, you can continue it with local Whisper; from that point on,
 that source's audio stays on your computer.
 
-On Windows, Whisper can run in `whisper-vulkan`, a bundled helper that uses your graphics
+On Windows and Linux, Whisper can run in `whisper-vulkan`, a bundled helper that uses your graphics
 processor. Audio reaches it only through local memory, never over a network, and it keeps nothing
 once the session ends. The speech-detection model that skips silence before Whisper is bundled
 with the app and is never downloaded.
@@ -95,7 +95,8 @@ Recovery is **off by default**. If you turn on *Keep a local recovery copy while
 app periodically saves finalised caption lines from the current session to a single file in its
 local application-data folder:
 
-`%LOCALAPPDATA%\io.github.fmadore.live-translation\recovery\transcript.json`
+`%LOCALAPPDATA%\io.github.fmadore.live-translation\recovery\transcript.json` (on Windows; see
+[macOS](#macos) and [Linux](#linux) for the corresponding folders on those systems)
 
 - It stores only finalised caption text and any transcript markers (text and timestamp), including
   markers added before the first caption. It never stores audio, API keys, provider identities or
@@ -115,7 +116,8 @@ You can delete the file manually at any time without affecting the app.
 History is **off by default**. Turning on *Automatically save sessions locally* progressively saves
 finalised raw caption lines from that point onward, one file per session, under:
 
-`%LOCALAPPDATA%\io.github.fmadore.live-translation\history\<session-id>.json`
+`%LOCALAPPDATA%\io.github.fmadore.live-translation\history\<session-id>.json` (on Windows; see
+[macOS](#macos) and [Linux](#linux) for the corresponding folders on those systems)
 
 Each file stores its optional title, start time, duration through the last save, output mode,
 known language details, raw translated and source text with cue timing, and any transcript markers
@@ -161,7 +163,7 @@ directly from GitHub (the Windows installer or MSI, the Mac disk image, or the L
 
 - **Off until you turn it on.** From the second launch, the start screen asks once: *Check for new
   versions? This asks GitHub once a day.*, with **Turn on** and **No thanks**. Nothing is sent
-  until you click **Turn on** or enable *Check for new versions* under Settings › App › Updates,
+  until you click **Turn on** or enable *Check for new versions* under Settings → App → Updates,
   where you can also turn it off.
 - **What is sent.** One standard HTTPS request to GitHub's API (`api.github.com`) for the
   repository's latest release, with no account or key. Its User-Agent header names only the app
@@ -172,7 +174,7 @@ directly from GitHub (the Windows installer or MSI, the Mac disk image, or the L
 - **When.** At most once a day, a few seconds after launch and never during a session. Failed
   checks (offline, refused or rate-limited) are silent and retry the next day.
 - **What is shown.** When a newer release exists, *Version X.Y.Z is available* appears on the
-  start screen and under Settings › App, with **Release notes** (opening GitHub in your default
+  start screen and under Settings → App, with **Release notes** (opening GitHub in your default
   browser) and **Not now** (hiding the notice until a newer version arrives). The app never
   downloads or installs updates itself.
 - **What is kept.** Your choice, the launch count until you answer, the last check time, the
@@ -231,7 +233,7 @@ quitting from the icon stops any active capture before exiting.
 
 ## Optional system-wide shortcuts
 
-Settings › App › *Use shortcuts while other apps are in front* is off by default. When enabled,
+Settings → App → *Use shortcuts while other apps are in front* is off by default. When enabled,
 and only while a session is running or paused, the app registers two fixed combinations with the
 operating system: Ctrl+Alt+Shift+P (pause or resume) and Ctrl+Alt+Shift+O (show or hide the
 overlay), or ⌃⌥⇧P and ⌃⌥⇧O on macOS. It uses the system's own hot-key API (`RegisterHotKey` on
@@ -244,8 +246,8 @@ quits. macOS requests no Accessibility or Input Monitoring permission for this.
 
 ## Support link
 
-Settings › App and the foot of the start screen include an optional *Buy me a coffee* link to
-`https://buymeacoffee.com/fmadore`. Clicking it simply opens that fixed address in your default
+Settings → App and the foot of the start screen include an optional *Buy me a coffee* link to
+`https://buymeacoffee.com/fmadore`. Clicking it opens that fixed address in your default
 browser: the app sends no information about you, your device or your usage, and contacts no
 payment service itself. Anything you enter on that site is governed by the
 [Buy Me a Coffee privacy policy](https://buymeacoffee.com/privacy-policy). Supporting is optional
@@ -254,7 +256,7 @@ and changes nothing in the app. The Mac App Store build omits this link.
 ## macOS
 
 On macOS, the app requests Microphone and System Audio Recording permissions the first time a
-session needs them; either can be revoked in System Settings › Privacy & Security. Its data folder
+session needs them; either can be revoked in System Settings → Privacy & Security. Its data folder
 (Whisper models, optional history and recovery copy) lives at
 `~/Library/Application Support/io.github.fmadore.live-translation`, or inside the sandbox
 container (`~/Library/Containers/io.github.fmadore.live-translation`) for the Mac App Store build.
@@ -299,15 +301,15 @@ translation do not.
 
 With **DeepL** (translation only), audio from your chosen sources and the target caption language
 are streamed to DeepL SE (Cologne, Germany) while the session runs, and DeepL returns the source
-transcript and translation. Your DeepL key stays in Windows Credential Manager or the macOS
-Keychain and goes only to DeepL. DeepL Voice requires a paid DeepL API plan; the app refuses
+transcript and translation. Your DeepL key stays in Windows Credential Manager, the macOS
+Keychain or your Linux desktop's keyring and goes only to DeepL. DeepL Voice requires a paid DeepL API plan; the app refuses
 free-plan keys without sending audio.
 
 With **Qwen LiveTranslate** (translation only), audio from your chosen sources, the target caption
 language and any names and terms you entered are streamed to Alibaba Cloud Model Studio in the
 Singapore region (`dashscope-intl.aliyuncs.com`) under your own API key, and Alibaba Cloud returns
-the source transcript and text translation. Your API key stays in Windows Credential Manager or
-the macOS Keychain and goes only to Alibaba Cloud.
+the source transcript and text translation. Your API key stays in Windows Credential Manager,
+the macOS Keychain or your Linux desktop's keyring and goes only to Alibaba Cloud.
 
 Each provider's own terms and privacy policy apply:
 

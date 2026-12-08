@@ -27,10 +27,10 @@ those runs, not a real meeting.
 | External links | `NSWorkspace` opens the support page and the Zoom guide | tested (notarised) |
 | API keys | login Keychain (keyring's Apple backend) | tested, direct and sandboxed |
 | Local Whisper | Metal on the graphics processor (switch in the setup), CPU fallback with ARMv8.2 dot-product and FP16, and Accelerate's BLAS | tested (Metal, Base model) |
-| Quit and Dock | ⌘Q runs the tray's Quit (stop, finalize, ask); Dock icon reopens the window | tested |
+| Quit and Dock | ⌘Q runs the tray's Quit (stop, finalise, ask); Dock icon reopens the window | tested |
 | Interface | macOS's words in EN/FR/DE (`i18n/mac.ts`); ⌘ shortcuts written ⇧⌘P | tested |
 | Packaging | `.app` and `.dmg`, ad hoc in CI; signed and notarised in each release | built locally; notarised 1.18.0 tested |
-| Mac App Store | free; sandboxed build, signing and upload workflow; no support link | sandbox spike tested, not submitted |
+| Mac App Store | free; sandboxed build, signing and upload workflow; no support link | 1.16.0 (build 9) submitted 23 November 2026, awaiting review |
 
 ## Decisions
 
@@ -399,6 +399,6 @@ microphone, the sandboxed build.
 1. **The rest of the first-run checklist** (above); then the decisions the issue leaves to
    evidence: the oldest macOS supported (14.6 if it runs there), and Whisper's speed on Metal,
    now on by default, measured against the CPU with the setup's graphics-processor switch.
-2. **The Mac App Store submission**: the steps in [mac-app-store.md](mac-app-store.md), the
-   screenshots on a Mac, and a TestFlight run.
+2. **The Mac App Store review and TestFlight**: answer App Review on 1.16.0
+   ([mac-app-store.md](mac-app-store.md)) and run a TestFlight check of the store build.
 3. **README badge and store link** once the Mac App Store version is public.

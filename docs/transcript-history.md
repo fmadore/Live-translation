@@ -8,11 +8,12 @@ sessions locally** before starting a meeting (off by default). Switching it on m
 finalised lines from that point onward without saving earlier lines retroactively.
 
 Each Start begins a new session file under
-`%LOCALAPPDATA%\io.github.fmadore.live-translation\history\<session-id>.json` (or
-`~/Library/Application Support/io.github.fmadore.live-translation/history/` on macOS). The first
+`%LOCALAPPDATA%\io.github.fmadore.live-translation\history\<session-id>.json` on Windows,
+`~/Library/Application Support/io.github.fmadore.live-translation/history/` on macOS, or
+`~/.local/share/io.github.fmadore.live-translation/history/` on Linux. The first
 line writes immediately; after that, new lines flush at most every 5 seconds. Stop, quit, retry
 and the next Start flush any pending lines immediately. Stop also drains trailing partial text,
-and Whisper keeps writing finalised lines while its backlog finishes—wait for it to complete
+and Whisper keeps writing finalised lines while its backlog finishes — wait for it to complete
 before exporting. Pause keeps the same history session. After a crash, the file holds everything
 up to the last 5-second flush. Empty sessions create no file.
 
@@ -39,8 +40,8 @@ You can also act on several sessions at once. Tick individual rows or click **Se
 to select every session matching your current search, date and language filters. **Delete
 selected** removes them in one confirmed step. **Save selected to a folder…** exports every
 selected session in the chosen format using the standard filenames, appending ` (2)`, ` (3)`… to
-avoid overwriting existing files. Unreadable sessions—and untimed sessions when SRT or WebVTT is
-selected—are skipped and counted. If any file fails, the rest still complete, the summary reports
+avoid overwriting existing files. Unreadable sessions — and untimed sessions when SRT or WebVTT is
+selected — are skipped and counted. If any file fails, the rest still complete, the summary reports
 what failed and why, and failed deletions stay ticked so you can retry.
 
 Files are local, unencrypted text with no automatic expiry and no upload. No audio, API keys,
@@ -73,7 +74,7 @@ interrupted writes, retry, corruption, deletion races, path validation, operator
 and History UI actions.
 
 Native release checks run the built-in demo with history enabled, restart the packaged app, reopen
-two sessions, export and delete one, and confirm the other survives—plus ending a disposable demo
+two sessions, export and delete one, and confirm the other survives — plus ending a disposable demo
 run abruptly to verify its last saved snapshot.
 
 ## Titles and search

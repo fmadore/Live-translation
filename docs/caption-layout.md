@@ -8,23 +8,22 @@ update and which filler words are hidden on screen.
 
 ## Fit window
 
-**Settings → Reading → Caption layout → Fit window** (French: **Paramètres → Lecture →
-Disposition des sous-titres → Adapter à la fenêtre**) is the default layout, and Settings stays
+**Settings → Reading → Caption layout → Fit window** is the default layout, and Settings stays
 accessible while a session runs. Making the overlay wider fits more words per line; making it
 taller reveals more recent context. Font size stays fixed, captions stay bottom-aligned with
 margins, and the newest words always take priority when space tightens.
 
 Click **Move overlay** to reposition or resize the strip, then **Lock into place** to return to
 the audience view; move mode displays positioning handles instead of live captions, and the locked
-overlay stays click-through. **Snap to bottom / Aligner en bas** resets the strip to roughly two
+overlay stays click-through. **Snap to bottom** resets the strip to roughly two
 lines per visible source (160 logical pixels high at the default font size). Drag the edges taller
-for extra reading context—resizing reveals stored history rather than inventing new text.
+for extra reading context — resizing reveals stored history rather than inventing new text.
 
 At launch, the overlay reopens where you last placed it, remembered separately for up to eight
 display arrangements (for instance, on the projector whenever it is plugged in, and on the laptop
 screen when it is not). The same applies mid-session: unplugging a projector moves an overlay that
 was on it back onto a connected display (resizing if needed), and reconnecting the projector
-returns it to its remembered spot—all without interrupting captioning. Unseen display setups open
+returns it to its remembered spot — all without interrupting captioning. Unseen display setups open
 with your most recent placement constrained to the active work area, and first launch puts the
 overlay in a strip along the bottom of the primary display, as **Snap to bottom** would. A Windows display-scaling change counts as a distinct arrangement.
 
@@ -38,9 +37,9 @@ rail tells you the actual drawn size and points to **Move overlay** and **Snap t
 
 ## Compact
 
-Choose **Compact** to keep the line width limited. **Line width / Largeur des lignes**
-appears only in this mode. The default is 30ch, adjustable from 20ch to 60ch; the
-character budget remains proportional to this width. A smaller window can further
+Choose **Compact** to keep the line width limited. **Line width** appears only in this mode.
+The default is 30 characters (`30ch`), adjustable from 20 to 60 characters (`20ch` to `60ch`);
+the character budget remains proportional to this width. A smaller window can further
 limit the text that fits.
 
 Switching layouts keeps the chosen font, colours and compact width. The layout preference
@@ -176,7 +175,7 @@ telemetry is introduced.
 
 ## Release verification
 
-Repeat this matrix against the final 1.12.0 x64 and ARM64 MSIX packages. The last recorded
+Repeat this matrix against the current release's x64 and ARM64 MSIX packages. The last recorded
 browser and native pass was for 1.2.4 (14 September 2026).
 
 | Check | Expected result |
@@ -204,7 +203,7 @@ browser and native pass was for 1.2.4 (14 September 2026).
 The built-in demo provides a free first check. Use live speech for continuous long-turn,
 two-source and meeting tests; those use the operator's chosen provider and account.
 See [accessibility](accessibility.md#release-checklist-manual-on-windows) and the
-[release handoff](store-updates.md#release-1120-handoff) for the remaining release gates.
+[release handoff](store-updates.md) for the remaining release gates.
 
 ## Reading pace and preview
 

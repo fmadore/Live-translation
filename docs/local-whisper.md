@@ -1,7 +1,7 @@
 # Offline captions with Whisper
 
-Transcribe speech locally in 99 languages—or translate any of them into English—with no account,
-API key or internet connection once a model is downloaded. Whisper also serves as a one-click
+Transcribe speech locally in 99 languages — or translate any of them into English — with no account,
+API key or internet connection once a model is downloaded. Whisper also provides a one-click
 offline fallback if a cloud engine stops mid-session
 ([when a cloud engine stops](#when-a-cloud-engine-stops-continue-with-whisper)).
 
@@ -63,7 +63,7 @@ translation, the app prompts you to choose Small and blocks Start until you do.
 Models are pinned to Hugging Face `ggerganov/whisper.cpp` revision
 `5359861c739e955e79d9a303bcbc70fb988958b1`, with exact sizes and SHA-256 digests in
 `src-tauri/src/whisper/models.rs`. Downloads run over HTTPS and can be cancelled at any time.
-There is no overall timeout—so a slow connection can still finish Small or Turbo—but a stalled
+There is no overall timeout — so a slow connection can still finish Small or Turbo — but a stalled
 connection that sends no bytes for 60 seconds fails cleanly. Downloads respect manual proxy
 settings in Windows Settings → Network & internet → Proxy (including its bypass list) and
 `HTTPS_PROXY`/`HTTP_PROXY`; automatic proxy scripts (PAC/WPAD) are not read. Each download writes
@@ -110,8 +110,8 @@ estimate stops billing the failed stream and counts Whisper time as free.
 
 ## Names and terms
 
-The **Names and terms** list in setup (step 03, shared with Mistral, Gemini Transcribe and OpenAI
-subtitles) feeds Whisper's decoder prompt. The entries, joined with commas, act as preceding
+The **Names and terms** list in setup (step 03, shared with Mistral, Gemini Transcribe, OpenAI
+subtitles and Qwen LiveTranslate) feeds Whisper's decoder prompt. The entries, joined with commas, act as preceding
 context for every window to steer the spelling of names, institutions and jargon. During English
 translation, it helps Whisper recognise names carried into English.
 
@@ -316,7 +316,7 @@ French/English room is followed as speakers alternate. A shorter window — a qu
 name, the last words before a pause — reuses the language detected on the last longer window
 that produced captions, because a second or two of audio is where detection is least reliable
 and most likely to turn a phrase into the other language. A chosen spoken language is always
-used as chosen.
+respected.
 
 Pause stops new audio from reaching transcription or its temporary file; the backlog already
 there is still processed. When no new audio has arrived for a second — after Pause, or when system
@@ -455,4 +455,4 @@ uninstall; a model download behind a proxy configured in Windows Settings; and a
 without AVX2, where Whisper must be listed as unavailable and the demo selected. CI audio
 fixtures do not establish microphone permissions, actual conference-call capture quality or
 battery performance. Package acceptance is tracked in the
-[release handoff](store-updates.md#release-1120-handoff).
+[release handoff](store-updates.md).

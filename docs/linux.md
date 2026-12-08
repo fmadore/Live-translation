@@ -146,7 +146,8 @@ AppImage bundles under `src-tauri/target/release/bundle/`. With the Whisper help
 node scripts/build-whisper-vulkan.mjs x86_64-unknown-linux-gnu
 npx tauri build --config src-tauri/tauri.vulkan.conf.json
 ```
- The
+
+The
 [Linux test build workflow](https://github.com/fmadore/Live-translation/blob/main/.github/workflows/linux.yml)
 builds them on Ubuntu 22.04, so the AppImage runs on that release's glibc and later ones, starts
 the app under a virtual X server, and uploads the packages as a workflow artifact.

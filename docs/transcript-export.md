@@ -3,7 +3,7 @@
 Export your session transcript as plain text, Markdown, SubRip (SRT) or WebVTT, or copy recent
 minutes to the clipboard while a meeting is still under way.
 
-Choose a format in the transcript toolbar and click **Save as…** (**Enregistrer sous…**). The
+Choose a format in the transcript toolbar and click **Save as…**. The
 chosen format carries across Start, Stop, restarts and the History view. Your system's native Save
 As dialog opens, asks before overwriting an existing file, and adds the default file extension.
 The app remembers the last successful export folder across restarts, falling back to Documents if
@@ -12,7 +12,7 @@ that folder no longer exists. The overlay window has no filesystem access.
 Cancelling the dialog leaves the transcript, saved status and recovery copy untouched; cancelling
 from the quit prompt keeps the app open. Saving from the quit prompt uses the toolbar's chosen
 format, falling back to Markdown if WebVTT or SRT is selected on an older recovered transcript
-with no cue timing. Each export writes a snapshot of finalised captions—anything arriving while
+with no cue timing. Each export writes a snapshot of finalised captions — anything arriving while
 the dialog is open stays unsaved and eligible for recovery. Writes go to a flushed temporary file
 in the target folder before replacing the destination, so a failed write never truncates an
 existing file.
@@ -42,8 +42,8 @@ what Save and Copy write. New lines never jump the scroll position while you are
 selecting text; click **Jump to latest** to return to the bottom, and press Ctrl+A inside the log
 to select only the transcript.
 
-**Copy** puts plain text on the clipboard—matching a plain-text export, with speaker labels and no
-header—ready to paste into chat or notes mid-meeting. Choose the last 5, 10 or 30 minutes or the
+**Copy** puts plain text on the clipboard — matching a plain-text export, with speaker labels and no
+header — ready to paste into chat or notes mid-meeting. Choose the last 5, 10 or 30 minutes or the
 whole transcript, including turns still being spoken. Captions that began before the selected
 window and extend into it are copied whole. A recovered transcript without timing can only be
 copied whole. Copying does not mark the transcript as saved.

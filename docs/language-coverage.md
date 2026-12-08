@@ -1,6 +1,6 @@
 # Caption languages
 
-Which spoken and translation languages each engine supports (current for 1.17.1). The dated
+Which spoken and translation languages each engine supports (current for 1.18.1). The dated
 verification notes below record the latest live checks rather than fresh endpoint probes.
 
 | Engine | Caption language control |
@@ -86,6 +86,13 @@ contrast/theme checks. Automated DOM assertions cannot establish what Narrator s
   which Mistral counts at 45 languages and dialects without publishing the list. Realtime 3
   accepts a two-letter `language` pin that the app does not send yet; see the
   [Mistral API notes](mistral-realtime-api.md#session-features-not-used-yet).
+- 2026-11-11: DeepL Voice added for translation with 42 of DeepL's 48 Voice targets, from
+  [DeepL's supported-languages page](https://developers.deepl.com/docs/voice/supported-voice-languages)
+  (`sources.deepl` in the catalogue). Not in the catalogue yet: Irish, Maltese, Tagalog, and the
+  Canadian French, Latin American Spanish and British English variants. DeepL detects the
+  spoken language automatically among the languages it transcribes itself; spoken languages it
+  transcribes through a partner are not auto-detected. Real speech through DeepL has not been
+  tried yet; see the [DeepL Voice API notes](deepl-voice-api.md).
 - 2026-11-23: OpenAI transcription (`gpt-live-transcribe`) added for subtitles. OpenAI
   publishes no language list for it. The spoken-language selector's choice goes as the one
   entry of `languages` (Whisper's `jw` as ISO `jv`); OpenAI rejects codes it does not support,
@@ -111,16 +118,9 @@ contrast/theme checks. Automated DOM assertions cannot establish what Narrator s
   Qwen detects the spoken language. A live check streamed the French rehearsal recording into
   English; no other target has been tried with real speech. See the
   [Qwen LiveTranslate API notes](qwen-livetranslate-api.md).
-- **Pending:** real speech into a non-EN/FR target on both engines, native Narrator
-  announcements and final MSIX checks. Keep #78 open and complete the live code probe and
+- **Pending:** real speech into a non-EN/FR target across the cloud translation engines, native
+  Narrator announcements and final MSIX checks. Keep #78 open and complete the live code probe and
   real-speech checks before Store submission.
-- 2026-11-11: DeepL Voice added for translation with 42 of DeepL's 48 Voice targets, from
-  [DeepL's supported-languages page](https://developers.deepl.com/docs/voice/supported-voice-languages)
-  (`sources.deepl` in the catalogue). Not in the catalogue yet: Irish, Maltese, Tagalog, and the
-  Canadian French, Latin American Spanish and British English variants. DeepL detects the
-  spoken language automatically among the languages it transcribes itself; spoken languages it
-  transcribes through a partner are not auto-detected. Real speech through DeepL has not been
-  tried yet; see the [DeepL Voice API notes](deepl-voice-api.md).
 
 ## Live acceptance procedure
 

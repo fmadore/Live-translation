@@ -26,7 +26,7 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
    produce translated captions; Mistral Voxtral, Gemini Transcribe Live and OpenAI's
    transcription produce same-language captions. One async
    client runs per selected source and owns setup, timeouts, backoff, reconnect classification,
-   audio pumping, turn finalization, and graceful shutdown.
+   audio pumping, turn finalisation, and graceful shutdown.
 3. **Built-in demonstration.** The compatibility provider id `ondevice` starts
    `ondevice::run_session`, which opens no device and contacts no service. A deterministic
    English or French timeline emits the same status, level, partial- and final-caption events
@@ -38,15 +38,15 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
    inference worker per source. Silero's bundled voice-activity model (`whisper/vad.rs`) skips
    windows without speech and trims the rest. One verified model is shared, and the sources take
    turns at inference on it: in the app, on the processor or on a Mac's graphics processor
-   (Metal); or on Windows in `whisper-vulkan`, a helper program on the graphics processor
+   (Metal); or on Windows and Linux in `whisper-vulkan`, a helper program on the graphics processor
    (`whisper/gpu.rs`, `src-tauri/whisper-vulkan/`), with the processor as the fallback. Each
    source owns its inference state. Capture timestamps travel with the audio, so a slow
-   recognizer preserves meeting timing. ggml is compiled for AVX2 on x64 and for dot-product on
+   recogniser preserves meeting timing. ggml is compiled for AVX2 on x64 and for dot-product on
    ARM64, so `whisper/cpu.rs` refuses an older processor before any native code runs and the
    interface offers another engine. Where the windows are decoded, and why not on the graphics
    processor if it failed, is sent to the interface on `whisper-engine` (`whisper::Engine`). See [local Whisper](local-whisper.md).
 5. **Render/export.** Both windows receive caption events. Pending turns are keyed by
-   `(origin, turnId)` and finalized lines remain available for plain-text or Markdown export.
+   `(origin, turnId)` and finalised lines remain available for plain-text or Markdown export.
 
 Every caption carries an interval — `startMs`/`endMs`, milliseconds since the session started —
 stamped in the core by `timing::SessionClock` and shared by every source, so a document that
@@ -88,7 +88,7 @@ The transcript is an explicit document with a saved state, not a scrolling side 
   `clearTranscript` resets the marker with the text, because line ids keep climbing and a
   stale marker would make a later run's first lines look as if they were already saved.
 - **Optional recovery spool.** Off by default. When enabled, `src/lib/recovery.ts` writes the
-  finalized lines to one file in the app's local data directory every few seconds while the
+  finalised lines to one file in the app's local data directory every few seconds while the
   document is unsaved; `recovery.rs` treats it as opaque UTF-8, and the format (caption fields
   only, intervals validated but optional) lives in `src/lib/document.ts`. It is deleted on
   save, clear, discard, disable, and once a startup recovery offer is answered; a malformed or
@@ -124,8 +124,8 @@ The transcript is an explicit document with a saved state, not a scrolling side 
 | Mistral Voxtral Realtime 3 | Transcribe | 16 kHz PCM16 | transcription deltas, lines closed at detected turn ends | flush, end, drain |
 | Google Gemini Transcribe Live | Transcribe | 16 kHz PCM16 | interim/final input transcription | audio stream end, drain to final |
 | OpenAI Realtime transcription | Transcribe | 24 kHz PCM16 | transcription deltas, buffer committed by the client at pauses | commit, drain to its completion |
-| Local Whisper | Transcribe | 16 kHz PCM16 | finalized multilingual segments | EOF, finish queued audio |
-| Local Whisper translation | Translate, English only | 16 kHz PCM16 | finalized segments in English, no source text | EOF, finish queued audio |
+| Local Whisper | Transcribe | 16 kHz PCM16 | finalised multilingual segments | EOF, finish queued audio |
+| Local Whisper translation | Translate, English only | 16 kHz PCM16 | finalised segments in English, no source text | EOF, finish queued audio |
 | Built-in demo | Transcribe demo | bundled deterministic timeline | scripted partial/final events | cancellation token |
 
 The two Gemini rows are separate `Provider` variants sharing one endpoint and one stored API
