@@ -9,9 +9,76 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 1.18.2 handoff
+
+**Prepared on 8 December 2026** in the release PR; not yet tagged. The Store serves **1.18.0.0**
+([1.18.0's handoff](#release-1180-handoff)); 1.18.1 is on GitHub and its Store submission was
+still open when this was prepared. Target app version: **1.18.2**, MSIX **1.18.2.0**, in
+`Live.Translation_1.18.2.msixbundle`, with `Live.Translation_1.18.2_aarch64.dmg` for the Mac and,
+the first time in a release, the Linux beta's `Live.Translation_1.18.2_amd64.deb`,
+`_x86_64.rpm` and `_amd64.AppImage`.
+
+**Why a patch release.** 1.18.1 was tagged on 7 December before the release workflow built the
+Linux packages, so it has none. 1.18.2 is the first release with them, and adds one fix on every
+system: the operator window fits small screens at launch. If 1.18.1 has not been submitted to the
+Store, submit 1.18.2 instead: its What's new covers both.
+
+Since `v1.18.1` (`6b1b297`):
+
+- [#321](https://github.com/fmadore/Live-translation/pull/321): on Linux, the overlay's captions
+  on a desktop without a graphics processor (WebKit compositing off, by restarting the process
+  once with `WEBKIT_DISABLE_COMPOSITING_MODE=1`); on every system, `window_fit` shrinks the
+  operator window, and its minimum when need be, to the display's work area at launch.
+- [#322](https://github.com/fmadore/Live-translation/pull/322): `release.yml` calls `linux.yml`
+  for the tag and attaches the three Linux packages (`linux`, `linux-attach`); Linux copies,
+  except a Flatpak, get the optional new-version notice; the privacy policy covers the Linux
+  packages.
+- [#323](https://github.com/fmadore/Live-translation/pull/323),
+  [#324](https://github.com/fmadore/Live-translation/pull/324): documentation only.
+
+**Changed under the surface:** no command, event, error id, capability or CSP change. The MSIX
+template, `bundle.config.json` and the package's capabilities are unchanged.
+[privacy.md](privacy.md) is dated 7 December 2026 for the Linux packages alone; nothing it says
+about Windows or the Mac changes, so the Store's privacy answers stand.
+
+### Preparation
+
+- [ ] The release PR merged with the version bump in the seven files of [the route](#the-route),
+  `CITATION.cff` (1.18.2, 8 December 2026) and `docs/release-1.18.2.md`; `npm run verify` and
+  `npm run verify:rust` pass; its CI passes.
+- [ ] **Window check before the tag:** in a release build on a small display (or at 150 % scaling
+  on a 1080p one), the operator window opens with its title bar and controls on the screen;
+  on a large display it opens at 1200×820 as before. On Windows, and on a Mac if one is at hand.
+- [ ] **Linux check before the tag:** the `.deb` from `linux.yml` on the release PR's merge,
+  installed in the Linux virtual machine ([linux.md](linux.md)): the window fits, the overlay
+  shows captions during a session.
+- [ ] The French and German What's new for 1.18.2 reviewed by the maintainer.
+
+### Release and Store acceptance
+
+- [ ] Tag `v1.18.2` (annotated: "Live Translation & Subtitles v1.18.2") on the release PR's
+  merge; the workflow publishes the release with `docs/release-1.18.2.md` and nine assets. It is
+  the first release to run `linux` and `linux-attach`: if one fails, the release stays a draft;
+  re-run that job.
+- [ ] The three Linux packages on the release: the `.deb` installs with `apt` in the virtual
+  machine and starts; the AppImage starts.
+- [ ] Verify the bundle at **1.18.2.0** with the [1.8.0 checks](#release-180-handoff), plus
+  `whisper-vulkan.exe` and `models/ggml-silero-v5.1.2.bin` in both packages; the disk image signed
+  and stapled.
+- [ ] Submit `Live.Translation_1.18.2.msixbundle` in Partner Center with the 1.18.2 What's new and
+  certification notes ([store-listing.md](store-listing.md)); everything else as 1.18.0 left it
+  ([walkthrough](partner-center-walkthrough.md)). Rollout **gradual**, starting at 10%.
+- [ ] The open checks of the [1.18.1](#release-1181-handoff), [1.18.0](#release-1180-handoff),
+  [1.17.1](#release-1171-handoff), [1.17.0](#release-1170-handoff),
+  [1.16.1](#release-1161-handoff) and [1.16.0](#release-1160-handoff) handoffs carry over.
+
 ## Release 1.18.1 handoff
 
-**Prepared on 7 December 2026** in the release PR; not yet tagged. The Store serves **1.18.0.0**,
+**Prepared on 7 December 2026** in the release PR, tagged `v1.18.1` on `6b1b297` and published
+on GitHub the same day, without Linux packages (the release workflow did not build them yet;
+[1.18.2](#release-1182-handoff) is the first with them). Its Store submission was still open on
+8 December 2026; if it has not been made, 1.18.2 replaces it. When it was prepared, the Store
+served **1.18.0.0**,
 live on 7 December 2026 as the maintainer reported ([1.18.0's handoff](#release-1180-handoff)).
 Target app version: **1.18.1**, MSIX **1.18.1.0**, in `Live.Translation_1.18.1.msixbundle`, with
 `Live.Translation_1.18.1_aarch64.dmg` for the Mac.
@@ -1018,12 +1085,12 @@ over unchanged.
    is `v` followed by the version in all four manifests, then that CI passed on the tagged
    commit, waiting up to an hour for a run still going, before anything is built. It then
    creates the GitHub release as a **draft** and attaches the NSIS and MSI installers, the
-   macOS disk image, both architectures' `.msix` and one multi-architecture
-   `Live.Translation_<version>.msixbundle`. Only once the bundle is attached does it publish
+   macOS disk image, the Linux beta's `.deb`, `.rpm` and AppImage (from 1.18.2), both
+   architectures' `.msix` and one multi-architecture `Live.Translation_<version>.msixbundle`. Only once the bundle is attached does it publish
    the release, titled "Live Translation & Subtitles X.Y.Z", with `docs/release-X.Y.Z.md` as
    the body. Download the bundle from there.
 3. **If a job fails, nothing is public.** The release stays a draft; re-run the failed jobs,
-   and the `bundle` job publishes it when it passes; it refuses to publish until all six
+   and the `bundle` job publishes it when it passes; it refuses to publish until all nine
    assets are attached to the release under their exact names. If the version or CI check fails, nothing was built and no
    release exists for the tag, so it can be deleted (`git push origin --delete
    vX.Y.Z` and `git tag -d vX.Y.Z`) and the fixed commit tagged again. A hyphenated tag

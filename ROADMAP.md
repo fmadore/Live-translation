@@ -5,7 +5,15 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 1.18.0 in the Store, 1.18.1 tagged on GitHub
+## Current status — 1.18.0 in the Store, 1.18.1 tagged on GitHub, 1.18.2 prepared
+
+**1.18.2**, prepared on 8 December 2026 ([release notes](docs/release-1.18.2.md),
+[handoff](docs/store-updates.md#release-1182-handoff)), is the first release with the Linux
+beta's `.deb`, `.rpm` and AppImage, which get the optional new-version notice
+([#322](https://github.com/fmadore/Live-translation/pull/322)), with the Linux overlay showing its
+captions without a graphics processor, and the operator window fitted to small screens at launch
+on every system ([#321](https://github.com/fmadore/Live-translation/pull/321)). 1.18.1 was
+tagged before the release workflow built the Linux packages.
 
 [**1.18.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.18.1), tagged on
 7 December 2026 ([release notes](docs/release-1.18.1.md),
@@ -237,7 +245,7 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 
 ### On main after 1.18.1
 
-- **Linux beta, attached to each release from the one after 1.18.1** ([Linux notes](docs/linux.md);
+- **Linux beta, attached to each release from 1.18.2** ([Linux notes](docs/linux.md);
   1.18.1 was tagged before the Linux jobs were added to the release workflow):
   system audio from the chosen output's PulseAudio or PipeWire monitor, microphones through the same server, device changes,
   export through the desktop portal, links through `xdg-open`, the overlay kept out of the
@@ -403,6 +411,9 @@ glossaries, live corrections and offline text translation are not planned.
 
 ## Shipped
 
+- **1.18.2** (8 December 2026; prepared): the first Linux beta packages, with the new-version
+  notice (#322); the Linux overlay without a graphics processor, and the operator window fitted
+  to small screens on every system (#321). [Release body](docs/release-1.18.2.md).
 - **1.18.1** (7 December 2026; tagged on GitHub): the Mac overlay over full-screen apps again (#317); no
   audio tick from a rehearsal, the overlay starting along the bottom, Room and Remote in
   exports, Settings… (⌘,) on a Mac (#318); Tauri 2.13 and `serde_json` 1.0.157.

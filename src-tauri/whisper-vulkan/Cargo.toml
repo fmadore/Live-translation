@@ -1,6 +1,6 @@
 [package]
 name = "whisper-vulkan"
-version = "1.18.1"
+version = "1.18.2"
 description = "Live Translation's Whisper on a graphics processor, through Vulkan, as a helper program"
 authors = ["Frédérick Madore"]
 edition = "2024"

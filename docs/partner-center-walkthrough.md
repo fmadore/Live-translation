@@ -1,16 +1,22 @@
-# Partner Center submission walkthrough — 1.18.1
+# Partner Center submission walkthrough — 1.18.2
 
-Target: **Live Translation & Subtitles 1.18.1**, Product ID `9PFB8LR3RR9X`. **Prepared on
-7 December 2026; not yet submitted.**
+Target: **Live Translation & Subtitles 1.18.2**, Product ID `9PFB8LR3RR9X`. **Prepared on
+8 December 2026; not yet submitted.**
 The Store serves 1.18.0 (MSIX 1.18.0.0), live as the maintainer reported on 7 December 2026;
-1.18.1.0 replaces it. Keep this walkthrough as the template for the next submission. The combined
-x64 + ARM64 bundle will be at
-`https://github.com/fmadore/Live-translation/releases/download/v1.18.1/Live.Translation_1.18.1.msixbundle`
+1.18.2.0 replaces it (and replaces 1.18.1 if that was never submitted). Keep this walkthrough as
+the template for the next submission. The combined x64 + ARM64 bundle will be at
+`https://github.com/fmadore/Live-translation/releases/download/v1.18.2/Live.Translation_1.18.2.msixbundle`
 once the tag is built.
-The [release handoff](store-updates.md#release-1181-handoff) has the package evidence and
+The [release handoff](store-updates.md#release-1182-handoff) has the package evidence and
 outstanding acceptance checks.
 
-**For 1.18.1, follow the steps below with these differences:** the package and version are
+**For 1.18.2, follow the steps below with these differences:** the package and version are
+`Live.Translation_1.18.2.msixbundle` and **1.18.2.0**; in each language, replace only *What's
+new* and the certification notes' first paragraph ([store-listing.md](store-listing.md)).
+Everything else, *Pricing and properties* included, stays as 1.18.0 set it: 1.18.2 sends nothing
+new anywhere from Windows.
+
+For 1.18.1, the differences were: the package and version are
 `Live.Translation_1.18.1.msixbundle` and **1.18.1.0**; in each language, replace only *What's
 new* and the certification notes' first paragraph ([store-listing.md](store-listing.md)).
 Everything else, *Pricing and properties* included, stays as 1.18.0 set it: 1.18.1 sends nothing
