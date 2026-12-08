@@ -25,6 +25,7 @@ Releases without prepared text keep an empty body.
 
 | Release | Date | Body | Summary |
 | --- | --- | --- | --- |
+| [v1.18.2](https://github.com/fmadore/Live-translation/releases/tag/v1.18.2) | 8 December 2026 | [release-1.18.2.md](release-1.18.2.md) | A first Linux beta (`.deb`, `.rpm`, AppImage) with the opt-in new-version notice; the Linux overlay without a graphics processor; the operator window fitted to small screens on every system. |
 | [v1.18.1](https://github.com/fmadore/Live-translation/releases/tag/v1.18.1) | 7 December 2026 | [release-1.18.1.md](release-1.18.1.md) | The fixes from a day on a real Mac: the overlay over full-screen apps again, no audio tick from a rehearsal, the overlay starting along the bottom, Room and Remote in saved transcripts, Settings… (⌘,) on a Mac. |
 | [v1.18.0](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0) | 4 December 2026 | [release-1.18.0.md](release-1.18.0.md) | Qwen LiveTranslate (Alibaba Cloud Model Studio, Singapore) as a fifth translation engine: 60 caption languages with the user's own key, about $0.30–0.51 an hour, names and terms supported. |
 | [v1.17.1](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1) | 2 December 2026 | [release-1.17.1.md](release-1.17.1.md) | Gemini translation on Gemini 4 Live Translate (`gemini-4-live-translate`); a confirmation before Remove deletes a saved API key; the privacy policy and Zoom guide links open the new documentation site. |

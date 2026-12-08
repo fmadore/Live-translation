@@ -1,13 +1,19 @@
-# Next Store submission — 1.18.1
+# Next Store submission — 1.18.2
 
-**1.18.1 prepared on 7 December 2026; Store submission pending.** The Store serves
+**1.18.2 prepared on 8 December 2026; Store submission pending.** The Store serves
 **1.18.0.0**, live as the maintainer reported on 7 December 2026. The next submission is
-**1.18.1.0**, replacing 1.18.0: one unsigned bundle with native x64 and ARM64 packages, at
-`https://github.com/fmadore/Live-translation/releases/download/v1.18.1/Live.Translation_1.18.1.msixbundle`
+**1.18.2.0**, replacing 1.18.0 (and 1.18.1, if that was never submitted): one unsigned bundle
+with native x64 and ARM64 packages, at
+`https://github.com/fmadore/Live-translation/releases/download/v1.18.2/Live.Translation_1.18.2.msixbundle`
 once the tag is built.
 
-What's new is replaced in all three languages with one paragraph on the three fixes Windows users
-see, and the certification notes' first paragraph says what changed since 1.18.0
+What's new keeps 1.18.1's paragraph in all three languages, opened by the window that now fits
+small screens, and the certification notes' first paragraph says what changed since 1.18.0
+([store-listing.md](store-listing.md), [release notes](release-1.18.2.md)). Nothing else in the
+listing changes; the Linux packages new in 1.18.2 do not concern the Store.
+
+For 1.18.1, What's new was replaced in all three languages with one paragraph on the three fixes
+Windows users see, and the certification notes' first paragraph says what changed since 1.18.0
 ([store-listing.md](store-listing.md), [release notes](release-1.18.1.md)). Nothing else in the
 listing changes.
 
@@ -22,6 +28,14 @@ overlay and optional cloud translation; the scripted demo is a secondary way to 
 controls. New installations open on Whisper / Base / automatic detection, and existing saved
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
+
+## What 1.18.2 changes
+
+- The operator window fits small screens at launch, on every system
+  ([#321](https://github.com/fmadore/Live-translation/pull/321)). The Linux packages and the
+  Linux overlay fix ([#321](https://github.com/fmadore/Live-translation/pull/321),
+  [#322](https://github.com/fmadore/Live-translation/pull/322)) do not concern the Microsoft
+  Store.
 
 ## What 1.18.1 changes
 

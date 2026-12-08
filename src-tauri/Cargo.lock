@@ -2412,7 +2412,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "live-translation"
-version = "1.18.1"
+version = "1.18.2"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -5309,7 +5309,7 @@ dependencies = [
 
 [[package]]
 name = "whisper-vulkan"
-version = "1.18.1"
+version = "1.18.2"
 dependencies = [
  "serde",
  "serde_json",

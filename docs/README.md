@@ -15,8 +15,9 @@ heading, the section being read in the bar under the masthead and an *On this pa
 user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
-These guides describe `main` (carrying the Linux release-packaging changes merged after
-**[1.18.1](https://github.com/fmadore/Live-translation/releases/tag/v1.18.1)**, tagged on
+These guides describe `main`, prepared as **1.18.2** (8 December 2026, not yet tagged): the
+first Linux beta packages and the operator window fitted to small screens, after
+**[1.18.1](https://github.com/fmadore/Live-translation/releases/tag/v1.18.1)** (tagged on
 7 December 2026). The Microsoft Store currently serves
 **[1.18.0](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0)** (4 December 2026,
 MSIX 1.18.0.0, live by 7 December 2026). See the release sections below for each version's notes
@@ -59,6 +60,13 @@ earlier audits.
   [release history](release-notes.md).
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
+
+## Release 1.18.2 (8 December 2026, prepared)
+
+- [Release notes](release-1.18.2.md): a first Linux beta (`.deb`, `.rpm`, AppImage) with the
+  opt-in new-version notice, and the operator window fitted to small screens.
+- [Release handoff](store-updates.md#release-1182-handoff) and
+  [the Store copy](store-listing.md).
 
 ## Release 1.18.1 (7 December 2026, tagged on GitHub)
 
