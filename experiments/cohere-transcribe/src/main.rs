@@ -232,8 +232,16 @@ impl Engine {
                 right,
                 chunk,
                 ..
-            } => stream(session, samples, language, *right, *chunk)
-                .unwrap_or_else(|error| Decoded::text(format!("<error: {error}>"), None)),
+            } => {
+                // Nemotron's prompt table knows Chinese and Japanese only by locale.
+                let language = language.map(|code| match code {
+                    "zh" => "zh-CN",
+                    "ja" => "ja-JP",
+                    code => code,
+                });
+                stream(session, samples, language, *right, *chunk)
+                    .unwrap_or_else(|error| Decoded::text(format!("<error: {error}>"), None))
+            }
         }
     }
 }
