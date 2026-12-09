@@ -1,0 +1,2 @@
+# Build output (cargo build here, not in src-tauri/).
+/target/

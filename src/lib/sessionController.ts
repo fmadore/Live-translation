@@ -56,7 +56,11 @@ export function createSessionController(
 			const run: StartOptions = {
 				...options,
 				secondTargetLanguage: second ?? null,
-				spokenLanguage: spokenLanguageFor(options.provider, options.spokenLanguage)
+				spokenLanguage: spokenLanguageFor(
+					options.provider,
+					options.spokenLanguage,
+					options.whisperModel
+				)
 			};
 			beginSession(run);
 			const work = Promise.resolve().then(() => port.startSession(run));

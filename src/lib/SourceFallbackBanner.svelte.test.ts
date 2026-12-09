@@ -48,7 +48,12 @@ it('names its region and says which source stopped, on which engine', () => {
 it.each([
 	[english, 'Continue with offline Whisper', 'Offline Whisper will keep translating into English.'],
 	[
-		{ ...english, to: 'whisper', model: 'turbo', note: { kind: 'turboCannotTranslate' } },
+		{
+			...english,
+			to: 'whisper',
+			model: 'turbo',
+			note: { kind: 'modelCannotTranslate', model: 'turbo' }
+		},
 		'Continue in the spoken language',
 		'Large v3 Turbo cannot translate: captions will continue in the spoken language.'
 	],
@@ -56,6 +61,16 @@ it.each([
 		{ ...english, to: 'whisper', note: { kind: 'cannotTranslate', language: 'fr' } },
 		'Continue in the spoken language',
 		'Offline Whisper cannot translate into French: captions will continue in the spoken language.'
+	],
+	[
+		{
+			...english,
+			to: 'whisper',
+			model: 'cohere-nano',
+			note: { kind: 'cannotTranslate', language: 'de' }
+		},
+		'Continue in the spoken language',
+		'Offline Cohere cannot translate into German: captions will continue in the spoken language.'
 	]
 ] as [FallbackOffer, string, string][])(
 	'says on the button what the room will read (%#)',
@@ -71,6 +86,12 @@ it('has no line under the button for a transcription', () => {
 	expect(view.getByRole('button', { name: 'Continue with offline Whisper' })).not.toHaveAttribute(
 		'aria-describedby'
 	);
+	view.unmount();
+});
+
+it('names Cohere when a Cohere model continues the run', () => {
+	const { view } = banner({ ...english, to: 'whisper', model: 'cohere', note: null });
+	expect(view.getByRole('button', { name: 'Continue with offline Cohere' })).toBeInTheDocument();
 	view.unmount();
 });
 

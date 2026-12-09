@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { engineName } from './providers';
 	import { languageName } from './languages';
 	import { locale, t } from './i18n';
 	import ToolButton from './ui/ToolButton.svelte';
@@ -36,8 +37,12 @@
 		const n = offer.note;
 		if (!n) return '';
 		if (n.kind === 'keepsEnglish') return $t.fallback.keepsEnglish;
-		if (n.kind === 'turboCannotTranslate') return $t.fallback.turboCannotTranslate;
-		return $t.fallback.cannotTranslate(languageName(n.language, $locale));
+		if (n.kind === 'modelCannotTranslate')
+			return $t.fallback.modelCannotTranslate($t.whisper.names[n.model]);
+		return $t.fallback.cannotTranslate(
+			engineName($t, offer.to, offer.model),
+			languageName(n.language, $locale)
+		);
 	});
 </script>
 
@@ -62,7 +67,11 @@
 		aria-describedby={note || origins.length > 1 ? noteId : undefined}
 		onclick={onContinue}
 	>
-		{switching ? $t.fallback.switching : spoken ? $t.fallback.spoken : $t.fallback.whisper}
+		{switching
+			? $t.fallback.switching
+			: spoken
+				? $t.fallback.spoken
+				: $t.fallback.whisper(engineName($t, offer.to, offer.model))}
 	</ToolButton>
 	<ToolButton disabled={switching} onclick={onDismiss}>{$t.fallback.notNow}</ToolButton>
 </section>

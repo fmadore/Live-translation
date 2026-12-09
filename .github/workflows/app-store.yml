@@ -28,6 +28,9 @@ on:
       - src-tauri/Info.plist
       - src-tauri/macos/**
       - src-tauri/tauri.appstore.conf.json
+      - src-tauri/tauri.cohere.conf.json
+      - src-tauri/transcribe-helper/**
+      - scripts/build-transcribe-helper.mjs
       - src-tauri/tauri.macos.conf.json
       - src-tauri/src/support.rs
 
@@ -72,15 +75,23 @@ jobs:
 
       - run: npm ci
 
+      # The Cohere helper, a sidecar tauri.cohere.conf.json declares, signed below into the
+      # sandbox it inherits from the app.
+      - name: Build the Cohere helper
+        run: node scripts/build-transcribe-helper.mjs aarch64-apple-darwin
+
       - name: Build the app with the store's configuration
         run: >-
           npx tauri build --bundles app --no-sign
           --config src-tauri/tauri.appstore.conf.json
+          --config src-tauri/tauri.cohere.conf.json
 
       - name: Sign it ad hoc with the sandbox's entitlements
         run: |
           app="src-tauri/target/release/bundle/macos/Live Translation.app"
           test -f "$app/Contents/Resources/container-migration.plist"             || { echo "::error::The container migration manifest is missing."; exit 1; }
+          codesign --force --sign - --options runtime \
+            --entitlements src-tauri/macos/Helper.plist "$app/Contents/MacOS/transcribe-helper"
           codesign --force --sign - --options runtime             --entitlements src-tauri/macos/Sandbox.plist "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q 'com.apple.security.app-sandbox'             || { echo "::error::The app is not signed into the sandbox."; exit 1; }
@@ -204,10 +215,14 @@ jobs:
 
       # CFBundleVersion must rise with every upload, rejected ones included: this workflow's run
       # number always does. Built unsigned; the next step signs it with the store's identity.
+      - name: Build the Cohere helper
+        run: node scripts/build-transcribe-helper.mjs aarch64-apple-darwin
+
       - name: Build the app with the store's configuration and profile
         run: >-
           npx tauri build --bundles app --no-sign
           --config src-tauri/tauri.appstore.conf.json
+          --config src-tauri/tauri.cohere.conf.json
           --config '{"bundle":{"macOS":{"bundleVersion":"${{ github.run_number }}","files":{"embedded.provisionprofile":"./macos/embedded.provisionprofile"}}}}'
 
       - name: Sign the app and the installer package
@@ -218,6 +233,10 @@ jobs:
           app="src-tauri/target/release/bundle/macos/Live Translation.app"
           test -f "$app/Contents/Resources/container-migration.plist" \
             || { echo "::error::The container migration manifest is missing."; exit 1; }
+          # The helper first, into the sandbox it inherits (src-tauri/macos/Helper.plist): the
+          # store refuses a program in the bundle that is not sandboxed.
+          codesign --force --sign "$APPLE_DISTRIBUTION_IDENTITY" --options runtime --timestamp=none \
+            --entitlements src-tauri/macos/Helper.plist "$app/Contents/MacOS/transcribe-helper"
           codesign --force --sign "$APPLE_DISTRIBUTION_IDENTITY" --options runtime --timestamp=none \
             --entitlements src-tauri/macos/AppStore.plist "$app"
           codesign --verify --deep --strict --verbose=2 "$app"

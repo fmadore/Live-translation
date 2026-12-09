@@ -45,7 +45,7 @@
 	// Whisper's list, or the part of it the engine can be told about (Gemini Transcribe).
 	const spokenChoices = $derived.by(() => {
 		const names = displayNames($locale, 'none');
-		const offered = spokenLanguagesOf($options.provider) ?? [];
+		const offered = spokenLanguagesOf($options.provider, $options.whisperModel) ?? [];
 		return whisperLanguages
 			.filter((l) => offered.includes(l.code))
 			.map((l) => ({ code: l.code, name: names?.of(l.code) || l.name }))
@@ -68,7 +68,11 @@
 	{#snippet spokenLanguage(hint: string)}
 		<Field label={$t.whisper.language}>
 			<Select
-				value={spokenLanguageFor($options.provider, $options.spokenLanguage) ?? ''}
+				value={spokenLanguageFor(
+					$options.provider,
+					$options.spokenLanguage,
+					$options.whisperModel
+				) ?? ''}
 				disabled={locked}
 				onchange={(e) =>
 					($options = { ...$options, spokenLanguage: e.currentTarget.value || null })}

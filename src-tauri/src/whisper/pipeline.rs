@@ -415,6 +415,10 @@ pub(super) fn transcribe(
 /// top of the list. whisper.cpp gives a prompt at most half the text context, less the token
 /// that opens it — 223 tokens with every Whisper model, a few dozen names.
 pub(super) fn glossary_prompt(model: &LoadedModel, glossary: &[String]) -> Prompt {
+    // A model without a text context takes no prompt: Cohere's.
+    if model.text_context() <= 0 {
+        return Prompt::default();
+    }
     let budget = usize::try_from(model.text_context() / 2 - 1).unwrap_or(0);
     let prompt = Prompt::fit(glossary, budget, |text| model.tokenize(text));
     if prompt.len() < glossary.len() {

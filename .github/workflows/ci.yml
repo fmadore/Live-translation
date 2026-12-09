@@ -162,7 +162,7 @@ jobs:
         # and app-store.yml use.
         os: [ubuntu-24.04, windows-latest, windows-11-arm, macos-26]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -299,6 +299,50 @@ jobs:
           path: ${{ runner.temp }}/wv
           key: ${{ steps.wv-cache.outputs.cache-primary-key }}
 
+      # The Cohere helper (src-tauri/transcribe-helper): transcribe.cpp built from source with
+      # CMake, on the processor only, on every lane, since it ships on every system. It builds in
+      # the shared target folder, so the Rust cache above keeps its native build too.
+      # PowerShell, as for the Vulkan helper: Git Bash would rewrite CXXFLAGS=/EHsc on Windows.
+      - name: clippy and tests (Cohere helper)
+        shell: pwsh
+        run: |
+          cargo clippy --locked -p transcribe-helper --all-targets -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p transcribe-helper
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        working-directory: src-tauri
+
+      # The pinned Cohere Transcribe 2 Nano file (528 MB), from the revision models.rs pins,
+      # checked against its SHA-256. Downloaded rather than cached: four lanes' copies would
+      # take a sixth of the repository's 10 GB of cache, and Hugging Face serves it in seconds.
+      - name: Download the Cohere model
+        shell: bash
+        run: |
+          model="$RUNNER_TEMP/cohere-transcribe-2.0-nano-Q8_0.gguf"
+          curl --fail --location --retry 3 --silent --show-error --output "$model" \
+            https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q8_0.gguf
+          # The file on standard input: Git Bash's sha256sum prefixes the digest with `\` when the
+          # path holds a backslash. shasum on macOS, whose sha256sum takes no checklist on stdin.
+          if [ "$RUNNER_OS" = macOS ]; then digest=$(shasum -a 256 < "$model"); else digest=$(sha256sum < "$model"); fi
+          [ "${digest%% *}" = 2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89 ] \
+            || { echo "::error::The Cohere model's SHA-256 is ${digest%% *}."; exit 1; }
+          echo "TRANSCRIBE_HELPER_MODEL=$model" >> "$GITHUB_ENV"
+
+      # The helper decoding the French rehearsal recording with the model, on this lane's
+      # processor: transcribe.cpp built for the pinned instruction sets and run, on each system.
+      - name: Cohere helper smoke test
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'smoke-cohere.log'
+          cargo test --locked -p transcribe-helper -- tests::cohere_decodes_the_french_rehearsal --exact --ignored --nocapture 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Select-String -Path $log -Pattern 'test result: ok\. 1 passed' -Quiet)) {
+            Write-Output '::error::The Cohere smoke test did not run'
+            exit 1
+          }
+        working-directory: src-tauri
+
       - name: clippy
         run: cargo clippy --locked --all-targets --all-features -- -D warnings
         working-directory: src-tauri
@@ -383,6 +427,39 @@ jobs:
             -- --exact --ignored --nocapture | tee "$RUNNER_TEMP/smoke-vulkan.log"
           grep -q 'test result: ok\. 1 passed' "$RUNNER_TEMP/smoke-vulkan.log" ||
             { echo '::error::The Vulkan smoke test did not run'; exit 1; }
+        working-directory: src-tauri
+
+      # The app's own path for a Cohere model: the helper started and fed by the production
+      # spool, segmentation, speech detection and reconciliation, on each lane's processor, with
+      # the model downloaded for the helper's test above.
+      - name: Local Cohere smoke test through the helper
+        if: runner.os != 'Linux'
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          cargo build --locked -p transcribe-helper
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:TRANSCRIBE_HELPER = Join-Path $PWD "target/debug/transcribe-helper$(if ($IsWindows) { '.exe' })"
+          $log = Join-Path $env:RUNNER_TEMP 'smoke-local-cohere.log'
+          cargo test --locked --all-features --lib whisper::tests::local_cohere_smoke -- --exact --ignored --nocapture 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Select-String -Path $log -Pattern 'test result: ok\. 1 passed' -Quiet)) {
+            Write-Output '::error::The local Cohere smoke test did not run'
+            exit 1
+          }
+        working-directory: src-tauri
+
+      - name: Local Cohere smoke test through the helper (instrumented)
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          cargo build --locked -p transcribe-helper
+          TRANSCRIBE_HELPER="$PWD/target/debug/transcribe-helper" cargo llvm-cov test \
+            --no-report --locked --all-features --lib whisper::tests::local_cohere_smoke \
+            -- --exact --ignored --nocapture | tee "$RUNNER_TEMP/smoke-local-cohere.log"
+          grep -q 'test result: ok\. 1 passed' "$RUNNER_TEMP/smoke-local-cohere.log" ||
+            { echo '::error::The local Cohere smoke test did not run'; exit 1; }
         working-directory: src-tauri
 
       - name: Rust coverage summary

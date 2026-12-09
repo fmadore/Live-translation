@@ -1069,11 +1069,12 @@ over unchanged.
 ## The route
 
 1. **Bump the version** in `package.json`, `src-tauri/Cargo.toml`,
-   `src-tauri/whisper-vulkan/Cargo.toml` and `src-tauri/tauri.conf.json`, synchronize the root
-   app versions in `package-lock.json` and `src-tauri/Cargo.lock` (the `live-translation` and
-   `whisper-vulkan` entries), and set `version` and `date-released` in `CITATION.cff`.
+   `src-tauri/whisper-vulkan/Cargo.toml`, `src-tauri/transcribe-helper/Cargo.toml` and
+   `src-tauri/tauri.conf.json`, synchronize the root app versions in `package-lock.json` and
+   `src-tauri/Cargo.lock` (the `live-translation`, `whisper-vulkan` and `transcribe-helper`
+   entries), and set `version` and `date-released` in `CITATION.cff`.
    `npm test` fails until the files it reads agree (`src/lib/version.test.ts`); the release
-   workflow also refuses a tag when the four manifests differ. They must match and be
+   workflow also refuses a tag when the five manifests differ. They must match and be
    **higher than the version already in the Store** — Partner Center
    rejects a package that does not increase. The first segment can never be `0`. Commit them
    together as `chore(release): X.Y.Z`, with the release body in `docs/release-X.Y.Z.md`

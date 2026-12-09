@@ -1,7 +1,9 @@
-# Offline captions with Whisper
+# Offline captions with Whisper and Cohere
 
 Transcribe speech locally in 99 languages — or translate any of them into English — with no account,
-API key or internet connection once a model is downloaded. Whisper also provides a one-click
+API key or internet connection once a model is downloaded. Whisper's models cover all 99 languages;
+[Cohere Transcribe 2](#cohere-transcribe)'s cover 14 of them, more accurately and faster on the
+processor. Whisper also provides a one-click
 offline fallback if a cloud engine stops mid-session
 ([when a cloud engine stops](#when-a-cloud-engine-stops-continue-with-whisper)).
 
@@ -24,7 +26,7 @@ the demo cannot translate.
 ## Using it
 
 1. Choose **Subtitles**, select your microphone, system or application audio source, and pick
-   **Whisper**.
+   **On this computer** (Whisper or Cohere Transcribe).
 2. Pick the spoken language, or leave **Detect automatically** selected. Naming the language helps
    with short utterances and avoids repeated language guessing.
 3. Click **Download model**. You need an internet connection for the download; after that,
@@ -47,9 +49,11 @@ the app can quit. Always click Stop and wait for completion if you need a full t
 | Tiny Q5_1 | 31 MiB | Lowest CPU and memory load; try first on older or slower machines |
 | Base Q5_1 (default) | 57 MiB | Balanced speed and accuracy |
 | Small Q5_1 | 182 MiB | Higher accuracy, with heavier CPU and memory demand; recommended for English translation |
-| Large v3 Turbo Q5_0 | 547 MiB | Highest transcription accuracy; subtitles only; best with a [graphics processor](#graphics-processor) |
+| Large v3 Turbo Q5_0 | 547 MiB | Whisper's highest transcription accuracy; subtitles only; best with a [graphics processor](#graphics-processor) |
+| Cohere Nano Q8_0 | 503 MiB | As accurate as Large v3 Turbo and much faster on the processor, in [14 languages](#cohere-transcribe); subtitles only |
+| Cohere 2B Q4_K_M | 1,340 MiB | The most accurate, in the same 14 languages, noisy rooms included; subtitles only; needs a fast processor |
 
-All four are multilingual models rather than English-only `.en` variants. The selector offers the
+Whisper's four are multilingual models rather than English-only `.en` variants. The selector offers the
 99 language tokens they share; listing a language does not guarantee equal accuracy across all 99.
 The separate Cantonese token introduced in large-v3 is not offered.
 
@@ -72,6 +76,51 @@ Failed or cancelled downloads delete the partial file, and a new download cleans
 `.part` file from an interrupted quit. Installed files are verified again before loading, and a
 model currently in use cannot be deleted or replaced.
 
+## Cohere Transcribe
+
+Cohere Transcribe 2 is Cohere's open speech recognition model (Apache 2.0), released in two sizes.
+It transcribes 14 languages: English, French, German, Italian, Spanish, Portuguese, Greek, Dutch,
+Polish, Chinese, Japanese, Korean, Vietnamese and Arabic. Choose **Cohere Nano** or **Cohere 2B**
+in the model list; everything else about a session is the same as with Whisper.
+
+**Why.** In the trial behind it ([`experiments/cohere-transcribe`](https://github.com/fmadore/Live-translation/tree/main/experiments/cohere-transcribe),
+177 clips of read speech in seven languages, on a 4-core processor), Cohere Nano made about as
+few errors as Large v3 Turbo and a third of Small's, while decoding each window about 25 times
+faster than Turbo on the processor. In a simulated noisy room, Nano made about a quarter of
+Small's errors and Cohere 2B half of Nano's. Over a 10-second window, Nano takes about half a
+second on such a processor, where Small takes about four.
+
+**What it does not do.**
+
+- **Other languages.** With a Cohere model, the spoken-language list shows its 14 languages. A
+  language chosen for Whisper that Cohere does not know reads as automatic detection, which is
+  what the session then uses.
+- **Translation.** Cohere only transcribes, so Live translation into English offers Whisper's
+  Tiny, Base and Small only, as with Large v3 Turbo.
+- **Names and terms.** Cohere takes no prompt. The list stays in the setup for the other engines,
+  and the setup says Cohere does not read it.
+- **The detected language.** With automatic detection, Cohere does not say which language it
+  heard, so each window is detected afresh, where Whisper reuses the language of the last long
+  window for a short one.
+- **The graphics processor.** The Cohere helper runs on the processor only, and the graphics
+  switch is hidden while a Cohere model is chosen.
+
+**How it runs.** The models run in transcribe.cpp (MIT), which carries its own copy of ggml, the
+library whisper.cpp is built on: the two cannot share one program, so Cohere runs in a helper,
+`transcribe-helper` (`src-tauri/transcribe-helper/`), installed beside the app. The app starts it
+when a session loads a Cohere model and speaks to it over its standard input and output with
+the same messages as the [Vulkan helper](#graphics-processor). Audio goes through the same
+[speech detection](#speech-detection), windows and reconciliation as Whisper's; the helper returns
+one caption a sentence from the model's word timings. Speech detection matters more here: given
+pure silence, Cohere Nano invents a sentence, and speech detection keeps silence from reaching it.
+If the helper fails, the app starts it again once before the source stops with an error.
+
+The models are the quantised GGUF conversions by the makers of transcribe.cpp, pinned by revision
+on Hugging Face (`handy-computer/cohere-transcribe-2.0-nano-gguf` at `e964315c`,
+`handy-computer/cohere-transcribe-2.0-gguf` at `c5ee570b`), with sizes and SHA-256 digests in
+`src-tauri/src/whisper/models.rs`; downloads work as described above. The helper checks the size
+and digest again before loading, and refuses any model that is not Cohere's.
+
 ## When a cloud engine stops: continue with Whisper
 
 Cloud sessions can drop mid-event because of an exhausted quota, a revoked key, a billing error or
@@ -88,15 +137,17 @@ of stopping, changing engines and restarting.
   overlay. When both sources are waiting, one click switches both. A marker (*System audio:
   offline Whisper from here*) is added to the transcript so anyone reading the export sees where
   the engine changed. **Not now** leaves the source as it is.
-- **Which model is used.** Your selected Whisper model if it is installed (and supports
-  translation when the room is reading English); otherwise the most accurate installed model that
-  fits, using your graphics-processor preference. Your saved setup stays untouched for the next
+- **Which model is used.** Your selected model if it is installed (and supports translation
+  when the room is reading English); otherwise the most accurate installed model that fits:
+  Cohere 2B, then Cohere Nano, then Large v3 Turbo, Small, Base and Tiny, with a Cohere model
+  only when it knows the setup's spoken language. Your graphics-processor preference applies. Your saved setup stays untouched for the next
   session.
-- **The spoken-language notice.** Whisper translates only into English, and Large v3 Turbo cannot
-  translate at all. If the room is reading English and a translating model is installed, the
+- **The spoken-language notice.** Whisper translates only into English, and Large v3 Turbo and
+  Cohere's models cannot translate at all. The button names the engine that takes over, Whisper
+  or Cohere. If the room is reading English and a translating model is installed, the
   button reads **Continue with offline Whisper** and confirms English translation continues.
   Otherwise it reads **Continue in the spoken language** and explains why underneath (either the
-  target language is not English or only Large v3 Turbo is installed), because the overlay will
+  target language is not English or only a model that cannot translate is installed), because the overlay will
   switch to the speaker's own language. Screen readers announce that reason with the button.
 - **When it is not offered.** During a rehearsal or the built-in demo, in two-language sessions,
   on processors that cannot run Whisper, when no Whisper model is installed (or one is still
@@ -109,6 +160,8 @@ After the switch, that source's audio stays on your computer and costs nothing: 
 estimate stops billing the failed stream and counts Whisper time as free.
 
 ## Names and terms
+
+Cohere's models take no prompt and ignore the list; this section is about Whisper's.
 
 The **Names and terms** list in setup (step 03, shared with Mistral, Gemini Transcribe, OpenAI
 subtitles and Qwen LiveTranslate) feeds Whisper's decoder prompt. The entries, joined with commas, act as preceding
@@ -366,6 +419,20 @@ The script builds in `\wv` at the root of the drive (the runner's temporary fold
 `WHISPER_VULKAN_TARGET_DIR` chooses another): under `src-tauri\target`, the folders ggml makes for
 its Vulkan shader generator exceed Windows' 260-character path limit and the build fails.
 
+The [Cohere helper](#cohere-transcribe) is another package in the workspace
+(`src-tauri/transcribe-helper`), also built only for a release, with CMake and the same compiler
+as the app and no SDK. `tauri.vulkan.conf.json` declares it beside the Vulkan helper on Windows
+and Linux, and `tauri.cohere.conf.json` alone on macOS:
+
+```powershell
+node scripts/build-transcribe-helper.mjs x86_64-pc-windows-msvc   # or another target
+```
+
+Its ggml is built for the instruction sets below too, through `TRANSCRIBE_CMAKE_ARGS` in
+`.cargo/config.toml`, so the same processor check covers it. A development build looks for
+`transcribe-helper` beside its executable; build it with `cargo build -p transcribe-helper` and
+copy it there to try Cohere.
+
 To try it from a development build, copy `src-tauri/binaries/whisper-vulkan-<target>.exe` beside
 the app's executable as `whisper-vulkan.exe`. On Linux the same script takes
 `x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu`, needs the distribution's Vulkan
@@ -400,8 +467,9 @@ The whisper-rs-sys build script does not watch these variables. After changing t
 `cargo clean -p whisper-rs-sys` and bump the Rust cache `prefix-key` in the workflows, or the
 old native libraries are reused.
 
-Whisper.cpp and the OpenAI model weights use the MIT licence; whisper-rs uses the Unlicense.
-Their notices are included under `resources/licenses` and bundled with the app.
+Whisper.cpp, transcribe.cpp and the OpenAI model weights use the MIT licence; whisper-rs uses
+the Unlicense; Cohere's model weights use the Apache 2.0 licence. Their notices are included
+under `resources/licenses` and bundled with the app.
 
 ## Validation
 
@@ -427,6 +495,21 @@ cargo build -p whisper-vulkan
 GGML_VK_VISIBLE_DEVICES=0 WHISPER_VULKAN_HELPER=$PWD/target/debug/whisper-vulkan \
   cargo test --locked --all-features local_whisper_vulkan_smoke -- --ignored --nocapture
 ```
+
+`local_cohere_smoke` runs the same recordings through the Cohere helper named by
+`TRANSCRIBE_HELPER`, with the Cohere Nano model named by `TRANSCRIBE_HELPER_MODEL`, and checks
+that 25 seconds of silence give nothing. CI downloads the pinned model and runs it on every
+system:
+
+```sh
+cd src-tauri
+cargo build -p transcribe-helper
+TRANSCRIBE_HELPER=$PWD/target/debug/transcribe-helper TRANSCRIBE_HELPER_MODEL=/path/to/cohere-transcribe-2.0-nano-Q8_0.gguf \
+  cargo test --locked --all-features local_cohere_smoke -- --ignored --nocapture
+```
+
+`cargo test -p transcribe-helper` covers its messages, the integrity check and the sentences it
+makes from word timings.
 
 The helper's own tests (`cargo test -p whisper-vulkan`) cover the messages, broken streams,
 device choice and the integrity check; the app's cover speech spans, the bundled model finding

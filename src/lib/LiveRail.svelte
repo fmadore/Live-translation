@@ -9,7 +9,7 @@
 	import { locale, localeTag, t } from './i18n';
 	import { billingChanges, micLevel, options, pauseRequested, systemLevel } from './stores';
 	import { ledgerCost, runTracks } from './billing';
-	import { formatUsd, providerDetectsLanguage, spokenLanguageFor } from './providers';
+	import { engineName, formatUsd, providerDetectsLanguage, spokenLanguageFor } from './providers';
 	import { secondCaptionLanguageOf, streamCount } from './types';
 	import { overlayContext } from './operatorContext';
 	import type { SessionClock } from './sessionClock.svelte';
@@ -36,7 +36,7 @@
 	const second = $derived(secondCaptionLanguageOf($options));
 	const spoken = $derived(
 		providerDetectsLanguage($options.provider)
-			? spokenLanguageFor($options.provider, $options.spokenLanguage)
+			? spokenLanguageFor($options.provider, $options.spokenLanguage, $options.whisperModel)
 			: null
 	);
 	const roomReadsLabel = $derived(
@@ -93,7 +93,7 @@
 	</div>
 	<div class="chip">
 		<span class="chip-label">{$t.rail.chip.engine}</span>
-		<span class="chip-value">{$t.engine[$options.provider]}</span>
+		<span class="chip-value">{engineName($t, $options.provider, $options.whisperModel)}</span>
 	</div>
 </div>
 

@@ -144,12 +144,16 @@ npm run tauri dev
 ```
 
 `npx tauri build` merges `src-tauri/tauri.linux.conf.json` and writes `.deb`, `.rpm` and
-AppImage bundles under `src-tauri/target/release/bundle/`. With the Whisper helper:
+AppImage bundles under `src-tauri/target/release/bundle/`. With the Whisper and Cohere helpers:
 
 ```sh
 node scripts/build-whisper-vulkan.mjs x86_64-unknown-linux-gnu
+node scripts/build-transcribe-helper.mjs x86_64-unknown-linux-gnu
 npx tauri build --config src-tauri/tauri.vulkan.conf.json
 ```
+
+The [Cohere helper](local-whisper.md#cohere-transcribe) (`transcribe-helper`) needs nothing but
+CMake and a C++ compiler, and the packages install it in `/usr/bin` beside the app.
 
 The
 [Linux test build workflow](https://github.com/fmadore/Live-translation/blob/main/.github/workflows/linux.yml)

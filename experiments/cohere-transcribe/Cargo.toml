@@ -1,0 +1,32 @@
+[package]
+name = "cohere-trial"
+version = "0.0.0"
+description = "Trial: Cohere Transcribe 2 Nano (transcribe.cpp) beside the app's Whisper (whisper-rs)"
+edition = "2024"
+rust-version = "1.100.1"
+license = "MIT"
+publish = false
+
+# Not a member of the app's workspace (`src-tauri/`): nothing here reaches the app, its lock file
+# or its CI. Built and run on its own; see README.md.
+[workspace]
+
+[dependencies]
+# The app's pins (`src-tauri/Cargo.toml`): the same whisper.cpp 1.8.3, decoded the same way.
+whisper-rs = { version = "=0.16.0", default-features = false, optional = true }
+whisper-rs-sys = { version = "=0.15.0", optional = true }
+# transcribe.cpp, built from source by its -sys crate (needs CMake). No default features: the
+# default is Metal, and this trial measures the processor alone.
+transcribe-cpp = { version = "=0.6.0", default-features = false, optional = true }
+hound = "3.5.1"
+
+# One library per build. Both at once link, but wrongly: whisper.cpp and transcribe.cpp each
+# bring their own static ggml, the two share 632 symbol names, and the linker keeps one copy of
+# each without a word, so one library runs on the other's ggml. See README.md.
+[features]
+whisper = ["dep:whisper-rs", "dep:whisper-rs-sys"]
+transcribe = ["dep:transcribe-cpp"]
+cohere = ["transcribe"]
+
+[profile.release]
+debug = false

@@ -55,7 +55,7 @@ beforeEach(() => {
 it('offers the first-launch model download without downloading automatically', async () => {
 	const view = render(WhisperModels, { locked: false, browserMode: false });
 	await waitFor(() => expect(mocks.models).toHaveBeenCalled());
-	expect(view.getByRole('combobox', { name: 'Whisper model' })).toHaveValue('base');
+	expect(view.getByRole('combobox', { name: 'Model' })).toHaveValue('base');
 	expect(view.getByRole('button', { name: 'Download model' })).toBeEnabled();
 	expect(mocks.download).not.toHaveBeenCalled();
 });
@@ -71,7 +71,7 @@ it('downloads the selected model, exposes cancellation, then refreshes offline r
 	await waitFor(() => expect(mocks.models).toHaveBeenCalled());
 	await fireEvent.click(view.getByRole('button', { name: 'Download model' }));
 	expect(mocks.download).toHaveBeenCalledWith('base');
-	expect(view.getByRole('combobox', { name: 'Whisper model' })).toBeDisabled();
+	expect(view.getByRole('combobox', { name: 'Model' })).toBeDisabled();
 	whisperModels.set([{ ...base, downloading: true, downloadedBytes: base.bytes / 2 }]);
 	await waitFor(() =>
 		expect(view.getByRole('progressbar')).toHaveAttribute('value', String(base.bytes / 2))
@@ -291,4 +291,33 @@ it('shows a graphics processor failure on the stage while the session runs', asy
 	report?.({ backend: 'cpu', gpuFailure: 'vk::Queue::submit: ErrorDeviceLost' });
 	await waitFor(() => expect(view.getByText('vk::Queue::submit: ErrorDeviceLost')).toBeTruthy());
 	expect(get(whisperEngine)?.backend).toBe('cpu');
+});
+
+it('says what a Cohere model does, and hides the graphics switch it has no use for', async () => {
+	options.set({ ...DEFAULT_START_OPTIONS, provider: 'whisper', whisperModel: 'cohere-nano' });
+	mocks.models.mockResolvedValue([{ ...base }, { ...base, id: 'cohere-nano', bytes: 527797280 }]);
+	const view = render(WhisperModels, { locked: false, browserMode: false });
+	await waitFor(() => expect(mocks.models).toHaveBeenCalled());
+	expect(view.getByRole('combobox', { name: 'Model' })).toHaveValue('cohere-nano');
+	expect(view.getByText(/Cohere Transcribe 2 knows 14 languages/)).toBeInTheDocument();
+	expect(view.queryByRole('checkbox', { name: 'Use the graphics processor' })).toBeNull();
+	await fireEvent.click(view.getByRole('button', { name: 'Download model' }));
+	expect(mocks.download).toHaveBeenCalledWith('cohere-nano');
+});
+
+it('keeps a Cohere model out of translation, and says why one still chosen cannot start', async () => {
+	options.set({
+		...DEFAULT_START_OPTIONS,
+		provider: 'whisper-translate',
+		whisperModel: 'cohere'
+	});
+	const view = render(WhisperModels, { locked: false, browserMode: false });
+	await waitFor(() => expect(mocks.models).toHaveBeenCalled());
+	const offered = view.getAllByRole('option').map((o) => o.getAttribute('value'));
+	expect(offered).toEqual(['tiny', 'base', 'small', 'cohere']);
+	expect(
+		view.getByText(
+			'Cohere 2B transcribes only and cannot translate. Choose Small for translation into English.'
+		)
+	).toBeInTheDocument();
 });

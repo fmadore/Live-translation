@@ -61,15 +61,17 @@ with `runFullTrust` and `microphone`. The built-in demonstration uses neither ca
 network access. The package carries no speech model, Windows AI runtime, WinRT recognizer, or
 `systemAIModels` declaration. Live capture uses microphone/WASAPI through the full-trust
 desktop process. Whisper CPU inference is statically linked; `whisper-vulkan.exe`, the
-graphics-processor helper, sits beside the executable, with the speech-detection
-model under `models/`; Whisper's model weights download only at the user's request.
+graphics-processor helper, and `transcribe-helper.exe`, the
+[Cohere helper](local-whisper.md#cohere-transcribe), sit beside the executable, with the
+speech-detection model under `models/`; Whisper's and Cohere's model weights download only at
+the user's request.
 
 `npm run bundle:msix:<arch>` runs `scripts/bundle-msix.mjs`, which lays
 `tauri.vulkan.conf.json` in as `tauri.windows.conf.json` for the length of the build, so the
-bundler stages the helper declared there as a sidecar, then removes it: an ordinary build or
-`tauri dev` does not need the helper. Build it first with
-`node scripts/build-whisper-vulkan.mjs <target>`, which needs LunarG's Vulkan SDK
-([local Whisper notes](local-whisper.md#building)). Kalamu's packaging uses the same pattern.
+bundler stages the two helpers declared there as sidecars, then removes it: an ordinary build
+or `tauri dev` does not need them. Build them first with
+`node scripts/build-whisper-vulkan.mjs <target>`, which needs LunarG's Vulkan SDK, and
+`node scripts/build-transcribe-helper.mjs <target>` ([local Whisper notes](local-whisper.md#building)). Kalamu's packaging uses the same pattern.
 
 `Version` is the field that moves: the bundler stamps it from `tauri.conf.json`, with a fourth
 component appended.
@@ -141,7 +143,8 @@ for release packages: build with the normal committed configuration and complete
 - **Node 22.13+ or 24**, then `npm ci`.
 - **LLVM/Clang with libclang, CMake and Ninja** for the statically linked Whisper CPU backend.
 - **LunarG's Vulkan SDK** for the graphics-processor helper (`whisper-vulkan.exe`), built with
-  `node scripts/build-whisper-vulkan.mjs <target>` before `npm run bundle:msix:<arch>`.
+  `node scripts/build-whisper-vulkan.mjs <target>` before `npm run bundle:msix:<arch>`, as is the
+  Cohere helper (`transcribe-helper.exe`) with `node scripts/build-transcribe-helper.mjs <target>`.
   Configure the matching Visual Studio target environment as in [local Whisper](local-whisper.md#building).
   Prefer native builds for each architecture, as CI does; cross-compilation also needs the
   target C++ libraries and Windows SDK.
@@ -176,9 +179,9 @@ Check the staged payload:
 Get-ChildItem src-tauri/target/appx/arm64 -Recurse -Name
 ```
 
-`live-translation.exe`, `whisper-vulkan.exe`, `AppxManifest.xml`, `Assets\*.png`,
+`live-translation.exe`, `whisper-vulkan.exe`, `transcribe-helper.exe`, `AppxManifest.xml`, `Assets\*.png`,
 `models\ggml-silero-v5.1.2.bin` and the two neutral rehearsal fixtures should be there. The
-release workflow refuses a package without the helper or the model. There should be no
+release workflow refuses a package without the helpers or the model. There should be no
 `windows-ai` directory or self-contained ML DLL.
 
 Do **not** pass `--regenerate-assets`. It rebuilds `gen/windows/Assets/` from
@@ -364,7 +367,7 @@ Once the `prepare` job has created the draft release, the `vulkan-helper` job in
 as a workflow artefact, which the installer build and the `msix` job download and check is a
 program for their architecture. The `msix` job runs the same build command natively per
 architecture, checks that the package carries `live-translation.exe`,
-`whisper-vulkan.exe` and `models/ggml-silero-v5.1.2.bin`, and uploads
+`whisper-vulkan.exe`, `transcribe-helper.exe` and `models/ggml-silero-v5.1.2.bin`, and uploads
 `Live.Translation_<version>_<arch>.msix`. The `bundle` job then combines both into
 `Live.Translation_<version>.msixbundle` with MakeAppx and uploads that single Store bundle.
 Nothing is signed: Partner Center expects an unsigned package and the Store applies its own

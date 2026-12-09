@@ -6,7 +6,7 @@
 import { get } from 'svelte/store';
 import { asStatus } from './errors';
 import { t } from './i18n';
-import { isLocalWhisper } from './providers';
+import { engineName, isLocalWhisper } from './providers';
 import {
 	addMarker,
 	endHeldRun,
@@ -17,7 +17,7 @@ import {
 	statusMessage,
 	trackEngines
 } from './stores';
-import { ORIGINS, laneCount, whisperModelTranslates } from './types';
+import { ORIGINS, laneCount, whisperModelKnows, whisperModelTranslates } from './types';
 import type {
 	Origin,
 	Provider,
@@ -33,13 +33,21 @@ import type {
  *  which carries on until the operator chooses (decision 3). */
 export const RECONNECT_OFFER_MS = 30_000;
 
-/** Most accurate first: what "the best installed model" means when the setup's is not there. */
-const BEST_FIRST: readonly WhisperModelId[] = ['turbo', 'small', 'base', 'tiny'];
+/** Most accurate first: what "the best installed model" means when the setup's is not there.
+ *  Cohere's lead where they know the spoken language (`docs/local-whisper.md`). */
+const BEST_FIRST: readonly WhisperModelId[] = [
+	'cohere',
+	'cohere-nano',
+	'turbo',
+	'small',
+	'base',
+	'tiny'
+];
 
 /** Why the captions will not stay in the caption language, said on the button (decision 4). */
 type FallbackNote =
 	| { kind: 'keepsEnglish' }
-	| { kind: 'turboCannotTranslate' }
+	| { kind: 'modelCannotTranslate'; model: WhisperModelId }
 	| { kind: 'cannotTranslate'; language: TargetLanguage };
 
 /** What the banner offers: offline Whisper, with which task and model, and what it changes. */
@@ -72,10 +80,13 @@ export function whisperOffer(ctx: FallbackContext): FallbackOffer | null {
 	if (setup.provider === 'ondevice' || isLocalWhisper(setup.provider)) return null;
 	if (laneCount(setup) === 2) return null;
 	const installed = ctx.models.filter((m) => m.installed && !m.downloading).map((m) => m.id);
+	// The core refuses a model that does not know the spoken language, as a start would.
+	const usable = (id: WhisperModelId) =>
+		installed.includes(id) && whisperModelKnows(id, setup.spokenLanguage);
 	const pick = (fits: (id: WhisperModelId) => boolean) =>
-		setup.whisperModel && installed.includes(setup.whisperModel) && fits(setup.whisperModel)
+		setup.whisperModel && usable(setup.whisperModel) && fits(setup.whisperModel)
 			? setup.whisperModel
-			: BEST_FIRST.find((id) => installed.includes(id) && fits(id));
+			: BEST_FIRST.find((id) => usable(id) && fits(id));
 	const any = pick(() => true);
 	if (!any) return null;
 	const gpu = setup.whisperGpu ?? true;
@@ -84,7 +95,7 @@ export function whisperOffer(ctx: FallbackContext): FallbackOffer | null {
 		const translating = pick(whisperModelTranslates);
 		return translating
 			? { to: 'whisper-translate', model: translating, gpu, note: { kind: 'keepsEnglish' } }
-			: { to: 'whisper', model: any, gpu, note: { kind: 'turboCannotTranslate' } };
+			: { to: 'whisper', model: any, gpu, note: { kind: 'modelCannotTranslate', model: any } };
 	}
 	return {
 		to: 'whisper',
@@ -210,11 +221,17 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 				const m = get(t);
 				const started = get(sessionStartedAt);
 				addMarker(
-					m.fallback.marker(m.source[origin], m.fallback.offlineWhisper),
+					m.fallback.marker(
+						m.source[origin],
+						m.fallback.offline(engineName(m, chosen.to, chosen.model))
+					),
 					started === null ? 0 : Date.now() - started
 				);
 				statusMessage.set((words) =>
-					words.fallback.continued(words.source[origin], words.fallback.offlineWhisper)
+					words.fallback.continued(
+						words.source[origin],
+						words.fallback.offline(engineName(words, chosen.to, chosen.model))
+					)
 				);
 			}
 		} finally {

@@ -25,6 +25,10 @@ mod language;
 pub mod models;
 mod pipeline;
 mod prompt;
+// The messages to and from the helper programs, shared word for word with both of them.
+#[allow(dead_code)]
+#[path = "../../whisper-vulkan/src/protocol.rs"]
+mod protocol;
 pub(crate) mod reconcile;
 mod segment;
 pub mod spool;
@@ -33,6 +37,8 @@ mod tests;
 mod vad;
 
 use anyhow::{Result, ensure};
+
+use models::ModelId;
 
 // `Engine` is the `whisper-engine` event's payload, by this path in `types.rs`.
 #[allow(unused_imports)]
@@ -50,6 +56,17 @@ pub fn validate_language(language: Option<&str>) -> Result<()> {
     ensure!(
         whisper_rs::get_lang_id(language).is_some_and(|id| id < 99),
         "Unsupported Whisper spoken language"
+    );
+    Ok(())
+}
+
+/// `validate_language`, and that `model` transcribes the language: a Cohere model knows
+/// fourteen of Whisper's languages. Detection (`None`) suits every model.
+pub fn validate_language_for(model: ModelId, language: Option<&str>) -> Result<()> {
+    validate_language(language)?;
+    ensure!(
+        language.is_none_or(|language| model.knows(language)),
+        "The selected model does not transcribe this spoken language"
     );
     Ok(())
 }

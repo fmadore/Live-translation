@@ -60,10 +60,11 @@ env:
 
 jobs:
   # Cheap checks before an hour of Windows build time, then the one release every later job
-  # uploads to. Four files carry the version: the bundle takes its name and /bv from
-  # package.json, the MSIX packages theirs from tauri.conf.json, and Cargo.toml and
-  # whisper-vulkan/Cargo.toml have the two crates' own (the helper ships beside the app). A tag
-  # or a file that disagrees with the others would ship mislabelled packages.
+  # uploads to. Five files carry the version: the bundle takes its name and /bv from
+  # package.json, the MSIX packages theirs from tauri.conf.json, and Cargo.toml,
+  # whisper-vulkan/Cargo.toml and transcribe-helper/Cargo.toml have the three crates' own (the
+  # helpers ship beside the app). A tag or a file that disagrees with the others would ship
+  # mislabelled packages.
   prepare:
     name: Version check and draft release
     runs-on: ubuntu-latest
@@ -100,9 +101,10 @@ jobs:
           package_version='/^\[/ { in_package = /^\[package\]/ } in_package && /^version[[:space:]]*=/ { print $2; exit }'
           cargo=$(awk -F'"' "$package_version" src-tauri/Cargo.toml)
           vulkan=$(awk -F'"' "$package_version" src-tauri/whisper-vulkan/Cargo.toml)
+          cohere=$(awk -F'"' "$package_version" src-tauri/transcribe-helper/Cargo.toml)
 
-          if [ "$package" != "$tauri" ] || [ "$package" != "$cargo" ] || [ "$package" != "$vulkan" ]; then
-            echo "::error::The version files disagree: package.json says $package, src-tauri/tauri.conf.json $tauri, src-tauri/Cargo.toml ${cargo:-no [package] version} and src-tauri/whisper-vulkan/Cargo.toml ${vulkan:-no [package] version}. Bump all four together."
+          if [ "$package" != "$tauri" ] || [ "$package" != "$cargo" ] || [ "$package" != "$vulkan" ] || [ "$package" != "$cohere" ]; then
+            echo "::error::The version files disagree: package.json says $package, src-tauri/tauri.conf.json $tauri, src-tauri/Cargo.toml ${cargo:-no [package] version}, src-tauri/whisper-vulkan/Cargo.toml ${vulkan:-no [package] version} and src-tauri/transcribe-helper/Cargo.toml ${cohere:-no [package] version}. Bump all five together."
             exit 1
           fi
 
@@ -246,8 +248,10 @@ jobs:
   # main makes (CI lints and tests the helper in the debug profile), so there is no cache to
   # restore, and a tag run's own cache would be scoped to the tag. The artefact is this run's
   # own: no other run's helper can reach a release, and each consumer checks its architecture.
+  # The Cohere helper (docs/local-whisper.md#cohere-transcribe) is built here too, a few minutes
+  # more, and travels in the same artefact.
   vulkan-helper:
-    name: Whisper Vulkan helper (${{ matrix.arch }})
+    name: Whisper Vulkan and Cohere helpers (${{ matrix.arch }})
     needs: prepare
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -288,13 +292,19 @@ jobs:
       - name: Build the Whisper Vulkan helper
         run: node scripts/build-whisper-vulkan.mjs ${{ matrix.target }}
 
-      # Named after the target, which is also the file's name: a consumer asks for its own
+      # Processor only: no SDK. Its instruction sets come from .cargo/config.toml.
+      - name: Build the Cohere helper
+        run: node scripts/build-transcribe-helper.mjs ${{ matrix.target }}
+
+      # Named after the target, which is also in the files' names: a consumer asks for its own
       # target's artefact and .github/actions/whisper-vulkan-helper checks what it got.
-      - name: Upload the helper
+      - name: Upload the helpers
         uses: actions/upload-artifact@v7
         with:
           name: whisper-vulkan-${{ matrix.target }}
-          path: src-tauri/binaries/whisper-vulkan-${{ matrix.target }}.exe
+          path: |
+            src-tauri/binaries/whisper-vulkan-${{ matrix.target }}.exe
+            src-tauri/binaries/transcribe-helper-${{ matrix.target }}.exe
           retention-days: 1
           if-no-files-found: error
 
@@ -338,9 +348,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      # Whisper on the graphics processor: the helper `vulkan-helper` built, declared as a
-      # sidecar by tauri.vulkan.conf.json for release builds only, so CI's tests and
-      # `tauri dev` never need the Vulkan SDK.
+      # Whisper on the graphics processor and Cohere: the helpers `vulkan-helper` built,
+      # declared as sidecars by tauri.vulkan.conf.json for release builds only, so CI's tests
+      # and `tauri dev` never need the Vulkan SDK.
       - name: Whisper Vulkan helper
         uses: ./.github/actions/whisper-vulkan-helper
         with:
@@ -420,6 +430,11 @@ jobs:
             exit 1
           fi
 
+      # The Cohere helper, declared as a sidecar by tauri.cohere.conf.json: the bundler signs it
+      # with the app's identity and hardened runtime, and notarisation covers it with the app.
+      - name: Build the Cohere helper
+        run: node scripts/build-transcribe-helper.mjs aarch64-apple-darwin
+
       - name: Build, sign, notarise and attach the disk image
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
         env:
@@ -432,7 +447,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           releaseId: ${{ needs.prepare.outputs.release_id }}
-          args: --bundles dmg
+          args: --bundles dmg --config src-tauri/tauri.cohere.conf.json
 
       # What the image holds, as a user gets it: the app signed with the Developer ID and the
       # hardened runtime, with the microphone entitlement, its ticket stapled and accepted by
@@ -453,6 +468,13 @@ jobs:
             || { echo "::error::The app lacks the hardened runtime notarisation needs."; exit 1; }
           codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q 'com.apple.security.device.audio-input' \
             || { echo "::error::The microphone entitlement is missing."; exit 1; }
+          helper="$app/Contents/MacOS/transcribe-helper"
+          test -x "$helper" || { echo "::error::The app lacks the Cohere helper."; exit 1; }
+          helper_details=$(codesign -dv --verbose=4 "$helper" 2>&1)
+          grep -q '^Authority=Developer ID Application:' <<< "$helper_details" \
+            || { echo "::error::The Cohere helper is not signed with the Developer ID."; exit 1; }
+          grep -q 'flags=.*runtime' <<< "$helper_details" \
+            || { echo "::error::The Cohere helper lacks the hardened runtime."; exit 1; }
           xcrun stapler validate "$app"
           spctl --assess --type execute --verbose=4 "$app"
           ls -l src-tauri/target/release/bundle/dmg/
@@ -579,7 +601,7 @@ jobs:
           Move-Item -LiteralPath $msix.FullName -Destination $msixAsset -Force
           "msix=$msixAsset" >> $env:GITHUB_OUTPUT
 
-      # The package must carry the Whisper Vulkan helper and the speech-detection model: the bundler copies what the configuration declares, and
+      # The package must carry the Whisper Vulkan and Cohere helpers and the speech-detection model: the bundler copies what the configuration declares, and
       # this checks the result, so a package without it never reaches the release.
       - name: Check what the package carries
         shell: pwsh
@@ -587,7 +609,7 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $zip = [System.IO.Compression.ZipFile]::OpenRead('${{ steps.package.outputs.msix }}')
           try { $entries = $zip.Entries | ForEach-Object { $_.FullName -replace '\\', '/' } } finally { $zip.Dispose() }
-          $missing = @('live-translation.exe', 'whisper-vulkan.exe', 'models/ggml-silero-v5.1.2.bin') | Where-Object { $_ -notin $entries }
+          $missing = @('live-translation.exe', 'whisper-vulkan.exe', 'transcribe-helper.exe', 'models/ggml-silero-v5.1.2.bin') | Where-Object { $_ -notin $entries }
           if ($missing) { throw "The package lacks: $($missing -join ', ')" }
           Write-Output "The package carries every required file."
 

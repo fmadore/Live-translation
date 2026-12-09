@@ -27,6 +27,7 @@ those runs, not a real meeting.
 | External links | `NSWorkspace` opens the support page and the Zoom guide | tested (notarised) |
 | API keys | login Keychain (keyring's Apple backend) | tested, direct and sandboxed |
 | Local Whisper | Metal on the graphics processor (switch in the setup), CPU fallback with ARMv8.2 dot-product and FP16, and Accelerate's BLAS | tested (Metal, Base model) |
+| Cohere Transcribe | `transcribe-helper` in `Contents/MacOS`, on the processor; signed by the bundler, and into the inherited sandbox (`macos/Helper.plist`) in the store build | built, started and smoke-tested in CI; not tried on a Mac |
 | Quit and Dock | ⌘Q runs the tray's Quit (stop, finalise, ask); Dock icon reopens the window | tested |
 | Interface | macOS's words in EN/FR/DE (`i18n/mac.ts`); ⌘ shortcuts written ⇧⌘P | tested |
 | Packaging | `.app` and `.dmg`, ad hoc in CI; signed and notarised in each release | built locally; notarised 1.18.0 tested |
@@ -173,6 +174,8 @@ The speech samples ship inside the app:
       Turbo. A silent stretch produces no captions (speech detection).
 - [ ] **French and translation:** the same with `rehearsal-fr.wav`, spoken language French, and
       translation into English.
+- [ ] **Cohere:** download Cohere Nano; caption `rehearsal-fr.wav` with it; the log says
+      `cpu: cohere helper`. Note how long each window takes next to Whisper Small's.
 - [ ] **Refusal:** System Settings → Privacy & Security → *Screen & System Audio Recording*
       (*System Audio Recording Only* section): turn Live Translation off, restart the app, start
       again. Note exactly what happens: an error, or a session that runs silent. A silent
@@ -222,6 +225,7 @@ start `Live Translation (sandbox).app` from Terminal the same way, logging to
 - [ ] It starts; its data is in `~/Library/Containers/io.github.fmadore.live-translation/`.
 - [ ] Whisper: the model downloads into the container and captions system audio
       (`afplay`). **The main question of the spike: does the tap work inside the sandbox?**
+- [ ] Cohere: the helper starts inside the sandbox it inherits and captions the same recording.
 - [ ] Cloud provider over the network; the key saved and read back from the Keychain.
 - [ ] Export to `~/Documents` and to a new folder; replacing an existing file works. Note
       whether the log says the write fell back to writing in place.

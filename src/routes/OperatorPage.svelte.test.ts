@@ -224,7 +224,7 @@ it('translates into English with local Whisper, with no original line and no sec
 	core.handle('whisper_models', () => [BASE_INSTALLED]);
 	render(Page);
 	await fireEvent.click(await screen.findByRole('button', { name: /^Live translation/ }));
-	await fireEvent.click(screen.getByRole('button', { name: /^Local Whisper/ }));
+	await fireEvent.click(screen.getByRole('button', { name: /^On this computer/ }));
 	const start = screen.getByRole('button', { name: 'Start translating' });
 	expect(
 		await screen.findByText('Whisper does not support French — choose another language.')
@@ -315,7 +315,7 @@ it('re-words a blocked start on the status line when the interface language chan
 	core.handle('whisper_models', () => [BASE_INSTALLED]);
 	render(Page);
 	await fireEvent.click(await screen.findByRole('button', { name: /^Live translation/ }));
-	await fireEvent.click(screen.getByRole('button', { name: /^Local Whisper/ }));
+	await fireEvent.click(screen.getByRole('button', { name: /^On this computer/ }));
 	const english = 'Whisper does not support French — choose another language.';
 	// The setup sheet says it already; the shortcut, which Start's disabled state cannot
 	// stop, says it again on the status line once the model list has made the engine ready.

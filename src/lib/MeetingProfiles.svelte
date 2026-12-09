@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { engineName } from './providers';
 	import { languageName } from './languages';
 	import { locale } from './i18n';
 	import Select from './ui/Select.svelte';
@@ -183,9 +184,11 @@
 				<li>
 					<strong>{p.name}</strong>
 					<p class="summary">
-						{p.options.mode === 'translate' ? $t.mode.translate : $t.mode.transcribe} · {$t.engine[
-							p.options.provider
-						]} · {$t.source[p.options.source]} · {captionLanguageOf(p.options)
+						{p.options.mode === 'translate' ? $t.mode.translate : $t.mode.transcribe} · {engineName(
+							$t,
+							p.options.provider,
+							p.options.whisperModel
+						)} · {$t.source[p.options.source]} · {captionLanguageOf(p.options)
 							? languageName(p.options.targetLanguage, $locale)
 							: $t.language.auto}
 					</p>

@@ -559,6 +559,77 @@ async fn local_whisper_vulkan_smoke() {
     smoke(&placement, "vulkan: ").await;
 }
 
+/// A Cohere model through the Cohere helper and the production spool, segmentation, speech
+/// detection and reconciliation: `TRANSCRIBE_HELPER` names the helper (built with
+/// `cargo build -p transcribe-helper`) and `TRANSCRIBE_HELPER_MODEL` the pinned Nano file. CI's
+/// lanes run it on the processor with the model they downloaded for the helper's own test.
+#[test]
+#[ignore = "needs the Cohere helper and model; run with --ignored local_cohere_smoke"]
+fn local_cohere_smoke() {
+    let helper =
+        PathBuf::from(std::env::var_os("TRANSCRIBE_HELPER").expect("set TRANSCRIBE_HELPER"));
+    let source = PathBuf::from(
+        std::env::var_os("TRANSCRIBE_HELPER_MODEL").expect("set TRANSCRIBE_HELPER_MODEL"),
+    );
+    let temp = tempfile::tempdir().unwrap();
+    // Non-ASCII on purpose, as for Whisper: the helper reads the path the app gives it.
+    let dir = temp.path().join("réunion-日本語");
+    std::fs::create_dir(&dir).unwrap();
+    let id = ModelId::CohereNano;
+    // A link would do, but not on every system without privileges: a copy, then.
+    std::fs::copy(&source, dir.join(id.file())).unwrap();
+    let manager = ModelManager::default();
+    let model = load_cohere(
+        manager.lease(&dir, id).unwrap(),
+        Some(&bundled_vad()),
+        &helper,
+        &CancellationToken::new(),
+    )
+    .unwrap();
+    assert_eq!(model.device(), "cpu: cohere helper");
+    assert_eq!(model.engine().backend, "cpu");
+    // Cohere takes no prompt: the list is not tokenized, and nothing is echoed.
+    let glossary = ["IWAC".to_string(), "Voxtral".to_string()];
+    assert_eq!(glossary_prompt(&model, &glossary).len(), 0);
+    for (fixture, language, expected) in [
+        ("rehearsal-en.wav", None, "caption"),
+        ("rehearsal-en.wav", Some("en"), "caption"),
+        ("rehearsal-fr.wav", Some("fr"), "public"),
+        ("rehearsal-fr.wav", None, "public"),
+    ] {
+        let samples = crate::audio::fixture::load_fixture(
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("resources/fixtures")
+                .join(fixture),
+        )
+        .unwrap();
+        let started = std::time::Instant::now();
+        let text = decode_samples(
+            &model,
+            &samples,
+            &Task {
+                language,
+                translate: false,
+                glossary: &glossary,
+                turns: TurnCounter::default(),
+            },
+        );
+        eprintln!("{fixture} {language:?} ({:.2?}): {text}", started.elapsed());
+        assert!(text.to_lowercase().contains(expected), "{fixture}: {text}");
+    }
+    // Cohere Nano invents a sentence over pure silence; speech detection must keep it from
+    // the model, as the app's sessions rely on.
+    let silence = vec![0.0_f32; 16_000 * 25];
+    let task = Task {
+        language: Some("en"),
+        translate: false,
+        glossary: &[],
+        turns: TurnCounter::default(),
+    };
+    let text = decode_samples(&model, &silence, &task);
+    assert!(text.trim().is_empty(), "silence: {text}");
+}
+
 async fn smoke(placement: &Placement<'_>, expected_device: &str) {
     let temp = tempfile::tempdir().unwrap();
     // Non-ASCII on purpose: a Windows username can put such characters in the real path.

@@ -26,3 +26,9 @@ GGML_F16C = "ON"
 GGML_BMI2 = "ON"
 GGML_SSE42 = "ON"
 GGML_CPU_ARM_ARCH = "armv8.2-a+dotprod+fp16"
+
+# The same instruction sets for the Cohere helper's ggml (`src-tauri/transcribe-helper`), which
+# transcribe-cpp-sys builds from CMake options rather than from the variables above: without
+# these it would compile for the build machine's processor (GGML_NATIVE defaults on, except on
+# macOS). Changing a value needs a clean rebuild of transcribe-cpp-sys, as above.
+TRANSCRIBE_CMAKE_ARGS = "-DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON -DGGML_SSE42=ON -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16"

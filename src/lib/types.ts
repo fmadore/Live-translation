@@ -47,10 +47,39 @@ export const PROVIDERS = [
 	'whisper-translate'
 ] as const;
 export type Provider = (typeof PROVIDERS)[number];
-export const WHISPER_MODELS = ['tiny', 'base', 'small', 'turbo'] as const;
+/** The local engine's models: Whisper's four, then Cohere Transcribe 2's two, which the Cohere
+ *  helper decodes. Mirrors `whisper::models::ModelId`. */
+export const WHISPER_MODELS = ['tiny', 'base', 'small', 'turbo', 'cohere-nano', 'cohere'] as const;
 export type WhisperModelId = (typeof WHISPER_MODELS)[number];
-/** Large v3 Turbo was trained without Whisper's translate task: it only transcribes. */
-export const whisperModelTranslates = (id: WhisperModelId): boolean => id !== 'turbo';
+/** Large v3 Turbo was trained without Whisper's translate task, and Cohere has none: only Tiny,
+ *  Base and Small translate. */
+export const whisperModelTranslates = (id: WhisperModelId): boolean =>
+	id === 'tiny' || id === 'base' || id === 'small';
+/** Whether the model is Cohere Transcribe 2's. Mirrors `ModelId::is_cohere`. */
+export const isCohereModel = (id: WhisperModelId): boolean =>
+	id === 'cohere-nano' || id === 'cohere';
+/** The fourteen languages Cohere Transcribe 2 knows, in Whisper's codes. Mirrors
+ *  `whisper::models::COHERE_LANGUAGES`. */
+export const COHERE_LANGUAGES: readonly string[] = [
+	'en',
+	'fr',
+	'de',
+	'it',
+	'es',
+	'pt',
+	'el',
+	'nl',
+	'pl',
+	'zh',
+	'ja',
+	'ko',
+	'vi',
+	'ar'
+];
+/** Whether the model transcribes `language`, automatic detection (null) included: Whisper's
+ *  know them all, Cohere's their fourteen. Mirrors `ModelId::knows`. */
+export const whisperModelKnows = (id: WhisperModelId, language: string | null | undefined) =>
+	!language || !isCohereModel(id) || COHERE_LANGUAGES.includes(language);
 export interface WhisperModelInfo {
 	id: WhisperModelId;
 	bytes: number;

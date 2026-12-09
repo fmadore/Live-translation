@@ -15,11 +15,11 @@ test('Whisper Tiny captions the English rehearsal recording', async ({ app }, te
 	// Hugging Face on a cold runner; the app itself gives up only after 60 s without a byte.
 	test.slow(!app.seededModel, 'downloads the model');
 
-	await expect(operator.getByRole('button', { name: /^Local Whisper/ })).toHaveAttribute(
+	await expect(operator.getByRole('button', { name: /^On this computer/ })).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
-	await operator.getByRole('combobox', { name: 'Whisper model' }).selectOption('tiny');
+	await operator.getByRole('combobox', { name: 'Model' }).selectOption('tiny');
 	const ready = announced('Model ready for offline transcription.');
 	if (!app.seededModel) {
 		await operator.getByRole('button', { name: 'Download model' }).click();

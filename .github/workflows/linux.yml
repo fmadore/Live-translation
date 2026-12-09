@@ -24,6 +24,7 @@ on:
     paths:
       - .github/workflows/linux.yml
       - src-tauri/**
+      - scripts/build-transcribe-helper.mjs
       - src/**
       - package.json
       - package-lock.json
@@ -91,8 +92,12 @@ jobs:
       - name: Build the Whisper Vulkan helper
         run: node scripts/build-whisper-vulkan.mjs x86_64-unknown-linux-gnu
 
+      # The Cohere helper, processor only (docs/local-whisper.md#cohere-transcribe).
+      - name: Build the Cohere helper
+        run: node scripts/build-transcribe-helper.mjs x86_64-unknown-linux-gnu
+
       # `tauri.linux.conf.json` is merged on Linux: the three bundles and their dependencies;
-      # `tauri.vulkan.conf.json` adds the helper, which lands beside the app's executable.
+      # `tauri.vulkan.conf.json` adds both helpers, which land beside the app's executable.
       - name: Build the packages
         run: npx tauri build --config src-tauri/tauri.vulkan.conf.json
 
@@ -124,23 +129,31 @@ jobs:
           grep -q libayatana-appindicator-gtk3 <<< "$rpm_requires" \
             || { echo "::error::The .rpm does not depend on AppIndicator; the tray would stop the app."; exit 1; }
           deb_files=$(dpkg-deb --contents "$deb")
-          grep -Eq '(^|[ /])usr/bin/whisper-vulkan$' <<< "$deb_files" \
-            || { echo "::error::The .deb lacks the Whisper Vulkan helper."; exit 1; }
+          for helper in whisper-vulkan transcribe-helper; do
+            grep -Eq "(^|[ /])usr/bin/$helper\$" <<< "$deb_files" \
+              || { echo "::error::The .deb lacks $helper."; exit 1; }
+          done
           echo "== .rpm"
           echo "$rpm_requires"
           rpm_files=$(rpm -qp --list "$rpm")
-          grep -q '^/usr/bin/whisper-vulkan$' <<< "$rpm_files" \
-            || { echo "::error::The .rpm lacks the Whisper Vulkan helper."; exit 1; }
+          for helper in whisper-vulkan transcribe-helper; do
+            grep -q "^/usr/bin/$helper\$" <<< "$rpm_files" \
+              || { echo "::error::The .rpm lacks $helper."; exit 1; }
+          done
           echo "== executables"
           helper="$(dirname "$exe")/whisper-vulkan"
-          file "$exe" "$helper"
+          cohere="$(dirname "$exe")/transcribe-helper"
+          file "$exe" "$helper" "$cohere"
           # The newest glibc symbol each needs: none may pass 22.04's 2.35.
-          for binary in "$exe" "$helper"; do
+          for binary in "$exe" "$helper" "$cohere"; do
             objdump -T "$binary" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1
           done
           helper_libs=$(ldd "$helper")
           grep -q 'libvulkan.so.1' <<< "$helper_libs" \
             || { echo "::error::The helper does not load the Vulkan loader."; exit 1; }
+          # The Cohere helper starts, finds its input closed and ends cleanly: it runs here.
+          "$cohere" < /dev/null \
+            || { echo "::error::The Cohere helper does not start."; exit 1; }
 
       # A real start: the windows open, the webview loads, the tray icon is made, and the audio
       # lists come from a PulseAudio server with one virtual output. It runs for 25 seconds,

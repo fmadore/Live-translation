@@ -29,6 +29,24 @@ controls. New installations open on Whisper / Base / automatic detection, and ex
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
 
+## After 1.18.2: Cohere Transcribe
+
+Not in 1.18.2: for the release after it
+([#326](https://github.com/fmadore/Live-translation/pull/326)). When it ships, the listing
+changes as follows.
+
+- **What's new** and the offline feature line: Cohere Transcribe 2 joins Whisper as a local
+  model, more accurate than Whisper's and faster on the processor in 14 languages (English,
+  French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese, Korean,
+  Vietnamese and Arabic). It transcribes only, offline once downloaded, at no cost. The local
+  engine is now called *On this computer*.
+- **Certification notes:** the package carries a second helper, `transcribe-helper.exe`, beside
+  `whisper-vulkan.exe`; the app starts it when a session uses a Cohere model and talks to it over
+  its standard input and output. Cohere models download from Hugging Face
+  (`handy-computer/cohere-transcribe-2.0-nano-gguf` and `handy-computer/cohere-transcribe-2.0-gguf`)
+  only when the user clicks **Download model**, verified like Whisper's.
+- **Privacy policy:** effective **9 December 2026**, naming the helper and the downloads.
+
 ## What 1.18.2 changes
 
 - The operator window fits small screens at launch, on every system

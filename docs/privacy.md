@@ -1,18 +1,19 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 7 December 2026 (adds the Linux beta packages published on GitHub: their
-keys in the desktop's keyring, their data folder, and the optional new-version check on them)
+**Effective date:** 9 December 2026 (adds Cohere Transcribe 2 as a local model: it runs on your
+computer in the bundled `transcribe-helper`, and its model files download from Hugging Face like
+Whisper's)
 
-Previous version: 3 December 2026 (added Qwen LiveTranslate via Alibaba Cloud Model Studio in
-Singapore, sending audio and any entered names and terms to Alibaba Cloud)
+Previous version: 7 December 2026 (added the Linux beta packages published on GitHub: their keys
+in the desktop's keyring, their data folder, and the optional new-version check on them)
 
 ## What this app is
 
 Live Translation & Subtitles is a desktop application for Windows and macOS, with a Linux beta,
 with three modes of operation:
 
-- local multilingual speech transcription, or translation into English, using Whisper on your
-  computer;
+- local multilingual speech transcription using Whisper or Cohere Transcribe on your computer,
+  or translation into English using Whisper;
 - optional cloud captioning or translation through a provider you choose and configure: Google
   Gemini, OpenAI, Mistral, DeepL or Alibaba Cloud (Qwen LiveTranslate); and
 - a scripted demonstration of the caption display, overlay, timer, level meter, transcript and
@@ -40,7 +41,8 @@ Core Audio process tap, which macOS grants only after you allow *System Audio Re
 captures sound only, never screen content. Application titles and process identities stay local to
 select the source and are never sent to a speech provider.
 
-With **local Whisper**, audio is processed on your computer and is never uploaded. Pending audio
+With **local transcription** (Whisper or Cohere Transcribe), audio is processed on your computer
+and is never uploaded. Pending audio
 is buffered in a temporary file so a slower recogniser can catch up without dropping speech. This
 file stays local, is not a saved recording, and is deleted automatically when its handle closes,
 including when the app exits. It is neither an encrypted archive nor a recoverable recording.
@@ -53,11 +55,14 @@ that source's audio stays on your computer.
 
 On Windows and Linux, Whisper can run in `whisper-vulkan`, a bundled helper that uses your graphics
 processor. Audio reaches it only through local memory, never over a network, and it keeps nothing
-once the session ends. The speech-detection model that skips silence before Whisper is bundled
+once the session ends. Cohere Transcribe runs in `transcribe-helper`, another bundled helper, on
+every system, in the same way: audio reaches it through local memory only, and it keeps nothing
+once the session ends. The speech-detection model that skips silence before either is bundled
 with the app and is never downloaded.
 
-Whisper model files download only when you click **Download model**. Downloads contact Hugging
-Face and its file-delivery infrastructure, which receive ordinary network request details such as
+Whisper and Cohere model files download only when you click **Download model**. Downloads contact
+Hugging Face and its file-delivery infrastructure (Whisper's from the `ggerganov/whisper.cpp`
+repository, Cohere's from `handy-computer`'s), which receive ordinary network request details such as
 your IP address, with no captured audio, captions or API keys. If a proxy server is configured in
 Windows Settings, macOS network settings, or `HTTPS_PROXY`/`HTTP_PROXY`, downloads go through it
 and the proxy sees the same request details. While downloading, the file is saved as `<model>.part`
@@ -296,7 +301,7 @@ With Mistral, Gemini or OpenAI subtitles, any names and terms you entered are se
 provider at session start alongside the audio to guide spelling; enter only names you are
 comfortable sharing with that provider. With OpenAI subtitles, your chosen spoken language (if set)
 is sent too, using the same API key as OpenAI translation. Local Whisper uses names and terms on
-your computer alone. Qwen LiveTranslate receives them too (below); Gemini, OpenAI and DeepL
+your computer alone; Cohere Transcribe does not use them. Qwen LiveTranslate receives them too (below); Gemini, OpenAI and DeepL
 translation do not.
 
 With **DeepL** (translation only), audio from your chosen sources and the target caption language
@@ -319,8 +324,8 @@ Each provider's own terms and privacy policy apply:
 - [DeepL Privacy Policy](https://www.deepl.com/privacy)
 - [Alibaba Cloud Privacy Policy](https://www.alibabacloud.com/help/en/legal/latest/alibaba-cloud-international-website-privacy-policy)
 
-The built-in demonstration and local Whisper (both subtitles and English translation) contact none
-of these services. Captions shared with Zoom are governed by the
+The built-in demonstration and local transcription (Whisper and Cohere Transcribe, subtitles and
+English translation alike) contact none of these services. Captions shared with Zoom are governed by the
 [Zoom Privacy Statement](https://www.zoom.com/en/trust/privacy/privacy-statement/) and the meeting
 host's settings. Model downloads are covered by the
 [Hugging Face privacy policy](https://huggingface.co/privacy). GitHub version checks are covered

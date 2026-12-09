@@ -37,6 +37,13 @@ const TIMEOUTS: Timeouts = Timeouts {
     decode: Duration::from_secs(60),
     tokenize: Duration::from_secs(10),
 };
+/// The Cohere helper's: it decodes on the processor, where a slow laptop may take a minute over
+/// a long window of the 2B model, and it hashes up to 1.3 GiB before it loads.
+const PROCESSOR_TIMEOUTS: Timeouts = Timeouts {
+    load: Duration::from_secs(300),
+    decode: Duration::from_secs(300),
+    tokenize: Duration::from_secs(10),
+};
 /// How often a wait for an answer looks at the discard token.
 const POLL: Duration = Duration::from_millis(100);
 /// How many of the helper's last lines on standard error are kept to say why it failed.
@@ -53,6 +60,14 @@ pub fn helper_path() -> Option<PathBuf> {
         return None;
     }
     let name = format!("whisper-vulkan{}", std::env::consts::EXE_SUFFIX);
+    let path = std::env::current_exe().ok()?.with_file_name(name);
+    path.is_file().then_some(path)
+}
+
+/// The Cohere helper (`transcribe-helper`) beside the app's own executable, where every
+/// installer puts it, on every system: Cohere Transcribe 2 runs only there.
+pub fn cohere_helper_path() -> Option<PathBuf> {
+    let name = format!("transcribe-helper{}", std::env::consts::EXE_SUFFIX);
     let path = std::env::current_exe().ok()?.with_file_name(name);
     path.is_file().then_some(path)
 }
@@ -105,6 +120,26 @@ impl Worker {
         allow_software: bool,
         abort: &CancellationToken,
     ) -> Result<Self> {
+        Self::spawn(program, lease, allow_software, abort, TIMEOUTS)
+    }
+
+    /// Start the Cohere helper, which speaks the same protocol, and load the leased model on
+    /// the processor, with the processor's longer timeouts.
+    pub fn start_on_processor(
+        program: &Path,
+        lease: &ModelLease,
+        abort: &CancellationToken,
+    ) -> Result<Self> {
+        Self::spawn(program, lease, false, abort, PROCESSOR_TIMEOUTS)
+    }
+
+    fn spawn(
+        program: &Path,
+        lease: &ModelLease,
+        allow_software: bool,
+        abort: &CancellationToken,
+        timeouts: Timeouts,
+    ) -> Result<Self> {
         let mut command = Command::new(program);
         command
             .stdin(Stdio::piped())
@@ -129,7 +164,7 @@ impl Worker {
                     bail!("The graphics processor helper started without its pipes");
                 }
             };
-        let mut worker = Self::attach(Some(child), stdin, stdout, stderr, TIMEOUTS)?;
+        let mut worker = Self::attach(Some(child), stdin, stdout, stderr, timeouts)?;
         worker.load(
             &Request::Load {
                 path: lease.path.clone(),

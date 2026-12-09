@@ -443,11 +443,13 @@ it('words a failed rename from the catalogue, never as raw English', async () =>
 		await fireEvent.input(view.getByLabelText('Session title'), { target: { value: 'Gone' } });
 		await fireEvent.click(view.getByText('Save title'));
 		await waitFor(() =>
-			expect(view.getByRole('alert')).toHaveTextContent('The Whisper model could not be prepared')
+			expect(view.getByRole('alert')).toHaveTextContent(
+				'The transcription model could not be prepared'
+			)
 		);
 		locale.set('fr');
 		await tick();
-		expect(view.getByRole('alert')).not.toHaveTextContent('The Whisper model');
+		expect(view.getByRole('alert')).not.toHaveTextContent('The transcription model');
 		locale.set('en');
 		rename.mockRestore();
 		view.unmount();

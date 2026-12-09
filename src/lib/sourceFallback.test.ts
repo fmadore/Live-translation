@@ -72,7 +72,32 @@ describe('what the banner offers', () => {
 			to: 'whisper',
 			model: 'turbo',
 			gpu: true,
-			note: { kind: 'turboCannotTranslate' }
+			note: { kind: 'modelCannotTranslate', model: 'turbo' }
+		});
+	});
+
+	it('prefers an installed Cohere model where it knows the spoken language', () => {
+		const setup: StartOptions = { ...translate, mode: 'transcribe', provider: 'mistral' };
+		const models = installed('small', 'cohere-nano');
+		expect(whisperOffer(context({ setup, models }))?.model).toBe('cohere-nano');
+		const french = { ...setup, spokenLanguage: 'fr' };
+		expect(whisperOffer(context({ setup: french, models }))?.model).toBe('cohere-nano');
+		// Swahili is Whisper's alone: the core would refuse Cohere with it.
+		const swahili = { ...setup, spokenLanguage: 'sw', whisperModel: 'cohere-nano' as const };
+		expect(whisperOffer(context({ setup: swahili, models }))?.model).toBe('small');
+		expect(whisperOffer(context({ setup: swahili, models: installed('cohere-nano') }))).toBeNull();
+	});
+
+	it('translates into English with Whisper even when Cohere is installed', () => {
+		expect(whisperOffer(context({ models: installed('cohere', 'base') }))).toMatchObject({
+			to: 'whisper-translate',
+			model: 'base'
+		});
+		expect(whisperOffer(context({ models: installed('cohere') }))).toEqual({
+			to: 'whisper',
+			model: 'cohere',
+			gpu: true,
+			note: { kind: 'modelCannotTranslate', model: 'cohere' }
 		});
 	});
 

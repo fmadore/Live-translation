@@ -43,7 +43,7 @@ describe('Content Security Policy', () => {
 	});
 
 	it('is not loosened by a platform or build configuration', () => {
-		// tauri.macos.conf.json, tauri.appstore.conf.json, tauri.vulkan.conf.json…: each is
+		// tauri.macos.conf.json, tauri.appstore.conf.json, tauri.vulkan.conf.json, tauri.cohere.conf.json…: each is
 		// merged over tauri.conf.json, so a `security` block there would replace the policy.
 		const overlays = readdirSync(TAURI).filter(
 			(file) => /^tauri\..+\.conf\.json$/.test(file) && file !== 'tauri.conf.json'

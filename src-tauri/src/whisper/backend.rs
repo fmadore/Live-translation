@@ -66,6 +66,12 @@ enum Backend {
     },
     /// The Vulkan helper, on the graphics processor it chose.
     Helper(Box<gpu::Worker>),
+    /// The Cohere helper, on the processor: a Cohere model's only engine, so it has no fallback.
+    /// `program` is kept to start it again once, should it fail mid-session.
+    Cohere {
+        worker: Box<gpu::Worker>,
+        program: PathBuf,
+    },
 }
 
 /// Where a session asks for its model to run.
@@ -92,6 +98,11 @@ pub fn load(
     let lease = app
         .state::<ModelManager>()
         .lease(&models::directory(app)?, id)?;
+    if id.is_cohere() {
+        let program = gpu::cohere_helper_path()
+            .context("The Cohere helper (transcribe-helper) is not installed beside the app")?;
+        return load_cohere(lease, vad_path(app).as_deref(), &program, abort);
+    }
     let helper = graphics.then(gpu::helper_path).flatten();
     load_lease(
         lease,
@@ -156,6 +167,33 @@ pub(super) fn load_lease(
     Ok(Arc::new(model))
 }
 
+/// A Cohere model, in the Cohere helper `program`: on the processor, whatever the graphics
+/// setting, since the helper is built without a graphics backend. Its ggml is built for the same
+/// instruction sets as Whisper's, so the same processor check comes first.
+pub(super) fn load_cohere(
+    lease: ModelLease,
+    vad: Option<&Path>,
+    program: &Path,
+    abort: &CancellationToken,
+) -> Result<Arc<LoadedModel>> {
+    cpu::ensure_supported()?;
+    ensure!(lease.id().is_cohere(), "Not a Cohere model");
+    let worker = gpu::Worker::start_on_processor(program, &lease, abort)?;
+    ensure!(!abort.is_cancelled(), "Model loading was cancelled");
+    let model = LoadedModel {
+        inference: Mutex::new(Backend::Cohere {
+            worker: Box::new(worker),
+            program: program.to_owned(),
+        }),
+        vad: vad.and_then(vad::Vad::load),
+        lease,
+        gpu_failure: Mutex::new(None),
+        engine_changed: AtomicBool::new(false),
+    };
+    tracing::info!("Cohere model loaded in its helper");
+    Ok(Arc::new(model))
+}
+
 /// The leased model in this process, with Metal when `metal`.
 fn in_process(lease: &ModelLease, metal: bool) -> Result<Backend> {
     // Read through Rust's Unicode-aware filesystem API (Windows usernames may contain
@@ -187,6 +225,7 @@ impl LoadedModel {
         match &*lock(&self.inference) {
             Backend::InProcess { device, .. } => (*device).to_owned(),
             Backend::Helper(worker) => format!("vulkan: {}", worker.device),
+            Backend::Cohere { .. } => "cpu: cohere helper".to_owned(),
         }
     }
 
@@ -195,6 +234,7 @@ impl LoadedModel {
         let (backend, device) = match &*lock(&self.inference) {
             Backend::InProcess { device, .. } => (*device, None),
             Backend::Helper(worker) => ("vulkan", Some(worker.device.clone())),
+            Backend::Cohere { .. } => ("cpu", None),
         };
         Engine {
             backend,
@@ -207,6 +247,8 @@ impl LoadedModel {
         match &*lock(&self.inference) {
             Backend::InProcess { context, .. } => context.n_text_ctx(),
             Backend::Helper(worker) => worker.text_context,
+            // No prompt: Cohere takes neither a context nor a vocabulary.
+            Backend::Cohere { .. } => 0,
         }
     }
 
@@ -217,6 +259,7 @@ impl LoadedModel {
             // get one.
             Backend::InProcess { context, .. } => context.tokenize(text, text.len() + 1).ok(),
             Backend::Helper(worker) => worker.tokenize(text),
+            Backend::Cohere { .. } => None,
         }
     }
 
@@ -241,6 +284,9 @@ impl LoadedModel {
         abort: &CancellationToken,
     ) -> Result<Option<Decoded>> {
         let mut backend = lock(&self.inference);
+        if let Backend::Cohere { worker, program } = &mut *backend {
+            return self.decode_cohere(worker, program, decode, samples, abort);
+        }
         if let Backend::Helper(worker) = &mut *backend {
             match judge(worker.decode(decode, samples, abort), abort) {
                 HelperVerdict::Decoded((segments, language)) => {
@@ -290,6 +336,43 @@ impl LoadedModel {
             })),
             Err(_) if abort.is_cancelled() => Ok(None),
             Err(error) => Err(error.into()),
+        }
+    }
+}
+
+impl LoadedModel {
+    /// One window through the Cohere helper. A helper that fails is started again once, and the
+    /// window decoded there: a fault in a native library should not end the source at once. A
+    /// second failure is the source's error, since a Cohere model has nowhere else to run.
+    fn decode_cohere(
+        &self,
+        worker: &mut Box<gpu::Worker>,
+        program: &Path,
+        decode: &engine::Decode,
+        samples: &[f32],
+        abort: &CancellationToken,
+    ) -> Result<Option<Decoded>> {
+        let error = match judge(worker.decode(decode, samples, abort), abort) {
+            HelperVerdict::Decoded((segments, language)) => {
+                return Ok(Some(Decoded { segments, language }));
+            }
+            HelperVerdict::Discarded => return Ok(None),
+            HelperVerdict::FallBack(error) => error,
+        };
+        tracing::warn!("The Cohere helper failed; starting it again: {error:#}");
+        worker.end();
+        let fresh = match gpu::Worker::start_on_processor(program, &self.lease, abort) {
+            Ok(fresh) => fresh,
+            Err(_) if abort.is_cancelled() => return Ok(None),
+            Err(again) => return Err(again.context(format!("{error:#}"))),
+        };
+        **worker = fresh;
+        match judge(worker.decode(decode, samples, abort), abort) {
+            HelperVerdict::Decoded((segments, language)) => {
+                Ok(Some(Decoded { segments, language }))
+            }
+            HelperVerdict::Discarded => Ok(None),
+            HelperVerdict::FallBack(again) => Err(again.context("The Cohere helper failed twice")),
         }
     }
 }

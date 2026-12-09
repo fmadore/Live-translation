@@ -14,8 +14,24 @@ use tauri::{AppHandle, Manager};
 use tokio_util::sync::CancellationToken;
 
 const REVISION: &str = "5359861c739e955e79d9a303bcbc70fb988958b1";
+/// The GGUF conversions of Cohere Transcribe 2 for transcribe.cpp, by Handy's authors (Apache
+/// 2.0, as Cohere's weights): each repository at the revision its file was checked against.
+const COHERE_NANO: (&str, &str) = (
+    "handy-computer/cohere-transcribe-2.0-nano-gguf",
+    "e964315c3683c5c767418452ccce0819f455ac11",
+);
+const COHERE: (&str, &str) = (
+    "handy-computer/cohere-transcribe-2.0-gguf",
+    "c5ee570b152bafdede71a08da15a10526d889209",
+);
 
-/// No overall deadline: Turbo is 547 MiB, and a slow or proxied network is still a network.
+/// The languages Cohere Transcribe 2 was trained on, in Whisper's codes (the same for these
+/// fourteen). Read from the models' `general.languages`.
+pub const COHERE_LANGUAGES: [&str; 14] = [
+    "en", "fr", "de", "it", "es", "pt", "el", "nl", "pl", "zh", "ja", "ko", "vi", "ar",
+];
+
+/// No overall deadline: Cohere 2B is 1.3 GiB, and a slow or proxied network is still a network.
 /// A connection that stops delivering is what fails, after this long without a byte.
 const STALL: Duration = Duration::from_secs(60);
 
@@ -34,14 +50,40 @@ pub enum ModelId {
     /// Large v3 Turbo: far more accurate than Small, and fast enough to follow speech on a
     /// graphics processor. It was trained without the translate task, so it only transcribes.
     Turbo,
+    /// Cohere Transcribe 2 Nano (Q8_0): as accurate as Turbo on clean speech and far more in
+    /// noise, many times faster on the processor, in fourteen languages; transcription only.
+    /// Decoded by the Cohere helper (`transcribe-helper`), never in the app.
+    #[serde(rename = "cohere-nano")]
+    CohereNano,
+    /// Cohere Transcribe 2 (2B, Q4_K_M): more accurate again, above all in noise, for nearly
+    /// three times the download and twice the processor time.
+    Cohere,
 }
 
 impl ModelId {
-    pub const ALL: [Self; 4] = [Self::Tiny, Self::Base, Self::Small, Self::Turbo];
+    pub const ALL: [Self; 6] = [
+        Self::Tiny,
+        Self::Base,
+        Self::Small,
+        Self::Turbo,
+        Self::CohereNano,
+        Self::Cohere,
+    ];
 
     /// Whether the model can run Whisper's translate task (`whisper-translate`).
     pub fn translates(self) -> bool {
-        self != Self::Turbo
+        matches!(self, Self::Tiny | Self::Base | Self::Small)
+    }
+
+    /// Whether the model is Cohere Transcribe 2's, decoded by the Cohere helper.
+    pub fn is_cohere(self) -> bool {
+        matches!(self, Self::CohereNano | Self::Cohere)
+    }
+
+    /// Whether the model transcribes `language` (a Whisper code); every Whisper model knows
+    /// all of Whisper's.
+    pub fn knows(self, language: &str) -> bool {
+        !self.is_cohere() || COHERE_LANGUAGES.contains(&language)
     }
 
     pub fn file(self) -> &'static str {
@@ -50,6 +92,8 @@ impl ModelId {
             Self::Base => "ggml-base-q5_1.bin",
             Self::Small => "ggml-small-q5_1.bin",
             Self::Turbo => "ggml-large-v3-turbo-q5_0.bin",
+            Self::CohereNano => "cohere-transcribe-2.0-nano-Q8_0.gguf",
+            Self::Cohere => "cohere-transcribe-2.0-Q4_K_M.gguf",
         }
     }
 
@@ -59,6 +103,8 @@ impl ModelId {
             Self::Base => 59_707_625,
             Self::Small => 190_085_487,
             Self::Turbo => 574_041_195,
+            Self::CohereNano => 527_797_280,
+            Self::Cohere => 1_404_711_296,
         }
     }
 
@@ -68,6 +114,8 @@ impl ModelId {
             Self::Base => "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
             Self::Small => "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
             Self::Turbo => "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+            Self::CohereNano => "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
+            Self::Cohere => "27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890",
         }
     }
 
@@ -90,9 +138,14 @@ struct Transfer {
 
 impl Transfer {
     fn pinned(id: ModelId) -> Self {
+        let (repository, revision) = match id {
+            ModelId::CohereNano => COHERE_NANO,
+            ModelId::Cohere => COHERE,
+            _ => ("ggerganov/whisper.cpp", REVISION),
+        };
         Self {
             url: format!(
-                "https://huggingface.co/ggerganov/whisper.cpp/resolve/{REVISION}/{}",
+                "https://huggingface.co/{repository}/resolve/{revision}/{}",
                 id.file()
             ),
             bytes: id.bytes(),
@@ -528,6 +581,29 @@ mod tests {
         assert!(transfer.url.contains(REVISION));
         assert_eq!(transfer.bytes, ModelId::Small.bytes());
         assert_eq!(transfer.stall, STALL);
+        let nano = Transfer::pinned(ModelId::CohereNano);
+        assert_eq!(
+            nano.url,
+            "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q8_0.gguf"
+        );
+        assert!(Transfer::pinned(ModelId::Cohere).url.contains(COHERE.1));
+    }
+
+    #[test]
+    fn cohere_models_transcribe_their_fourteen_languages_only() {
+        for id in [ModelId::CohereNano, ModelId::Cohere] {
+            assert!(id.is_cohere() && !id.translates());
+            assert!(id.knows("fr") && id.knows("zh") && !id.knows("sw"));
+        }
+        assert!(ModelId::Small.knows("sw") && !ModelId::Small.is_cohere());
+        assert_eq!(
+            serde_json::to_string(&ModelId::CohereNano).unwrap(),
+            r#""cohere-nano""#
+        );
+        assert_eq!(
+            serde_json::to_string(&ModelId::Cohere).unwrap(),
+            r#""cohere""#
+        );
     }
 
     const PAYLOAD: &[u8] = b"a small stand-in for a model";

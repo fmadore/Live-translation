@@ -29,6 +29,7 @@ on:
     paths:
       - .github/workflows/macos.yml
       - src-tauri/**
+      - scripts/build-transcribe-helper.mjs
       - src/**
       - package.json
       - package-lock.json
@@ -99,9 +100,15 @@ jobs:
             exit 1
           fi
 
+      # The Cohere helper (docs/local-whisper.md#cohere-transcribe), a sidecar in
+      # src-tauri/binaries/ that tauri.cohere.conf.json declares.
+      - name: Build the Cohere helper
+        run: node scripts/build-transcribe-helper.mjs aarch64-apple-darwin
+
       # `tauri.macos.conf.json` is merged on macOS: app and dmg bundles, the .icns icon, macOS
       # 15 and later, ad-hoc signing with the hardened runtime. The APPLE_* variables, set only
-      # when signing was asked for and checked above, override the identity and notarise.
+      # when signing was asked for and checked above, override the identity and notarise. The
+      # bundler signs the helper the same way.
       - name: Build the app and disk image
         env:
           APPLE_CERTIFICATE: ${{ steps.signing.outcome == 'success' && secrets.APPLE_CERTIFICATE || '' }}
@@ -116,7 +123,7 @@ jobs:
             APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
             [ -n "${!name}" ] || unset "$name"
           done
-          npx tauri build --bundles app,dmg
+          npx tauri build --bundles app,dmg --config src-tauri/tauri.cohere.conf.json
 
       - name: Inspect the bundle
         id: bundle
@@ -146,12 +153,19 @@ jobs:
           codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q 'com.apple.security.device.audio-input' \
             || { echo "::error::The microphone entitlement is missing; the hardened runtime would block it."; exit 1; }
           echo "== architecture and linked libraries (nothing outside the system)"
-          lipo -archs "$exe"
-          otool -L "$exe"
-          if otool -L "$exe" | tail -n +2 | grep -v -E '^\s*(/System/Library/|/usr/lib/)'; then
-            echo "::error::The app links a library macOS does not provide."
-            exit 1
-          fi
+          helper="$app/Contents/MacOS/transcribe-helper"
+          test -x "$helper" || { echo "::error::The app lacks the Cohere helper."; exit 1; }
+          codesign --verify --strict --verbose=2 "$helper"
+          for binary in "$exe" "$helper"; do
+            lipo -archs "$binary"
+            otool -L "$binary"
+            if otool -L "$binary" | tail -n +2 | grep -v -E '^\s*(/System/Library/|/usr/lib/)'; then
+              echo "::error::$(basename "$binary") links a library macOS does not provide."
+              exit 1
+            fi
+          done
+          # The helper starts, finds its input closed and ends cleanly: it runs here.
+          "$helper" < /dev/null || { echo "::error::The Cohere helper does not start."; exit 1; }
 
       - name: Check notarisation and Gatekeeper
         if: steps.signing.outcome == 'success'
@@ -165,6 +179,9 @@ jobs:
         run: |
           sandboxed="$RUNNER_TEMP/Live Translation (sandbox).app"
           ditto "${{ steps.bundle.outputs.app }}" "$sandboxed"
+          # The helper first, into the sandbox it inherits from the app (src-tauri/macos/Helper.plist).
+          codesign --force --sign - --options runtime \
+            --entitlements src-tauri/macos/Helper.plist "$sandboxed/Contents/MacOS/transcribe-helper"
           codesign --force --sign - --options runtime \
             --entitlements src-tauri/macos/Sandbox.plist "$sandboxed"
           codesign --verify --strict --verbose=2 "$sandboxed"
