@@ -425,6 +425,39 @@ jobs:
             { echo '::error::The Vulkan smoke test did not run'; exit 1; }
         working-directory: src-tauri
 
+      # The app's own path for a Cohere model: the helper started and fed by the production
+      # spool, segmentation, speech detection and reconciliation, on each lane's processor, with
+      # the model downloaded for the helper's test above.
+      - name: Local Cohere smoke test through the helper
+        if: runner.os != 'Linux'
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          cargo build --locked -p transcribe-helper
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:TRANSCRIBE_HELPER = Join-Path $PWD "target/debug/transcribe-helper$(if ($IsWindows) { '.exe' })"
+          $log = Join-Path $env:RUNNER_TEMP 'smoke-local-cohere.log'
+          cargo test --locked --all-features --lib whisper::tests::local_cohere_smoke -- --exact --ignored --nocapture 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Select-String -Path $log -Pattern 'test result: ok\. 1 passed' -Quiet)) {
+            Write-Output '::error::The local Cohere smoke test did not run'
+            exit 1
+          }
+        working-directory: src-tauri
+
+      - name: Local Cohere smoke test through the helper (instrumented)
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          cargo build --locked -p transcribe-helper
+          TRANSCRIBE_HELPER="$PWD/target/debug/transcribe-helper" cargo llvm-cov test \
+            --no-report --locked --all-features --lib whisper::tests::local_cohere_smoke \
+            -- --exact --ignored --nocapture | tee "$RUNNER_TEMP/smoke-local-cohere.log"
+          grep -q 'test result: ok\. 1 passed' "$RUNNER_TEMP/smoke-local-cohere.log" ||
+            { echo '::error::The local Cohere smoke test did not run'; exit 1; }
+        working-directory: src-tauri
+
       - name: Rust coverage summary
         if: runner.os == 'Linux'
         working-directory: src-tauri

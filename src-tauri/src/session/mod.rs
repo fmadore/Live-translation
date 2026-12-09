@@ -450,16 +450,16 @@ impl SessionManager {
                         .whisper_model
                         .unwrap_or(session.options.whisper_model)
                         .translates(),
-                Refused("Large v3 Turbo cannot translate")
+                Refused("the selected model cannot translate")
             );
-            whisper::validate_language(session.options.spoken_language.as_deref())
-                .map_err(|_| Refused("Whisper does not know the spoken language"))?;
             let choice = (
                 request
                     .whisper_model
                     .unwrap_or(session.options.whisper_model),
                 request.whisper_gpu.unwrap_or(session.options.whisper_gpu),
             );
+            whisper::validate_language_for(choice.0, session.options.spoken_language.as_deref())
+                .map_err(|_| Refused("the model does not know the spoken language"))?;
             let slot = session
                 .slots
                 .iter_mut()

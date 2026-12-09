@@ -59,7 +59,7 @@ afterEach(() => localStorage.removeItem(LAST_ENGINES_KEY));
 describe('the engine step', () => {
 	it('shows Whisper as unavailable, with the reason, on a processor that cannot run it', async () => {
 		const view = mount(true);
-		const whisper = view.getByRole('button', { name: /Local Whisper/ });
+		const whisper = view.getByRole('button', { name: /On this computer/ });
 		expect(whisper).toBeDisabled();
 		expect(whisper).toHaveTextContent(
 			'Not available on this processor (it lacks AVX, AVX2, FMA…). The other engines still work.'
@@ -82,13 +82,13 @@ describe('the engine step', () => {
 		expect(parts).toEqual(['voxtral-', 'mini-', 'transcribe-', 'realtime-3-0']);
 		expect(voxtral.querySelectorAll('wbr')).toHaveLength(3);
 		// Whisper's label is words, and wraps at its spaces as before.
-		const whisper = view.getByRole('button', { name: /^Local Whisper/ });
+		const whisper = view.getByRole('button', { name: /^On this computer/ });
 		expect(whisper.querySelector('.model-part')).toBeNull();
 	});
 
 	it('offers Whisper as usual when the processor can run it', async () => {
 		const view = mount(false);
-		const whisper = view.getByRole('button', { name: /Local Whisper/ });
+		const whisper = view.getByRole('button', { name: /On this computer/ });
 		expect(whisper).toBeEnabled();
 		expect(whisper).not.toHaveTextContent('Not available');
 		await fireEvent.click(whisper);
@@ -117,7 +117,9 @@ describe('Whisper translation', () => {
 		const view = mount(false);
 		expect(view.queryByRole('button', { name: /into English only/ })).toBeNull();
 		await fireEvent.click(view.getByRole('button', { name: /^Live translation/ }));
-		const engine = view.getByRole('button', { name: /^Local Whisper Offline · into English only/ });
+		const engine = view.getByRole('button', {
+			name: /^On this computer Whisper · into English only/
+		});
 		await fireEvent.click(engine);
 		expect(get(options)).toMatchObject({ mode: 'translate', provider: 'whisper-translate' });
 		expect(engine).toHaveAttribute('aria-pressed', 'true');

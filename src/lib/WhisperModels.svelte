@@ -11,7 +11,12 @@
 		whisperDownloading as downloadingStore,
 		whisperModelBusy
 	} from './whisperDownload';
-	import { WHISPER_MODELS, whisperModelTranslates, type WhisperModelId } from './types';
+	import {
+		WHISPER_MODELS,
+		isCohereModel,
+		whisperModelTranslates,
+		type WhisperModelId
+	} from './types';
 	import Field from './ui/Field.svelte';
 	import Preference from './ui/Preference.svelte';
 	import Select from './ui/Select.svelte';
@@ -26,8 +31,9 @@
 	const downloading = $derived($downloadingStore);
 	const percent = $derived(model ? Math.floor((model.downloadedBytes / model.bytes) * 100) : 0);
 	const translating = $derived($options.provider === 'whisper-translate');
-	// Turbo only transcribes, so translation does not offer it; a Turbo chosen for subtitles
-	// stays chosen, and the note below says why translation cannot start with it.
+	const cohere = $derived(isCohereModel(selected));
+	// Turbo and Cohere's models only transcribe, so translation does not offer them; one chosen
+	// for subtitles stays chosen, and the note below says why translation cannot start with it.
 	const offered = $derived(
 		WHISPER_MODELS.filter((id) => !translating || whisperModelTranslates(id) || id === selected)
 	);
@@ -65,10 +71,12 @@
 		{translating
 			? whisperModelTranslates(selected)
 				? $t.whisper.translateHint
-				: $t.whisper.turboCannotTranslate
+				: $t.whisper.cannotTranslate($t.whisper.names[selected])
 			: selected === 'turbo'
 				? $t.whisper.turboHint
-				: $t.whisper.hint}
+				: cohere
+					? $t.whisper.cohereHint
+					: $t.whisper.hint}
 	</p>
 	<!-- A live region, so it says the model's state and nothing that ticks: the download is
 	     polled every 500 ms, and the percentage is the progress bar's to carry. -->
@@ -102,13 +110,17 @@
 			</ToolButton>
 		{/if}
 	</div>
-	<Preference
-		label={$t.whisper.graphics}
-		note={$t.whisper.graphicsNote}
-		checked={$options.whisperGpu !== false}
-		disabled={locked}
-		onchange={(on) => ($options = { ...$options, whisperGpu: on })}
-	/>
+	<!-- Cohere's helper decodes on the processor only, so the switch is Whisper's alone; it
+	     keeps its setting for when a Whisper model is chosen again. -->
+	{#if !cohere}
+		<Preference
+			label={$t.whisper.graphics}
+			note={$t.whisper.graphicsNote}
+			checked={$options.whisperGpu !== false}
+			disabled={locked}
+			onchange={(on) => ($options = { ...$options, whisperGpu: on })}
+		/>
+	{/if}
 	{#if $engine}
 		<p class="engine">
 			{$engine.backend === 'cpu'

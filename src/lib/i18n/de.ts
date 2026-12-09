@@ -207,16 +207,28 @@ export const de: Messages = {
 		auto: 'Automatisch erkennen',
 		languageHint:
 			'In der gesprochenen Sprache transkribieren. Wählen Sie die Sprache, wenn sie bekannt ist; die automatische Erkennung umfasst die unterstützten Sprachen.',
-		model: 'Whisper-Modell',
+		model: 'Modell',
 		tiny: 'Tiny — am schnellsten',
 		base: 'Base — ausgewogen',
 		small: 'Small — genauer',
-		turbo: 'Large v3 Turbo — am genauesten',
-		names: { tiny: 'Tiny', base: 'Base', small: 'Small', turbo: 'Large v3 Turbo' },
+		turbo: 'Large v3 Turbo — das genaueste Whisper-Modell',
+		'cohere-nano': 'Cohere Nano — schnell und genau, 14 Sprachen',
+		cohere: 'Cohere 2B — am genauesten, 14 Sprachen',
+		names: {
+			tiny: 'Tiny',
+			base: 'Base',
+			small: 'Small',
+			turbo: 'Large v3 Turbo',
+			'cohere-nano': 'Cohere Nano',
+			cohere: 'Cohere 2B'
+		},
 		turboHint:
 			'Das genaueste und anspruchsvollste Modell: Es hält mit der Sprache Schritt, wenn ein Grafikprozessor oder ein schneller Prozessor vorhanden ist. Testen Sie es vor einer Veranstaltung.',
-		turboCannotTranslate:
-			'Large v3 Turbo transkribiert nur und kann nicht übersetzen. Wählen Sie Small für die Übersetzung ins Englische.',
+		cannotTranslate: (model: string) =>
+			`${model} transkribiert nur und kann nicht übersetzen. Wählen Sie Small für die Übersetzung ins Englische.`,
+		cohereHint:
+			'Cohere Transcribe 2 kennt 14 Sprachen: Englisch, Französisch, Deutsch, Italienisch, Spanisch, Portugiesisch, Griechisch, Niederländisch, Polnisch, Chinesisch, Japanisch, Koreanisch, Vietnamesisch und Arabisch. Es läuft auf dem Prozessor, schneller als Whisper bei gleicher Genauigkeit, transkribiert nur und nutzt die Namen und Begriffe nicht.',
+		cohereEngine: 'Cohere',
 		graphics: 'Grafikprozessor verwenden',
 		graphicsNote:
 			'Schneller, wenn der Computer einen geeigneten hat; sonst, oder wenn er versagt, läuft Whisper auf dem Prozessor.',
@@ -229,7 +241,7 @@ export const de: Messages = {
 		downloading: 'Modell wird heruntergeladen…',
 		privacy:
 			'Audio wird auf diesem Computer verarbeitet. Ausstehendes Audio wird vorübergehend in einer Datei gespeichert, die nach der Verarbeitung gelöscht wird. Keine API-Kosten.',
-		hint: 'Die Modelle unterstützen 99 Sprachen. Genauigkeit und Geschwindigkeit hängen von Sprache und Computer ab.',
+		hint: 'Die Whisper-Modelle unterstützen 99 Sprachen. Genauigkeit und Geschwindigkeit hängen von Sprache und Computer ab.',
 		processing: 'Transkript wird fertiggestellt…',
 		pending: 'Noch zu verarbeitendes Audio',
 		discard: 'Restliches Audio verwerfen',
@@ -283,8 +295,8 @@ export const de: Messages = {
 
 	provider: {
 		vendor: {
-			whisper: 'Lokales Whisper',
-			'whisper-translate': 'Lokales Whisper',
+			whisper: 'Auf diesem Computer',
+			'whisper-translate': 'Auf diesem Computer',
 			gemini: 'Google Gemini',
 			'gemini-transcribe': 'Google Gemini',
 			openai: 'OpenAI',
@@ -297,8 +309,8 @@ export const de: Messages = {
 		/** Shown in the mono face under the vendor. Model ids are not translated; the
 		 *  demonstration has no model, so it describes itself instead. */
 		model: {
-			whisper: 'Mehrsprachiges Whisper',
-			'whisper-translate': 'Offline · nur ins Englische',
+			whisper: 'Whisper oder Cohere Transcribe',
+			'whisper-translate': 'Whisper · nur ins Englische',
 			ondevice: 'Mitgeliefertes Beispiel · deterministisch'
 		},
 		/** One line under DeepL in the engine picker: why an operator might choose it. */
@@ -347,7 +359,7 @@ export const de: Messages = {
 		never: 'Nie',
 		minutes: (n: number) => `${n} Minuten`,
 		hours: (n: number) => (n === 1 ? '1 Stunde' : `${n} Stunden`),
-		note: 'Nur für Cloud-Dienste: Lokales Whisper und die integrierte Demo kosten nichts. Pausiert wird wie mit „Pausieren“: Sitzung, Uhr und Transkript bleiben, wie sie sind. Die Hinweise beenden nie etwas.',
+		note: 'Nur für Cloud-Dienste: Lokale Transkription und die integrierte Demo kosten nichts. Pausiert wird wie mit „Pausieren“: Sitzung, Uhr und Transkript bleiben, wie sie sind. Die Hinweise beenden nie etwas.',
 		idlePaused: (minutes: number) =>
 			`Pausiert: ${minutes} Minuten lang wurde nichts untertitelt. Bis zum Fortsetzen wird nichts gesendet oder abgerechnet.`,
 		costPassed: (amount: string) =>
@@ -396,18 +408,18 @@ export const de: Messages = {
 			`${source}: ${engine} hat die Untertitelung beendet.`,
 		reconnecting: (source: string, engine: string) =>
 			`${source}: ${engine} versucht seit 30 Sekunden, sich neu zu verbinden, und versucht es weiter, bis Sie wählen.`,
-		whisper: 'Mit Offline-Whisper fortsetzen',
+		whisper: (engine: string) => `Mit Offline-${engine} fortsetzen`,
 		spoken: 'In der gesprochenen Sprache fortsetzen',
 		keepsEnglish: 'Offline-Whisper übersetzt weiter ins Englische.',
-		cannotTranslate: (language: string) =>
-			`Offline-Whisper kann nicht in ${language} übersetzen: Die Untertitel werden in der gesprochenen Sprache fortgesetzt.`,
-		turboCannotTranslate:
-			'Large v3 Turbo kann nicht übersetzen: Die Untertitel werden in der gesprochenen Sprache fortgesetzt.',
+		cannotTranslate: (engine: string, language: string) =>
+			`Offline-${engine} kann nicht in ${language} übersetzen: Die Untertitel werden in der gesprochenen Sprache fortgesetzt.`,
+		modelCannotTranslate: (model: string) =>
+			`${model} kann nicht übersetzen: Die Untertitel werden in der gesprochenen Sprache fortgesetzt.`,
 		bothSources: 'Beide Quellen werden damit fortgesetzt.',
 		switching: 'Engine wird gewechselt…',
 		continued: (source: string, engine: string) => `${source} wird mit ${engine} fortgesetzt.`,
 		marker: (source: string, engine: string) => `${source}: ab hier ${engine}`,
-		offlineWhisper: 'Offline-Whisper',
+		offline: (engine: string) => `Offline-${engine}`,
 		notNow: 'Nicht jetzt'
 	},
 	rail: {
@@ -446,7 +458,7 @@ export const de: Messages = {
 		},
 		transcribe: {
 			title: 'Untertitel',
-			desc: 'Sprache lokal mit Whisper oder über Voxtral oder Gemini transkribieren. Export als Text, Markdown, SRT oder VTT.'
+			desc: 'Sprache lokal mit Whisper oder Cohere oder über Voxtral oder Gemini transkribieren. Export als Text, Markdown, SRT oder VTT.'
 		},
 
 		sourceHint:
@@ -477,6 +489,8 @@ export const de: Messages = {
 				`${engine} bevorzugt diese Schreibweisen: Namen der Vortragenden, Institutionen, Abkürzungen, Fachbegriffe. Ein Name oder Begriff pro Eintrag. Gilt ab dem nächsten Start.`,
 			whisperLimit:
 				'Whisper liest die Liste als kurzen Prompt: Ab einigen Dutzend Einträgen zählen nur die ersten. Stellen Sie die wichtigsten an den Anfang.',
+			cohereIgnores:
+				'Cohere liest die Namen und Begriffe nicht: Die Liste bleibt für die anderen Engines und die Whisper-Modelle gespeichert.',
 			empty: 'Noch keine Namen oder Begriffe.',
 			add: 'Namen oder Begriff hinzufügen',
 			addButton: 'Hinzufügen',
@@ -725,7 +739,7 @@ export const de: Messages = {
 			system: 'Remote (Systemaudio)'
 		},
 		privacy:
-			'Beim Teilen wird Untertiteltext an Zoom gesendet, auch wenn die Untertitel mit Whisper auf diesem PC entstehen.',
+			'Beim Teilen wird Untertiteltext an Zoom gesendet, auch wenn die Untertitel auf diesem PC entstehen.',
 		status: {
 			off: 'Es wird nichts geteilt.',
 			sharing: 'Untertitel werden mit Zoom geteilt.',
@@ -1026,7 +1040,7 @@ export const de: Messages = {
 			keep: 'Weiter untertiteln',
 			stop: 'Beenden und schließen',
 			whisperPending: (seconds: number) =>
-				`Lokales Whisper muss noch ${seconds} s Audio verarbeiten. Beim Schließen bekommt es dafür einige Sekunden, danach wird der Rest verworfen und das Transkript bleibt unvollständig.`
+				`Die lokale Transkription muss noch ${seconds} s Audio verarbeiten. Beim Schließen bekommt sie dafür einige Sekunden, danach wird der Rest verworfen und das Transkript bleibt unvollständig.`
 		},
 		trayHide: {
 			title: 'Live Translation läuft weiter',
@@ -1046,7 +1060,7 @@ export const de: Messages = {
 			title: (vendor: string) => `Audio an ${vendor} senden?`,
 			body: (vendor: string) =>
 				`Mit dieser Engine geht das aufgenommene Audio von diesem Computer an ${vendor}, um untertitelt zu werden – mit allem, was darin gesagt wird, auch Namen und anderen personenbezogenen Daten. Es läuft über Ihr eigenes Konto und Ihren API-Schlüssel, zu den Bedingungen von ${vendor}, die Ihnen dafür Kosten berechnen können. Der Entwickler dieser App erhält nichts.`,
-			note: 'Wird einmal pro Anbieter gefragt. Lokales Whisper und die integrierte Demo senden nichts. Die Datenschutzerklärung:',
+			note: 'Wird einmal pro Anbieter gefragt. Lokale Transkription und die integrierte Demo senden nichts. Die Datenschutzerklärung:',
 			send: (vendor: string) => `An ${vendor} senden`,
 			cancel: 'Abbrechen'
 		}
@@ -1079,9 +1093,9 @@ export const de: Messages = {
 	// stop. Keep the ids and the keys in step: `errors.test.ts` reads the Rust file and fails
 	// if a failure the core can report has no sentence here.
 	error: {
-		whisperModel: 'Das Whisper-Modell konnte nicht vorbereitet werden',
+		whisperModel: 'Das Transkriptionsmodell konnte nicht vorbereitet werden',
 		whisperCpu:
-			'Lokales Whisper kann auf diesem Prozessor nicht laufen; wählen Sie eine andere Engine, etwa die integrierte Demo',
+			'Die lokale Transkription kann auf diesem Prozessor nicht laufen; wählen Sie eine andere Engine, etwa die integrierte Demo',
 		whisperSession:
 			'Die lokale Transkription konnte nicht abgeschlossen werden; das Transkript ist möglicherweise unvollständig',
 		deviceEnumeration: 'Windows konnte die Audiogeräte nicht auflisten',

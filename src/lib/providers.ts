@@ -5,7 +5,7 @@
 import geminiTranscribeLanguages from './geminiTranscribeLanguages.json';
 import whisperLanguages from './whisperLanguages.json';
 import type { Messages } from './i18n/en';
-import type { Provider } from './types';
+import { COHERE_LANGUAGES, isCohereModel, type Provider, type WhisperModelId } from './types';
 
 /** Backends that produce translated captions. The built-in demo is same-language only, and
  *  Whisper translates into English only. */
@@ -71,7 +71,12 @@ export function providerTakesSpokenLanguage(provider: Provider): boolean {
  *  or null for an engine that takes none. OpenAI's transcription takes the whole list as a
  *  hint; Gemini Transcribe takes the 71 that Google's table names, which
  *  `gemini::transcribe::language_codes` maps onto its locales. */
-export function spokenLanguagesOf(provider: Provider): readonly string[] | null {
+export function spokenLanguagesOf(
+	provider: Provider,
+	model?: WhisperModelId | null
+): readonly string[] | null {
+	// A Cohere model knows fourteen of Whisper's languages (`ModelId::knows`).
+	if (isLocalWhisper(provider) && model && isCohereModel(model)) return COHERE_LANGUAGES;
 	if (isLocalWhisper(provider) || provider === 'openai-transcribe')
 		return whisperLanguages.map((l) => l.code);
 	if (provider === 'gemini-transcribe') return geminiTranscribeLanguages;
@@ -81,14 +86,28 @@ export function spokenLanguagesOf(provider: Provider): readonly string[] | null 
 /** The spoken language a run of `provider` uses: the setup's choice where the engine takes it
  *  and knows it, and otherwise null, automatic detection. One choice serves both engines, so a
  *  language Whisper knows and Gemini does not is kept for Whisper and reads as automatic
- *  detection under Gemini, which is what the setup shows and the run sends. */
+ *  detection under Gemini, which is what the setup shows and the run sends. The local engine's
+ *  languages are its model's: `model`, for a Cohere model, narrows them to fourteen. */
 export function spokenLanguageFor(
 	provider: Provider,
-	spokenLanguage: string | null | undefined
+	spokenLanguage: string | null | undefined,
+	model?: WhisperModelId | null
 ): string | null {
-	return spokenLanguage && spokenLanguagesOf(provider)?.includes(spokenLanguage)
+	return spokenLanguage && spokenLanguagesOf(provider, model)?.includes(spokenLanguage)
 		? spokenLanguage
 		: null;
+}
+
+/** The engine's name for the operator: the local engine's is its model's family, Whisper's or
+ *  Cohere's, since one setting runs either. */
+export function engineName(
+	messages: Messages,
+	provider: Provider,
+	model?: WhisperModelId | null
+): string {
+	return isLocalWhisper(provider) && model && isCohereModel(model)
+		? messages.whisper.cohereEngine
+		: messages.engine[provider];
 }
 
 /** Whether the engine takes the setup's names and terms: Voxtral's `context_bias`, Gemini

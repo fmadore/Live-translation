@@ -114,3 +114,25 @@ it('is translated, with each language’s own quotation marks', () => {
 	expect(de.getByRole('group', { name: 'Namen und Begriffe' })).toBeInTheDocument();
 	expect(de.getByRole('button', { name: '„UNESCO“ entfernen' })).toBeInTheDocument();
 });
+
+it('says Cohere does not read the list, which stays for the other engines', () => {
+	options.set({
+		...DEFAULT_START_OPTIONS,
+		provider: 'whisper',
+		whisperModel: 'cohere-nano',
+		glossary: ['UNESCO']
+	});
+	const view = render(GlossaryList, { locked: false });
+	expect(
+		view.getByText(
+			'Cohere does not read names and terms: the list stays saved for the other engines and Whisper’s models.'
+		)
+	).toBeInTheDocument();
+	expect(view.queryByText(/reads the list as a short prompt/)).toBeNull();
+	expect(view.getByRole('button', { name: 'Remove “UNESCO”' })).toBeInTheDocument();
+	view.unmount();
+	options.set({ ...DEFAULT_START_OPTIONS, provider: 'whisper', whisperModel: 'small' });
+	const whisper = render(GlossaryList, { locked: false });
+	expect(whisper.getByText(/Whisper favours these spellings/)).toBeInTheDocument();
+	expect(whisper.getByText(/reads the list as a short prompt/)).toBeInTheDocument();
+});

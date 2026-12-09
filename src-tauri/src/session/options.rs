@@ -20,12 +20,15 @@ pub(super) fn validate_start(options: &StartOptions) -> Result<()> {
     if options.provider.takes_spoken_language() {
         whisper::validate_language(options.spoken_language.as_deref())?;
     }
+    if options.provider.is_local_whisper() {
+        whisper::validate_language_for(options.whisper_model, options.spoken_language.as_deref())?;
+    }
     if options.provider == Provider::GeminiTranscribe {
         crate::gemini::transcribe::validate_spoken_language(options.spoken_language.as_deref())?;
     }
     anyhow::ensure!(
         options.provider != Provider::WhisperTranslate || options.whisper_model.translates(),
-        "Large v3 Turbo cannot translate; choose Small for translation into English"
+        "The selected model cannot translate; choose Small for translation into English"
     );
     if options.provider.takes_glossary() {
         glossary::validate(&options.glossary)?;
@@ -236,6 +239,26 @@ mod tests {
         assert!(error.contains("cannot translate"), "{error}");
         translation.whisper_model = ModelId::Small;
         assert!(validate_start(&translation).is_ok());
+    }
+
+    #[test]
+    fn cohere_transcribes_its_fourteen_languages_and_never_translates() {
+        use crate::whisper::models::ModelId;
+        for model in [ModelId::CohereNano, ModelId::Cohere] {
+            let mut subtitles = local("whisper", "transcribe", "fr");
+            subtitles.whisper_model = model;
+            assert!(validate_start(&subtitles).is_ok());
+            // Detection suits every model.
+            subtitles.spoken_language = None;
+            assert!(validate_start(&subtitles).is_ok());
+            // Swahili is Whisper's, not Cohere's.
+            subtitles.spoken_language = Some("sw".into());
+            let error = validate_start(&subtitles).unwrap_err().to_string();
+            assert!(error.contains("does not transcribe"), "{error}");
+            let mut translation = local("whisper-translate", "translate", "en");
+            translation.whisper_model = model;
+            assert!(validate_start(&translation).is_err());
+        }
     }
 
     #[test]

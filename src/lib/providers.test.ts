@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	PROVIDER_META,
+	engineName,
 	estimateSessionCost,
 	formatUsd,
 	isLocalWhisper,
@@ -141,6 +142,29 @@ describe('the spoken languages an engine can be told', () => {
 		expect(spokenLanguageFor('gemini-transcribe', null)).toBeNull();
 		expect(spokenLanguageFor('mistral', 'fr')).toBeNull();
 		expect(spokenLanguageFor('whisper', 'fake')).toBeNull();
+	});
+
+	it('are a Cohere model’s fourteen when one runs the local engine', () => {
+		expect(spokenLanguagesOf('whisper', 'cohere-nano')).toHaveLength(14);
+		expect(spokenLanguagesOf('whisper', 'small')).toHaveLength(99);
+		// Each of Cohere's codes is one of Whisper's, as the picker lists them.
+		const whisper = whisperLanguages.map((l) => l.code);
+		for (const code of spokenLanguagesOf('whisper', 'cohere')!) expect(whisper).toContain(code);
+		expect(spokenLanguageFor('whisper', 'fr', 'cohere')).toBe('fr');
+		// A language Cohere does not know is detected automatically, as the setup then shows.
+		expect(spokenLanguageFor('whisper', 'yo', 'cohere-nano')).toBeNull();
+		expect(spokenLanguageFor('whisper', 'yo', 'turbo')).toBe('yo');
+		// The model is the local engine's: a cloud engine's languages are its own.
+		expect(spokenLanguageFor('openai-transcribe', 'yo', 'cohere')).toBe('yo');
+	});
+});
+
+describe('engineName', () => {
+	it('names the local engine after its model’s family, and the others as they are', () => {
+		expect(engineName(en, 'whisper', 'small')).toBe('Whisper');
+		expect(engineName(en, 'whisper', 'cohere-nano')).toBe('Cohere');
+		expect(engineName(en, 'whisper', null)).toBe('Whisper');
+		expect(engineName(en, 'mistral', 'cohere')).toBe('Voxtral');
 	});
 });
 
