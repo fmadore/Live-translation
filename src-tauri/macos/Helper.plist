@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Cohere helper (Contents/MacOS/transcribe-helper) inside a sandboxed build: a program
+     the app starts inherits the app's sandbox, and these two keys, and nothing else, are what
+     the App Store accepts for that. It reads the model from the app's container and writes
+     only to its pipe, so it needs no entitlement of its own. -->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.inherit</key>
+	<true/>
+</dict>
+</plist>

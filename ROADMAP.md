@@ -243,6 +243,18 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 
 ## Next
 
+### In review
+
+- **Cohere Transcribe 2 as local models** ([#326](https://github.com/fmadore/Live-translation/pull/326)):
+  Cohere Nano and Cohere 2B join Whisper's models under the local engine, now called *On this
+  computer*, for 14 languages, transcription only. In the trial
+  ([`experiments/cohere-transcribe`](experiments/cohere-transcribe/README.md)) Nano matched Large
+  v3 Turbo's accuracy at about 25 times its speed on the processor. They run in transcribe.cpp
+  in a helper program, `transcribe-helper`, since its ggml cannot share a program with
+  whisper.cpp's ([Cohere notes](docs/local-whisper.md#cohere-transcribe)). Built, signed and
+  smoke-tested in CI on every system; still to try on real Windows ARM64 and Mac hardware, and
+  in the App Store build, whose sandbox the helper inherits.
+
 ### On main after 1.18.1
 
 - **Linux beta, attached to each release from 1.18.2** ([Linux notes](docs/linux.md);
@@ -397,7 +409,12 @@ glossaries, live corrections and offline text translation are not planned.
   `onnxruntime.dll` in System32 that some loader configurations pick first; and use sherpa's
   `-no-tts` archives, whose TTS builds link espeak-ng (GPL-3.0). whisper.cpp 1.9.0 added
   Parakeet support upstream, which would avoid a second inference runtime, but whisper-rs 0.16
-  still vendors 1.8.3 and has no binding for it (checked 20 November 2026). Research only.
+  still vendors 1.8.3 and has no binding for it (checked 20 November 2026). transcribe.cpp,
+  which now runs Cohere Transcribe in its own helper, also runs Nemotron's streaming models and
+  Parakeet: the trial measured Nemotron 3.5 ASR Streaming's words on screen within a second at
+  Whisper Small's accuracy on clean speech
+  ([`experiments/cohere-transcribe`](experiments/cohere-transcribe/README.md)), so a live
+  preview line from the same helper is the likely next step. Research only.
 - More engines ([#250](https://github.com/fmadore/Live-translation/issues/250)): Soniox returns transcript and translation on one stream
   at a fraction of the current rates, one target language per session. It needs its
   documentation read, privacy terms and a billable trial before a decision. OpenAI's

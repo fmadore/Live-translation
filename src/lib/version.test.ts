@@ -63,6 +63,20 @@ const SOURCES: [file: string, where: string, version: () => string | undefined][
 				?.values.get('version')
 	],
 	['src-tauri/Cargo.lock', 'the whisper-vulkan package', () => lockedVersion('whisper-vulkan')],
+	// So is the Cohere helper.
+	[
+		'src-tauri/transcribe-helper/Cargo.toml',
+		'[package] version',
+		() =>
+			tomlTables(read('src-tauri/transcribe-helper/Cargo.toml'))
+				.find((t) => t.header === '[package]')
+				?.values.get('version')
+	],
+	[
+		'src-tauri/Cargo.lock',
+		'the transcribe-helper package',
+		() => lockedVersion('transcribe-helper')
+	],
 	['src-tauri/tauri.conf.json', 'version', () => manifest('src-tauri/tauri.conf.json').version],
 	// A top-level key only: an entry under `references:` is indented, and has its own version.
 	[

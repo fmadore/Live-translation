@@ -39,7 +39,10 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
    windows without speech and trims the rest. One verified model is shared, and the sources take
    turns at inference on it: in the app, on the processor or on a Mac's graphics processor
    (Metal); or on Windows and Linux in `whisper-vulkan`, a helper program on the graphics processor
-   (`whisper/gpu.rs`, `src-tauri/whisper-vulkan/`), with the processor as the fallback. Each
+   (`whisper/gpu.rs`, `src-tauri/whisper-vulkan/`), with the processor as the fallback. Cohere
+   Transcribe's models run in another helper, `transcribe-helper` (`src-tauri/transcribe-helper/`),
+   on the processor on every system: transcribe.cpp's ggml cannot share a program with
+   whisper.cpp's, and both helpers speak the same messages (`whisper-vulkan/src/protocol.rs`). Each
    source owns its inference state. Capture timestamps travel with the audio, so a slow
    recogniser preserves meeting timing. ggml is compiled for AVX2 on x64 and for dot-product on
    ARM64, so `whisper/cpu.rs` refuses an older processor before any native code runs and the
