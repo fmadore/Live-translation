@@ -20,12 +20,13 @@ whisper-rs-sys = { version = "=0.15.0", optional = true }
 transcribe-cpp = { version = "=0.6.0", default-features = false, optional = true }
 hound = "3.5.1"
 
-# One engine per build. Both at once link, but wrongly: whisper.cpp and transcribe.cpp each
+# One library per build. Both at once link, but wrongly: whisper.cpp and transcribe.cpp each
 # bring their own static ggml, the two share 632 symbol names, and the linker keeps one copy of
 # each without a word, so one library runs on the other's ggml. See README.md.
 [features]
 whisper = ["dep:whisper-rs", "dep:whisper-rs-sys"]
-cohere = ["dep:transcribe-cpp"]
+transcribe = ["dep:transcribe-cpp"]
+cohere = ["transcribe"]
 
 [profile.release]
 debug = false

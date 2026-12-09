@@ -1,13 +1,19 @@
 //! Trial: Cohere Transcribe 2 Nano beside the app's Whisper, on the same clips.
 //!
-//! One engine per build (`--features whisper` or `--features cohere`): whisper.cpp and
+//! One library per build (`--features whisper` or `--features transcribe`): whisper.cpp and
 //! transcribe.cpp each bring a static ggml, and linked together one silently runs on the other's
 //! (README.md). One engine per run, too, so the peak memory reported is that engine's alone.
 //!
 //! ```text
-//! cohere-trial --engine cohere|whisper --model PATH --manifest TSV
+//! cohere-trial --engine whisper|cohere|stream --model PATH --manifest TSV
 //!              [--threads N] [--auto] [--snr DB] [--reverb] [--out TSV]
+//!              [--right FRAMES] [--chunk-ms MS]
 //! ```
+//!
+//! `stream` runs a streaming model (Nemotron 3.5 ASR Streaming) the way live captions would:
+//! the clip is fed in `--chunk-ms` pieces as if captured, and after each piece the hypothesis is
+//! recorded, so the trial can tell when each word first showed and when it stopped changing.
+//! `--right` picks the model's look-ahead (encoder frames of 80 ms, from its trained menu).
 //!
 //! The manifest has one clip per line: WAV path, language code, reference text (tab-separated).
 //! Each clip is decoded whole, as one caption window (FLEURS clips are 5-25 s, the app's windows
@@ -30,6 +36,8 @@ struct Args {
     snr: Option<f32>,
     reverb: bool,
     out: Option<PathBuf>,
+    right: Option<i32>,
+    chunk_ms: u32,
 }
 
 fn args() -> Result<Args, String> {
@@ -42,6 +50,8 @@ fn args() -> Result<Args, String> {
         snr: None,
         reverb: false,
         out: None,
+        right: None,
+        chunk_ms: 160,
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
@@ -55,6 +65,8 @@ fn args() -> Result<Args, String> {
             "--snr" => args.snr = Some(value()?.parse().map_err(|e| format!("{e}"))?),
             "--reverb" => args.reverb = true,
             "--out" => args.out = Some(value()?.into()),
+            "--right" => args.right = Some(value()?.parse().map_err(|e| format!("{e}"))?),
+            "--chunk-ms" => args.chunk_ms = value()?.parse().map_err(|e| format!("{e}"))?,
             other => return Err(format!("unknown argument {other}")),
         }
     }
@@ -69,6 +81,22 @@ struct Decoded {
     text: String,
     /// The language the engine reported, when it reports one.
     language: Option<String>,
+    /// Streaming only: for each token of the final text, seconds from the end of its sound to
+    /// (first shown, settled), in audio time.
+    lags: Vec<(f64, f64)>,
+    /// Streaming only: the longest single feed, in seconds of compute.
+    slowest_feed_s: f64,
+}
+
+impl Decoded {
+    fn text(text: String, language: Option<String>) -> Self {
+        Self {
+            text,
+            language,
+            lags: Vec::new(),
+            slowest_feed_s: 0.0,
+        }
+    }
 }
 
 enum Engine {
@@ -78,16 +106,23 @@ enum Engine {
         // Kept alive for the state.
         _context: whisper_rs::WhisperContext,
     },
-    #[cfg(feature = "cohere")]
+    #[cfg(feature = "transcribe")]
     Cohere {
         session: transcribe_cpp::Session,
         _model: transcribe_cpp::Model,
     },
+    #[cfg(feature = "transcribe")]
+    Stream {
+        session: transcribe_cpp::Session,
+        _model: transcribe_cpp::Model,
+        right: Option<i32>,
+        chunk: usize,
+    },
 }
 
 impl Engine {
-    #[cfg_attr(not(feature = "cohere"), allow(unused_variables))]
-    fn load(kind: &str, path: &Path, threads: i32) -> Result<Self, String> {
+    #[cfg_attr(not(feature = "transcribe"), allow(unused_variables))]
+    fn load(kind: &str, path: &Path, args: &Args) -> Result<Self, String> {
         match kind {
             #[cfg(feature = "whisper")]
             "whisper" => {
@@ -104,8 +139,8 @@ impl Engine {
                     _context: context,
                 })
             }
-            #[cfg(feature = "cohere")]
-            "cohere" => {
+            #[cfg(feature = "transcribe")]
+            "cohere" | "stream" => {
                 transcribe_cpp::disable_logging();
                 let model = transcribe_cpp::Model::load_with(
                     path,
@@ -114,16 +149,28 @@ impl Engine {
                         ..Default::default()
                     },
                 )
-                .map_err(|e| format!("cohere load: {e}"))?;
+                .map_err(|e| format!("transcribe.cpp load: {e}"))?;
                 let session = model
                     .session_with(&transcribe_cpp::SessionOptions {
-                        n_threads: threads,
+                        n_threads: args.threads,
                         ..Default::default()
                     })
-                    .map_err(|e| format!("cohere session: {e}"))?;
-                Ok(Self::Cohere {
+                    .map_err(|e| format!("transcribe.cpp session: {e}"))?;
+                if kind == "cohere" {
+                    return Ok(Self::Cohere {
+                        session,
+                        _model: model,
+                    });
+                }
+                let streams = model.capabilities().is_ok_and(|c| c.supports_streaming);
+                if !streams {
+                    return Err(format!("{} does not stream", model.arch()));
+                }
+                Ok(Self::Stream {
                     session,
                     _model: model,
+                    right: args.right,
+                    chunk: (RATE * args.chunk_ms / 1000) as usize,
                 })
             }
             other => Err(format!("engine {other} is not in this build")),
@@ -152,10 +199,7 @@ impl Engine {
                 params.set_suppress_blank(true);
                 params.set_suppress_nst(true);
                 if let Err(error) = state.full(params, samples) {
-                    return Decoded {
-                        text: format!("<error: {error}>"),
-                        language: None,
-                    };
+                    return Decoded::text(format!("<error: {error}>"), None);
                 }
                 let mut text = String::new();
                 for segment in state.as_iter() {
@@ -163,13 +207,12 @@ impl Engine {
                         text.push_str(&part);
                     }
                 }
-                Decoded {
-                    text: text.trim().to_owned(),
-                    language: whisper_rs::get_lang_str(state.full_lang_id_from_state())
-                        .map(str::to_owned),
-                }
+                Decoded::text(
+                    text.trim().to_owned(),
+                    whisper_rs::get_lang_str(state.full_lang_id_from_state()).map(str::to_owned),
+                )
             }
-            #[cfg(feature = "cohere")]
+            #[cfg(feature = "transcribe")]
             Self::Cohere { session, .. } => {
                 let options = transcribe_cpp::RunOptions {
                     language: language.map(str::to_owned),
@@ -177,18 +220,101 @@ impl Engine {
                     ..Default::default()
                 };
                 match session.run(samples, &options) {
-                    Ok(transcript) => Decoded {
-                        text: transcript.text.trim().to_owned(),
-                        language: transcript.language,
-                    },
-                    Err(error) => Decoded {
-                        text: format!("<error: {error}>"),
-                        language: None,
-                    },
+                    Ok(transcript) => {
+                        Decoded::text(transcript.text.trim().to_owned(), transcript.language)
+                    }
+                    Err(error) => Decoded::text(format!("<error: {error}>"), None),
                 }
             }
+            #[cfg(feature = "transcribe")]
+            Self::Stream {
+                session,
+                right,
+                chunk,
+                ..
+            } => stream(session, samples, language, *right, *chunk)
+                .unwrap_or_else(|error| Decoded::text(format!("<error: {error}>"), None)),
         }
     }
+}
+
+/// Feed `samples` as live capture would, `chunk` samples at a time, and time each token of the
+/// final text: when it first appeared in the running hypothesis, and when it stopped changing.
+/// Both are in audio time (how much had been fed), from the end of the token's sound; the
+/// compute each feed adds on top is reported apart (`slowest_feed_s`, and ×realtime).
+#[cfg(feature = "transcribe")]
+fn stream(
+    session: &mut transcribe_cpp::Session,
+    samples: &[f32],
+    language: Option<&str>,
+    right: Option<i32>,
+    chunk: usize,
+) -> transcribe_cpp::Result<Decoded> {
+    let run = transcribe_cpp::RunOptions {
+        language: language.map(str::to_owned),
+        ..Default::default()
+    };
+    let options = transcribe_cpp::StreamOptions {
+        family: right.map(|r| {
+            transcribe_cpp::StreamExtension::ParakeetStream(transcribe_cpp::ParakeetStreamOptions {
+                att_context_right: Some(r),
+            })
+        }),
+        ..Default::default()
+    };
+    let mut stream = session.stream(&run, &options)?;
+    // (audio fed so far in ms, token ids of the hypothesis then)
+    let mut history: Vec<(i64, Vec<i32>)> = Vec::new();
+    let mut current: Vec<i32> = Vec::new();
+    let mut slowest = 0.0_f64;
+    let mut fed = 0_usize;
+    for piece in samples.chunks(chunk) {
+        let begun = Instant::now();
+        let update = stream.feed(piece)?;
+        slowest = slowest.max(begun.elapsed().as_secs_f64());
+        fed += piece.len();
+        if update.result_changed {
+            current = stream.snapshot().tokens.iter().map(|t| t.id).collect();
+        }
+        history.push((ms(fed), current.clone()));
+    }
+    let begun = Instant::now();
+    stream.finalize()?;
+    slowest = slowest.max(begun.elapsed().as_secs_f64());
+    let last = stream.snapshot();
+    let ids: Vec<i32> = last.tokens.iter().map(|t| t.id).collect();
+    history.push((ms(samples.len()), ids.clone()));
+    let agreeing: Vec<usize> = history
+        .iter()
+        .map(|(_, h)| h.iter().zip(&ids).take_while(|(a, b)| a == b).count())
+        .collect();
+    let mut lags = Vec::new();
+    for (i, token) in last.tokens.iter().enumerate() {
+        if token.text.trim().is_empty() || token.t1_ms <= 0 {
+            continue;
+        }
+        let shown = agreeing.iter().position(|&n| n > i);
+        // Settled: in the agreeing prefix from this feed to the end.
+        let settled = (0..history.len())
+            .rev()
+            .take_while(|&k| agreeing[k] > i)
+            .last();
+        if let (Some(shown), Some(settled)) = (shown, settled) {
+            let lag = |k: usize| (history[k].0 - token.t1_ms) as f64 / 1000.0;
+            lags.push((lag(shown), lag(settled)));
+        }
+    }
+    Ok(Decoded {
+        text: stream.text().full.trim().to_owned(),
+        language: last.language,
+        lags,
+        slowest_feed_s: slowest,
+    })
+}
+
+#[cfg(feature = "transcribe")]
+fn ms(samples: usize) -> i64 {
+    (samples as u64 * 1000 / u64::from(RATE)) as i64
 }
 
 fn read_wav(path: &Path) -> Result<Vec<f32>, String> {
@@ -346,6 +472,18 @@ struct Tally {
     runaway: usize,
     wrong_language: usize,
     slowest_s: f64,
+    shown: Vec<f64>,
+    settled: Vec<f64>,
+    slowest_feed_s: f64,
+}
+
+/// The value below which a share `q` of the sorted values fall.
+fn quantile(values: &mut [f64], q: f64) -> f64 {
+    if values.is_empty() {
+        return f64::NAN;
+    }
+    values.sort_by(f64::total_cmp);
+    values[((values.len() - 1) as f64 * q).round() as usize]
 }
 
 fn main() {
@@ -358,7 +496,7 @@ fn main() {
     };
     let manifest = fs::read_to_string(&args.manifest).expect("manifest");
     let started = Instant::now();
-    let mut engine = Engine::load(&args.engine, &args.model, args.threads).unwrap_or_else(|e| {
+    let mut engine = Engine::load(&args.engine, &args.model, &args).unwrap_or_else(|e| {
         eprintln!("cohere-trial: {e}");
         std::process::exit(1);
     });
@@ -400,6 +538,9 @@ fn main() {
         tally.compute_s += compute_s;
         tally.clips += 1;
         tally.slowest_s = tally.slowest_s.max(compute_s);
+        tally.slowest_feed_s = tally.slowest_feed_s.max(decoded.slowest_feed_s);
+        tally.shown.extend(decoded.lags.iter().map(|l| l.0));
+        tally.settled.extend(decoded.lags.iter().map(|l| l.1));
         // A loop or an invented continuation: far more output than was said.
         if hypothesis_units.len() > reference_units.len() * 3 / 2 + 5 {
             tally.runaway += 1;
@@ -483,4 +624,34 @@ fn main() {
         total.clips,
         total.audio_s / total.compute_s
     );
+    if tallies.iter().any(|(_, t)| !t.shown.is_empty()) {
+        println!(
+            "\nstreaming: seconds of audio after a word ends until it shows / settles \
+             (chunks of {} ms, look-ahead {})",
+            args.chunk_ms,
+            args.right
+                .map_or("model default".to_owned(), |r| format!("{r} frames")),
+        );
+        println!("lang\tshown_p50\tshown_p90\tsettled_p50\tsettled_p90\tslowest_feed_s");
+        let (mut shown, mut settled) = (Vec::new(), Vec::new());
+        for (language, t) in &mut tallies {
+            shown.extend_from_slice(&t.shown);
+            settled.extend_from_slice(&t.settled);
+            println!(
+                "{language}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.3}",
+                quantile(&mut t.shown, 0.5),
+                quantile(&mut t.shown, 0.9),
+                quantile(&mut t.settled, 0.5),
+                quantile(&mut t.settled, 0.9),
+                t.slowest_feed_s,
+            );
+        }
+        println!(
+            "all\t{:.2}\t{:.2}\t{:.2}\t{:.2}",
+            quantile(&mut shown, 0.5),
+            quantile(&mut shown, 0.9),
+            quantile(&mut settled, 0.5),
+            quantile(&mut settled, 0.9),
+        );
+    }
 }
