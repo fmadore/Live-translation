@@ -1,14 +1,21 @@
-# Next Store submission — 1.18.2
+# Next Store submission — 2.0.0
 
-**1.18.2 prepared on 8 December 2026; Store submission pending.** The Store serves
-**1.18.0.0**, live as the maintainer reported on 7 December 2026. The next submission is
-**1.18.2.0**, replacing 1.18.0 (and 1.18.1, if that was never submitted): one unsigned bundle
-with native x64 and ARM64 packages, at
-`https://github.com/fmadore/Live-translation/releases/download/v1.18.2/Live.Translation_1.18.2.msixbundle`
+**2.0.0 prepared on 9 December 2026; Store submission pending.** The Store serves
+**1.18.2.0**, as the maintainer reported on 9 December 2026. The next submission is
+**2.0.0.0**, replacing 1.18.2: one unsigned bundle with native x64 and ARM64 packages, at
+`https://github.com/fmadore/Live-translation/releases/download/v2.0.0/Live.Translation_2.0.0.msixbundle`
 once the tag is built.
 
-What's new keeps 1.18.1's paragraph in all three languages, opened by the window that now fits
-small screens, and the certification notes' first paragraph says what changed since 1.18.0
+What's new is replaced in all three languages with one paragraph on Cohere Transcribe 2. The
+description's first and third paragraphs and the second feature line name Cohere Transcribe
+beside Whisper, and the certification notes say what changed since 1.18.2, follow the engine's
+new name in test steps 1 and 7 and name `transcribe-helper.exe`
+([store-listing.md](store-listing.md), [release notes](release-2.0.0.md)). The short
+descriptions, keywords and screenshots stay as they are. The screenshots, taken with 1.16.1, show
+the engine's old name, *Local Whisper*; retaking them can wait for a later release.
+
+For 1.18.2, What's new kept 1.18.1's paragraph in all three languages, opened by the window that now fits
+small screens, and the certification notes' first paragraph said what changed since 1.18.0
 ([store-listing.md](store-listing.md), [release notes](release-1.18.2.md)). Nothing else in the
 listing changes; the Linux packages new in 1.18.2 do not concern the Store.
 
@@ -29,13 +36,12 @@ controls. New installations open on Whisper / Base / automatic detection, and ex
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
 
-## After 1.18.2: Cohere Transcribe
+## What 2.0.0 adds
 
-Not in 1.18.2: for the release after it
-([#326](https://github.com/fmadore/Live-translation/pull/326)). When it ships, the listing
-changes as follows.
+Cohere Transcribe 2 as a second local engine beside Whisper
+([#326](https://github.com/fmadore/Live-translation/pull/326)). The listing changes as follows.
 
-- **What's new** and the offline feature line: Cohere Transcribe 2 joins Whisper as a local
+- **What's new**, the description and the offline feature line: Cohere Transcribe 2 joins Whisper as a local
   model, more accurate than Whisper's and faster on the processor in 14 languages (English,
   French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese, Korean,
   Vietnamese and Arabic). It transcribes only, offline once downloaded, at no cost. The local
