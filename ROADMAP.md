@@ -5,9 +5,22 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 1.18.0 in the Store, 1.18.1 tagged on GitHub, 1.18.2 prepared
+## Current status — 1.18.2 in the Store, 2.0.0 prepared
 
-**1.18.2**, prepared on 8 December 2026 ([release notes](docs/release-1.18.2.md),
+**2.0.0**, prepared on 9 December 2026 ([release notes](docs/release-2.0.0.md),
+[handoff](docs/store-updates.md#release-200-handoff)), adds **Cohere Transcribe 2 as local
+models** ([#326](https://github.com/fmadore/Live-translation/pull/326)): Cohere Nano and Cohere
+2B join Whisper's models under the local engine, now called *On this computer*, for 14 languages,
+transcription only. In the trial
+([`experiments/cohere-transcribe`](experiments/cohere-transcribe/README.md)) Nano matched Large
+v3 Turbo's accuracy at about 25 times its speed on the processor. They run in transcribe.cpp in a
+helper program, `transcribe-helper`, since its ggml cannot share a program with whisper.cpp's
+([Cohere notes](docs/local-whisper.md#cohere-transcribe)). Built, signed and smoke-tested in CI
+on every system; still to try on real Windows and Mac hardware, and in the App Store build, whose
+sandbox the helper inherits.
+
+[**1.18.2**](https://github.com/fmadore/Live-translation/releases/tag/v1.18.2), published on
+8 December 2026 and live in the Store by 9 December 2026 as the maintainer reported ([release notes](docs/release-1.18.2.md),
 [handoff](docs/store-updates.md#release-1182-handoff)), is the first release with the Linux
 beta's `.deb`, `.rpm` and AppImage, which get the optional new-version notice
 ([#322](https://github.com/fmadore/Live-translation/pull/322)), with the Linux overlay showing its
@@ -242,18 +255,6 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   and Store-eligible.
 
 ## Next
-
-### In review
-
-- **Cohere Transcribe 2 as local models** ([#326](https://github.com/fmadore/Live-translation/pull/326)):
-  Cohere Nano and Cohere 2B join Whisper's models under the local engine, now called *On this
-  computer*, for 14 languages, transcription only. In the trial
-  ([`experiments/cohere-transcribe`](experiments/cohere-transcribe/README.md)) Nano matched Large
-  v3 Turbo's accuracy at about 25 times its speed on the processor. They run in transcribe.cpp
-  in a helper program, `transcribe-helper`, since its ggml cannot share a program with
-  whisper.cpp's ([Cohere notes](docs/local-whisper.md#cohere-transcribe)). Built, signed and
-  smoke-tested in CI on every system; still to try on real Windows ARM64 and Mac hardware, and
-  in the App Store build, whose sandbox the helper inherits.
 
 ### On main after 1.18.1
 

@@ -9,9 +9,74 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 2.0.0 handoff
+
+**Prepared on 9 December 2026** in the release PR; not yet tagged. The Store serves **1.18.2.0**,
+as the maintainer reported on 9 December 2026 ([1.18.2's handoff](#release-1182-handoff)).
+Target app version: **2.0.0**, MSIX **2.0.0.0**, in `Live.Translation_2.0.0.msixbundle`, with
+`Live.Translation_2.0.0_aarch64.dmg` for the Mac and the Linux beta's
+`Live.Translation_2.0.0_amd64.deb`, `_x86_64.rpm` and `_amd64.AppImage`.
+
+**Why a major release.** Cohere Transcribe 2 is a second local engine beside Whisper, and the
+local engine is renamed *On this computer*. Settings, saved setups and transcripts carry over
+unchanged; the new major number marks the new engine, not a break.
+
+Since `v1.18.2`:
+
+- [#326](https://github.com/fmadore/Live-translation/pull/326): Cohere Nano and Cohere 2B as
+  models of the local engine, run by `transcribe-helper` (transcribe.cpp 0.6.0) on the
+  processor; the engine renamed in English, French and German; the cloud-to-offline fallback
+  prefers an installed Cohere model where it knows the spoken language; the helper built and
+  checked by `release.yml`, `macos.yml`, `linux.yml` and `app-store.yml`, and smoke-tested by CI
+  on every lane; the trial that motivated it, in `experiments/cohere-transcribe`.
+
+**Changed under the surface:** no command, event, error id, capability or CSP change; the model
+list gains `cohere-nano` and `cohere`. The MSIX template, `bundle.config.json` and the package's
+capabilities are unchanged; the package carries `transcribe-helper.exe` beside
+`whisper-vulkan.exe`. [privacy.md](privacy.md) is dated 9 December 2026: it names the helper and
+the Cohere model downloads from Hugging Face. Cohere sends nothing anywhere, so the Store's
+privacy answers stand; *Personal-information transmission* and *Recommended memory* only gain a
+mention of Cohere ([walkthrough](partner-center-walkthrough.md)).
+
+### Preparation
+
+- [ ] The release PR merged with the version bump in the files of [the route](#the-route),
+  `CITATION.cff` (2.0.0, 9 December 2026) and `docs/release-2.0.0.md`; `npm run verify` and
+  `npm run verify:rust` pass; its CI passes.
+- [ ] **Cohere check before the tag, on Windows x64:** in a release build, choose On this
+  computer › Cohere Nano, download it, and caption the bundled French rehearsal and a few
+  minutes of live speech in a supported language; captions appear, silence stays silent, and Stop
+  ends the session cleanly. Repeat on Windows ARM64 if a device is at hand.
+- [ ] **On a Mac:** the same check in the Developer ID build; and in the App Store build
+  (`app-store.yml`), that the sandboxed `transcribe-helper` starts and captions.
+- [ ] **Linux check:** the `.deb` from `linux.yml` on the release PR's merge, in the Linux virtual
+  machine ([linux.md](linux.md)): Cohere Nano downloads and captions.
+- [ ] The French and German Store copy new in 2.0.0 (What's new, the description's sentence on
+  Cohere, the second feature line) reviewed by the maintainer.
+
+### Release and Store acceptance
+
+- [ ] Tag `v2.0.0` (annotated: "Live Translation & Subtitles v2.0.0") on the release PR's merge;
+  the workflow publishes the release with `docs/release-2.0.0.md` and nine assets.
+- [ ] Verify the bundle at **2.0.0.0** with the [1.8.0 checks](#release-180-handoff), plus
+  `whisper-vulkan.exe`, `transcribe-helper.exe` and `models/ggml-silero-v5.1.2.bin` in both
+  packages, each helper built for its package's processor; the disk image signed and stapled.
+- [ ] Submit `Live.Translation_2.0.0.msixbundle` in Partner Center with the 2.0.0 What's new,
+  description, feature line and certification notes ([store-listing.md](store-listing.md)), and
+  the two property clarifications ([walkthrough](partner-center-walkthrough.md)). Rollout
+  **gradual**, starting at 10%.
+- [ ] Mac App Store, when a 2.0.0 build is uploaded: App Store Connect accepts the signed
+  `transcribe-helper` and the build passes its TestFlight check
+  ([mac-app-store.md](mac-app-store.md)).
+- [ ] The open checks of the [1.18.2](#release-1182-handoff), [1.18.1](#release-1181-handoff),
+  [1.18.0](#release-1180-handoff), [1.17.1](#release-1171-handoff),
+  [1.17.0](#release-1170-handoff), [1.16.1](#release-1161-handoff) and
+  [1.16.0](#release-1160-handoff) handoffs carry over.
+
 ## Release 1.18.2 handoff
 
-**Prepared on 8 December 2026** in the release PR; not yet tagged. The Store serves **1.18.0.0**
+**Live in the Store as 1.18.2.0**, as the maintainer reported on 9 December 2026; tagged and
+published on GitHub on 8 December. Prepared on 8 December 2026, when the Store served **1.18.0.0**
 ([1.18.0's handoff](#release-1180-handoff)); 1.18.1 is on GitHub and its Store submission was
 still open when this was prepared. Target app version: **1.18.2**, MSIX **1.18.2.0**, in
 `Live.Translation_1.18.2.msixbundle`, with `Live.Translation_1.18.2_aarch64.dmg` for the Mac and,
@@ -1083,7 +1148,7 @@ over unchanged.
 2. **Tag and push after manual testing**: `git tag vX.Y.Z` then `git push origin vX.Y.Z`,
    with the tested version; never reuse a published tag. The
    [`Release installers`](https://github.com/fmadore/Live-translation/blob/main/.github/workflows/release.yml) workflow first checks that the tag
-   is `v` followed by the version in all four manifests, then that CI passed on the tagged
+   is `v` followed by the version in all five manifests, then that CI passed on the tagged
    commit, waiting up to an hour for a run still going, before anything is built. It then
    creates the GitHub release as a **draft** and attaches the NSIS and MSI installers, the
    macOS disk image, the Linux beta's `.deb`, `.rpm` and AppImage (from 1.18.2), both

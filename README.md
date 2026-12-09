@@ -29,24 +29,20 @@ English, French and German interface · MIT licence**
 | --- | --- | --- |
 | **Windows 11** (x64, ARM64) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) · `winget install 9PFB8LR3RR9X` · [EXE / MSI on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Store builds are signed and update automatically; GitHub installers are unsigned with an opt-in daily version check. |
 | **macOS 15+** (Apple silicon) | [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Signed and notarised, tested on M1 and M2 Mac minis ([macOS notes](docs/macos.md)). Free Mac App Store build (1.16.0) is in Apple's review ([submission notes](docs/mac-app-store.md)). |
-| **Linux** (x64, beta) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan helper and opt-in version check. |
+| **Linux** (x64, beta) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
-- **Next release:** **1.18.2** (prepared on 8 December 2026; not yet tagged): the first Linux
-  beta packages (`.deb`, `.rpm`, AppImage) with the opt-in new-version notice, and the operator
-  window fitted to small screens on every system ([release notes](docs/release-1.18.2.md),
-  [Store handoff](docs/store-updates.md#release-1182-handoff)).
-- **Latest GitHub release:**
-  **[1.18.1](https://github.com/fmadore/Live-translation/releases/tag/v1.18.1)** (7 December
-  2026) — the fixes from a day on a real Mac: the Mac overlay stays over full-screen apps again, a
-  rehearsal no longer ticks the audio check, the overlay starts along the bottom of the screen,
-  saved transcripts say Room and Remote, and Settings… (⌘,) on a Mac ([release notes](docs/release-1.18.1.md),
-  [Store handoff](docs/store-updates.md#release-1181-handoff)).
-- **Microsoft Store:**
-  **[1.18.0](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0)** (4 December
-  2026) is currently live in the
-  [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X): Qwen LiveTranslate from
-  Alibaba Cloud as a fifth translation engine, live captions in 60 languages, Chinese, Japanese,
-  Korean, Thai, Vietnamese, Hindi and Urdu among them, with your own Model Studio key
+- **Next release:** **2.0.0** (prepared on 9 December 2026; not yet tagged): Cohere Transcribe 2
+  on your computer beside Whisper, with Cohere Nano and Cohere 2B giving more accurate and faster
+  offline captions in 14 languages; the local engine is now called *On this computer*
+  ([release notes](docs/release-2.0.0.md),
+  [Store handoff](docs/store-updates.md#release-200-handoff)).
+- **Latest release:**
+  **[1.18.2](https://github.com/fmadore/Live-translation/releases/tag/v1.18.2)** (8 December
+  2026), on GitHub and live in the
+  [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X): the first Linux beta
+  packages (`.deb`, `.rpm`, AppImage) with the opt-in new-version notice, and the operator window
+  fitted to small screens on every system ([release notes](docs/release-1.18.2.md)). It follows
+  1.18.1's Mac fixes and 1.18.0's Qwen LiveTranslate, a fifth translation engine
   ([release notes](docs/release-1.18.0.md)).
 
 ## What it does

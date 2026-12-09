@@ -1,16 +1,27 @@
-# Partner Center submission walkthrough — 1.18.2
+# Partner Center submission walkthrough — 2.0.0
 
-Target: **Live Translation & Subtitles 1.18.2**, Product ID `9PFB8LR3RR9X`. **Prepared on
-8 December 2026; not yet submitted.**
-The Store serves 1.18.0 (MSIX 1.18.0.0), live as the maintainer reported on 7 December 2026;
-1.18.2.0 replaces it (and replaces 1.18.1 if that was never submitted). Keep this walkthrough as
-the template for the next submission. The combined x64 + ARM64 bundle will be at
-`https://github.com/fmadore/Live-translation/releases/download/v1.18.2/Live.Translation_1.18.2.msixbundle`
+Target: **Live Translation & Subtitles 2.0.0**, Product ID `9PFB8LR3RR9X`. **Prepared on
+9 December 2026; not yet submitted.**
+The Store serves 1.18.2 (MSIX 1.18.2.0), as the maintainer reported on 9 December 2026;
+2.0.0.0 replaces it. Keep this walkthrough as the template for the next submission. The combined
+x64 + ARM64 bundle will be at
+`https://github.com/fmadore/Live-translation/releases/download/v2.0.0/Live.Translation_2.0.0.msixbundle`
 once the tag is built.
-The [release handoff](store-updates.md#release-1182-handoff) has the package evidence and
+The [release handoff](store-updates.md#release-200-handoff) has the package evidence and
 outstanding acceptance checks.
 
-**For 1.18.2, follow the steps below with these differences:** the package and version are
+**For 2.0.0, follow the steps below with these differences:** the package and version are
+`Live.Translation_2.0.0.msixbundle` and **2.0.0.0**; in each language, replace *What's new*, the
+description's first and third paragraphs (they name Cohere Transcribe beside Whisper), the second
+feature line, and in the certification notes the first paragraph, test steps 1 and 7 (the engine's
+new name, *On this computer*) and the last paragraph (`transcribe-helper.exe`)
+([store-listing.md](store-listing.md)). Under **Pricing and properties**, *Personal-information
+transmission* and *Recommended memory* name Cohere, as in the table below; both are
+clarifications, since Cohere sends nothing anywhere. The Privacy URL stays the same; the policy
+behind it is dated 9 December 2026. The screenshots, their captions, the short descriptions and
+the keywords stay as 1.16.1 left them.
+
+For 1.18.2, the differences were: the package and version are
 `Live.Translation_1.18.2.msixbundle` and **1.18.2.0**; in each language, replace only *What's
 new* and the certification notes' first paragraph ([store-listing.md](store-listing.md)).
 Everything else, *Pricing and properties* included, stays as 1.18.0 set it: 1.18.2 sends nothing
@@ -115,8 +126,8 @@ chosen provider. Keep the publisher, product name and identity unchanged.
 | Purchases outside Microsoft commerce | **Ticked since 1.11.0; leave it ticked** (Product declarations, below): the Buy Me a Coffee link; provider dependencies and charges disclosed in the listing. Captions in Zoom involves no payment |
 | Accessibility certification | Do not claim certification without a completed audit |
 | Generative AI | Yes: optional Gemini/OpenAI/DeepL/Qwen translation and local Whisper translation into English generate text |
-| Personal-information transmission | Cloud modes send selected audio directly to third parties, after the app asks once for each provider, and Mistral, Gemini and OpenAI subtitles and Qwen translation (from 1.18.0) also receive any names and terms entered (OpenAI also the chosen spoken language); local Whisper sends nothing, including after the switch to offline Whisper. From 1.12.0, Captions in Zoom, once the user starts it, sends caption text (never audio), including Whisper's, directly to Zoom |
-| Recommended memory | 8 GB; Large v3 Turbo takes about 1 GB more; model, processor and graphics processor determine Whisper speed |
+| Personal-information transmission | Cloud modes send selected audio directly to third parties, after the app asks once for each provider, and Mistral, Gemini and OpenAI subtitles and Qwen translation (from 1.18.0) also receive any names and terms entered (OpenAI also the chosen spoken language); local Whisper and Cohere (from 2.0.0) send nothing, including after the switch to the offline engine. From 1.12.0, Captions in Zoom, once the user starts it, sends caption text (never audio), including Whisper's, directly to Zoom |
+| Recommended memory | 8 GB; Large v3 Turbo takes about 1 GB more and Cohere 2B (from 2.0.0) about 1.6 GB; model, processor and graphics processor determine local recognition speed |
 
 ### Product declarations: the support link
 
