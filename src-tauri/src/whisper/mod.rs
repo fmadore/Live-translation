@@ -25,6 +25,10 @@ mod language;
 pub mod models;
 mod pipeline;
 mod prompt;
+// The messages to and from the helper programs, shared word for word with both of them.
+#[allow(dead_code)]
+#[path = "../../whisper-vulkan/src/protocol.rs"]
+mod protocol;
 pub(crate) mod reconcile;
 mod segment;
 pub mod spool;

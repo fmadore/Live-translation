@@ -11,6 +11,8 @@ mod device;
 // Shared word for word with the app (`src/whisper/mod.rs`); some of it is the app's half.
 #[allow(dead_code)]
 mod engine;
+#[allow(dead_code)]
+mod protocol;
 
 use std::io::{self, Read, Write};
 use std::path::Path;

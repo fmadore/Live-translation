@@ -20,10 +20,12 @@ crate-type = ["rlib"]
 
 # The Vulkan helper (`whisper-vulkan/`) shares this lock file and target folder but is built on
 # its own (`cargo build -p whisper-vulkan`): it turns on whisper-rs's `vulkan` feature, which the
-# app itself must never link, so the two are never compiled in one invocation. Commands run here
-# without `-p` or `--workspace` build the app alone.
+# app itself must never link, so the two are never compiled in one invocation. The Cohere helper
+# (`transcribe-helper/`) likewise (`cargo build -p transcribe-helper`): transcribe.cpp's ggml may
+# never be linked beside whisper.cpp's. Commands run here without `-p` or `--workspace` build the
+# app alone.
 [workspace]
-members = ["whisper-vulkan"]
+members = ["whisper-vulkan", "transcribe-helper"]
 
 [build-dependencies]
 tauri-build = { version = "2.8.0", features = [] }

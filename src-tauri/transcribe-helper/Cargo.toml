@@ -1,0 +1,37 @@
+[package]
+name = "transcribe-helper"
+version = "1.18.2"
+description = "Live Translation's Cohere Transcribe 2, through transcribe.cpp, as a helper program"
+authors = ["Frédérick Madore"]
+edition = "2024"
+rust-version = "1.100.1"
+license = "MIT"
+repository = "https://github.com/fmadore/Live-translation"
+publish = false
+
+# A program of its own rather than part of the app: transcribe.cpp links its own static ggml, and
+# so does whisper.cpp, which the app links. The two copies share hundreds of symbol names, and a
+# program with both links without a warning but runs one library on the other's ggml (see
+# experiments/cohere-transcribe/README.md). Here, Cohere's ggml is the only one. It also keeps a
+# fault in a young native library out of the app: this program ends, the app reports it.
+[[bin]]
+name = "transcribe-helper"
+path = "src/main.rs"
+
+[dependencies]
+# On the processor only, on every system: no Metal (`default-features = false`), no Vulkan, so
+# the program needs no graphics driver to start. Its CPU instruction sets come from
+# `TRANSCRIBE_CMAKE_ARGS` in `../../.cargo/config.toml`, as Whisper's do.
+transcribe-cpp = { version = "=0.6.0", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+
+[lints.clippy]
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+cast_possible_wrap = "warn"
+cast_lossless = "warn"
+needless_pass_by_value = "warn"
+match_same_arms = "warn"
+unnecessary_wraps = "warn"
