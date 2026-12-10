@@ -11,10 +11,11 @@ packages are built.
 
 ## Release 2.0.0 handoff
 
-**Prepared on 9 December 2026** in the release PR, tagged `v2.0.0` on `667e804` and published on
-GitHub the same day with all nine assets ([run 48294446001](https://github.com/fmadore/Live-translation/actions/runs/48294446001)).
-Not yet submitted to the Store. The Store serves **1.18.2.0**,
-as the maintainer reported on 9 December 2026 ([1.18.2's handoff](#release-1182-handoff)).
+**Live in the Store as 2.0.0.0**, as the maintainer reported on 10 December 2026; tagged `v2.0.0`
+on `667e804` and published on GitHub on 9 December with all nine assets
+([run 48294446001](https://github.com/fmadore/Live-translation/actions/runs/48294446001)).
+Prepared on 9 December 2026 in the release PR, when the Store served **1.18.2.0**,
+as the maintainer reported that day ([1.18.2's handoff](#release-1182-handoff)).
 Target app version: **2.0.0**, MSIX **2.0.0.0**, in `Live.Translation_2.0.0.msixbundle`, with
 `Live.Translation_2.0.0_aarch64.dmg` for the Mac and the Linux beta's
 `Live.Translation_2.0.0_amd64.deb`, `_x86_64.rpm` and `_amd64.AppImage`.
@@ -90,10 +91,12 @@ mention of Cohere ([walkthrough](partner-center-walkthrough.md)).
   byte-identical to the repository, with a single `resources.pri`. Bundle: 54,378,149 bytes,
   SHA-256 `1304dd12d6b39ec1a65e5691894866e3241d9223ca5f8f639f499f486ce9af12`. The disk image's
   signature and staple are still to check on a Mac.
-- [ ] Submit `Live.Translation_2.0.0.msixbundle` in Partner Center with the 2.0.0 What's new,
+- [x] Submit `Live.Translation_2.0.0.msixbundle` in Partner Center with the 2.0.0 What's new,
   description, feature line and certification notes ([store-listing.md](store-listing.md)), and
   the two property clarifications ([walkthrough](partner-center-walkthrough.md)). Rollout
-  **gradual**, starting at 10%.
+  **gradual**, starting at 10%. Live as 2.0.0.0, as the maintainer reported on 10 December 2026;
+  the submission and certification dates and the rollout percentage were not recorded. It went
+  live before the Windows x64 Cohere check above was done.
 - [ ] Mac App Store, when a 2.0.0 build is uploaded: App Store Connect accepts the signed
   `transcribe-helper` and the build passes its TestFlight check
   ([mac-app-store.md](mac-app-store.md)).
