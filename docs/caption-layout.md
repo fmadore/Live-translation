@@ -224,6 +224,6 @@ switches the filler filter off; the word list keeps its own reset. The real over
 different dimensions, so finish placement on the presentation display.
 
 Gemini subtitles are requested
-[word for word](gemini-live-api.md#gemini-35-transcribe-live) (`VERBATIM`), fillers included,
+[word for word](gemini-live-api.md#gemini-transcribe-live-1) (`VERBATIM`), fillers included,
 so the local filler filter hides them on the overlay while keeping the raw transcript intact. Raw
 text means the provider's returned text, not a guaranteed verbatim record of speech.

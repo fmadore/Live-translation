@@ -167,9 +167,12 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 	},
 	'gemini-transcribe': {
 		id: 'gemini-transcribe',
-		modelId: 'gemini-3.5-transcribe-live',
-		hourlyRate: '$0.30–0.54',
-		hourlyEstimate: 0.42,
+		modelId: 'gemini-transcribe-live-1',
+		// $2.50 per million audio tokens in (about $0.0038 a minute) and $15.00 per million
+		// text tokens out (about $0.0026 a minute): the input alone through silence, both
+		// through non-stop speech (Google's pricing page, checked 2026-12-10).
+		hourlyRate: '$0.23–0.38',
+		hourlyEstimate: 0.31,
 		perStream: true,
 		keyUrl: 'https://aistudio.google.com/apikey'
 	},

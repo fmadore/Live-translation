@@ -32,7 +32,7 @@ beside Voxtral, Gemini Transcribe and Whisper.
   reach it as `wss://api.openai.com/v1/realtime?intent=transcription`.
 - **Price.** $0.017 per minute of realtime audio ($1.02 an hour) for either model, on the model
   pages and the pricing page, read on 23 November 2026. Not available on the free tier. Dearer
-  than Voxtral ($0.48 an hour) and Gemini Transcribe ($0.30–0.54); Whisper is free.
+  than Voxtral ($0.48 an hour) and Gemini Transcribe ($0.23–0.38); Whisper is free.
 - **Rate limits.** The `gpt-live-transcribe` page lists 2,000 requests a minute at the Build
   tier; one session per source is far below that.
 - **Not returned.** No word timestamps, speaker labels, confidence scores or detected

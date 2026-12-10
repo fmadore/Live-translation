@@ -80,7 +80,7 @@ impl SetupMessage {
     }
 }
 
-/// Setup for `gemini-3.5-transcribe-live`. Same socket as live translate, different shape:
+/// Setup for `gemini-transcribe-live-1`. Same socket as live translate, different shape:
 /// TEXT out instead of AUDIO, no `translationConfig`, no output sidecar, and the input
 /// sidecar carries configuration instead of being an empty marker.
 #[derive(Debug, Serialize)]
@@ -251,13 +251,13 @@ mod tests {
     #[test]
     fn live_transcribe_setup_matches_current_documented_shape() {
         let value = serde_json::to_value(TranscribeSetupMessage::live_transcribe(
-            "gemini-3.5-transcribe-live",
+            "gemini-transcribe-live-1",
             &[],
             &[],
         ))
         .unwrap();
         let setup = &value["setup"];
-        assert_eq!(setup["model"], "models/gemini-3.5-transcribe-live");
+        assert_eq!(setup["model"], "models/gemini-transcribe-live-1");
         // Streaming text, not a speaking agent — the distinction the Live API draws between
         // a live agent and the live transcription pipeline.
         assert_eq!(setup["generationConfig"]["responseModalities"][0], "TEXT");
@@ -290,7 +290,7 @@ mod tests {
     fn the_glossary_goes_in_the_input_sidecar_as_custom_vocabulary() {
         let terms = ["IWAC".to_string(), "Université Joseph Ki-Zerbo".to_string()];
         let value = serde_json::to_value(TranscribeSetupMessage::live_transcribe(
-            "gemini-3.5-transcribe-live",
+            "gemini-transcribe-live-1",
             &[],
             &terms,
         ))
@@ -304,7 +304,7 @@ mod tests {
     #[test]
     fn a_chosen_spoken_language_goes_in_the_input_sidecar_as_language_codes() {
         let value = serde_json::to_value(TranscribeSetupMessage::live_transcribe(
-            "gemini-3.5-transcribe-live",
+            "gemini-transcribe-live-1",
             &["pt-BR", "pt-PT"],
             &[],
         ))
