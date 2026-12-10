@@ -1,10 +1,10 @@
 # Live-translation: statistics
 
-Updated 2026-12-09 by the daily *Repository statistics* workflow (`.github/workflows/stats.yml` on the default branch). The figures are kept in [`data/`](data/) as CSV files, one row per day, for a spreadsheet or a dashboard.
+Updated 2026-12-10 by the daily *Repository statistics* workflow (`.github/workflows/stats.yml` on the default branch). The figures are kept in [`data/`](data/) as CSV files, one row per day, for a spreadsheet or a dashboard.
 
 | Downloads, versions | Downloads, all releases | Views, last 14 days |
 | ---: | ---: | ---: |
-| 1,935 | 1,935 | 954 |
+| 1,974 | 1,974 | 860 |
 
 ## Downloads per version
 
@@ -12,28 +12,28 @@ Every file of a release counts once each time it is downloaded from GitHub. "…
 
 | Release | Published | Downloads | Last 7 days | Last 30 days |
 | --- | --- | ---: | ---: | ---: |
-| [v2.0.0](https://github.com/fmadore/Live-translation/releases/tag/v2.0.0) | 2026-12-09 | 16 | 16 | 16 |
-| [v1.18.2](https://github.com/fmadore/Live-translation/releases/tag/v1.18.2) | 2026-12-08 | 37 | 37 | 37 |
+| [v2.0.0](https://github.com/fmadore/Live-translation/releases/tag/v2.0.0) | 2026-12-09 | 50 | 50 | 50 |
+| [v1.18.2](https://github.com/fmadore/Live-translation/releases/tag/v1.18.2) | 2026-12-08 | 38 | 38 | 38 |
 | [v1.18.1](https://github.com/fmadore/Live-translation/releases/tag/v1.18.1) | 2026-12-07 | 36 | 36 | 36 |
 | [v1.18.0](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0) | 2026-12-04 | 75 | 75 | 75 |
 | [v1.17.1](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1) | 2026-12-03 | 63 | 63 | 63 |
-| [v1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0) | 2026-11-30 | 102 | 56 | 102 |
+| [v1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0) | 2026-11-30 | 102 | 7 | 102 |
 | [v1.16.1](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1) | 2026-11-24 | 267 | 5 | 267 |
-| [v1.16.0](https://github.com/fmadore/Live-translation/releases/tag/v1.16.0) | 2026-11-23 | 43 | 3 | 43 |
-| [v1.15.0](https://github.com/fmadore/Live-translation/releases/tag/v1.15.0) | 2026-11-17 | 133 | 6 | 133 |
+| [v1.16.0](https://github.com/fmadore/Live-translation/releases/tag/v1.16.0) | 2026-11-23 | 44 | 4 | 44 |
+| [v1.15.0](https://github.com/fmadore/Live-translation/releases/tag/v1.15.0) | 2026-11-17 | 133 | 5 | 133 |
 | [v1.14.0](https://github.com/fmadore/Live-translation/releases/tag/v1.14.0) | 2026-11-13 | 115 | 5 | 115 |
-| [v1.13.1](https://github.com/fmadore/Live-translation/releases/tag/v1.13.1) | 2026-11-11 | 71 | 3 | 71 |
-| [v1.13.0](https://github.com/fmadore/Live-translation/releases/tag/v1.13.0) | 2026-11-10 | 24 | 6 | 24 |
-| [v1.12.0](https://github.com/fmadore/Live-translation/releases/tag/v1.12.0) | 2026-10-27 | 189 | 0 | 28 |
+| [v1.13.1](https://github.com/fmadore/Live-translation/releases/tag/v1.13.1) | 2026-11-11 | 72 | 4 | 72 |
+| [v1.13.0](https://github.com/fmadore/Live-translation/releases/tag/v1.13.0) | 2026-11-10 | 25 | 7 | 25 |
+| [v1.12.0](https://github.com/fmadore/Live-translation/releases/tag/v1.12.0) | 2026-10-27 | 190 | 1 | 16 |
 | [v1.11.0](https://github.com/fmadore/Live-translation/releases/tag/v1.11.0) | 2026-10-26 | 42 | 0 | 10 |
 | [v1.10.0](https://github.com/fmadore/Live-translation/releases/tag/v1.10.0) | 2026-10-26 | 12 | 0 | 10 |
-| [v1.9.0](https://github.com/fmadore/Live-translation/releases/tag/v1.9.0) | 2026-10-22 | 65 | 0 | 10 |
-| [v1.8.0](https://github.com/fmadore/Live-translation/releases/tag/v1.8.0) | 2026-10-21 | 36 | 0 | 11 |
+| [v1.9.0](https://github.com/fmadore/Live-translation/releases/tag/v1.9.0) | 2026-10-22 | 65 | 0 | 9 |
+| [v1.8.0](https://github.com/fmadore/Live-translation/releases/tag/v1.8.0) | 2026-10-21 | 36 | 0 | 8 |
 | [v1.7.1](https://github.com/fmadore/Live-translation/releases/tag/v1.7.1) | 2026-10-20 | 39 | 0 | 7 |
 | [v1.7.0](https://github.com/fmadore/Live-translation/releases/tag/v1.7.0) | 2026-10-20 | 11 | 0 | 5 |
 | [v1.6.1](https://github.com/fmadore/Live-translation/releases/tag/v1.6.1) | 2026-10-06 | 245 | 7 | 18 |
-| [v1.6.0](https://github.com/fmadore/Live-translation/releases/tag/v1.6.0) | 2026-10-04 | 23 | 2 | 10 |
-| [v1.5.1](https://github.com/fmadore/Live-translation/releases/tag/v1.5.1) | 2026-09-23 | 25 | 2 | 8 |
+| [v1.6.0](https://github.com/fmadore/Live-translation/releases/tag/v1.6.0) | 2026-10-04 | 23 | 2 | 9 |
+| [v1.5.1](https://github.com/fmadore/Live-translation/releases/tag/v1.5.1) | 2026-09-23 | 25 | 2 | 7 |
 | [v1.5.0](https://github.com/fmadore/Live-translation/releases/tag/v1.5.0) | 2026-09-22 | 13 | 2 | 7 |
 | [v1.4.2](https://github.com/fmadore/Live-translation/releases/tag/v1.4.2) | 2026-09-21 | 13 | 2 | 7 |
 | [v1.4.1](https://github.com/fmadore/Live-translation/releases/tag/v1.4.1) | 2026-09-20 | 14 | 2 | 7 |
@@ -64,22 +64,22 @@ Every file of a release counts once each time it is downloaded from GitHub. "…
 ```mermaid
 xychart-beta
     title "Downloads per day (all releases)"
-    x-axis ["11-09", "11-10", "11-11", "11-12", "11-13", "11-14", "11-15", "11-16", "11-17", "11-18", "11-19", "11-20", "11-21", "11-22", "11-23", "11-24", "11-25", "11-26", "11-27", "11-28", "11-29", "11-30", "12-01", "12-03", "12-04", "12-05", "12-06", "12-07", "12-08", "12-09"]
-    bar [4, 19, 191, 24, 36, 42, 27, 22, 26, 40, 14, 25, 17, 17, 25, 37, 67, 56, 45, 35, 53, 41, 40, 50, 53, 46, 73, 37, 88, 46]
+    x-axis ["11-09", "11-10", "11-11", "11-12", "11-13", "11-14", "11-15", "11-16", "11-17", "11-18", "11-19", "11-20", "11-21", "11-22", "11-23", "11-24", "11-25", "11-26", "11-27", "11-28", "11-29", "11-30", "12-01", "12-03", "12-04", "12-05", "12-06", "12-07", "12-08", "12-09", "12-10"]
+    bar [4, 19, 191, 24, 36, 42, 27, 22, 26, 40, 14, 25, 17, 17, 25, 37, 67, 56, 45, 35, 53, 41, 40, 50, 53, 46, 73, 37, 88, 46, 39]
 ```
 
 ## Files of v2.0.0
 
 | File | Downloads |
 | --- | ---: |
-| Live.Translation_2.0.0_aarch64.dmg | 3 |
-| Live.Translation_2.0.0_amd64.AppImage | 3 |
-| Live.Translation_2.0.0_x64-setup.exe | 3 |
-| Live.Translation_2.0.0.msixbundle | 2 |
-| Live.Translation_2.0.0_amd64.deb | 1 |
-| Live.Translation_2.0.0_arm64.msix | 1 |
+| Live.Translation_2.0.0_x64-setup.exe | 12 |
+| Live.Translation_2.0.0_aarch64.dmg | 10 |
+| Live.Translation_2.0.0.msixbundle | 10 |
+| Live.Translation_2.0.0_amd64.AppImage | 8 |
+| Live.Translation_2.0.0_amd64.deb | 3 |
+| Live.Translation_2.0.0_x64.msix | 3 |
+| Live.Translation_2.0.0_arm64.msix | 2 |
 | Live.Translation_2.0.0_x64_en-US.msi | 1 |
-| Live.Translation_2.0.0_x64.msix | 1 |
 | Live.Translation_2.0.0_x86_64.rpm | 1 |
 
 ## Visits to the repository, last 60 days

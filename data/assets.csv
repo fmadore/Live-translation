@@ -693,3 +693,15 @@ date,tag,asset,downloads
 2026-12-09,v2.0.0,Live.Translation_2.0.0_x64.msix,1
 2026-12-09,v2.0.0,Live.Translation_2.0.0_x86_64.rpm,1
 2026-12-09,v2.0.0,Live.Translation_2.0.0.msixbundle,2
+2026-12-10,v1.12.0,Live.Translation_1.12.0_x64-setup.exe,142
+2026-12-10,v1.13.0,Live.Translation_1.13.0_arm64.msix,2
+2026-12-10,v1.13.1,Live.Translation_1.13.1_x64.msix,3
+2026-12-10,v1.16.0,Live.Translation_1.16.0_aarch64.dmg,6
+2026-12-10,v1.18.2,Live.Translation_1.18.2_x64-setup.exe,10
+2026-12-10,v2.0.0,Live.Translation_2.0.0_aarch64.dmg,10
+2026-12-10,v2.0.0,Live.Translation_2.0.0_amd64.AppImage,8
+2026-12-10,v2.0.0,Live.Translation_2.0.0_amd64.deb,3
+2026-12-10,v2.0.0,Live.Translation_2.0.0_arm64.msix,2
+2026-12-10,v2.0.0,Live.Translation_2.0.0_x64-setup.exe,12
+2026-12-10,v2.0.0,Live.Translation_2.0.0_x64.msix,3
+2026-12-10,v2.0.0,Live.Translation_2.0.0.msixbundle,10
