@@ -2,6 +2,7 @@ import { fromStore, type Readable } from 'svelte/store';
 import { locale, t } from './i18n';
 import { captionLanguageError, type DemoLanguage } from './languages';
 import { aiConsent, grantAiConsent, needsAiConsent } from './aiConsent';
+import { spokenLanguageFor } from './providers';
 import { isRunning, options, sessionStartedAt, statusMessage } from './stores';
 import type { Provider, StartOptions } from './types';
 
@@ -99,12 +100,17 @@ export class LaunchController {
 
 	/** Which language the sample recording should be spoken in. Translation rehearses on the
 	 *  language the room is *not* reading, so the operator sees real translation rather than a
-	 *  passthrough; the subtitle engines auto-detect and rehearse with the English fixture. The
-	 *  built-in demonstration already owns a sample timeline, so it has no rehearsal. */
+	 *  passthrough. Subtitles rehearse in the spoken language the engine is told to expect, as
+	 *  the rail's "Room reads" shows it: French when that is French, English otherwise,
+	 *  automatic detection included. The built-in demonstration (`ondevice`) speaks its caption
+	 *  language and already owns a sample timeline, so it has no rehearsal. */
 	get fixtureLanguage(): DemoLanguage {
 		const setup = this.#options.current;
 		if (setup.mode === 'translate') return setup.targetLanguage === 'en' ? 'fr' : 'en';
-		return setup.provider === 'ondevice' && setup.targetLanguage === 'fr' ? 'fr' : 'en';
+		if (setup.provider === 'ondevice') return setup.targetLanguage === 'fr' ? 'fr' : 'en';
+		return spokenLanguageFor(setup.provider, setup.spokenLanguage, setup.whisperModel) === 'fr'
+			? 'fr'
+			: 'en';
 	}
 
 	/** Why a caption language of the setup blocks Start, or empty. Either caption language can

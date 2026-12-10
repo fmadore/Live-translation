@@ -189,7 +189,7 @@ describe('a refused launch', () => {
 	});
 });
 
-it('rehearses on the language the room is not reading, and in English for the subtitle engines', () => {
+it('rehearses on the language the room is not reading, and subtitles in the spoken language', () => {
 	const { launch } = setup();
 	expect(launch.fixtureLanguage).toBe('fr');
 	options.set({ ...translation, targetLanguage: 'fr' });
@@ -197,6 +197,25 @@ it('rehearses on the language the room is not reading, and in English for the su
 	options.set({ ...DEFAULT_START_OPTIONS, provider: 'mistral', targetLanguage: 'fr' });
 	expect(launch.fixtureLanguage).toBe('en');
 	options.set({ ...DEFAULT_START_OPTIONS, provider: 'ondevice', targetLanguage: 'fr' });
+	expect(launch.fixtureLanguage).toBe('fr');
+
+	// The local engine follows the spoken language, whatever the hidden translation target.
+	const local = { ...DEFAULT_START_OPTIONS, provider: 'whisper', targetLanguage: 'en' } as const;
+	options.set({ ...local, whisperModel: 'cohere-nano', spokenLanguage: 'fr' });
+	expect(launch.fixtureLanguage).toBe('fr');
+	options.set({ ...local, whisperModel: 'base', spokenLanguage: 'fr' });
+	expect(launch.fixtureLanguage).toBe('fr');
+	options.set({ ...local, spokenLanguage: 'fr', targetLanguage: 'fr', mode: 'transcribe' });
+	expect(launch.fixtureLanguage).toBe('fr');
+	options.set({ ...local, spokenLanguage: null, targetLanguage: 'fr' });
+	expect(launch.fixtureLanguage).toBe('en');
+	options.set({ ...local, spokenLanguage: 'de' });
+	expect(launch.fixtureLanguage).toBe('en');
+	// A language the model does not know reads as automatic detection, as the run sends it.
+	options.set({ ...local, whisperModel: 'cohere-nano', spokenLanguage: 'ru' });
+	expect(launch.fixtureLanguage).toBe('en');
+	// A cloud engine with a French hint hears French.
+	options.set({ ...DEFAULT_START_OPTIONS, provider: 'gemini-transcribe', spokenLanguage: 'fr' });
 	expect(launch.fixtureLanguage).toBe('fr');
 });
 

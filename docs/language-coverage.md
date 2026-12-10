@@ -32,8 +32,10 @@ outside that set stays saved for Whisper and falls back to automatic detection u
 
 F2 swaps your first two pinned favourites while translation is stopped (or selects the first if
 neither is active). With fewer than two pins, or if either pin is unsupported by the current
-engine, F2 does nothing. Rehearsal plays French for an English target and English for all other
-targets; demo scripts and rehearsal audio are English and French only.
+engine, F2 does nothing. In translation, Rehearse plays French for an English target and English
+for all other targets. In subtitles, it plays French when the spoken language is French and
+English otherwise, automatic detection included. Demo scripts and rehearsal audio are English and
+French only.
 
 ## Catalogue
 
