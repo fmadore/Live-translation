@@ -161,3 +161,26 @@
 		copyButton.addEventListener('click', () => copy(current ? current.id : ''));
 	}
 })();
+
+// Download buttons: each names the end of a release file (`_aarch64.dmg`), and once the latest
+// release is known its link becomes that file's own address, so a click downloads the disk image
+// or package instead of opening the release page. Without script, or if GitHub does not answer,
+// the link stays on the latest release's page.
+(() => {
+	const links = document.querySelectorAll('a[data-asset]');
+	if (links.length === 0) return;
+	fetch('https://api.github.com/repos/fmadore/Live-translation/releases/latest', {
+		headers: { Accept: 'application/vnd.github+json' }
+	})
+		.then((response) => (response.ok ? response.json() : null))
+		.then((release) => {
+			const assets = release && Array.isArray(release.assets) ? release.assets : [];
+			for (const link of links) {
+				const asset = assets.find((a) => a.name.endsWith(link.dataset.asset));
+				if (asset) link.href = asset.browser_download_url;
+			}
+		})
+		.catch(() => {
+			// The release page is still a step away from the file.
+		});
+})();
