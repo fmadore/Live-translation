@@ -11,7 +11,9 @@ packages are built.
 
 ## Release 2.0.0 handoff
 
-**Prepared on 9 December 2026** in the release PR; not yet tagged. The Store serves **1.18.2.0**,
+**Prepared on 9 December 2026** in the release PR, tagged `v2.0.0` on `667e804` and published on
+GitHub the same day with all nine assets ([run 48294446001](https://github.com/fmadore/Live-translation/actions/runs/48294446001)).
+Not yet submitted to the Store. The Store serves **1.18.2.0**,
 as the maintainer reported on 9 December 2026 ([1.18.2's handoff](#release-1182-handoff)).
 Target app version: **2.0.0**, MSIX **2.0.0.0**, in `Live.Translation_2.0.0.msixbundle`, with
 `Live.Translation_2.0.0_aarch64.dmg` for the Mac and the Linux beta's
@@ -40,27 +42,54 @@ mention of Cohere ([walkthrough](partner-center-walkthrough.md)).
 
 ### Preparation
 
-- [ ] The release PR merged with the version bump in the files of [the route](#the-route),
+- [x] The release PR merged with the version bump in the files of [the route](#the-route),
   `CITATION.cff` (2.0.0, 9 December 2026) and `docs/release-2.0.0.md`; `npm run verify` and
-  `npm run verify:rust` pass; its CI passes.
+  `npm run verify:rust` pass; its CI passes. [#327](https://github.com/fmadore/Live-translation/pull/327)
+  merged on 9 December 2026; CI, the macOS test build and the Linux test build passed on
+  `667e804`.
 - [ ] **Cohere check before the tag, on Windows x64:** in a release build, choose On this
   computer › Cohere Nano, download it, and caption the bundled French rehearsal and a few
   minutes of live speech in a supported language; captions appear, silence stays silent, and Stop
-  ends the session cleanly. Repeat on Windows ARM64 if a device is at hand.
+  ends the session cleanly. Repeat on Windows ARM64 if a device is at hand. Not done before the
+  tag; still open. Expect the English recording: see the Linux check.
 - [ ] **On a Mac:** the same check in the Developer ID build; and in the App Store build
   (`app-store.yml`), that the sandboxed `transcribe-helper` starts and captions.
-- [ ] **Linux check:** the `.deb` from `linux.yml` on the release PR's merge, in the Linux virtual
-  machine ([linux.md](linux.md)): Cohere Nano downloads and captions.
+- [x] **Linux check:** the `.deb` from `linux.yml` on the release PR's merge, in the Linux virtual
+  machine ([linux.md](linux.md)): Cohere Nano downloads and captions. Done on 9 December 2026
+  with the release's `.deb` (digest matching GitHub's), installed with `apt` over 1.18.2 in the
+  Ubuntu 24.04 GNOME (X11) virtual machine (4 cores, 8 GB) and launched from the app grid. The
+  model list offers Cohere Nano (shown as 504 MiB) and Cohere 2B, the spoken-language list
+  narrows to the 14 languages, and the names-and-terms note says Cohere does not read them.
+  Nano downloaded from the preflight in about 20 seconds. A rehearsal captioned on the window
+  and the overlay. A live session on system audio, spoken language French, captioned 28 seconds
+  of espeak-ng French accurately, twice; 30 seconds of silence added no line, with
+  `transcribe-helper` at 0 % CPU (about 570 MiB resident); Stop returned to idle and the helper
+  exited. Two findings: **Rehearse played the English recording** although the spoken language
+  was French, because for the local engine `fixtureLanguage` reads `targetLanguage`, which
+  Subtitles mode no longer shows, rather than the spoken language (Cohere still transcribed it
+  correctly). And a clip's last words came out once more as a stray line ("Une à tous." after
+  "bonne journée à tous.") on the second pass.
 - [ ] The French and German Store copy new in 2.0.0 (What's new, the description's sentence on
   Cohere, the second feature line) reviewed by the maintainer.
 
 ### Release and Store acceptance
 
-- [ ] Tag `v2.0.0` (annotated: "Live Translation & Subtitles v2.0.0") on the release PR's merge;
-  the workflow publishes the release with `docs/release-2.0.0.md` and nine assets.
+- [x] Tag `v2.0.0` (annotated: "Live Translation & Subtitles v2.0.0") on the release PR's merge;
+  the workflow publishes the release with `docs/release-2.0.0.md` and nine assets. All ten jobs
+  of [run 48294446001](https://github.com/fmadore/Live-translation/actions/runs/48294446001)
+  passed on the first attempt.
 - [ ] Verify the bundle at **2.0.0.0** with the [1.8.0 checks](#release-180-handoff), plus
   `whisper-vulkan.exe`, `transcribe-helper.exe` and `models/ggml-silero-v5.1.2.bin` in both
   packages, each helper built for its package's processor; the disk image signed and stapled.
+  The Windows part passed on 9 December 2026, 36 checks on the published assets: GitHub's
+  digests match; the bundle holds exactly both packages, byte for byte, with no signature; the
+  assigned identity and publisher at 2.0.0.0; `live-translation.exe`, `whisper-vulkan.exe` and
+  `transcribe-helper.exe` native in each (x64 `0x8664`, ARM64 `0xAA64`); only `runFullTrust` and
+  `microphone`; the Silero model and no other weights; both rehearsal WAVs; seven licence
+  notices, `cohere-models.txt` and `transcribe-cpp.txt` among them; the 46 `Assets/` files
+  byte-identical to the repository, with a single `resources.pri`. Bundle: 54,378,149 bytes,
+  SHA-256 `1304dd12d6b39ec1a65e5691894866e3241d9223ca5f8f639f499f486ce9af12`. The disk image's
+  signature and staple are still to check on a Mac.
 - [ ] Submit `Live.Translation_2.0.0.msixbundle` in Partner Center with the 2.0.0 What's new,
   description, feature line and certification notes ([store-listing.md](store-listing.md)), and
   the two property clarifications ([walkthrough](partner-center-walkthrough.md)). Rollout
@@ -75,8 +104,9 @@ mention of Cohere ([walkthrough](partner-center-walkthrough.md)).
 
 ## Release 1.18.2 handoff
 
-**Live in the Store as 1.18.2.0**, as the maintainer reported on 9 December 2026; tagged and
-published on GitHub on 8 December. Prepared on 8 December 2026, when the Store served **1.18.0.0**
+**Live in the Store as 1.18.2.0**, as the maintainer reported on 9 December 2026; tagged `v1.18.2`
+on `b8d8766` and published on GitHub on 8 December with all nine assets. Prepared on 8 December
+2026, when the Store served **1.18.0.0**
 ([1.18.0's handoff](#release-1180-handoff)); 1.18.1 is on GitHub and its Store submission was
 still open when this was prepared. Target app version: **1.18.2**, MSIX **1.18.2.0**, in
 `Live.Translation_1.18.2.msixbundle`, with `Live.Translation_1.18.2_aarch64.dmg` for the Mac and,
@@ -114,19 +144,27 @@ about Windows or the Mac changes, so the Store's privacy answers stand.
 - [ ] **Window check before the tag:** in a release build on a small display (or at 150 % scaling
   on a 1080p one), the operator window opens with its title bar and controls on the screen;
   on a large display it opens at 1200×820 as before. On Windows, and on a Mac if one is at hand.
-- [ ] **Linux check before the tag:** the `.deb` from `linux.yml` on the release PR's merge,
+- [x] **Linux check before the tag:** the `.deb` from `linux.yml` on the release PR's merge,
   installed in the Linux virtual machine ([linux.md](linux.md)): the window fits, the overlay
-  shows captions during a session.
+  shows captions during a session. Done on 8 December 2026 in the Ubuntu 24.04 GNOME (X11)
+  virtual machine at 1024×768, launched from the app grid: the operator window opened at 958×688
+  with its title bar on the screen, `WEBKIT_DISABLE_COMPOSITING_MODE=1` was set, and the overlay
+  showed captions.
 - [ ] The French and German What's new for 1.18.2 reviewed by the maintainer.
 
 ### Release and Store acceptance
 
-- [ ] Tag `v1.18.2` (annotated: "Live Translation & Subtitles v1.18.2") on the release PR's
+- [x] Tag `v1.18.2` (annotated: "Live Translation & Subtitles v1.18.2") on the release PR's
   merge; the workflow publishes the release with `docs/release-1.18.2.md` and nine assets. It is
   the first release to run `linux` and `linux-attach`: if one fails, the release stays a draft;
-  re-run that job.
-- [ ] The three Linux packages on the release: the `.deb` installs with `apt` in the virtual
-  machine and starts; the AppImage starts.
+  re-run that job. Release run 48072865614 published it on its second attempt (the first
+  cancelled the disk-image job); `linux` and `linux-attach` passed.
+- [x] The three Linux packages on the release: the `.deb` installs with `apt` in the virtual
+  machine and starts; the AppImage starts. Done on 8 December 2026 with the files downloaded
+  from the release: `apt` installed `live-translation 1.18.2`, which started from the app grid
+  with the window fitted (958×688) and offered the opt-in version check; the AppImage started
+  without extra packages, fitted its window and ran with compositing off. The `.rpm` was not
+  tried.
 - [ ] Verify the bundle at **1.18.2.0** with the [1.8.0 checks](#release-180-handoff), plus
   `whisper-vulkan.exe` and `models/ggml-silero-v5.1.2.bin` in both packages; the disk image signed
   and stapled.
