@@ -5,10 +5,10 @@
 use anyhow::Result;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
-use super::gemini_request;
 use super::protocol::{AUDIO_STREAM_END, RealtimeInputMessage, ServerMessage, SetupMessage};
+use super::{gemini_keepalive, gemini_request};
 use crate::realtime::{
-    CaptionUpdate, MessageOutcome, RealtimeProtocol, TurnAccumulator, parse_or_log,
+    CaptionUpdate, Keepalive, MessageOutcome, RealtimeProtocol, TurnAccumulator, parse_or_log,
 };
 use crate::types::Origin;
 
@@ -46,6 +46,10 @@ impl RealtimeProtocol for GeminiConfig {
         Ok(serde_json::to_string(&RealtimeInputMessage::pcm16(
             base64_pcm,
         ))?)
+    }
+
+    fn keepalive(&self) -> Option<Keepalive> {
+        Some(gemini_keepalive())
     }
 
     fn wait_for_setup_complete(&self) -> bool {

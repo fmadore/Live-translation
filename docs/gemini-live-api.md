@@ -95,7 +95,11 @@ Both placements are pinned by `python-genai`'s converter tests (`tests/live/test
 - `echoTargetLanguage` stays enabled so speech already in the target language still appears
   in the caption stream; this is essential for bilingual meetings.
 - `serverContent.turnComplete` finalizes and advances the per-source turn.
-- `goAway` triggers an immediate planned reconnect; see [the ten-minute cap](#the-ten-minute-cap).
+- `goAway` triggers an immediate planned reconnect. Google documents continuous 60-minute
+  sessions for `gemini-4-live-translate` (against [the ten-minute cap](#the-ten-minute-cap) for
+  live transcription), and a 120-second client inactivity timeout (`1008`, not reset by WebSocket
+  pings); both Gemini clients send 100 ms of silence after 60 quiet seconds and treat a `1008`
+  inactivity close as retryable.
 - A provider `error` becomes a terminal operator-visible status instead of a silent log.
 
 ### Closing
@@ -104,12 +108,12 @@ Pause and Stop send `{"realtimeInput":{"audioStreamEnd":true}}`, then drain unti
 `turnComplete` that follows it (at most four seconds) before closing — unless no turn is open
 and nothing has been captioned for three seconds, when they close at once. Closing at once, as the
 client did through 1.6.1, discards whatever translation of the last one to three seconds of
-speech is still in flight. **Live check pending:** the reference documents `audioStreamEnd` for
-the Live API in general, and no probe has yet shown how Live Translate answers it. The client
-is safe either way: an `error` or a close during the drain ends it quietly — no error status —
-and the turn accumulated so far is still finalized. Things to confirm on the first live run:
-the drain ends well before four seconds on Stop mid-sentence, the last words are translated,
-and nothing is logged as `provider error while closing`.
+speech is still in flight. Google's December 2026 `gemini-4-live-translate` guide explicitly
+documents `audioStreamEnd: true` to flush buffered audio; a live run against the endpoint is still
+worth confirming (that the drain ends well before four seconds on Stop mid-sentence, the last words
+are translated, and nothing is logged as `provider error while closing`). The client is safe either
+way: an `error` or a close during the drain ends it quietly — no error status — and the turn
+accumulated so far is still finalized.
 
 ## Gemini Transcribe Live 1
 
@@ -160,8 +164,9 @@ message and transcription fields differ.
   (see [the glossary limits](mistral-realtime-api.md#glossary)). The guide says nothing
   about changing it mid-session, so the app sends it once, in the setup message.
   `transcribe::live_probe` sends two terms, which proves the server accepts the field where the
-  client puts it, not how much it helps. Live Translate documents no such field ("no support
-  for tools or instructions"), so translated captions take no list.
+  client puts it, not how much it helps. Google's December 2026 `gemini-4-live-translate` guide
+  now documents `setup.systemInstruction` for custom terminology and glossaries; translated
+  captions do not send the list yet pending a live probe (tracked in issue #348).
 
 ### The spoken-language hint
 
@@ -327,12 +332,13 @@ after its segment's `ACTIVITY_END`. Two things the client can mend and does:
 
 Two setups were tried on the same stream and changed nothing worth having:
 `realtimeInputConfig.automaticActivityDetection` with `prefixPaddingMs: 500` and
-`silenceDurationMs: 800` was accepted (the transcribe guide documents only `disabled`) and gave
+`silenceDurationMs: 800` was accepted (the `gemini-transcribe-live-1` guide now documents Hybrid
+VAD alongside `disabled`) and gave
 the same cuts, one word lost at each ("transcribed" became "described"; "check" and "A" were
 lost); with `disabled: true` and no `activityStart` from the client nothing at all was
 transcribed. Cutting the stream at real pauses on the client, with the bundled Silero speech
-detection sending `activityStart` and `activityEnd`, is the remaining way to keep every word;
-it is not built.
+detection sending `activityStart` and `activityEnd` (or trying Hybrid VAD on
+`gemini-transcribe-live-1`), is the remaining way to keep every word; it is not built (issue #281).
 
 ### The ten-minute cap
 
@@ -359,11 +365,11 @@ to eight hours and cannot serve this app. Finals may also carry the detected BCP
 
 ## Re-verifying against the live endpoint
 
-Serialization tests pin both clients to the shapes above but cannot show the documentation is
-right — and it is not everywhere: the translate guide still nests the transcription sidecars
-under `generationConfig`. `gemini::transcribe::live_probe` sends the production setup, audio
-frame and response types to Google with the bundled rehearsal recording and reports the
-interim and finalized segments.
+Serialization tests pin both clients to the shapes above, and Google's December 2026 live
+translation guide now places `inputAudioTranscription` at the top level of `setup` to match the
+wire, but documentation alone cannot guarantee runtime behaviour. `gemini::transcribe::live_probe`
+sends the production setup, audio frame and response types to Google with the bundled rehearsal
+recording and reports the interim and finalized segments.
 
 ```powershell
 cargo test --manifest-path src-tauri/Cargo.toml --lib the_documented_shape_is_the_shape_the_server_accepts -- --ignored --nocapture

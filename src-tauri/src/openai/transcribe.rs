@@ -305,9 +305,13 @@ impl RealtimeProtocol for OpenAiTranscribeClient {
     }
 
     /// Commit what is still buffered, so its last words come back before the socket closes.
-    /// Nothing buffered, nothing to send: committing an empty buffer is an error.
+    /// Nothing buffered, nothing to send: committing an empty buffer is an error. Any commit
+    /// already in flight still marks the close as draining so the runner waits for its completion.
     fn closing_json(&mut self) -> Result<Vec<String>> {
         if self.turn.buffered.is_zero() {
+            if self.pending > 0 {
+                self.closing = true;
+            }
             return Ok(Vec::new());
         }
         self.turn = Turn::default();
@@ -399,8 +403,10 @@ impl RealtimeProtocol for OpenAiTranscribeClient {
 
     /// With no turn events to go by, an unfinished sentence is the sign the speaker is still
     /// talking: its line stays open at the idle boundary, for up to the runner's `MAX_HOLD`.
+    /// Pending commits or buffered speech also hold the turn open so Pause/Stop drains for them
+    /// even after a quiet spell before the last utterance.
     fn keeps_turn_open(&self, acc: &TurnAccumulator) -> bool {
-        !acc.text.is_empty() && !ends_sentence(&acc.text)
+        self.pending > 0 || self.turn.heard || (!acc.text.is_empty() && !ends_sentence(&acc.text))
     }
 }
 
@@ -694,6 +700,37 @@ mod tests {
         h.send(r#"{"type":"session.created","session":{"type":"transcription"}}"#);
         assert!(!h.proto.drain_complete(&MessageOutcome::default()));
         assert!(h.proto.closing_json().unwrap().is_empty());
+    }
+
+    /// #338: when `after_audio` just committed a turn (buffer empty, commit in flight) or
+    /// speech is buffered with no deltas yet, `keeps_turn_open` reports pending work and
+    /// `closing_json` arms `drain_complete` even without emitting a second commit.
+    #[test]
+    fn closing_drains_a_just_committed_turn_and_newly_buffered_speech() {
+        let mut h = harness();
+        // Speech buffered, no delta yet: keeps_turn_open prevents the quiet-close shortcut.
+        h.proto.after_audio(&chunk(3_000));
+        assert!(h.acc.is_empty());
+        assert!(h.proto.keeps_turn_open(&h.acc));
+
+        // Finish the turn so `after_audio` commits it and empties the buffer.
+        let mut committed = false;
+        for level in [3_000; 9].into_iter().chain([0; 5]) {
+            if h.proto.after_audio(&chunk(level)).is_some() {
+                committed = true;
+            }
+        }
+        assert!(committed);
+        assert!(h.proto.turn.buffered.is_zero());
+        assert_eq!(h.proto.pending, 1);
+        assert!(h.proto.keeps_turn_open(&h.acc));
+
+        // No new commit frame is emitted, yet draining is armed until `.completed` arrives.
+        assert!(h.proto.closing_json().unwrap().is_empty());
+        assert!(!h.proto.drain_complete(&MessageOutcome::default()));
+        let done = h.send(r#"{"type":"conversation.item.input_audio_transcription.completed","item_id":"i3","transcript":"Just committed."}"#);
+        assert!(h.proto.drain_complete(&done));
+        assert_eq!(h.captions, [Emitted::final_(0, "Just committed.", "")]);
     }
 
     #[test]

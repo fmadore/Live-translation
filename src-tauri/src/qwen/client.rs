@@ -118,8 +118,10 @@ impl RealtimeProtocol for QwenClient {
 
         let kind = ev.kind.as_str();
 
-        // Source-ASR failure on one item is non-fatal: translation can continue.
+        // Source-ASR failure on one item is non-fatal: translation can continue. Reset
+        // `source_streamed` so a failed item cannot suppress the next item's `.completed` fallback.
         if kind == "conversation.item.input_audio_transcription.failed" {
+            self.source_streamed = false;
             let origin = self.config.origin;
             tracing::warn!(
                 ?origin,
@@ -460,11 +462,17 @@ mod tests {
     #[test]
     fn transcription_failed_is_ignored_and_errors_are_classified() {
         let mut h = harness();
+        // A partial source delta followed by a failed ASR item resets `source_streamed` so the
+        // next item's `.completed` fallback is not suppressed.
+        h.send(r#"{"type":"conversation.item.input_audio_transcription.delta","delta":"partial"}"#);
+        h.acc.source.clear();
         assert!(matches!(
             h.send(r#"{"type":"conversation.item.input_audio_transcription.failed","error":{"code":"asr_error","message":"failed"}}"#)
                 .control,
             MessageControl::Continue
         ));
+        h.send(r#"{"type":"conversation.item.input_audio_transcription.completed","transcript":"Next item"}"#);
+        assert_eq!(h.acc.source, "Next item");
         for (error, expected) in [
             (
                 r#"{"type":"server_error","code":"internal","message":"backend error"}"#,

@@ -32,15 +32,22 @@ export type GlossaryProblem = 'blank' | 'length' | 'duplicate' | 'full';
  *  also counts U+0085 (next line), which `trim` keeps. */
 const EDGE_SPACE = /^[\s\u0085]+|[\s\u0085]+$/gu;
 
+/** Collapse any internal line break (e.g. from a quoted multiline CSV cell) to a single space
+ *  so every stored entry stays single-line for `.txt` export round-trips and cloud providers. */
+const INTERNAL_BREAK = /[ \t]*[\r\n]+[ \t]*/g;
+
 /** The engine is told each spelling once: `Unesco` and `UNESCO` are one entry. */
 const termKey = (term: string) => term.toLowerCase();
+
+const cleanTerm = (input: string) =>
+	input.normalize('NFC').replace(EDGE_SPACE, '').replace(INTERNAL_BREAK, ' ');
 
 /** `list` with `input` added at the end, trimmed and composed, or why it was not added. */
 export function addGlossaryTerm(
 	list: readonly string[],
 	input: string
 ): { list: string[]; term: string } | { problem: GlossaryProblem } {
-	const term = input.normalize('NFC').replace(EDGE_SPACE, '');
+	const term = cleanTerm(input);
 	if (!term) return { problem: 'blank' };
 	if ([...term].length > MAX_GLOSSARY_TERM_LENGTH) return { problem: 'length' };
 	if (list.some((entry) => termKey(entry) === termKey(term))) return { problem: 'duplicate' };
@@ -56,11 +63,17 @@ export function removeGlossaryTerm(list: readonly string[], term: string): strin
  *  Each acceptable term once, in order, within the limits; the rest are dropped, not the list. */
 export function normalizeGlossary(value: unknown): string[] {
 	if (!Array.isArray(value)) return [];
-	let list: string[] = [];
+	const list: string[] = [];
+	const keys = new Set<string>();
 	for (const entry of value) {
 		if (typeof entry !== 'string') continue;
-		const added = addGlossaryTerm(list, entry);
-		if ('list' in added) list = added.list;
+		const term = cleanTerm(entry);
+		if (!term || [...term].length > MAX_GLOSSARY_TERM_LENGTH) continue;
+		const key = termKey(term);
+		if (keys.has(key)) continue;
+		keys.add(key);
+		list.push(term);
+		if (list.length >= MAX_GLOSSARY_TERMS) break;
 	}
 	return list;
 }
@@ -79,7 +92,12 @@ export interface GlossaryImport {
  *  understood, so `"Ki-Zerbo, Joseph"` stays one term. A byte-order mark is dropped. */
 export function glossaryEntries(text: string, csv = false): string[] {
 	const body = text.replace(/^\uFEFF/, '');
-	if (csv) return csvFirstFields(body, csvSeparator(body));
+	if (csv) {
+		// Excel honours an opening `sep=<c>` directive line; strip it and use its separator.
+		const directive = /^sep=([^\r\n])(?:\r\n|\r|\n|$)/i.exec(body);
+		if (directive) return csvFirstFields(body.slice(directive[0].length), directive[1]);
+		return csvFirstFields(body, csvSeparator(body));
+	}
 	return body.split(/\r\n|\r|\n/).map((line) => line.split('\t')[0]);
 }
 
@@ -109,6 +127,7 @@ function csvSeparator(text: string): string | null {
 	let filled = 0;
 	let nonEmpty = false;
 	let quoted = false;
+	let atFieldStart = true;
 	const endRecord = () => {
 		if (nonEmpty) {
 			filled++;
@@ -116,17 +135,35 @@ function csvSeparator(text: string): string | null {
 		}
 		seen = new Set();
 		nonEmpty = false;
+		atFieldStart = true;
 	};
-	for (const char of text) {
-		if (char === '"') quoted = !quoted;
+	for (let i = 0; i < text.length; i++) {
+		const char = text[i];
 		if (quoted) {
 			nonEmpty = true;
+			if (char === '"') {
+				if (text[i + 1] === '"') i++;
+				else quoted = false;
+			}
 			continue;
 		}
-		if (char === '\n' || char === '\r') endRecord();
-		else {
+		if (char === '"' && atFieldStart) {
+			quoted = true;
 			nonEmpty = true;
-			if (records.has(char)) seen.add(char);
+			atFieldStart = false;
+			continue;
+		}
+		if (char === '\n' || char === '\r') {
+			if (char === '\r' && text[i + 1] === '\n') i++;
+			endRecord();
+		} else {
+			nonEmpty = true;
+			if (records.has(char)) {
+				seen.add(char);
+				atFieldStart = true;
+			} else {
+				atFieldStart = false;
+			}
 		}
 	}
 	endRecord();
@@ -175,15 +212,33 @@ export function importGlossaryTerms(
 	list: readonly string[],
 	entries: readonly string[]
 ): GlossaryImport {
-	const result: GlossaryImport = { list: [...list], added: 0, duplicate: 0, length: 0, full: 0 };
+	const next = [...list];
+	const keys = new Set(next.map(termKey));
+	let added = 0;
+	let duplicate = 0;
+	let length = 0;
+	let full = 0;
 	for (const entry of entries) {
-		const added = addGlossaryTerm(result.list, entry);
-		if ('list' in added) {
-			result.list = added.list;
-			result.added++;
-		} else if (added.problem !== 'blank') result[added.problem]++;
+		const term = cleanTerm(entry);
+		if (!term) continue;
+		if ([...term].length > MAX_GLOSSARY_TERM_LENGTH) {
+			length++;
+			continue;
+		}
+		const key = termKey(term);
+		if (keys.has(key)) {
+			duplicate++;
+			continue;
+		}
+		if (next.length >= MAX_GLOSSARY_TERMS) {
+			full++;
+			continue;
+		}
+		keys.add(key);
+		next.push(term);
+		added++;
 	}
-	return result;
+	return { list: next, added, duplicate, length, full };
 }
 
 /** The list as a text file, one term per line: what an import reads back. */

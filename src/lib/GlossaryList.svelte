@@ -42,7 +42,12 @@
 	let list = $state<ChipList<Exclude<GlossaryProblem, 'blank'>>>();
 	let picker = $state<HTMLInputElement>();
 	let confirmingClear = $state(false);
+	let notice = $state('');
 	let failure = $state('');
+
+	$effect(() => {
+		if (locked || glossary.length === 0) confirmingClear = false;
+	});
 
 	function describe(kind: Exclude<GlossaryProblem, 'blank'>, term: string): string {
 		const text = m.problem;
@@ -52,15 +57,29 @@
 	}
 
 	function save(terms: string[]) {
+		notice = '';
+		failure = '';
 		$options = { ...$options, glossary: terms };
 	}
 
 	/** Add every entry of `entries` and say what came of it. */
 	function addAll(entries: string[]) {
+		confirmingClear = false;
 		const result = importGlossaryTerms(glossary, entries);
 		save(result.list);
-		failure = '';
-		list?.replaced(m.imported(result.added, result.duplicate, result.length, result.full));
+		const summary = m.imported(result.added, result.duplicate, result.length, result.full);
+		notice = summary;
+		list?.replaced(summary);
+	}
+
+	function pasteAll(text: string) {
+		if (text.length > MAX_FILE_BYTES) {
+			confirmingClear = false;
+			notice = '';
+			failure = m.importFailed;
+			return;
+		}
+		addAll(glossaryEntries(text));
 	}
 
 	async function importFile(event: Event) {
@@ -75,16 +94,23 @@
 			const text = decodeListFile(new Uint8Array(await file.arrayBuffer()));
 			addAll(glossaryEntries(text, /\.csv$/i.test(file.name)));
 		} catch {
+			notice = '';
 			failure = m.importFailed;
 		}
 	}
 
 	async function exportList() {
+		notice = '';
 		failure = '';
 		try {
 			const path = await api.saveTranscript(glossaryText(glossary), m.exportName);
-			if (path) list?.replaced(m.exported(path));
+			if (path) {
+				const summary = m.exported(path);
+				notice = summary;
+				list?.replaced(summary);
+			}
 		} catch {
+			notice = '';
 			failure = m.exportFailed;
 		}
 	}
@@ -92,7 +118,7 @@
 	function clear() {
 		confirmingClear = false;
 		save([]);
-		failure = '';
+		notice = m.cleared;
 		list?.replaced(m.cleared);
 	}
 </script>
@@ -111,7 +137,7 @@
 		{describe}
 		{locked}
 		search={{ from: 30, label: m.search, noMatch: m.noMatch }}
-		paste={(text) => addAll(glossaryEntries(text))}
+		paste={pasteAll}
 	>
 		{#snippet notes()}
 			{#if ignored}
@@ -155,6 +181,7 @@
 					oncancel={() => (confirmingClear = false)}
 				/>
 			</div>
+			{#if notice}<p class="note notice">{notice}</p>{/if}
 			{#if failure}<p class="problem" role="alert">{failure}</p>{/if}
 		{/snippet}
 	</ChipList>
@@ -171,6 +198,9 @@
 		margin: 0;
 		line-height: var(--leading-body);
 		color: var(--text-muted);
+	}
+	.notice {
+		color: var(--text-secondary);
 	}
 	.actions {
 		display: flex;

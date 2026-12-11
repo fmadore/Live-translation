@@ -73,6 +73,10 @@ impl RealtimeProtocol for OpenAiConfig {
         Ok(serde_json::to_string(&InputAudioAppend::pcm16(base64_pcm))?)
     }
 
+    fn wait_for_setup_complete(&self) -> bool {
+        true
+    }
+
     fn closing_json(&mut self) -> Result<Vec<String>> {
         Ok(vec![r#"{"type":"session.close"}"#.to_string()])
     }
@@ -93,6 +97,10 @@ impl RealtimeProtocol for OpenAiConfig {
         }
 
         let kind = ev.kind.as_str();
+
+        if kind == "session.updated" {
+            return MessageOutcome::setup_complete();
+        }
 
         // The drain's end after `session.close`; mid-stream the runner moves to a new session.
         if kind == "session.closed" {
@@ -235,6 +243,12 @@ mod tests {
     #[test]
     fn session_closed_ends_the_session_and_unclassified_errors_are_fatal() {
         let mut h = harness();
+        assert!(h.proto.wait_for_setup_complete());
+        assert_eq!(h.send(r#"{"type":"session.created"}"#).signal, Signal::None);
+        assert_eq!(
+            h.send(r#"{"type":"session.updated"}"#).signal,
+            Signal::SetupComplete
+        );
         assert!(matches!(
             h.send(r#"{"type":"session.closed"}"#).control,
             MessageControl::Closed

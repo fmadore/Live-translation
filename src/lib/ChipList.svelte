@@ -69,6 +69,10 @@
 		needle ? items.filter((item) => item.toLowerCase().includes(needle)) : items
 	);
 
+	$effect(() => {
+		if (!long) query = '';
+	});
+
 	/** Said once by the status region. Cleared first, so removing, re-adding and removing the
 	 *  same entry is announced every time rather than only the first. */
 	async function announce(text: string) {
@@ -77,9 +81,11 @@
 		announcement = text;
 	}
 
-	/** After the caller replaced the whole list (a reset): clear any refusal, say `text`, and
-	 *  put the keyboard in the field, since the control that did it may now be disabled. */
+	/** After the caller replaced the whole list (a reset): clear any filter and refusal, say
+	 *  `text`, and put the keyboard in the field, since the control that did it may now be
+	 *  disabled. */
 	export function replaced(text: string) {
+		query = '';
 		problem = null;
 		void announce(text);
 		field?.focus();

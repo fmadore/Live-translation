@@ -53,10 +53,11 @@ impl Refusal {
 
     /// Whether a reconnect's refusal means the session cannot be resumed — the token is spent,
     /// outdated or expired, "a 400-level error" in DeepL's words — so a new one is requested.
-    /// Not the key's refusal, and not a rate limit, which a new session would meet as well.
+    /// Not the key's refusal, a rate limit, or an exhausted quota (456), which a new session
+    /// would meet as well.
     pub fn session_gone(&self) -> bool {
         matches!(self, Self::Status { status, .. }
-            if (400..=499).contains(status) && !matches!(status, 401 | 403 | 408 | 429))
+            if (400..=499).contains(status) && !matches!(status, 401 | 403 | 408 | 429 | 456))
     }
 }
 
@@ -223,6 +224,7 @@ mod tests {
             (401, false),
             (403, false),
             (429, false),
+            (456, false),
             (503, false),
         ] {
             assert_eq!(status(code, "").session_gone(), gone, "{code}");

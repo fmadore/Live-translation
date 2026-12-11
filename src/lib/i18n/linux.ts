@@ -49,8 +49,7 @@ export const linuxEn: LinuxMessages = {
 		needsDesktop: 'Needs the desktop app — a browser preview has no tray.'
 	},
 	zoom: {
-		privacy:
-			'Sharing sends caption text to Zoom, even when captions are made on this computer with Whisper.'
+		privacy: 'Sharing sends caption text to Zoom, even when captions are made on this computer.'
 	},
 	key: {
 		saved: 'Saved in the system keyring · read only by the Rust core',
@@ -147,7 +146,7 @@ export const linuxFr: LinuxMessages = {
 	},
 	zoom: {
 		privacy:
-			'Le partage envoie le texte des sous-titres à Zoom, même quand ils sont produits sur cet ordinateur par Whisper.'
+			'Le partage envoie le texte des sous-titres à Zoom, même quand ils sont produits sur cet ordinateur.'
 	},
 	key: {
 		saved: 'Enregistrée dans le trousseau du système · lue uniquement par le cœur Rust',
@@ -244,7 +243,7 @@ export const linuxDe: LinuxMessages = {
 	},
 	zoom: {
 		privacy:
-			'Beim Teilen wird Untertiteltext an Zoom gesendet, auch wenn die Untertitel mit Whisper auf diesem Computer entstehen.'
+			'Beim Teilen wird Untertiteltext an Zoom gesendet, auch wenn die Untertitel auf diesem Computer entstehen.'
 	},
 	key: {
 		saved: 'Im Schlüsselbund des Systems gespeichert · nur vom Rust-Kern gelesen',

@@ -113,11 +113,15 @@ struct Fake {
     /// Text of the turn not in the accumulator yet (`unshown:…`), which `before_finalize` adds,
     /// as DeepL does with the tentative start a concluded sentence left behind.
     unshown: String,
+    /// `closing_json` emits no frame, as OpenAI subtitles does when its buffer was just committed.
+    no_close_frame: bool,
 }
 
 #[derive(Clone, Copy)]
 enum Prepare {
     Ready,
+    /// Slow preparation before connecting, to test that uptime starts once streaming opens.
+    Delay(Duration),
     /// Never finishes: a session request that hangs.
     Hang,
     Reject(u16),
@@ -133,6 +137,7 @@ impl Fake {
             keepalive: None,
             setup_ack: true,
             unshown: String::new(),
+            no_close_frame: false,
         }
     }
 }
@@ -154,6 +159,10 @@ impl RealtimeProtocol for Fake {
     async fn prepare(&mut self) -> Result<(), PrepareError> {
         match self.prepare {
             Prepare::Ready => Ok(()),
+            Prepare::Delay(delay) => {
+                sleep(delay).await;
+                Ok(())
+            }
             Prepare::Hang => std::future::pending().await,
             Prepare::Reject(status) => Err(PrepareError::Rejected(status)),
         }
@@ -189,7 +198,11 @@ impl RealtimeProtocol for Fake {
     }
 
     fn closing_json(&mut self) -> anyhow::Result<Vec<String>> {
-        Ok(vec!["end".into()])
+        if self.no_close_frame {
+            Ok(Vec::new())
+        } else {
+            Ok(vec!["end".into()])
+        }
     }
 
     fn drain_complete(&self, outcome: &MessageOutcome) -> bool {
@@ -212,6 +225,9 @@ impl RealtimeProtocol for Fake {
             _ => {
                 if let Some(text) = text.strip_prefix("text:") {
                     acc.text = text.into();
+                    MessageOutcome::caption(CaptionUpdate::Interim)
+                } else if let Some(text) = text.strip_prefix("source:") {
+                    acc.source = text.into();
                     MessageOutcome::caption(CaptionUpdate::Interim)
                 } else if let Some(text) = text.strip_prefix("more:") {
                     acc.text.push_str(text);
@@ -1683,4 +1699,105 @@ async fn the_other_source_captions_through_a_switch() {
         client.cancel.cancel();
         client.finished().await;
     }
+}
+
+/// #337: a provider-emitted final caption disarms the turn timer so a stale idle boundary
+/// cannot fire against the next turn's leading source text and emit an empty translation.
+#[tokio::test(start_paused = true)]
+async fn a_provider_final_disarms_the_turn_timer() {
+    tick_clock();
+    let server = Server::bind().await;
+    let (mut client, mut peer, _) = running(&server).await;
+
+    // Arm the idle timer on turn 0, then close turn 0 with a provider Final (`Signal::None`).
+    peer.send("more:first").await;
+    client.expect(interim("first")).await;
+    peer.send("final").await;
+    client.expect(final_("first")).await;
+
+    // Leading source text for turn 1 arrives before the old idle boundary would have fired.
+    sleep(Duration::from_millis(100)).await;
+    peer.send("source:next").await;
+    client.expect(interim("")).await;
+
+    // Wait well past FINALIZE_AFTER: the timer was disarmed, so turn 1 stays open until its
+    // translation arrives.
+    sleep(FINALIZE_AFTER * 2).await;
+    assert!(
+        client.events.try_recv().is_err(),
+        "stale turn timer finalized the next turn with empty translation text"
+    );
+
+    peer.send("more:translated").await;
+    client.expect(interim("translated")).await;
+    peer.send("final").await;
+    client.expect(final_("translated")).await;
+
+    drop(peer);
+    client.cancel.cancel();
+    client.finished().await;
+}
+
+/// #338: even when `closing_json` produces no new frame (e.g. OpenAI subtitles with an empty
+/// buffer and a commit already in flight), a protocol whose `keeps_turn_open` is true still
+/// drains before closing.
+#[tokio::test(start_paused = true)]
+async fn drain_waits_when_keeps_turn_open_even_without_a_closing_frame() {
+    tick_clock();
+    let server = Server::bind().await;
+    let mut fake = Fake::new(&server.url);
+    fake.no_close_frame = true;
+    let mut client = Client::start_with(fake);
+    client.expect(status(SessionState::Connecting)).await;
+    let mut peer = server.accept().await;
+    peer.ready().await;
+    client.expect(status(SessionState::Running)).await;
+
+    peer.send("hold").await;
+    peer.listen_for(QUIET_BEFORE_CLOSE).await;
+
+    client.pause.send_replace(true);
+    sleep(Duration::from_secs(1)).await;
+    peer.send("text:in flight").await;
+    peer.send("final").await;
+    client.expect(interim("in flight")).await;
+    client.expect(final_("in flight")).await;
+    assert_eq!(peer.recv().await, Frame::Close);
+    client.expect(status(SessionState::Paused)).await;
+
+    client.cancel.cancel();
+    client.finished().await;
+}
+
+/// #345: uptime is measured from when streaming starts, not from before `prepare` and setup.
+/// A slow prepare + setup whose total elapsed time exceeds `STABLE_CONNECTION` must still back
+/// off on an immediate `goaway`.
+#[tokio::test(start_paused = true)]
+async fn slow_prepare_and_setup_do_not_count_as_stable_streaming_uptime() {
+    tick_clock();
+    let server = Server::bind().await;
+    let mut fake = Fake::new(&server.url);
+    fake.prepare = Prepare::Delay(Duration::from_secs(14));
+    let mut client = Client::start_with(fake);
+    client.expect(status(SessionState::Connecting)).await;
+
+    let mut peer = server.accept().await;
+    sleep(Duration::from_secs(14)).await;
+    peer.send("ready").await;
+    client.expect(status(SessionState::Running)).await;
+
+    // 14 s prepare + 14 s setup + 5 s streaming = 33 s wall time (> STABLE_CONNECTION = 30 s),
+    // but only 5 s of streaming uptime: an immediate handover must back off.
+    peer.listen_for(Duration::from_secs(5)).await;
+    let moved_at = Instant::now();
+    peer.send("goaway").await;
+    client.expect(status(SessionState::Reconnecting)).await;
+    let _next = server.accept().await;
+    assert!(
+        Instant::now() - moved_at >= INITIAL_BACKOFF,
+        "handover after only 5 s of streaming must back off"
+    );
+
+    client.cancel.cancel();
+    client.finished().await;
 }

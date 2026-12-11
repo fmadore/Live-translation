@@ -261,7 +261,12 @@ impl Turn {
             self.target.take_concluded_into(&mut acc.text);
             self.source.take_concluded_into(&mut acc.source);
             self.id = Some(acc.id + 1);
-            return MessageOutcome::activity(CaptionUpdate::Final);
+            // Only arm the idle boundary for the new turn if tentative text already opened it.
+            return if self.target.tentative.trim().is_empty() {
+                MessageOutcome::caption(CaptionUpdate::Final)
+            } else {
+                MessageOutcome::activity(CaptionUpdate::Final)
+            };
         }
         // The tentative start a closed sentence left behind is not on screen yet: an update
         // that repeats it still shows it.

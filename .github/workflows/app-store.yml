@@ -25,6 +25,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/app-store.yml
+      - .cargo/config.toml
+      - rust-toolchain.toml
       - src-tauri/Info.plist
       - src-tauri/macos/**
       - src-tauri/tauri.appstore.conf.json

@@ -2,8 +2,8 @@
 # _layouts/default.html calls a page in this list a guide and lists the others at its foot.
 # Adding a guide: add it here and to the home page's Guides section, with the same words.
 - page: local-whisper.md
-  title: Offline captions with Whisper
-  blurb: Models, languages, offline English translation, GPU acceleration and cloud fallback.
+  title: Offline captions with Whisper and Cohere
+  blurb: Whisper and Cohere models, languages, offline English translation, GPU acceleration and cloud fallback.
 - page: application-capture.md
   title: Capturing one application
   blurb: Isolate a single app's audio instead of captioning the whole system.

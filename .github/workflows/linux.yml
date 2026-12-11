@@ -23,8 +23,12 @@ on:
     branches: ["**"]
     paths:
       - .github/workflows/linux.yml
+      - .github/actions/vulkan-sdk/**
+      - .cargo/config.toml
+      - rust-toolchain.toml
       - src-tauri/**
       - scripts/build-transcribe-helper.mjs
+      - scripts/build-whisper-vulkan.mjs
       - src/**
       - package.json
       - package-lock.json
@@ -140,6 +144,15 @@ jobs:
             grep -q "^/usr/bin/$helper\$" <<< "$rpm_files" \
               || { echo "::error::The .rpm lacks $helper."; exit 1; }
           done
+          echo "== .AppImage"
+          appimage_abs=$(realpath "$appimage")
+          appimage_dir=$(mktemp -d)
+          (cd "$appimage_dir" && "$appimage_abs" --appimage-extract > /dev/null)
+          for helper in whisper-vulkan transcribe-helper; do
+            test -x "$appimage_dir/squashfs-root/usr/bin/$helper" \
+              || { echo "::error::The AppImage lacks $helper."; rm -rf "$appimage_dir"; exit 1; }
+          done
+          rm -rf "$appimage_dir"
           echo "== executables"
           helper="$(dirname "$exe")/whisper-vulkan"
           cohere="$(dirname "$exe")/transcribe-helper"

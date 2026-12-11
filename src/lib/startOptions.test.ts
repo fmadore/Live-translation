@@ -49,18 +49,22 @@ describe('loadStartOptions with the Gemini subtitle backend', () => {
 		expect(loaded.spokenLanguage).toBeNull();
 	});
 
-	// Issue #249: it takes the spoken language too, so its choice comes back with it.
-	it('restores its spoken language, from Whisper’s list only', () => {
-		const stored = {
-			mode: 'transcribe',
-			targetLanguage: 'en',
-			provider: 'gemini-transcribe'
-		};
-		storing({ ...stored, spokenLanguage: 'fr' });
-		expect(loadStartOptions().spokenLanguage).toBe('fr');
-		storing({ ...stored, spokenLanguage: 'fr\0suffix' });
-		expect(loadStartOptions().spokenLanguage).toBeNull();
-	});
+	// Issue #249 / #344: every subtitle engine that accepts a spoken-language hint restores it
+	// even when no whisperModel field is present in the stored setup or profile.
+	it.each(['gemini-transcribe', 'openai-transcribe'] as const)(
+		'restores spokenLanguage for %s from Whisper’s list only',
+		(provider) => {
+			const stored = {
+				mode: 'transcribe',
+				targetLanguage: 'en',
+				provider
+			};
+			storing({ ...stored, spokenLanguage: 'fr' });
+			expect(loadStartOptions().spokenLanguage).toBe('fr');
+			storing({ ...stored, spokenLanguage: 'fr\0suffix' });
+			expect(loadStartOptions().spokenLanguage).toBeNull();
+		}
+	);
 
 	// The rail offers no such pair, so repairing one field would only guess which of the two
 	// the operator meant — the whole record goes back to the keyless first-run defaults.

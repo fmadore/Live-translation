@@ -148,13 +148,16 @@ impl Backlog {
     }
 }
 
-/// How one connection ended, and whether the provider had accepted its setup first: the
-/// policy's cap on setup failures counts only those in a row. For a provider that confirms no
-/// setup, a connection it ended at once without a word is counted as a failed setup
+/// How one connection ended, whether the provider had accepted its setup first, and how long it
+/// streamed once setup completed: the policy's cap on setup failures counts only those in a row,
+/// and stability / backoff resets are judged on streaming uptime rather than time spent in
+/// `prepare`, connecting, or waiting for setup. For a provider that confirms no setup, a
+/// connection it ended at once without a word is counted as a failed setup
 /// (`policy::unconfirmed_end`).
 pub(super) struct Ended {
     pub end: RunEnd,
     pub established: bool,
+    pub streamed: Duration,
 }
 
 pub(super) async fn connect_and_run<P: RealtimeProtocol, E: Events>(
@@ -169,21 +172,25 @@ pub(super) async fn connect_and_run<P: RealtimeProtocol, E: Events>(
             return Ended {
                 end,
                 established: false,
+                streamed: Duration::ZERO,
             };
         }
     };
     let opened = Instant::now();
     let end = stream(io, proto, acc, &mut conn, catch_up).await;
+    let streamed = opened.elapsed();
     if proto.wait_for_setup_complete() {
         return Ended {
             end,
             established: true,
+            streamed,
         };
     }
-    let end = unconfirmed_end(end, opened.elapsed(), conn.heard, P::NAME);
+    let end = unconfirmed_end(end, streamed, conn.heard, P::NAME);
     Ended {
         established: !matches!(end, RunEnd::SetupFailed { .. }),
         end,
+        streamed,
     }
 }
 
@@ -518,16 +525,21 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                     _ => conn.heard = true,
                 }
                 let outcome = handle_socket_message(events, proto, message, acc);
+                let now = Instant::now();
                 if outcome.caption != CaptionUpdate::None {
-                    last_caption = Instant::now();
+                    last_caption = now;
+                }
+                if outcome.caption == CaptionUpdate::Final {
+                    timer.reset(now);
+                    finalize.as_mut().reset(timer.deadline());
                 }
                 match outcome.signal {
                     Signal::TranscriptActivity => {
-                        timer.activity(Instant::now());
+                        timer.activity(now);
                         finalize.as_mut().reset(timer.deadline());
                     }
                     Signal::EndOfTurn(grace) => {
-                        timer.end_of_turn(Instant::now(), grace);
+                        timer.end_of_turn(now, grace);
                         finalize.as_mut().reset(timer.deadline());
                     }
                     Signal::None | Signal::SetupComplete => {}
@@ -712,12 +724,12 @@ async fn drain<P: RealtimeProtocol, E: Events>(
     limit: Duration,
     mut queue: Option<Queue<'_>>,
 ) {
-    // DeepL can hold the tentative start of a sentence that is not on screen yet: the
-    // accumulator is empty, and the drain lets DeepL conclude those words (were it cut short,
-    // the runner's close would show them as they stand, `before_finalize`).
-    let quiet = acc.is_empty()
-        && !proto.keeps_turn_open(acc)
-        && last_caption.elapsed() >= QUIET_BEFORE_CLOSE;
+    // DeepL can hold the tentative start of a sentence that is not on screen yet, and OpenAI
+    // subtitles can hold a just-committed turn or buffered speech: the accumulator may be empty,
+    // and the drain lets the provider conclude those words (were it cut short, DeepL's runner
+    // close would show tentative words as they stand via `before_finalize`).
+    let keeps_open = proto.keeps_turn_open(acc);
+    let quiet = acc.is_empty() && !keeps_open && last_caption.elapsed() >= QUIET_BEFORE_CLOSE;
     let frames = match proto.closing_json() {
         Ok(frames) => frames,
         Err(error) => {
@@ -726,7 +738,7 @@ async fn drain<P: RealtimeProtocol, E: Events>(
         }
     };
 
-    if frames.is_empty() {
+    if frames.is_empty() && !keeps_open {
         conn.close().await;
         return;
     }
@@ -740,7 +752,9 @@ async fn drain<P: RealtimeProtocol, E: Events>(
         }
     }
     // Still sent, best effort, so the provider ends its session cleanly; just not waited on.
-    if quiet {
+    // Also stop immediately if the protocol already considers the drain complete (e.g. an
+    // unfinished sentence with nothing buffered or in flight on the server).
+    if quiet || proto.drain_complete(&MessageOutcome::default()) {
         conn.close().await;
         return;
     }

@@ -10,13 +10,13 @@ use std::time::Duration;
 use anyhow::Result;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
-use super::gemini_request;
 use super::protocol::{
     ACTIVITY_END, ACTIVITY_START, AUDIO_STREAM_END, RealtimeInputMessage, ServerMessage,
     TranscribeSetupMessage,
 };
+use super::{gemini_keepalive, gemini_request};
 use crate::realtime::{
-    CaptionUpdate, MessageOutcome, RealtimeProtocol, TurnAccumulator, parse_or_log,
+    CaptionUpdate, Keepalive, MessageOutcome, RealtimeProtocol, TurnAccumulator, parse_or_log,
 };
 use crate::types::Origin;
 
@@ -182,6 +182,10 @@ impl RealtimeProtocol for GeminiTranscribeClient {
         Ok(serde_json::to_string(&RealtimeInputMessage::pcm16(
             base64_pcm,
         ))?)
+    }
+
+    fn keepalive(&self) -> Option<Keepalive> {
+        Some(gemini_keepalive())
     }
 
     fn wait_for_setup_complete(&self) -> bool {
@@ -481,9 +485,9 @@ mod client_tests {
         );
     }
 
-    /// The "Supported languages" table of Google's Live transcription guide, read on
-    /// 23 November 2026: 84 rows, `en-IN` among them twice.
-    const GOOGLE_TABLE: [&str; 84] = [
+    /// The "Supported languages" table of Google's Live transcription guide, checked 11 December
+    /// 2026: 83 distinct BCP-47 codes (the earlier duplicate `en-IN` row was removed).
+    const GOOGLE_TABLE: [&str; 83] = [
         "af-ZA",
         "am-ET",
         "ar-EG",
@@ -523,7 +527,6 @@ mod client_tests {
         "hi-IN",
         "hu-HU",
         "is-IS",
-        "en-IN",
         "id-ID",
         "it-IT",
         "ja-JP",

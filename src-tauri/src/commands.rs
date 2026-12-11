@@ -275,9 +275,20 @@ pub async fn stop_audio_test(
 
 /// Toggle click-through on the caption overlay. Enabled while captioning so the overlay
 /// never steals clicks from the slides; disabled by "Move overlay" in the operator window
-/// so the overlay can be dragged and resized into place.
+/// so the overlay can be dragged and resized into place. The overlay itself may only restore
+/// click-through (`enabled == true`), enforcing the boundary documented in `capabilities/overlay.json`.
 #[tauri::command]
-pub async fn set_overlay_click_through(app: AppHandle, enabled: bool) -> Result<(), AppError> {
+pub async fn set_overlay_click_through(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    enabled: bool,
+) -> Result<(), AppError> {
+    if !enabled && window.label() == OVERLAY_LABEL {
+        return Err(AppError::with(
+            id::OVERLAY_WINDOW,
+            "The caption overlay may only restore click-through",
+        ));
+    }
     if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
         win.set_ignore_cursor_events(enabled)
             .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))?;

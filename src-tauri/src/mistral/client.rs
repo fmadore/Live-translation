@@ -99,6 +99,10 @@ impl RealtimeProtocol for MistralClient {
         Ok(serde_json::to_string(&InputAudioAppend::pcm16(base64_pcm))?)
     }
 
+    fn wait_for_setup_complete(&self) -> bool {
+        true
+    }
+
     /// Mistral ends a session after 30 seconds without audio (code 3401, seen live on 17
     /// November 2026 on the system source of a quiet meeting). Silence goes out well before.
     fn keepalive(&self) -> Option<Keepalive> {
@@ -118,10 +122,16 @@ impl RealtimeProtocol for MistralClient {
         };
 
         match event.kind.as_str() {
-            "session.created" | "session.updated" => {
+            "session.created" => {
                 self.received_delta = false;
                 self.mid_turn = false;
-                tracing::debug!(origin = ?self.config.origin, event = %event.kind, "Mistral session ready");
+                tracing::debug!(origin = ?self.config.origin, "Mistral session created");
+            }
+            "session.updated" => {
+                self.received_delta = false;
+                self.mid_turn = false;
+                tracing::debug!(origin = ?self.config.origin, "Mistral session updated; streaming audio");
+                return MessageOutcome::setup_complete();
             }
             "turn.start" | "turn.resume" => self.mid_turn = true,
             // Most pauses between sentences send one, followed by `turn.resume`.
@@ -414,9 +424,14 @@ mod tests {
     #[test]
     fn a_new_session_forgets_earlier_deltas() {
         let mut h = harness();
+        assert!(h.proto.wait_for_setup_complete());
+        assert_eq!(h.send(r#"{"type":"session.created"}"#).signal, Signal::None);
         h.send(r#"{"type":"transcription.text.delta","text":"Before reconnect"}"#);
         h.finalize_idle();
-        h.send(r#"{"type":"session.updated"}"#);
+        assert_eq!(
+            h.send(r#"{"type":"session.updated"}"#).signal,
+            Signal::SetupComplete
+        );
         h.send(r#"{"type":"transcription.done","text":"After reconnect"}"#);
         assert_eq!(
             h.captions.last(),
