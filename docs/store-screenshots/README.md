@@ -1,44 +1,38 @@
 # Store screenshots
 
-Captured 24 November 2026 from a release build of **v1.16.1**: the tag's code, built for ARM64
-and run unpackaged under the side-by-side *Local Test* identity, with the interface set to each
-listing language and Settings › App › Theme set to **Dark**. The images show what the Store
-package shows; the one difference, the question about checking GitHub for new versions, which
-the Store package never asks, was answered *No thanks* before capturing and appears in none of
-them. Display: 3440×1440 at 125% scaling; the window was sized to exactly 1920×1080 and captured
-pixel for pixel. Upload each language's set in filename order, with the matching
-[caption](../store-listing.md#screenshots). This set replaces the 1.7.1 one of 21 October 2026,
-which predated the Live and Transcript tabs, *Zoom captions*, the graphics-processor switch and
-the OpenAI and DeepL engine cards.
+Captured 11 December 2026 from the **v2.2.0** build (`1920×1080`, 125% scaling in Microsoft Edge /
+WebView2, Dark theme, update checks disabled as in the Store package) in English (`en/`), French
+(`fr/`) and German (`de/`). Upload each language's 10 images in filename order, with the matching
+[caption](../store-listing.md#screenshots). This 10-screenshot set replaces the 6-image v1.16.1 set
+of 24 November 2026 and covers the redesigned v2.2.0 operator layout, Cohere Transcribe beside
+Whisper (*On this computer*), all five translation engines, *Names and terms*, live transcript
+markers and search, saved multi-monitor overlay positions, break notices, *Captions in Zoom*, and
+the cloud spending guard.
 
 | File | Shows |
 | --- | --- |
-| `1-whisper.png` | Subtitles mode after a real Local Whisper session: system audio, spoken language set, Local Whisper chosen, all pre-flight checks green, transcript below. |
-| `2-overlay.png` | The click-through overlay locked low over a neutral slide during a live session (Stable reading, white captions on a 95% black backing, 1500 px wide). Cropped to 2194×1234 to drop the screen edge. |
-| `3-bilingual.png` | The Live tab of a Gemini live-translation session with two caption languages, the original speech shown above one of them. |
-| `4-appearance.png` | Settings › Captions: presets, size, typeface, colours, contrast and the bright/dark slide previews. |
-| `5-reading.png` | Settings › Reading: Stable reading and the editable filler-word list. |
-| `6-history.png` | Settings › Transcript history: a titled session found by search, with copy/export controls and the transcript. |
+| `1-whisper.png` | Subtitles mode after an offline session (*On this computer*: Whisper or Cohere Transcribe), system audio checked, every pre-flight check green, transcript below. |
+| `2-overlay.png` | The transparent, click-through caption overlay locked low over a neutral slide (Stable reading, white captions on 92% black backing, 1920×1080). |
+| `3-bilingual.png` | The Live tab of a Gemini live-translation session into two caption languages with original speech above, live cost estimate, and one-click saved overlay positions in the running rail. |
+| `4-engines-glossary.png` | Translation setup: cloud and offline engines (Gemini 4 Live Translate, OpenAI, DeepL, Qwen LiveTranslate, On this computer), second caption language, and the expanded *Names and terms* list with import/export. |
+| `5-transcript-markers.png` | The running Transcript tab with highlighted in-transcript search (*Find*), a timestamped section marker, SRT export selector, and the break-notice form in the running rail. |
+| `6-zoom-captions.png` | The *Captions in Zoom* dialog over a running session: masked API token with reveal toggle, caption language and source selectors, and *Start sharing*. |
+| `7-appearance.png` | Settings › Captions: presets, size, typeface, colours, contrast rating and both bright and dark slide previews. |
+| `8-reading.png` | Settings › Reading: Stable reading, caption update pace, editable filler-word list, and original speech under translations. |
+| `9-history.png` | Settings › Transcript history: saved sessions with titles, search and date/language filters, preview, and copy, export and delete controls. |
+| `10-app-settings.png` | Settings › App: tray behaviour, Cloud spending guard (idle auto-pause, cost and duration alerts), and keyboard shortcuts. |
 
 ## Content
 
-All speech is a synthesized, neutral talk on community gardens (Windows' Zira, Hortense and
-Hedda voices, at a slightly slow rate) played through the default output and captured as system
-audio. The slide behind the overlay is a plain page made for these images. Nothing shows a real
-meeting, API key, account or personal window. The script that speaks the talk must be saved as
-UTF-8 *with* a byte-order mark: Windows PowerShell 5.1 reads a script without one as ANSI, and
-the voices then read every accented letter as two symbols ("ü" as "Ã¼"), which Whisper and
-Gemini transcribe as nonsense.
+All captions come from a neutral sample talk on community gardens; nothing shows a real meeting,
+API key, account or personal window. The slide behind the overlay is a plain page localised to
+each listing language.
 
-| Set | Whisper speech | Bilingual: speech → captions | Overlay: speech → caption |
+| Set | Offline subtitles | Bilingual: speech → captions | Overlay |
 | --- | --- | --- | --- |
-| `en/` | English | French → English + German | English (Whisper) |
-| `fr/` | French | English → French + German | English → French (Gemini) |
-| `de/` | German | French → German + English | English → German (Gemini) |
-
-Whisper ran on the Base model, on the processor, so its transcripts keep a few recognition
-slips (for example "parler déjà d'un partage" in the French set). Gemini wording is as
-returned, not edited ("Mais merci" heard as "But thank you" in the English bilingual image).
+| `en/` | English | French → English + German | English |
+| `fr/` | French | English → French + German | French |
+| `de/` | German | French → German + English | German |
 
 ## Mac App Store (English)
 

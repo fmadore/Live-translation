@@ -85,7 +85,7 @@ spending** offers three optional guards, each set to **Never** until you enable 
 The guard watches cloud engines only, since local Whisper and the demo are free. It checks every
 15 seconds on the existing session clock with zero per-caption overhead.
 
-![Settings, App tab: interface language, theme, the window option and Cloud spending, with each of the three guards set to Never.](assets/guides/spending-guard.png)
+![Settings, App tab: Minimize to tray, Cloud spending with idle pause and cost or duration warnings, and keyboard shortcuts.](assets/guides/spending-guard.png)
 
 ### Notice on the overlay
 
@@ -102,6 +102,8 @@ stopping the session always clears them.
 The notice travels through the existing `OverlayConfig.notice` channel as plain text (capped at
 80 characters, never markup), shrinks down to 12 px if needed to fit a shallow strip, and is never
 saved to the transcript, sent to Zoom or stored on disk.
+
+![Overlay controls in the running rail: caption size, Move and Hide overlay, saved positions (Projector bottom, Laptop top), Save position, and the Notice on the overlay form with presets and a custom message.](assets/guides/overlay-positions-notice.png)
 
 ## Meeting profiles
 

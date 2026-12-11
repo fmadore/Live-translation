@@ -318,6 +318,9 @@
 			.tour:has(#os-mac:checked) .steps a.shot-mac {
 				display: block;
 			}
+			.tour:has(#os-mac:checked) .steps li.step-win-only {
+				display: none;
+			}
 			.tour .small {
 				margin-top: 32px;
 				font-size: 0.875rem;
@@ -683,7 +686,7 @@
 							<p>
 								Captions float in a transparent overlay above your slides, call or any other app,
 								while clicks pass straight through to the window underneath. It remembers its spot
-								for each display setup and reopens right where you left it.
+								for each display setup and lets you jump between saved positions in one click.
 							</p>
 						</article>
 						<article class="card">
@@ -736,7 +739,7 @@
 			<section id="tour" class="tour" aria-labelledby="tour-title">
 				<div class="wrap">
 					<p class="kicker">Tour</p>
-					<h2 id="tour-title">From setup to saved transcript in six screens</h2>
+					<h2 id="tour-title">From setup to saved transcript</h2>
 					<fieldset class="switch">
 						<legend>Show screenshots from</legend>
 						<input type="radio" name="os" id="os-win" checked />
@@ -752,7 +755,7 @@
 									width="1920"
 									height="1080"
 									loading="lazy"
-									alt="The setup on Windows after a Whisper session: system audio, spoken language and the Base model ready, every check green, the transcript below."
+									alt="The setup on Windows after an offline session: On this computer (Whisper or Cohere Transcribe), system audio, every pre-flight check green, the transcript below."
 								/>
 							</a>
 							<a class="shot shot-mac" href="store-screenshots/mac/en/1-whisper.png">
@@ -765,14 +768,17 @@
 								/>
 							</a>
 							<h3>Set up offline captions</h3>
-							<p>Pick a Whisper model, choose the spoken language and select your audio source.</p>
+							<p>
+								Pick Whisper or Cohere Transcribe on your computer, choose your audio source and
+								start with every check green.
+							</p>
 						</li>
 						<li>
 							<a class="shot shot-win" href="store-screenshots/en/2-overlay.png">
 								<img
 									src="store-screenshots/en/2-overlay.png"
-									width="2194"
-									height="1234"
+									width="1920"
+									height="1080"
 									loading="lazy"
 									alt="Captions in the click-through overlay, locked low over a slide during a live session."
 								/>
@@ -796,7 +802,7 @@
 									width="1920"
 									height="1080"
 									loading="lazy"
-									alt="A Gemini translation session into English and German, with the original French speech above the English."
+									alt="A Gemini translation session into English and German, with the original French speech above the English, live cost estimate and saved overlay positions in the rail."
 								/>
 							</a>
 							<a class="shot shot-mac" href="store-screenshots/mac/en/3-bilingual.png">
@@ -808,16 +814,64 @@
 									alt="A Gemini translation session on a Mac into English and German, with the original speech above the English."
 								/>
 							</a>
-							<h3>Two languages at once</h3>
+							<h3>Two languages and saved positions</h3>
 							<p>
-								Display two translation languages together, with the original speech beneath when
-								the engine supplies it.
+								Display two translation languages with the original speech, live cost estimate and
+								one-click saved overlay positions.
+							</p>
+						</li>
+						<li class="step-win-only">
+							<a class="shot shot-win" href="store-screenshots/en/4-engines-glossary.png">
+								<img
+									src="store-screenshots/en/4-engines-glossary.png"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="Translation setup showing cloud and offline engines, a second caption language and the expanded Names and terms glossary with import and export."
+								/>
+							</a>
+							<h3>Choose an engine and glossary</h3>
+							<p>
+								Switch between Gemini, OpenAI, DeepL, Qwen or offline Whisper, and add custom names
+								and terms so speaker names and acronyms stay right.
+							</p>
+						</li>
+						<li class="step-win-only">
+							<a class="shot shot-win" href="store-screenshots/en/5-transcript-markers.png">
+								<img
+									src="store-screenshots/en/5-transcript-markers.png"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="The live Transcript tab with highlighted search results, a timestamped section marker, SRT export and the overlay break-notice form."
+								/>
+							</a>
+							<h3>Search, mark and post break notices</h3>
+							<p>
+								Search the live transcript, drop timestamped markers, export to SRT or Markdown and
+								put up a break notice on the overlay.
+							</p>
+						</li>
+						<li class="step-win-only">
+							<a class="shot shot-win" href="store-screenshots/en/6-zoom-captions.png">
+								<img
+									src="store-screenshots/en/6-zoom-captions.png"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="The Captions in Zoom dialog over a running session with the masked API token field, language and source selectors and Start sharing."
+								/>
+							</a>
+							<h3>Share directly into Zoom</h3>
+							<p>
+								Paste the host's caption link to send one caption language straight into Zoom's
+								built-in caption bar — text only, never audio.
 							</p>
 						</li>
 						<li>
-							<a class="shot shot-win" href="store-screenshots/en/4-appearance.png">
+							<a class="shot shot-win" href="store-screenshots/en/7-appearance.png">
 								<img
-									src="store-screenshots/en/4-appearance.png"
+									src="store-screenshots/en/7-appearance.png"
 									width="1920"
 									height="1080"
 									loading="lazy"
@@ -840,9 +894,9 @@
 							</p>
 						</li>
 						<li>
-							<a class="shot shot-win" href="store-screenshots/en/5-reading.png">
+							<a class="shot shot-win" href="store-screenshots/en/8-reading.png">
 								<img
-									src="store-screenshots/en/5-reading.png"
+									src="store-screenshots/en/8-reading.png"
 									width="1920"
 									height="1080"
 									loading="lazy"
@@ -865,13 +919,13 @@
 							</p>
 						</li>
 						<li>
-							<a class="shot shot-win" href="store-screenshots/en/6-history.png">
+							<a class="shot shot-win" href="store-screenshots/en/9-history.png">
 								<img
-									src="store-screenshots/en/6-history.png"
+									src="store-screenshots/en/9-history.png"
 									width="1920"
 									height="1080"
 									loading="lazy"
-									alt="Transcript history: a titled session found by search, with copy and export controls and its transcript."
+									alt="Transcript history: saved sessions with titles, filters, copy and export controls and a session preview."
 								/>
 							</a>
 							<a class="shot shot-mac" href="store-screenshots/mac/en/6-history.png">
@@ -889,10 +943,26 @@
 								timed subtitles.
 							</p>
 						</li>
+						<li class="step-win-only">
+							<a class="shot shot-win" href="store-screenshots/en/10-app-settings.png">
+								<img
+									src="store-screenshots/en/10-app-settings.png"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="App settings showing tray options, Cloud spending guards for idle pause and cost or duration warnings, and keyboard shortcuts."
+								/>
+							</a>
+							<h3>Guard cloud spending</h3>
+							<p>
+								Auto-pause idle cloud sessions, set cost or duration alerts, keep running in the
+								tray and control sessions from the keyboard.
+							</p>
+						</li>
 					</ol>
 					<p class="small">
-						The Windows screenshots show version 1.16.1 (November 2026); the Mac screenshots were
-						taken in November 2026. The speech is a synthesised talk; no real meeting or API key is
+						The Windows screenshots show version 2.2.0 (December 2026); the Mac screenshots were
+						taken in November 2026. The speech is a sample talk; no real meeting or API key is
 						shown.
 					</p>
 				</div>
