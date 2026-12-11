@@ -63,7 +63,7 @@ in provider charges, instead of $0.30 to $0.54
   installing outside the Store (they are unsigned).
 - **macOS 15 or later, Apple silicon:** `Live.Translation_2.1.0_aarch64.dmg`, signed with the
   developer's Developer ID and notarised by Apple.
-- **Linux (beta), x64:** `Live.Translation_2.1.0_amd64.deb`,
+- **Linux, x64:** `Live.Translation_2.1.0_amd64.deb`,
   `Live.Translation_2.1.0_x86_64.rpm` or `Live.Translation_2.1.0_amd64.AppImage` (unsigned);
   [installing](https://live-translation.frederickmadore.com/linux.html#installing).
 

@@ -48,7 +48,7 @@ earlier audits.
   on a Mac ([#195](https://github.com/fmadore/Live-translation/issues/195)), and the
   [Mac App Store submission](mac-app-store.md), with its
   [decision record](decisions/2026-11-05-mac-app-store.md).
-- [Linux port](linux.md): the beta's system audio (an output's PulseAudio or PipeWire
+- [Linux port](linux.md): system audio (an output's PulseAudio or PipeWire
   monitor), `.deb`/`.rpm`/AppImage packages, what is still to test and the checklist for a first
   run on a desktop.
 - Design notes in [decisions/](decisions/): the

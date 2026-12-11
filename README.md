@@ -5,7 +5,7 @@
 ![Platforms: Windows, macOS, Linux](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-0f766e)
 [![MIT licence](https://img.shields.io/github/license/fmadore/Live-translation)](LICENSE)
 
-Live captions over meetings, lectures, video calls and slides on Windows, macOS and Linux (beta). Run speech
+Live captions over meetings, lectures, video calls and slides on Windows, macOS and Linux. Run speech
 transcription locally with **Whisper**, or translate into English offline and into dozens of other
 languages with your own **Google Gemini**, **OpenAI**, **DeepL** or **Qwen** (Alibaba Cloud)
 API key, all in a transparent overlay.
@@ -20,7 +20,7 @@ Free, with every feature included. If the app is useful to you, you can
 [GitHub releases](https://github.com/fmadore/Live-translation/releases) ·
 [Privacy](docs/privacy.md) · [Documentation](docs/README.md)
 
-**Windows 11, native x64 and ARM64 · macOS 15+ on Apple silicon (in testing) · Linux x64 (beta) ·
+**Windows 11, native x64 and ARM64 · macOS 15+ on Apple silicon (in testing) · Linux x64 ·
 English, French and German interface · MIT licence**
 
 ## Download
@@ -29,7 +29,7 @@ English, French and German interface · MIT licence**
 | --- | --- | --- |
 | **Windows 11** (x64, ARM64) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) · `winget install 9PFB8LR3RR9X` · [EXE / MSI on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Store builds are signed and update automatically; GitHub installers are unsigned with an opt-in daily version check. |
 | **macOS 15+** (Apple silicon) | [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Signed and notarised, tested on M1 and M2 Mac minis ([macOS notes](docs/macos.md)). Free Mac App Store build (1.16.0) is in Apple's review ([submission notes](docs/mac-app-store.md)). |
-| **Linux** (x64, beta) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
+| **Linux** (x64) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
 - **Next release:** **2.1.0** (prepared on 11 December 2026; not yet tagged): a names and terms
   list of up to 1,000 entries that you can paste, import from a `.txt` or `.csv` file and export;
@@ -150,7 +150,7 @@ rustup installs on first use), Visual Studio C++ Build Tools and the Windows SDK
 also requires LLVM/Clang with libclang, CMake and Ninja; follow the
 [native compiler setup](docs/local-whisper.md#building) before building the desktop app. On macOS
 (Apple silicon), install Xcode Command Line Tools, rustup, Node and CMake (required by Whisper's
-native build; already present on CI runners); see [macOS](docs/macos.md). On Linux (a beta whose
+native build; already present on CI runners); see [macOS](docs/macos.md). On Linux (whose
 `.deb`, `.rpm` and AppImage come with each release from 1.18.2), install the WebKitGTK and AppIndicator packages listed in [Linux](docs/linux.md#building).
 
 ```powershell
