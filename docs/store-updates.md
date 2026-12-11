@@ -34,6 +34,9 @@ Since `v2.0.0` (`667e804`):
 - [#330](https://github.com/fmadore/Live-translation/pull/330),
   [#331](https://github.com/fmadore/Live-translation/pull/331): documentation only (the Mac and
   Linux downloads straight from the home page).
+- The Linux overlay fix: the overlay is created unfocusable (`focusable: false` in
+  `tauri.linux.conf.json`), after the AppImage catalog's test of 2.0.0 found the empty overlay,
+  not the operator window, active at launch and so took a black, empty screenshot.
 
 **Changed under the surface:** no command, event, error id, capability or CSP change: the file is
 read with the WebView's own file input, and the export goes through `save_transcript`'s Save

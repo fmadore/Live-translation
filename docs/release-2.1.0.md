@@ -39,6 +39,8 @@ in provider charges, instead of $0.30 to $0.54
   otherwise. It used to follow the caption language, which Subtitles mode no longer shows, so a
   French setup on the local engine rehearsed in English
   ([#329](https://github.com/fmadore/Live-translation/pull/329)).
+- **Linux: the caption overlay no longer takes the keyboard at launch.** Some window managers
+  made the empty overlay, not the main window, the active window when the app started.
 
 ## Under the surface
 

@@ -1,0 +1,33 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+// On Linux the overlay is created unfocusable (`focusable: false`, GTK's `accept-focus`), which
+// only `src-tauri/tauri.linux.conf.json` says. With `focus: false` alone, tao turns
+// `accept-focus` back on at the window's first draw, after the setup has turned it off, so an
+// idle overlay could be given the keyboard: an older IceWM did, at launch (docs/linux.md). Not on
+// Windows, where tao would write `WS_EX_NOACTIVATE` back over the overlay's move mode.
+//
+// A platform configuration replaces the whole `windows` array, so the Linux one repeats every
+// window; this test keeps it the same as `tauri.conf.json` but for that one flag.
+
+const TAURI = new URL('../../src-tauri/', import.meta.url);
+
+type Window = Record<string, unknown> & { label: string };
+const windows = (file: string) =>
+	(JSON.parse(readFileSync(new URL(file, TAURI), 'utf8')) as { app?: { windows?: Window[] } }).app
+		?.windows;
+
+describe('the Linux window configuration', () => {
+	const main = windows('tauri.conf.json')!;
+	const linux = windows('tauri.linux.conf.json')!;
+
+	it('creates the overlay unfocusable and is otherwise the same as tauri.conf.json', () => {
+		const overlay = linux.find((window) => window.label === 'overlay');
+		expect(overlay?.focusable).toBe(false);
+		expect(linux.map(({ focusable: _, ...window }) => window)).toEqual(main);
+	});
+
+	it('leaves the overlay focusable at creation on the other systems', () => {
+		expect(main.find((window) => window.label === 'overlay')).not.toHaveProperty('focusable');
+	});
+});
