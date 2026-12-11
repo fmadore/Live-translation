@@ -22,7 +22,6 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::watch;
-use tokio::time::Instant;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 use tokio_util::sync::CancellationToken;
 
@@ -37,7 +36,7 @@ use socket::{Backlog, SocketIo};
 pub(crate) use turn_timer::MAX_HOLD;
 pub use wire::{
     CLOSING_MARKS, SENTENCE_ENDERS, Verdict, bearer_request, classify, ends_sentence,
-    idle_keepalive, parse_or_log, provider_error,
+    idle_keepalive, idle_keepalive_after, parse_or_log, provider_error,
 };
 
 /// Whether the operator has paused the session. One sender per session, a receiver per client.
@@ -425,7 +424,6 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
             backlog.clear();
         }
 
-        let connected_at = Instant::now();
         let io = SocketIo {
             events: &events,
             audio_rx: &mut audio_rx,
@@ -438,7 +436,7 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
             policy.established();
         }
         let end = ended.end;
-        let next = policy.after(&end, connected_at.elapsed());
+        let next = policy.after(&end, ended.streamed);
         match end {
             RunEnd::Stopped => {}
             RunEnd::Paused => {

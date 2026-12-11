@@ -78,6 +78,11 @@ fn a_concluded_sentence_closes_the_turn() {
     assert_eq!(outcome.signal, Signal::TranscriptActivity);
     let outcome = h.send(&target(&[(" hoy?", 2000)], &[]));
     assert_eq!(outcome.caption, CaptionUpdate::Final);
+    assert_eq!(
+        outcome.signal,
+        Signal::None,
+        "no tentative tail remains to arm the next turn's idle timer"
+    );
     let heard = "Hello, how are you today?";
     assert_eq!(
         h.captions,
@@ -95,10 +100,16 @@ fn a_concluded_sentence_closes_the_turn() {
 #[test]
 fn the_tentative_tail_of_a_closed_sentence_opens_the_next_turn() {
     let mut h = harness();
-    h.send(&target(
+    let outcome = h.send(&target(
         &[("Buenos días a todos.", 1200)],
         &[(" Hoy", 1500)],
     ));
+    assert_eq!(outcome.caption, CaptionUpdate::Final);
+    assert_eq!(
+        outcome.signal,
+        Signal::TranscriptActivity,
+        "tentative tail keeps the idle timer armed for the next turn"
+    );
     h.send(&target(&[], &[(" Hoy vamos", 1800)]));
     h.send(&target(&[(" Hoy vamos a", 2000)], &[(" empezar", 2300)]));
     assert_eq!(
@@ -306,10 +317,16 @@ fn the_filter_lifts_once_deepl_concludes_past_the_idle_close() {
 #[test]
 fn the_tail_of_a_closed_sentence_shows_on_the_next_update_even_unchanged() {
     let mut h = harness();
-    h.send(&target(
+    let outcome = h.send(&target(
         &[("Buenos días a todos.", 1200)],
         &[(" Hoy", 1500)],
     ));
+    assert_eq!(outcome.caption, CaptionUpdate::Final);
+    assert_eq!(
+        outcome.signal,
+        Signal::TranscriptActivity,
+        "tentative tail keeps the idle timer armed for the next turn"
+    );
     assert!(h.acc.is_empty());
     assert!(h.proto.keeps_turn_open(&h.acc), "the tail is still to come");
     h.send(&target(&[], &[(" Hoy", 1500)]));

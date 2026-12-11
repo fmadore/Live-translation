@@ -23,8 +23,13 @@ const SILENCE_BYTES: usize = 3_200;
 /// and Mistral both do: 100 ms of silence whenever the source has sent none for
 /// `KEEPALIVE_AFTER`.
 pub fn idle_keepalive() -> Keepalive {
+    idle_keepalive_after(KEEPALIVE_AFTER)
+}
+
+/// 100 ms of silence whenever the source has sent no audio for `after`.
+pub fn idle_keepalive_after(after: Duration) -> Keepalive {
     Keepalive {
-        after: KEEPALIVE_AFTER,
+        after,
         silence: AudioChunk {
             pcm_le: vec![0; SILENCE_BYTES],
         },
@@ -232,19 +237,22 @@ impl Close {
     }
 
     /// Only a close that says the server will not take what it was sent ends the source: 1007
-    /// (a payload it cannot read), 1008 (a policy it will not waive), or the key, quota or
-    /// billing wording `classify` treats as fatal under any code. Every other close, a Normal
-    /// Closure (1000) and codes nobody documents included, is a connection ending: retried,
-    /// with backoff, and during setup within the cap on failures in a row, so one that keeps
-    /// coming still reports itself.
+    /// (a payload it cannot read), 1008 (a policy it will not waive — except Google's 120-second
+    /// client inactivity timeout, which closes a silent source with 1008 and `"inactivity"` in
+    /// the reason and is recovered by reconnecting), or the key, quota or billing wording
+    /// `classify` treats as fatal under any code. Every other close, a Normal Closure (1000) and
+    /// codes nobody documents included, is a connection ending: retried, with backoff, and
+    /// during setup within the cap on failures in a row, so one that keeps coming still reports
+    /// itself.
     pub fn verdict(&self) -> Verdict {
         let wording = self.reason.to_lowercase();
-        if matches!(self.code, Some(1007 | 1008))
-            || FATAL_WORDING.iter().any(|word| wording.contains(word))
-        {
-            Verdict::Fatal
-        } else {
-            Verdict::Retry
+        if FATAL_WORDING.iter().any(|word| wording.contains(word)) {
+            return Verdict::Fatal;
+        }
+        match self.code {
+            Some(1008) if wording.contains("inactivity") => Verdict::Retry,
+            Some(1007 | 1008) => Verdict::Fatal,
+            _ => Verdict::Retry,
         }
     }
 
@@ -330,6 +338,11 @@ mod tests {
                 Verdict::Fatal,
             ),
             (Some(1008), "", Verdict::Fatal),
+            (
+                Some(1008),
+                "Session closed due to client inactivity.",
+                Verdict::Retry,
+            ),
             (Some(1011), "API key not valid.", Verdict::Fatal),
             (
                 Some(1000),

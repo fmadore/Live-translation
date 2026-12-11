@@ -68,6 +68,14 @@ impl TurnTimer {
         self.deadline = end;
     }
 
+    /// The provider finalized the open turn itself: disarm any pending idle boundary or
+    /// end-of-turn grace so it cannot fire early against the next turn's leading text.
+    pub fn reset(&mut self, now: Instant) {
+        self.turn_end = None;
+        self.last_activity = now;
+        self.deadline = now + IDLE;
+    }
+
     /// The deadline has come: whether to finalize the turn now. When the provider says the
     /// speaker is mid-sentence (`keeps_open`, asked only when it could matter), the idle
     /// boundary holds the turn open and looks again a boundary later, for as long as its text
@@ -198,5 +206,20 @@ mod tests {
         let mut timer = TurnTimer::new(Some(AFTER), t0);
         timer.end_of_turn(t0, GRACE);
         assert!(timer.fire(t0 + GRACE, || unreachable!("the grace has passed")));
+    }
+
+    #[test]
+    fn reset_disarms_both_idle_boundary_and_end_of_turn_grace() {
+        let t0 = Instant::now();
+        let mut timer = TurnTimer::new(Some(AFTER), t0);
+        timer.activity(t0 + ms(100));
+        timer.end_of_turn(t0 + ms(200), GRACE);
+        assert_eq!(timer.deadline(), t0 + ms(200) + GRACE);
+
+        timer.reset(t0 + ms(300));
+        assert_eq!(timer.deadline(), t0 + ms(300) + IDLE);
+        // The next turn's activity starts a fresh idle boundary, not clamped by the old grace.
+        timer.activity(t0 + ms(400));
+        assert_eq!(timer.deadline(), t0 + ms(400) + AFTER);
     }
 }

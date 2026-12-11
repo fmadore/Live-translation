@@ -11,11 +11,23 @@ use anyhow::{Context, Result};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
-use crate::realtime::{MessageControl, MessageOutcome, RealtimeProtocol, provider_error};
+use crate::realtime::{
+    Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, idle_keepalive_after,
+    provider_error,
+};
 use protocol::ServerMessage;
 
 pub use client::{DEFAULT_HOST, DEFAULT_TRANSLATE_MODEL, GeminiConfig};
 pub use transcribe::{DEFAULT_TRANSCRIBE_MODEL, GeminiTranscribeConfig};
+
+/// Google's Live API closes the socket with 1008 after 120 seconds without client audio or
+/// content (WebSocket pings do not reset it). Sending 100 ms of silence after 60 quiet seconds
+/// keeps a silent source alive while costing ~0.16% of continuous input audio tokens.
+const KEEPALIVE_AFTER: Duration = Duration::from_secs(60);
+
+fn gemini_keepalive() -> Keepalive {
+    idle_keepalive_after(KEEPALIVE_AFTER)
+}
 
 /// The handshake both models share: one endpoint, authenticated by a `key` query parameter
 /// rather than a header; the model is named in the setup message. `provider` names the client
@@ -171,5 +183,38 @@ mod tests {
         }
         let quota = r#"{"error":{"code":429,"message":"You exceeded your current quota.","status":"RESOURCE_EXHAUSTED"}}"#;
         assert!(fatal(transcribe.send(quota)).starts_with("Gemini Transcribe error: "));
+    }
+
+    /// Both Gemini Live clients send silence well inside Google's 120-second client inactivity
+    /// timeout so a silent source (such as WASAPI loopback with nothing playing) is not closed
+    /// with 1008.
+    #[test]
+    fn both_clients_keep_a_quiet_session_within_the_inactivity_limit() {
+        let translate = GeminiConfig {
+            api_key: String::new(),
+            model: DEFAULT_TRANSLATE_MODEL.to_string(),
+            host: DEFAULT_HOST.to_string(),
+            target_language_code: "fr".to_string(),
+            origin: Origin::Microphone,
+        };
+        let transcribe = GeminiTranscribeConfig {
+            api_key: String::new(),
+            model: DEFAULT_TRANSCRIBE_MODEL.to_string(),
+            host: DEFAULT_HOST.to_string(),
+            language_codes: &[],
+            custom_vocabulary: Vec::new(),
+            origin: Origin::Microphone,
+        }
+        .into_client();
+
+        for keepalive in [
+            translate.keepalive().expect("translate keepalive"),
+            transcribe.keepalive().expect("transcribe keepalive"),
+        ] {
+            assert_eq!(keepalive.after, Duration::from_secs(60));
+            assert!(keepalive.after < Duration::from_secs(120));
+            assert_eq!(keepalive.silence.pcm_le.len(), 3_200);
+            assert!(keepalive.silence.pcm_le.iter().all(|&byte| byte == 0));
+        }
     }
 }
