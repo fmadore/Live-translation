@@ -44,6 +44,33 @@ const PROCESSOR_TIMEOUTS: Timeouts = Timeouts {
     decode: Duration::from_secs(300),
     tokenize: Duration::from_secs(10),
 };
+/// Which helper binary a [`Worker`] drives, so its logs, thread names, error wording, timeouts,
+/// and retry policy match the actual process rather than assuming Vulkan.
+#[derive(Debug, Clone, Copy)]
+struct Helper {
+    label: &'static str,
+    thread_prefix: &'static str,
+    timeouts: Timeouts,
+    /// Whether `Worker::decode` retries a `Response::Failed` once on the live helper.
+    /// True for Vulkan (a transient driver/VRAM failure may pass); false for Cohere because
+    /// `decode_cohere` already performs one restart-and-retry.
+    retry_failed_window: bool,
+}
+
+const VULKAN_HELPER: Helper = Helper {
+    label: "graphics processor helper",
+    thread_prefix: "whisper-vulkan",
+    timeouts: TIMEOUTS,
+    retry_failed_window: true,
+};
+
+const COHERE_HELPER: Helper = Helper {
+    label: "Cohere helper",
+    thread_prefix: "transcribe-helper",
+    timeouts: PROCESSOR_TIMEOUTS,
+    retry_failed_window: false,
+};
+
 /// How often a wait for an answer looks at the discard token.
 const POLL: Duration = Duration::from_millis(100);
 /// How many of the helper's last lines on standard error are kept to say why it failed.
@@ -98,6 +125,7 @@ pub struct Worker {
     /// Its last lines on standard error, and the thread reading them.
     recent: Arc<Mutex<VecDeque<String>>>,
     log: Option<JoinHandle<()>>,
+    helper: Helper,
     timeouts: Timeouts,
     /// The graphics processor, as its driver names it.
     pub device: String,
@@ -120,7 +148,7 @@ impl Worker {
         allow_software: bool,
         abort: &CancellationToken,
     ) -> Result<Self> {
-        Self::spawn(program, lease, allow_software, abort, TIMEOUTS)
+        Self::spawn(program, lease, allow_software, abort, VULKAN_HELPER)
     }
 
     /// Start the Cohere helper, which speaks the same protocol, and load the leased model on
@@ -130,7 +158,7 @@ impl Worker {
         lease: &ModelLease,
         abort: &CancellationToken,
     ) -> Result<Self> {
-        Self::spawn(program, lease, false, abort, PROCESSOR_TIMEOUTS)
+        Self::spawn(program, lease, false, abort, COHERE_HELPER)
     }
 
     fn spawn(
@@ -138,7 +166,7 @@ impl Worker {
         lease: &ModelLease,
         allow_software: bool,
         abort: &CancellationToken,
-        timeouts: Timeouts,
+        helper: Helper,
     ) -> Result<Self> {
         let mut command = Command::new(program);
         command
@@ -155,16 +183,16 @@ impl Worker {
             .spawn()
             .with_context(|| format!("Could not start {}", program.display()))?;
         #[cfg(windows)]
-        end_with_the_app(&child);
+        end_with_the_app(&child, helper.label);
         let (stdin, stdout, stderr) =
             match (child.stdin.take(), child.stdout.take(), child.stderr.take()) {
                 (Some(stdin), Some(stdout), Some(stderr)) => (stdin, stdout, stderr),
                 _ => {
                     let _ = child.kill();
-                    bail!("The graphics processor helper started without its pipes");
+                    bail!("The {} started without its pipes", helper.label);
                 }
             };
-        let mut worker = Self::attach(Some(child), stdin, stdout, stderr, timeouts)?;
+        let mut worker = Self::attach(Some(child), stdin, stdout, stderr, helper, helper.timeouts)?;
         worker.load(
             &Request::Load {
                 path: lease.path.clone(),
@@ -183,11 +211,12 @@ impl Worker {
         stdin: impl Write + Send + 'static,
         stdout: impl Read + Send + 'static,
         stderr: impl Read + Send + 'static,
+        helper: Helper,
         timeouts: Timeouts,
     ) -> Result<Self> {
         let (sender, answers) = mpsc::channel();
         let reader = std::thread::Builder::new()
-            .name("whisper-vulkan-out".into())
+            .name(format!("{}-out", helper.thread_prefix))
             .spawn(move || {
                 let mut stdout = BufReader::new(stdout);
                 loop {
@@ -205,16 +234,17 @@ impl Worker {
                     }
                 }
             });
-        // whisper.cpp and ggml write what they are doing to standard error: kept in the log,
-        // and the last of it kept here, for when it explains a failure.
+        // whisper.cpp, transcribe.cpp and ggml write what they are doing to standard error:
+        // kept in the log, and the last of it kept here, for when it explains a failure.
         let recent = Arc::new(Mutex::new(VecDeque::with_capacity(RECENT_LINES)));
         let kept = recent.clone();
+        let thread_prefix = helper.thread_prefix;
         let log = reader.and_then(|_| {
             std::thread::Builder::new()
-                .name("whisper-vulkan-log".into())
+                .name(format!("{thread_prefix}-log"))
                 .spawn(move || {
                     for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-                        tracing::debug!(target: "whisper_vulkan", "{line}");
+                        tracing::debug!(target: "whisper_vulkan", helper = thread_prefix, "{line}");
                         let mut kept = lock(&kept);
                         if kept.len() == RECENT_LINES {
                             kept.pop_front();
@@ -226,7 +256,7 @@ impl Worker {
         let (outgoing, requests) = mpsc::channel::<Outgoing>();
         let (acknowledge, written) = mpsc::channel();
         let writer = std::thread::Builder::new()
-            .name("whisper-vulkan-in".into())
+            .name(format!("{thread_prefix}-in"))
             .spawn(move || {
                 let mut stdin = stdin;
                 // Ends when the worker drops its sender, and the helper's input closes with it.
@@ -254,6 +284,7 @@ impl Worker {
             answers,
             recent,
             log: None,
+            helper,
             timeouts,
             device: String::new(),
             text_context: 0,
@@ -277,7 +308,10 @@ impl Worker {
                 Ok(())
             }
             Ok(Response::Failed { message }) => Err(anyhow!(message)),
-            Ok(other) => bail!("Unexpected answer from the graphics processor helper: {other:?}"),
+            Ok(other) => bail!(
+                "Unexpected answer from the {}: {other:?}",
+                self.helper.label
+            ),
             Err(error) if abort.is_cancelled() => Err(error),
             Err(error) => Err(self.explained(error)),
         }
@@ -332,6 +366,7 @@ impl Worker {
         timeout: Duration,
         abort: Option<&CancellationToken>,
     ) -> Result<Response> {
+        let label = self.helper.label;
         let deadline = Instant::now() + timeout;
         let mut framed = Vec::new();
         engine::send(&mut framed, request)?;
@@ -348,7 +383,7 @@ impl Worker {
         });
         if !queued {
             bail!(
-                "The graphics processor helper stopped ({}): its input is closed",
+                "The {label} stopped ({}): its input is closed",
                 self.status()
             );
         }
@@ -362,10 +397,7 @@ impl Worker {
             while let Ok((written, result)) = self.written.try_recv() {
                 if let (true, Err(error)) = (written == serial, result) {
                     self.settle();
-                    bail!(
-                        "The graphics processor helper stopped ({}): {error}",
-                        self.status()
-                    );
+                    bail!("The {label} stopped ({}): {error}", self.status());
                 }
             }
             match self.answers.recv_timeout(POLL) {
@@ -374,16 +406,16 @@ impl Worker {
                     // The stream is out of step: nothing it says after this can be trusted.
                     self.end();
                     return Err(anyhow::Error::new(error)
-                        .context("The graphics processor helper's answer was unreadable"));
+                        .context(format!("The {label}'s answer was unreadable")));
                 }
                 Err(RecvTimeoutError::Timeout) if Instant::now() < deadline => {}
                 Err(RecvTimeoutError::Timeout) => {
                     self.end();
-                    bail!("The graphics processor helper stopped answering");
+                    bail!("The {label} stopped answering");
                 }
                 Err(RecvTimeoutError::Disconnected) => {
                     self.settle();
-                    bail!("The graphics processor helper stopped ({})", self.status())
+                    bail!("The {label} stopped ({})", self.status())
                 }
             }
         }
@@ -428,10 +460,16 @@ impl Worker {
             Ok(decoded) => return Ok(decoded),
             Err(message) => message,
         };
+        if !self.helper.retry_failed_window {
+            return Err(anyhow!(message));
+        }
         if abort.is_cancelled() {
             bail!("Discarded");
         }
-        tracing::warn!("Whisper's graphics processor failed a window; trying it again: {message}");
+        tracing::warn!(
+            "The {} failed a window; trying it again: {message}",
+            self.helper.label
+        );
         match self.attempt(decode, samples, abort)? {
             Ok(decoded) => Ok(decoded),
             Err(again) => Err(anyhow!(again).context("The window failed twice")),
@@ -446,7 +484,10 @@ impl Worker {
             Ok(other) => {
                 // Answers out of step with the requests: the helper cannot be trusted further.
                 self.end();
-                bail!("Unexpected answer from the graphics processor helper: {other:?}")
+                bail!(
+                    "Unexpected answer from the {}: {other:?}",
+                    self.helper.label
+                )
             }
             Err(error) if abort.is_cancelled() => Err(error),
             Err(error) => Err(self.explained(error)),
@@ -484,7 +525,7 @@ impl Drop for Worker {
 /// would hold the graphics processor and its memory. Best effort: without the job, the helper
 /// still ends with its input.
 #[cfg(windows)]
-fn end_with_the_app(child: &Child) {
+fn end_with_the_app(child: &Child, label: &str) {
     use std::os::windows::io::AsRawHandle;
     use std::sync::OnceLock;
     use windows_sys::Win32::System::JobObjects::{
@@ -522,14 +563,14 @@ fn end_with_the_app(child: &Child) {
         (set != 0).then_some(job as usize)
     });
     let Some(job) = *job else {
-        tracing::debug!("no job object for the graphics processor helper");
+        tracing::debug!("no job object for the {label}");
         return;
     };
     // SAFETY: the job handle is never closed, and the child's handle is valid while `child`
     // is borrowed.
     let assigned = unsafe { AssignProcessToJobObject(job as _, child.as_raw_handle() as _) };
     if assigned == 0 {
-        tracing::debug!("the graphics processor helper could not join its job object");
+        tracing::debug!("the {label} could not join its job object");
     }
 }
 
@@ -565,7 +606,7 @@ fn cause(lines: &[String]) -> Option<&str> {
 /// word before it stopped.
 fn specific(lines: &[String]) -> Option<&str> {
     const LOAD_EXCEPTION: &str = "exception during model load: ";
-    const HELPER: &str = "whisper-vulkan: ";
+    const HELPERS: [&str; 2] = ["whisper-vulkan: ", "transcribe-helper: "];
     let find = |test: &dyn Fn(&str) -> Option<usize>| {
         lines
             .iter()
@@ -584,9 +625,11 @@ fn specific(lines: &[String]) -> Option<&str> {
     .or_else(|| find(&|line| line.find("vk::").filter(|_| line.contains(": Error"))))
     .or_else(|| {
         find(&|line| {
-            line.starts_with(HELPER)
-                .then_some(HELPER.len())
-                .filter(|&at| !line[at..].trim().is_empty())
+            HELPERS.iter().find_map(|prefix| {
+                line.starts_with(prefix)
+                    .then_some(prefix.len())
+                    .filter(|&at| !line[at..].trim().is_empty())
+            })
         })
     })
 }
@@ -722,6 +765,10 @@ mod tests {
             cause(&lines("whisper-vulkan: a window without samples")),
             Some("a window without samples")
         );
+        assert_eq!(
+            cause(&lines("transcribe-helper: a window without samples")),
+            Some("a window without samples")
+        );
     }
 
     #[test]
@@ -756,6 +803,14 @@ mod tests {
     /// A worker whose helper is a thread over in-memory pipes, following `script`, and a count
     /// of the requests that helper read. Past the end of the script it ends.
     fn scripted(script: Vec<Reply>, timeouts: Timeouts) -> (Worker, Arc<Mutex<usize>>) {
+        scripted_as(script, VULKAN_HELPER, timeouts)
+    }
+
+    fn scripted_as(
+        script: Vec<Reply>,
+        helper: Helper,
+        timeouts: Timeouts,
+    ) -> (Worker, Arc<Mutex<usize>>) {
         let (mut requests, app_out) = io::pipe().unwrap();
         let (app_in, mut answers) = io::pipe().unwrap();
         let (log_in, log_out) = io::pipe().unwrap();
@@ -784,7 +839,7 @@ mod tests {
                 }
             }
         });
-        let worker = Worker::attach(None, app_out, app_in, log_in, timeouts).unwrap();
+        let worker = Worker::attach(None, app_out, app_in, log_in, helper, timeouts).unwrap();
         (worker, asked)
     }
 
@@ -900,7 +955,7 @@ mod tests {
             let _ends = (requests, answers, log_out);
             std::thread::sleep(held);
         });
-        Worker::attach(None, app_out, app_in, log_in, QUICK).unwrap()
+        Worker::attach(None, app_out, app_in, log_in, VULKAN_HELPER, QUICK).unwrap()
     }
 
     /// The decode timeout covers the write of the window, not only the wait after it: a helper
@@ -964,7 +1019,8 @@ mod tests {
             child.stdout.take().unwrap(),
             child.stderr.take().unwrap(),
         );
-        let mut worker = Worker::attach(Some(child), stdin, stdout, stderr, QUICK).unwrap();
+        let mut worker =
+            Worker::attach(Some(child), stdin, stdout, stderr, VULKAN_HELPER, QUICK).unwrap();
         let started = Instant::now();
         let error = worker
             .decode(
@@ -1019,7 +1075,8 @@ mod tests {
         let (stdin, stderr) = (child.stdin.take().unwrap(), child.stderr.take().unwrap());
         // Its answers come through a pipe the test holds, closed while the helper still runs.
         let (answers, closed) = io::pipe().unwrap();
-        let mut worker = Worker::attach(Some(child), stdin, answers, stderr, QUICK).unwrap();
+        let mut worker =
+            Worker::attach(Some(child), stdin, answers, stderr, VULKAN_HELPER, QUICK).unwrap();
         let said = Instant::now() + Duration::from_secs(10);
         while lock(&worker.recent).is_empty() && Instant::now() < said {
             std::thread::sleep(Duration::from_millis(10));
@@ -1104,5 +1161,29 @@ mod tests {
         let error = worker.load(&load_request(), &abort).unwrap_err();
         assert_eq!(error.to_string(), "Discarded");
         assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    /// #343: the Cohere helper skips the in-process retry (because `decode_cohere` already
+    /// performs one restart-and-retry) and names itself rather than the graphics processor helper.
+    #[test]
+    fn cohere_helper_does_not_retry_failed_window_and_uses_its_own_wording() {
+        let (mut worker, asked) = scripted_as(
+            vec![
+                Reply::Answer(Response::Failed {
+                    message: "Cohere failed: decode error".into(),
+                }),
+                Reply::Answer(decoded("unused")),
+            ],
+            COHERE_HELPER,
+            QUICK,
+        );
+        let error = format!("{:#}", window(&mut worker).unwrap_err());
+        assert_eq!(error, "Cohere failed: decode error");
+        assert_eq!(*asked.lock().unwrap(), 1);
+
+        let (mut worker, _) = scripted_as(vec![Reply::Die], COHERE_HELPER, QUICK);
+        let error = format!("{:#}", window(&mut worker).unwrap_err());
+        assert!(error.contains("The Cohere helper stopped"), "{error}");
+        assert!(!error.contains("graphics processor"), "{error}");
     }
 }

@@ -5,14 +5,21 @@
 
 use super::reconcile::normalise;
 
+const SEPARATORS: [char; 4] = [',', '、', '，', '،'];
+
 /// A prompt for one source, built once when it starts.
 #[derive(Debug, Default)]
 pub struct Prompt {
     /// Fed to every window with `FullParams::set_tokens`, which, unlike `set_initial_prompt`,
     /// neither tokenizes again per window nor leaks a C string per call.
     pub tokens: Vec<i32>,
-    /// The terms that made it in, in order and normalised, for `is_echo`.
-    terms: Vec<String>,
+    /// How many of the operator's terms made it in.
+    count: usize,
+    /// Comma-split, normalised pieces of the terms that made it in, in order, each tagged with
+    /// the index of the glossary term it came from. Splitting on commas keeps `is_echo` matching
+    /// entries like `"Ki-Zerbo, Joseph"`, while the term index prevents a single comma-containing
+    /// name spoken on its own from being mistaken for a prompt echo.
+    pieces: Vec<(usize, String)>,
 }
 
 impl Prompt {
@@ -37,8 +44,16 @@ impl Prompt {
             };
             match tokenize(&candidate) {
                 Some(tokens) if tokens.len() <= budget => {
+                    let index = prompt.count;
                     prompt.tokens = tokens;
-                    prompt.terms.push(normalise(&term));
+                    prompt.count += 1;
+                    for piece in term
+                        .split(SEPARATORS)
+                        .map(normalise)
+                        .filter(|part| !part.is_empty())
+                    {
+                        prompt.pieces.push((index, piece));
+                    }
                     text = candidate;
                 }
                 _ => break,
@@ -49,23 +64,24 @@ impl Prompt {
 
     /// How many of the operator's terms made it in.
     pub fn len(&self) -> usize {
-        self.terms.len()
+        self.count
     }
 
-    /// Whether a decoded segment is the prompt read back rather than speech: two or more of its
-    /// terms in a row, in the list's order, and nothing else, as Whisper writes over noise it
-    /// cannot make out. A term said on its own is kept: that is what the list is for.
+    /// Whether a decoded segment is the prompt read back rather than speech: pieces spanning
+    /// two or more of its terms in a row, in the list's order, and nothing else, as Whisper writes
+    /// over noise it cannot make out. A single term said on its own (even one containing a comma,
+    /// like `"Ki-Zerbo, Joseph"`) is kept: that is what the list is for.
     pub fn is_echo(&self, text: &str) -> bool {
         let parts: Vec<String> = text
-            .split([',', '、', '，', '،'])
+            .split(SEPARATORS)
             .map(normalise)
             .filter(|part| !part.is_empty())
             .collect();
         parts.len() >= 2
-            && self
-                .terms
-                .windows(parts.len())
-                .any(|run| run.iter().eq(parts.iter()))
+            && self.pieces.windows(parts.len()).any(|run| {
+                run[0].0 != run[run.len() - 1].0
+                    && run.iter().map(|(_, piece)| piece).eq(parts.iter())
+            })
     }
 }
 
@@ -137,5 +153,19 @@ mod tests {
         assert!(!prompt.is_echo("IWAC, which Voxtral transcribes"));
         assert!(!prompt.is_echo(""));
         assert!(!Prompt::default().is_echo("IWAC, Voxtral"));
+    }
+
+    #[test]
+    fn comma_containing_entries_are_caught_in_echoes_but_kept_when_spoken_alone() {
+        let glossary = terms(&["Ki-Zerbo, Joseph", "Madore, Frédérick", "IWAC"]);
+        let prompt = fit(&glossary, 100);
+        assert_eq!(prompt.len(), 3);
+        assert!(prompt.is_echo("Ki-Zerbo, Joseph, Madore, Frédérick"));
+        assert!(prompt.is_echo("Ki-Zerbo, Joseph, Madore, Frédérick, IWAC."));
+        assert!(prompt.is_echo("Madore, Frédérick, IWAC"));
+        assert!(prompt.is_echo("Joseph, Madore, Frédérick"));
+        // One comma-containing name spoken on its own is real speech, not an echo.
+        assert!(!prompt.is_echo("Ki-Zerbo, Joseph"));
+        assert!(!prompt.is_echo("Madore, Frédérick."));
     }
 }

@@ -104,14 +104,9 @@ fn serve(input: &mut impl Read, output: &mut impl Write) -> io::Result<()> {
 
 /// The model at `path`, provided it is the pinned file.
 fn load(path: &Path, bytes: u64, sha256: &str) -> Result<Loaded, String> {
-    // Read through Rust's filesystem API, which takes any Windows path, and checked here: a file
-    // replaced since the app checked it must not reach transcribe.cpp. transcribe.cpp opens the
-    // file itself, by its path, right after; the folder is the app's own.
-    let data = std::fs::read(path).map_err(|e| format!("Could not read the model: {e}"))?;
-    if data.len() as u64 != bytes || hex(&Sha256::digest(&data)) != sha256 {
-        return Err("Cohere model integrity check failed".into());
-    }
-    drop(data);
+    // Check size and stream-hash through Rust's filesystem API (which takes any Windows path)
+    // before transcribe.cpp opens the file, without loading the ~1.31 GiB model into RAM.
+    verify_file(path, bytes, sha256)?;
     let model = Model::load_with(
         path,
         &ModelOptions {
@@ -127,6 +122,40 @@ fn load(path: &Path, bytes: u64, sha256: &str) -> Result<Loaded, String> {
         model,
         session: None,
     })
+}
+
+/// Check the file's length first, then stream it into SHA-256 in 64 KiB chunks so an oversized
+/// or corrupt file is rejected without allocating a multi-hundred-megabyte buffer.
+fn verify_file(path: &Path, bytes: u64, sha256: &str) -> Result<(), String> {
+    let mut file =
+        std::fs::File::open(path).map_err(|e| format!("Could not read the model: {e}"))?;
+    let len = file
+        .metadata()
+        .map_err(|e| format!("Could not read the model: {e}"))?
+        .len();
+    if len != bytes {
+        return Err("Cohere model integrity check failed".into());
+    }
+    let mut hasher = Sha256::new();
+    let mut total = 0u64;
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        let n = file
+            .read(&mut buf)
+            .map_err(|e| format!("Could not read the model: {e}"))?;
+        if n == 0 {
+            break;
+        }
+        total = total.saturating_add(n as u64);
+        if total > bytes {
+            return Err("Cohere model integrity check failed".into());
+        }
+        hasher.update(&buf[..n]);
+    }
+    if total != bytes || hex(&hasher.finalize()) != sha256 {
+        return Err("Cohere model integrity check failed".into());
+    }
+    Ok(())
 }
 
 impl Loaded {
@@ -283,6 +312,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("model.gguf");
         std::fs::write(&path, b"not a model").unwrap();
+        let wrong_size = load(&path, 999, "0000").err().unwrap();
+        assert!(wrong_size.contains("integrity"), "{wrong_size}");
         let refused = load(&path, 11, "0000").err().unwrap();
         assert!(refused.contains("integrity"), "{refused}");
         // The right digest of a file that is not a model reaches transcribe.cpp, which refuses it.
