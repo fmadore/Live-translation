@@ -25,7 +25,7 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
 | System audio | the chosen output's `.monitor` source, through the same host (`audio/loopback.rs`) | tested on PulseAudio 16 with null sinks |
 | Application capture | not offered (`applications::list` says unsupported) | to do: a PipeWire node per application |
 | Device changes | a worker lists devices every 2 s and compares (`audio/devices.rs`) | tested in the VM: a new output listed within seconds; an unplugged captured output ends the session with its sentence |
-| Caption overlay | Tauri's always-on-top and click-through; no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 in the VM; Wayland to test |
+| Caption overlay | Tauri's always-on-top and click-through; created unfocusable and no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 and under IceWM in the VM; Wayland to test |
 | Transcript export | the XDG desktop portal's file chooser (rfd); atomic write | tested in the VM (single export) |
 | External links | `xdg-open` | tested from the `.deb`; the AppImage to test |
 | API keys | the Secret Service (GNOME Keyring or KWallet), keyring's zbus backend | to test |
@@ -68,6 +68,13 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   (`GDK_BACKEND=x11`) on a Wayland session. A layer-shell overlay (KDE, wlroots compositors) and
   shortcuts through the portal are the planned next step
   ([#314](https://github.com/fmadore/Live-translation/issues/314)); GNOME has no such protocol.
+- **The overlay is created unfocusable.** `tauri.linux.conf.json` gives it `focusable: false`
+  (GTK's `accept-focus`). With `focus: false` alone, tao turned `accept-focus` back on at the
+  window's first draw, after the setup had turned it off, so the idle overlay stayed focusable,
+  and the AppImage catalog's test (IceWM 2.9 under Xvfb, Ubuntu 22.04) found it, not the
+  operator window, active at launch. Move mode makes it focusable while it is dragged, as before.
+  A platform configuration replaces the whole window list, so that file repeats both windows;
+  `src/lib/windowConfig.test.ts` keeps them the same as `tauri.conf.json`.
 - **The overlay's transparency needs a compositor.** GNOME and KDE Plasma always composite; a
   bare X11 window manager without one (or Xvfb) draws the overlay's background black.
 - **The tray needs AppIndicator.** Tauri's tray on Linux loads `libayatana-appindicator3` at
