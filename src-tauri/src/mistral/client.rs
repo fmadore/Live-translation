@@ -42,6 +42,7 @@ impl MistralConfig {
     pub fn into_client(self) -> MistralClient {
         MistralClient {
             config: self,
+            setup_done: false,
             received_delta: false,
             mid_turn: false,
         }
@@ -60,6 +61,11 @@ impl MistralConfig {
 /// lives here rather than in a configuration the session has to fill in.
 pub struct MistralClient {
     config: MistralConfig,
+    /// Whether the current connection has completed `session.updated`. Used to distinguish a
+    /// setup-time context overflow (an oversized `context_bias`, which is fatal) from a
+    /// long-session audio context overflow (65,536-token window full, which hands over to a
+    /// fresh session).
+    setup_done: bool,
     /// Whether the provider's current session has streamed any transcript delta. Cleared by
     /// the `session.created` that opens each connection.
     received_delta: bool,
@@ -123,11 +129,13 @@ impl RealtimeProtocol for MistralClient {
 
         match event.kind.as_str() {
             "session.created" => {
+                self.setup_done = false;
                 self.received_delta = false;
                 self.mid_turn = false;
                 tracing::debug!(origin = ?self.config.origin, "Mistral session created");
             }
             "session.updated" => {
+                self.setup_done = true;
                 self.received_delta = false;
                 self.mid_turn = false;
                 tracing::debug!(origin = ?self.config.origin, "Mistral session updated; streaming audio");
@@ -191,6 +199,19 @@ impl RealtimeProtocol for MistralClient {
                         "Mistral realtime transcription error".to_string(),
                     ));
                 };
+                // Realtime 3 shares a 65,536-token context window between `context_bias` and
+                // streamed audio and rejects overflow with a 400. During setup that means the
+                // glossary itself is too big (stay fatal); mid-session it means a long meeting
+                // filled the window, so hand over to a fresh session.
+                if self.setup_done && is_context_window_error(&error) {
+                    let origin = self.config.origin;
+                    tracing::info!(
+                        ?origin,
+                        %error,
+                        "Mistral session reached its context window; moving to a new one"
+                    );
+                    return MessageOutcome::control(MessageControl::Handover { time_left: None });
+                }
                 return provider_error(self, None, &error);
             }
             _ => {}
@@ -212,6 +233,34 @@ impl RealtimeProtocol for MistralClient {
     fn keeps_turn_open(&self, acc: &TurnAccumulator) -> bool {
         !acc.is_empty() && self.mid_turn && !ends_sentence(&acc.text)
     }
+}
+
+/// Whether a Mistral `error` payload reports a context-window overflow (as opposed to quota,
+/// billing, or auth failures, which stay fatal).
+fn is_context_window_error(error: &serde_json::Value) -> bool {
+    let text = error.to_string().to_lowercase();
+    let blocked = [
+        "quota",
+        "billing",
+        "payment",
+        "credit",
+        "api key",
+        "api_key",
+        "unauthorized",
+        "unauthenticated",
+    ];
+    if blocked.iter().any(|word| text.contains(word)) {
+        return false;
+    }
+    [
+        "context length",
+        "context window",
+        "maximum context",
+        "max context",
+        "token limit",
+    ]
+    .iter()
+    .any(|phrase| text.contains(phrase))
 }
 
 #[cfg(test)]
@@ -528,6 +577,32 @@ mod tests {
             h.send(r#"{"type":"error"}"#).control,
             MessageControl::Fatal(_)
         ));
+    }
+
+    /// A context-window overflow during setup means `context_bias` itself is too large (fatal);
+    /// mid-session it means a long meeting filled Realtime 3's 65,536-token window (handover).
+    #[test]
+    fn context_window_overflow_is_fatal_during_setup_and_hands_over_mid_session() {
+        let mut h = harness();
+        let overflow = r#"{"type":"error","error":{"code":400,"message":"Maximum context length of 65536 tokens exceeded."}}"#;
+        // Before `session.updated`: fatal.
+        h.send(r#"{"type":"session.created"}"#);
+        assert!(matches!(h.send(overflow).control, MessageControl::Fatal(_)));
+
+        // After `session.updated`: planned handover to a fresh session.
+        h.send(r#"{"type":"session.updated"}"#);
+        assert!(matches!(
+            h.send(overflow).control,
+            MessageControl::Handover { time_left: None }
+        ));
+
+        // Quota/billing wording mentioning tokens stays fatal even mid-session.
+        let quota = r#"{"type":"error","error":{"code":429,"message":"Monthly token limit quota exceeded"}}"#;
+        assert!(matches!(h.send(quota).control, MessageControl::Fatal(_)));
+
+        // A fresh session resets `setup_done` so setup-time overflow is fatal again.
+        h.send(r#"{"type":"session.created"}"#);
+        assert!(matches!(h.send(overflow).control, MessageControl::Fatal(_)));
     }
 
     /// Records what `run_session` reports, with when, for the live check below.
