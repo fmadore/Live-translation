@@ -51,8 +51,21 @@ describe('setup actions', () => {
 		});
 		actions.setMode('translate');
 		expect(get(options)).toMatchObject({ mode: 'translate', provider: 'gemini' });
-		expect(deps.invalidateAudioTest).toHaveBeenCalledTimes(2);
+		// Switching between live engines keeps a passed mic/system audio check intact;
+		// only entering or leaving the built-in demo invalidates it.
+		expect(deps.invalidateAudioTest).not.toHaveBeenCalled();
 		expect(deps.refreshDevices).toHaveBeenCalledTimes(2);
+	});
+
+	it('invalidates the audio check when entering or leaving the built-in demo', () => {
+		options.set({ ...base, mode: 'transcribe', provider: 'whisper' });
+		const { actions, deps } = setup();
+		actions.setProvider('mistral');
+		expect(deps.invalidateAudioTest).not.toHaveBeenCalled();
+		actions.setProvider('ondevice');
+		expect(deps.invalidateAudioTest).toHaveBeenCalledTimes(1);
+		actions.setProvider('whisper');
+		expect(deps.invalidateAudioTest).toHaveBeenCalledTimes(2);
 	});
 
 	it('only accepts engines that serve the current mode, and re-lists devices for them', () => {

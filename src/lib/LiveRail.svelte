@@ -2,6 +2,7 @@
 	import CaptionAppearance from './CaptionAppearance.svelte';
 	import OverlayMoveButton from './OverlayMoveButton.svelte';
 	import OverlayNoticeControl from './OverlayNoticeControl.svelte';
+	import OverlayPresets from './OverlayPresets.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
 	import LevelMeter from './LevelMeter.svelte';
 	import LiveActivity from './LiveActivity.svelte';
@@ -156,36 +157,40 @@
 <div class="divider"></div>
 
 <div class="rail-section">
-	<CaptionAppearance heading={$t.overlayControls.heading} compact />
-	<div class="overlay-actions">
-		<!-- Both labels are a single verb on screen, which is all the space allows and
-		     all a sighted operator needs beside the "Overlay" heading; the accessible name
-		     says what is being moved or hidden. -->
-		<OverlayMoveButton wording="move" />
-		<ToolButton
-			variant={overlay.overlayVisible ? 'default' : 'warn'}
-			aria-label={overlay.overlayVisible
-				? $t.overlayControls.hideLabel
-				: $t.overlayControls.showLabel}
-			onclick={overlay.toggleOverlayVisible}
-		>
-			<svg
-				width="0.875rem"
-				height="0.875rem"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.75"
-				stroke-linecap="round"
-				aria-hidden="true"
-			>
-				<rect x="2.5" y="4.5" width="19" height="13" rx="2" /><path d="M9 20.5h6" />
-				{#if overlay.overlayVisible}<path d="M3.5 20.5l17-17" />{/if}
-			</svg>
-			{overlay.overlayVisible ? $t.overlayControls.hide : $t.overlayControls.show}
-		</ToolButton>
-	</div>
-	<OverlayNoticeControl />
+	<CaptionAppearance heading={$t.overlayControls.heading} compact collapsibleStyle>
+		{#snippet primaryActions()}
+			<div class="overlay-actions">
+				<!-- Both labels are a single verb on screen, which is all the space allows and
+				     all a sighted operator needs beside the "Overlay" heading; the accessible name
+				     says what is being moved or hidden. -->
+				<OverlayMoveButton wording="move" />
+				<ToolButton
+					variant={overlay.overlayVisible ? 'default' : 'warn'}
+					aria-label={overlay.overlayVisible
+						? $t.overlayControls.hideLabel
+						: $t.overlayControls.showLabel}
+					onclick={overlay.toggleOverlayVisible}
+				>
+					<svg
+						width="0.875rem"
+						height="0.875rem"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.75"
+						stroke-linecap="round"
+						aria-hidden="true"
+					>
+						<rect x="2.5" y="4.5" width="19" height="13" rx="2" /><path d="M9 20.5h6" />
+						{#if overlay.overlayVisible}<path d="M3.5 20.5l17-17" />{/if}
+					</svg>
+					{overlay.overlayVisible ? $t.overlayControls.hide : $t.overlayControls.show}
+				</ToolButton>
+			</div>
+			<OverlayPresets />
+			<OverlayNoticeControl />
+		{/snippet}
+	</CaptionAppearance>
 </div>
 
 <span class="grow"></span>
@@ -208,7 +213,7 @@
 	.chip {
 		padding: var(--space-2) var(--space-3);
 		border-radius: var(--radius-card);
-		background: var(--surface-1);
+		background: var(--surface-0);
 		border: 1px solid var(--line);
 		display: flex;
 		flex-direction: column;
@@ -239,7 +244,7 @@
 	.cost-card {
 		padding: var(--space-3) var(--space-4);
 		border-radius: var(--radius-card);
-		background: var(--surface-1);
+		background: var(--surface-0);
 		border: 1px solid var(--line);
 		display: flex;
 		flex-direction: column;

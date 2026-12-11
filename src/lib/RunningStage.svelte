@@ -12,13 +12,14 @@
 	} = $props();
 </script>
 
-{#if $stageView === 'live'}
-	<LiveTurns />
-{/if}
-
-<!-- The visible copy of the page's status region, which is what a screen reader hears. -->
+<!-- The visible copy of the page's status region, surfaced above the turns so errors or
+     reconnects are seen without scrolling. -->
 {#if $statusMessage}
 	<p class="status-msg" aria-hidden="true">{statusText}</p>
+{/if}
+
+{#if $stageView === 'live'}
+	<LiveTurns />
 {/if}
 
 {#if $stageView === 'live'}<span class="grow"></span>{/if}
@@ -28,9 +29,13 @@
 	   compress, so a short window scrolls instead of clipping text. */
 	.status-msg {
 		flex: 0 0 auto;
-		margin: var(--space-4) 0 0;
-		font-size: var(--type-body);
+		margin: 0 0 var(--space-3);
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--warn-border);
+		border-radius: var(--radius-control);
+		background: var(--warn-wash);
+		font-size: var(--type-small);
 		line-height: var(--leading-body);
-		color: var(--warn);
+		color: var(--warn-soft);
 	}
 </style>

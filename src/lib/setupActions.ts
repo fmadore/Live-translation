@@ -105,7 +105,9 @@ export function createSetupActions({
 		// Each mode accepts only the backends that can serve it.
 		if (providerCanTranslate(provider) !== (current.mode === 'translate')) return;
 		if (isLocalWhisper(provider) && whisperRefused()) return;
-		invalidateAudioTest();
+		// Only entering or leaving the built-in demo changes audio capture; switching between
+		// live cloud or local engines keeps a passed mic/system audio check intact.
+		if (provider === 'ondevice' || current.provider === 'ondevice') invalidateAudioTest();
 		rememberEngine(current.mode, provider);
 		options.set({
 			...current,
@@ -118,7 +120,6 @@ export function createSetupActions({
 	function setMode(mode: OutputMode) {
 		const current = get(options);
 		if (locked() || mode === current.mode) return;
-		invalidateAudioTest();
 		// Each mode returns to the engine last used in it, so that a trip to Subtitles and back
 		// does not lose a chosen DeepL. Without one, translation opens on Gemini and subtitles
 		// on Whisper. Either way Whisper gives way to the keyless demo where this processor
@@ -133,6 +134,7 @@ export function createSetupActions({
 					? 'gemini'
 					: 'ondevice'
 				: chosen;
+		if (provider === 'ondevice' || current.provider === 'ondevice') invalidateAudioTest();
 		options.set({
 			...current,
 			mode,

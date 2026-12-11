@@ -10,6 +10,7 @@
 	import ToolButton from './ui/ToolButton.svelte';
 	import CaptionAppearance from './CaptionAppearance.svelte';
 	import OverlayMoveButton from './OverlayMoveButton.svelte';
+	import OverlayPresets from './OverlayPresets.svelte';
 	import ReadingPreferences from './ReadingPreferences.svelte';
 	import TranscriptHistory from './TranscriptHistory.svelte';
 	import KeyboardHelp from './KeyboardHelp.svelte';
@@ -100,6 +101,7 @@
 					     whatever is chosen above. Same button and same labels as the pre-flight
 					     check, because it is the same thing being done. -->
 					<OverlayMoveButton wording="place" wide disabled={browserMode} />
+					<OverlayPresets disabled={browserMode} />
 				</div>
 			{:else if tab === 'reading'}
 				<ReadingPreferences />
@@ -108,7 +110,6 @@
 			{:else}
 				<!-- What belongs to the app rather than to a session: none of these touches
 				     capture, so all of them stay usable mid-session. -->
-				<div class="divider"></div>
 				<!-- The interface language, not the caption language. -->
 				<div class="rail-section">
 					<h2 class="kicker" id={localeHeadingId}>{$t.locale.label}</h2>

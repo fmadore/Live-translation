@@ -2,6 +2,7 @@
 	import GlossaryList from '../GlossaryList.svelte';
 	import LanguagePicker from '../LanguagePicker.svelte';
 	import whisperLanguages from '../whisperLanguages.json';
+	import Disclosure from '../ui/Disclosure.svelte';
 	import Kbd from '../ui/Kbd.svelte';
 	import Field from '../ui/Field.svelte';
 	import LanguageCard from '../ui/LanguageCard.svelte';
@@ -19,7 +20,7 @@
 	import type { TargetLanguage } from '../types';
 	import type { SetupActions } from '../setupActions';
 
-	/** Step 03: the caption language, the language spoken in the room, or the demo's script —
+	/** Step 04: the caption language, the language spoken in the room, or the demo's script —
 	 *  whichever the chosen mode and engine ask for. */
 	let {
 		actions,
@@ -58,11 +59,25 @@
 				? $t.rail.step.demoLanguage
 				: $t.rail.step.spokenLanguage
 	);
+
+	// Optional settings stay folded until needed, unless already configured in the saved setup
+	// so an active second language or glossary is never hidden from the operator.
+	let secondToggled = $state<boolean | null>(null);
+	const secondOpen = $derived(secondToggled ?? !!$options.secondTargetLanguage);
+	const secondSummary = $derived(
+		$options.secondTargetLanguage
+			? languageName($options.secondTargetLanguage, $locale)
+			: $t.language.secondNone
+	);
+
+	let glossaryToggled = $state<boolean | null>(null);
+	const glossaryCount = $derived(($options.glossary ?? []).length);
+	const glossaryOpen = $derived(glossaryToggled ?? glossaryCount > 0);
 </script>
 
 <section class="rail-section">
 	<div class="step-head">
-		<span class="step-no">03</span>
+		<span class="step-no">04</span>
 		<h2 class="kicker">{languageStepTitle}</h2>
 	</div>
 	{#snippet spokenLanguage(hint: string)}
@@ -113,10 +128,14 @@
 			<p class="hint inline-hint">
 				<span>{$t.rail.flipHint}</span><Kbd command="direction" />
 			</p>
-			<!-- The same searchable picker as the first language, not a <label>: it holds pin
-			     buttons as well as its field, and names the field itself. -->
-			<div class="ui-field">
-				<span aria-hidden="true">{$t.language.second}</span>
+			<!-- Optional dual-language captions stay folded until opened, unless a second language
+			     is already active. -->
+			<Disclosure
+				title={$t.language.second}
+				summary={secondSummary}
+				open={secondOpen}
+				ontoggle={(next) => (secondToggled = next)}
+			>
 				<LanguagePicker
 					value={$options.secondTargetLanguage ?? null}
 					provider={$options.provider}
@@ -128,8 +147,8 @@
 					onchange={actions.setSecondTarget}
 					onpin={pin}
 				/>
-			</div>
-			<p class="hint">{$t.language.secondHint}</p>
+				<p class="hint">{$t.language.secondHint}</p>
+			</Disclosure>
 		{/if}
 	{:else}
 		{#if languageError}<p class="hint" role="status">{languageError}</p>{/if}
@@ -151,9 +170,18 @@
 		</div>
 		<p class="hint">{$t.rail.demoLanguageHint}</p>
 	{/if}
-	<!-- The translation models take no list. It stays in the setup with them, so choosing an
-	     engine that takes one again brings it back. -->
-	{#if providerTakesGlossary($options.provider)}<GlossaryList {locked} />{/if}
+	<!-- The translation models that take no list hide this disclosure; the list itself stays
+	     in the setup so choosing an engine that takes one again brings it back. -->
+	{#if providerTakesGlossary($options.provider)}
+		<Disclosure
+			title={$t.rail.glossary.heading}
+			summary={$t.rail.glossary.summary(glossaryCount)}
+			open={glossaryOpen}
+			ontoggle={(next) => (glossaryToggled = next)}
+		>
+			<GlossaryList {locked} />
+		</Disclosure>
+	{/if}
 </section>
 
 <style>

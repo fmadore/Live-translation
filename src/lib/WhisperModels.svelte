@@ -61,7 +61,9 @@
 			{#each offered as id (id)}
 				<option value={id}>
 					{$t.whisper[id]}{#if $whisperModels.find((m) => m.id === id)}
-						— {Math.ceil($whisperModels.find((m) => m.id === id)!.bytes / 1048576)} MiB{/if}
+						— {$t.whisper.sizeMb(
+							Math.ceil($whisperModels.find((m) => m.id === id)!.bytes / 1048576)
+						)}{/if}
 				</option>
 			{/each}
 		</Select>

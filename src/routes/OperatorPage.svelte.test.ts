@@ -227,8 +227,9 @@ it('translates into English with local Whisper, with no original line and no sec
 	await fireEvent.click(screen.getByRole('button', { name: /^On this computer/ }));
 	const start = screen.getByRole('button', { name: 'Start translating' });
 	expect(
-		await screen.findByText('Whisper does not support French — choose another language.')
-	).toBeInTheDocument();
+		(await screen.findAllByText('Whisper does not support French — choose another language.'))
+			.length
+	).toBeGreaterThanOrEqual(2);
 	expect(start).toBeDisabled();
 
 	options.update((setup) => ({ ...setup, targetLanguage: 'en' }));
@@ -317,17 +318,18 @@ it('re-words a blocked start on the status line when the interface language chan
 	await fireEvent.click(await screen.findByRole('button', { name: /^Live translation/ }));
 	await fireEvent.click(screen.getByRole('button', { name: /^On this computer/ }));
 	const english = 'Whisper does not support French — choose another language.';
-	// The setup sheet says it already; the shortcut, which Start's disabled state cannot
-	// stop, says it again on the status line once the model list has made the engine ready.
+	// The setup sheet and pre-flight checklist say it already; the shortcut, which Start's
+	// disabled state cannot stop, says it again on the status line (sr-only + visible) once
+	// the model list has made the engine ready.
 	await waitFor(async () => {
 		await fireEvent.keyDown(window, { code: 'Space', ctrlKey: true, shiftKey: true });
-		expect(screen.getAllByText(english)).toHaveLength(3);
+		expect(screen.getAllByText(english)).toHaveLength(4);
 	});
 	expect(core.callsTo('start_session')).toHaveLength(0);
 
 	locale.set('fr');
 	await waitFor(() => expect(screen.queryAllByText(english)).toHaveLength(0));
-	expect(screen.getAllByText(/^Whisper ne prend pas en charge la langue français/)).toHaveLength(3);
+	expect(screen.getAllByText(/^Whisper ne prend pas en charge la langue français/)).toHaveLength(4);
 });
 
 it('re-words a failed save in the quit prompt when the interface language changes', async () => {

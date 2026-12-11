@@ -87,19 +87,6 @@ export const linuxEn: LinuxMessages = {
 			hide: 'Got it — hide to the tray'
 		}
 	},
-	preflight: {
-		audio: {
-			// What Windows calls WASAPI loopback is an output's monitor here.
-			heard: {
-				system: 'System audio was receiving sound',
-				both: 'Both the room mic and system audio were receiving sound'
-			},
-			hearing: {
-				system: 'System audio is receiving sound — stop the test when you are satisfied',
-				both: 'Both the room mic and system audio are receiving sound — stop the test when you are satisfied'
-			}
-		}
-	},
 	error: {
 		deviceEnumeration: 'The sound server could not list the audio devices',
 		keychain:
@@ -185,19 +172,6 @@ export const linuxFr: LinuxMessages = {
 			hide: 'Compris — réduire dans la zone d’état'
 		}
 	},
-	preflight: {
-		audio: {
-			// What Windows calls WASAPI loopback is an output's monitor here.
-			heard: {
-				system: 'L’audio système recevait du son',
-				both: 'Le micro de la salle et l’audio système recevaient tous les deux du son'
-			},
-			hearing: {
-				system: 'L’audio système reçoit du son — arrêtez le test quand vous êtes satisfait',
-				both: 'Le micro de la salle et l’audio système reçoivent tous les deux du son — arrêtez le test quand vous êtes satisfait'
-			}
-		}
-	},
 	error: {
 		deviceEnumeration: 'Le serveur de son n’a pas pu énumérer les appareils audio',
 		keychain:
@@ -280,19 +254,6 @@ export const linuxDe: LinuxMessages = {
 				'Ihr Symbol bleibt dort, wo Ihre Arbeitsumgebung Statussymbole zeigt, in der oberen Leiste oder der Kontrollleiste – von dort öffnen Sie die App, blenden das Overlay ein oder aus, beenden die Sitzung oder schließen die App. Unter GNOME benötigt das Symbol die Erweiterung AppIndicator.',
 			noteEmphasis: 'Im Statusbereich weiterlaufen lassen, wenn ich dieses Fenster schließe',
 			hide: 'Verstanden – in den Statusbereich'
-		}
-	},
-	preflight: {
-		audio: {
-			// What Windows calls WASAPI loopback is an output's monitor here.
-			heard: {
-				system: 'Das Systemaudio hat Ton empfangen',
-				both: 'Sowohl das Raummikrofon als auch das Systemaudio haben Ton empfangen'
-			},
-			hearing: {
-				system: 'Das Systemaudio empfängt Ton – beenden Sie den Test, wenn Sie zufrieden sind',
-				both: 'Sowohl das Raummikrofon als auch das Systemaudio empfangen Ton – beenden Sie den Test, wenn Sie zufrieden sind'
-			}
 		}
 	},
 	error: {

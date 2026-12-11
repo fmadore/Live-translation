@@ -50,17 +50,21 @@ it('saves and reloads setup, revalidates missing devices and excludes old proces
 		props: { locked: false, onLoaded: loaded, onBusy: busy },
 		context: operatorContextMap({ overlay })
 	});
-	await fireEvent.click(view.getByRole('button', { name: 'Manage profiles' }));
-	await fireEvent.click(view.getByText('Save current setup…'));
+	// Empty state offers a quiet Save trigger instead of an empty select box.
+	expect(view.queryByRole('combobox')).toBeNull();
+	await fireEvent.click(view.getByRole('button', { name: 'Save current setup…' }));
 	await fireEvent.input(view.getByLabelText('Profile name'), { target: { value: 'Lecture hall' } });
 	await fireEvent.click(view.getByText('Save current setup'));
 	await waitFor(() => expect(view.getByText('Profile saved.')).toBeTruthy());
 	expect(
 		JSON.parse(localStorage.getItem(PROFILES_KEY)!)[0].options.systemCapture.process
 	).toBeNull();
+	// Once a profile exists, selecting it in the combobox loads it in one step.
 	overlayFontSize.set(30);
 	overlayPace.set('immediate');
-	await fireEvent.click(view.getByText('Load profile'));
+	await fireEvent.change(view.getByRole('combobox', { name: /^Meeting profiles/ }), {
+		target: { value: JSON.parse(localStorage.getItem(PROFILES_KEY)!)[0].id }
+	});
 	await waitFor(() => expect(loaded).toHaveBeenCalledOnce());
 	expect(get(overlayFontSize)).toBe(52);
 	expect(get(overlayPace)).toBe('steady');
@@ -72,6 +76,13 @@ it('saves and reloads setup, revalidates missing devices and excludes old proces
 		{ layout: '0,0 1920x1080 100%', placement: { x: 0, y: 0, width: 900, height: 240 } }
 	]);
 	expect(view.getByText(/An audio device is unavailable/)).toBeTruthy();
+	// Update current profile overwrites saved settings in place.
+	overlayFontSize.set(44);
+	await fireEvent.click(view.getByRole('button', { name: 'Manage profiles: Lecture hall' }));
+	await fireEvent.click(view.getByText('Update with current setup'));
+	await waitFor(() =>
+		expect(JSON.parse(localStorage.getItem(PROFILES_KEY)!)[0].appearance.fontSize).toBe(44)
+	);
 	await fireEvent.click(view.getByRole('button', { name: 'Manage profiles: Lecture hall' }));
 	await fireEvent.click(view.getByText('Rename'));
 	await fireEvent.input(view.getByLabelText('Profile name'), { target: { value: 'Seminar room' } });
@@ -97,8 +108,7 @@ it('keeps its status in the DOM from the start and words it in the current langu
 	const status = view.getByRole('status');
 	expect(status.textContent).toBe('');
 	expect(status.matches('.live-slot:empty')).toBe(true);
-	await fireEvent.click(view.getByRole('button', { name: 'Manage profiles' }));
-	await fireEvent.click(view.getByText('Save current setup…'));
+	await fireEvent.click(view.getByRole('button', { name: 'Save current setup…' }));
 	await fireEvent.input(view.getByLabelText('Profile name'), { target: { value: 'Hall' } });
 	await fireEvent.click(view.getByText('Save current setup'));
 	await waitFor(() => expect(status).toHaveTextContent('Profile saved.'));
@@ -111,12 +121,15 @@ it('keeps its status in the DOM from the start and words it in the current langu
 
 // WCAG 2.5.3: the picker's visible label is "Meeting profiles", and it used to be named
 // "Choose a profile" instead, so "click Meeting profiles" in voice control found nothing.
-it('names the profile picker by its visible label', () => {
+it('names the profile picker by its visible label once a profile exists', async () => {
 	const view = render(MeetingProfiles, {
 		props: { locked: false, onLoaded: vi.fn(), onBusy: vi.fn() },
 		context: operatorContextMap({ overlay: createOverlayController() })
 	});
-	expect(view.getByRole('combobox')).toHaveAccessibleName(/^Meeting profiles/);
+	await fireEvent.click(view.getByRole('button', { name: 'Save current setup…' }));
+	await fireEvent.input(view.getByLabelText('Profile name'), { target: { value: 'Room A' } });
+	await fireEvent.click(view.getByText('Save current setup'));
+	await waitFor(() => expect(view.getByRole('combobox')).toHaveAccessibleName(/^Meeting profiles/));
 	view.unmount();
 });
 
@@ -129,8 +142,7 @@ it('mounts, and keeps a saved profile for the run, when storage refuses access',
 			props: { locked: false, onLoaded: vi.fn(), onBusy: vi.fn() },
 			context: operatorContextMap({ overlay: createOverlayController() })
 		});
-		await fireEvent.click(view.getByRole('button', { name: 'Manage profiles' }));
-		await fireEvent.click(view.getByText('Save current setup…'));
+		await fireEvent.click(view.getByRole('button', { name: 'Save current setup…' }));
 		await fireEvent.input(view.getByLabelText('Profile name'), { target: { value: 'Atrium' } });
 		await fireEvent.click(view.getByText('Save current setup'));
 		await waitFor(() => expect(view.getByText('Profile saved.')).toBeTruthy());

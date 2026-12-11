@@ -28,15 +28,10 @@ body › div › div.app › p.sr-only[role=status]:nth(1) { white-space: collap
 body › div › div.app › p.sr-only[role=status]:nth(2) { white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
 body › div › div.app › div.body { display: grid; grid-template-columns: 380px minmax(0px, 1fr); overflow: auto hidden }
 aside.rail { display: flex; flex-direction: column; gap: 16px; overflow: auto; padding: 24px; border-right: 1px solid #1f242b; background-color: #111419 }
-aside.rail › section.profiles "Meeting profiles" { font-size: 12px; color: #c3c9d2; min-width: 0px; max-width: 380px; padding: 0px 0px 16px; border-bottom: 1px solid #1f242b }
-aside.rail … section.profiles "Meeting profiles" › div.picker { display: grid; align-items: stretch; grid-template-columns: minmax(0px, 1fr) auto; gap: 8px }
-aside.rail … section.profiles "Meeting profiles" › div.picker › label.ui-field { display: contents; gap: 8px; min-width: 0px }
-aside.rail … section.profiles "Meeting profiles" › div.picker › label.ui-field › span { display: block; grid-column: 1 / -1 }
-aside.rail … section.profiles "Meeting profiles" › div.picker › label.ui-field › span.ui-select { display: flex; position: relative; width: 100%; min-width: 0px }
-aside.rail … section.profiles "Meeting profiles" › div.picker › label.ui-field › span.ui-select › select "Meeting profiles" { white-space: preserve nowrap; display: block; width: 100%; min-width: 0px; padding: 8px 32px 8px 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
-aside.rail … section.profiles "Meeting profiles" › div.picker › label.ui-field › span.ui-select › svg { color: #8b93a1; display: block; position: absolute; width: 12px; height: 12px; transform: translate(0px, -50%) }
-aside.rail … section.profiles "Meeting profiles" › div.picker › button.ui-tool "Manage profiles" { font-weight: 500; line-height: 1; text-align: center; display: grid; align-items: center; justify-content: center; gap: 8px; width: 36px; min-width: 0px; max-width: 100%; padding: 0px; border: 1px solid #262b33; border-radius: 4px; background-color: #191d23 }
-aside.rail … button.ui-tool "Manage profiles" › svg { display: block; width: 14px; height: 14px }
+aside.rail › section.profiles "Meeting profiles" { font-size: 12px; color: #c3c9d2; min-width: 0px; max-width: 380px; padding: 0px 0px 12px; border-bottom: 1px solid #1f242b }
+aside.rail … section.profiles "Meeting profiles" › div.empty-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px }
+aside.rail … section.profiles "Meeting profiles" › div.empty-head › span.kicker { font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 1.32px; text-transform: uppercase; color: #8b93a1; display: block }
+aside.rail … section.profiles "Meeting profiles" › div.empty-head › button.ui-tool.ghost.sm "Save current setup…" { font-weight: 500; line-height: 1; text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0px; max-width: 100%; padding: 4px 12px; border: 1px solid #262b33; border-radius: 4px; background-color: rgba(0, 0, 0, 0) }
 aside.rail … section.profiles "Meeting profiles" › p.live-slot[role=status] { line-height: 1.5; white-space: collapse nowrap; overflow-wrap: anywhere; color: #8b93a1; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
 aside.rail › section.rail-section:nth(1) { display: flex; flex-direction: column; flex: 0 0 auto; gap: 8px; max-width: 380px }
 aside.rail › section.rail-section:nth(1) › div.step-head { display: flex; align-items: center; gap: 8px }
@@ -82,27 +77,14 @@ aside.rail › div.divider:nth(2) { flex: 0 0 auto; max-width: 380px; height: 1p
 aside.rail › section.rail-section:nth(3) { display: flex; flex-direction: column; flex: 0 0 auto; gap: 8px; max-width: 380px }
 aside.rail › section.rail-section:nth(3) › div.step-head { display: flex; align-items: center; gap: 8px }
 aside.rail › section.rail-section:nth(3) › div.step-head › span.step-no { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11px; font-weight: 500; line-height: 1; color: #5ad1a0; display: block }
-aside.rail › section.rail-section:nth(3) › div.step-head › h2.kicker "Demo language" { font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 1.32px; text-transform: uppercase; color: #8b93a1; flex: 0 0 auto; margin: 0px }
-aside.rail › section.rail-section:nth(3) › div.lang-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
-aside.rail › section.rail-section:nth(3) › div.lang-cards › button.lang.ui-card "EN English" { text-align: left; display: flex; align-items: center; gap: 8px; padding: 12px; border: 1px solid rgba(90, 209, 160, 0.4); border-radius: 4px; background-color: rgba(90, 209, 160, 0.08) }
-aside.rail … button.lang.ui-card "EN English" › span.lang-code { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; font-weight: 600; line-height: 1; color: #7fdcb6; display: block }
-aside.rail … button.lang.ui-card "EN English" › span.lang-name { font-size: 13px; font-weight: 600; line-height: 1; display: block }
-aside.rail › section.rail-section:nth(3) › div.lang-cards › button.lang.ui-card "FR French" { text-align: left; display: flex; align-items: center; gap: 8px; padding: 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
-aside.rail … button.lang.ui-card "FR French" › span.lang-code { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; font-weight: 500; line-height: 1; color: #8b93a1; display: block }
-aside.rail … button.lang.ui-card "FR French" › span.lang-name { font-size: 13px; font-weight: 500; line-height: 1; color: #c3c9d2; display: block }
-aside.rail › section.rail-section:nth(3) › p.hint { font-size: 12px; line-height: 1.5; color: #8b93a1; margin: 0px }
-aside.rail › div.divider:nth(3) { flex: 0 0 auto; max-width: 380px; height: 1px; background-color: #1f242b }
-aside.rail › section.rail-section:nth(4) { display: flex; flex-direction: column; flex: 0 0 auto; gap: 8px; max-width: 380px }
-aside.rail › section.rail-section:nth(4) › div.step-head { display: flex; align-items: center; gap: 8px }
-aside.rail › section.rail-section:nth(4) › div.step-head › span.step-no { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11px; font-weight: 500; line-height: 1; color: #5ad1a0; display: block }
-aside.rail › section.rail-section:nth(4) › div.step-head › h2.kicker "Engine" { font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 1.32px; text-transform: uppercase; color: #8b93a1; flex: 0 0 auto; margin: 0px }
-aside.rail › section.rail-section:nth(4) › div.engines { display: flex; flex-direction: column; gap: 8px }
-aside.rail › section.rail-section:nth(4) › div.engines › button.engine.ui-card "On this computer Whisper or Coh…" { text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+aside.rail › section.rail-section:nth(3) › div.step-head › h2.kicker "Engine" { font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 1.32px; text-transform: uppercase; color: #8b93a1; flex: 0 0 auto; margin: 0px }
+aside.rail › section.rail-section:nth(3) › div.engines { display: flex; flex-direction: column; gap: 8px }
+aside.rail › section.rail-section:nth(3) › div.engines › button.engine.ui-card "On this computer Whisper or Coh…" { text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
 aside.rail … button.engine.ui-card "On this computer Whisper or Coh…" › span.engine-body { display: flex; flex-direction: column; gap: 4px; min-width: 0px }
 aside.rail … button.engine.ui-card "On this computer Whisper or Coh…" › span.engine-body › span.engine-name { font-size: 13px; font-weight: 500; line-height: 1; color: #c3c9d2; display: block }
 aside.rail … button.engine.ui-card "On this computer Whisper or Coh…" › span.engine-body › span.engine-model { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
 aside.rail … button.engine.ui-card "On this computer Whisper or Coh…" › span.engine-rate { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; font-weight: 500; line-height: 1; white-space: collapse nowrap; font-variant-numeric: tabular-nums; color: #8b93a1; display: block; margin: 0px 0px 0px auto }
-aside.rail › section.rail-section:nth(4) › div.engines › button.engine.ui-card "Mistral Voxtral voxtral- mini- …" { text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+aside.rail › section.rail-section:nth(3) › div.engines › button.engine.ui-card "Mistral Voxtral voxtral- mini- …" { text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
 aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › span.engine-body { display: flex; flex-direction: column; gap: 4px; min-width: 0px }
 aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › span.engine-body › span.engine-name { font-size: 13px; font-weight: 500; line-height: 1; color: #c3c9d2; display: block }
 aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › span.engine-body › span.engine-model { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
@@ -111,7 +93,7 @@ aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › sp
 aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › span.engine-body › span.engine-model › span.model-part:nth(3) { white-space: collapse nowrap }
 aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › span.engine-body › span.engine-model › span.model-part:nth(4) { white-space: collapse nowrap }
 aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › span.engine-rate { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; font-weight: 500; line-height: 1; white-space: collapse nowrap; font-variant-numeric: tabular-nums; color: #8b93a1; display: block; margin: 0px 0px 0px auto }
-aside.rail › section.rail-section:nth(4) › div.engines › button.engine.ui-card "Google Gemini gemini- transcrib…" { text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+aside.rail › section.rail-section:nth(3) › div.engines › button.engine.ui-card "Google Gemini gemini- transcrib…" { text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
 aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › span.engine-body { display: flex; flex-direction: column; gap: 4px; min-width: 0px }
 aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › span.engine-body › span.engine-name { font-size: 13px; font-weight: 500; line-height: 1; color: #c3c9d2; display: block }
 aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › span.engine-body › span.engine-model { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
@@ -120,7 +102,7 @@ aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › sp
 aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › span.engine-body › span.engine-model › span.model-part:nth(3) { white-space: collapse nowrap }
 aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › span.engine-body › span.hint { font-size: 12px; line-height: 1.5; color: #8b93a1; display: block }
 aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › span.engine-rate { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; font-weight: 500; line-height: 1; white-space: collapse nowrap; font-variant-numeric: tabular-nums; color: #8b93a1; display: block; margin: 0px 0px 0px auto }
-aside.rail › section.rail-section:nth(4) › div.engines › button.engine.ui-card "OpenAI gpt- live- transcribe $1…" { text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+aside.rail › section.rail-section:nth(3) › div.engines › button.engine.ui-card "OpenAI gpt- live- transcribe $1…" { text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
 aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › span.engine-body { display: flex; flex-direction: column; gap: 4px; min-width: 0px }
 aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › span.engine-body › span.engine-name { font-size: 13px; font-weight: 500; line-height: 1; color: #c3c9d2; display: block }
 aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › span.engine-body › span.engine-model { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
@@ -128,12 +110,25 @@ aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › sp
 aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › span.engine-body › span.engine-model › span.model-part:nth(2) { white-space: collapse nowrap }
 aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › span.engine-body › span.engine-model › span.model-part:nth(3) { white-space: collapse nowrap }
 aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › span.engine-rate { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; font-weight: 500; line-height: 1; white-space: collapse nowrap; font-variant-numeric: tabular-nums; color: #8b93a1; display: block; margin: 0px 0px 0px auto }
-aside.rail › section.rail-section:nth(4) › div.engines › button.engine.ui-card "Built-in demo Bundled sample · …" { text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid rgba(90, 209, 160, 0.4); border-radius: 4px; background-color: rgba(90, 209, 160, 0.08) }
+aside.rail › section.rail-section:nth(3) › div.engines › button.engine.ui-card "Built-in demo Bundled sample · …" { text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid rgba(90, 209, 160, 0.4); border-radius: 4px; background-color: rgba(90, 209, 160, 0.08) }
 aside.rail … button.engine.ui-card "Built-in demo Bundled sample · …" › span.engine-body { display: flex; flex-direction: column; gap: 4px; min-width: 0px }
 aside.rail … button.engine.ui-card "Built-in demo Bundled sample · …" › span.engine-body › span.engine-name { font-size: 13px; font-weight: 600; line-height: 1; display: block }
 aside.rail … button.engine.ui-card "Built-in demo Bundled sample · …" › span.engine-body › span.engine-model { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
 aside.rail … button.engine.ui-card "Built-in demo Bundled sample · …" › span.engine-rate { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; font-weight: 500; line-height: 1; white-space: collapse nowrap; font-variant-numeric: tabular-nums; color: #7fdcb6; display: block; margin: 0px 0px 0px auto }
 aside.rail … button.engine.ui-card "Built-in demo Bundled sample · …" › span.engine-rate › span.unit { color: #8b93a1 }
+aside.rail › div.divider:nth(3) { flex: 0 0 auto; max-width: 380px; height: 1px; background-color: #1f242b }
+aside.rail › section.rail-section:nth(4) { display: flex; flex-direction: column; flex: 0 0 auto; gap: 8px; max-width: 380px }
+aside.rail › section.rail-section:nth(4) › div.step-head { display: flex; align-items: center; gap: 8px }
+aside.rail › section.rail-section:nth(4) › div.step-head › span.step-no { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11px; font-weight: 500; line-height: 1; color: #5ad1a0; display: block }
+aside.rail › section.rail-section:nth(4) › div.step-head › h2.kicker "Demo language" { font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 1.32px; text-transform: uppercase; color: #8b93a1; flex: 0 0 auto; margin: 0px }
+aside.rail › section.rail-section:nth(4) › div.lang-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+aside.rail › section.rail-section:nth(4) › div.lang-cards › button.lang.ui-card "EN English" { text-align: left; display: flex; align-items: center; gap: 8px; padding: 12px; border: 1px solid rgba(90, 209, 160, 0.4); border-radius: 4px; background-color: rgba(90, 209, 160, 0.08) }
+aside.rail … button.lang.ui-card "EN English" › span.lang-code { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; font-weight: 600; line-height: 1; color: #7fdcb6; display: block }
+aside.rail … button.lang.ui-card "EN English" › span.lang-name { font-size: 13px; font-weight: 600; line-height: 1; display: block }
+aside.rail › section.rail-section:nth(4) › div.lang-cards › button.lang.ui-card "FR French" { text-align: left; display: flex; align-items: center; gap: 8px; padding: 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+aside.rail … button.lang.ui-card "FR French" › span.lang-code { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; font-weight: 500; line-height: 1; color: #8b93a1; display: block }
+aside.rail … button.lang.ui-card "FR French" › span.lang-name { font-size: 13px; font-weight: 500; line-height: 1; color: #c3c9d2; display: block }
+aside.rail › section.rail-section:nth(4) › p.hint { font-size: 12px; line-height: 1.5; color: #8b93a1; margin: 0px }
 main.stage { display: flex; flex-direction: column; overflow: auto; padding: 32px }
 main.stage › div.stage-panel { display: flex; flex-direction: column; flex: 1 0 auto }
 main.stage › div.stage-panel › span.kicker { font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 1.32px; text-transform: uppercase; color: #8b93a1; display: block; flex: 0 0 auto }

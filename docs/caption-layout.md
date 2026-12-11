@@ -27,6 +27,12 @@ returns it to its remembered spot — all without interrupting captioning. Unsee
 with your most recent placement constrained to the active work area, and first launch puts the
 overlay in a strip along the bottom of the primary display, as **Snap to bottom** would. A Windows display-scaling change counts as a distinct arrangement.
 
+For operators who switch between displays or room layouts mid-event (for instance, projector bottom
+and laptop top), **Save position…** under the overlay controls in the live rail and **Settings →
+Captions** stores up to six named placements (`overlay.presets` in local storage). Clicking any
+saved position moves the overlay immediately without entering move mode or reloading a meeting
+profile; saving again under the same name updates that preset in place.
+
 When both sources have visible captions, system audio sits above the microphone with origin labels
 and shares the available height; a single visible source uses the full strip without a label. If
 the strip is too shallow for one line per row at your chosen font size (for example, four rows in
@@ -136,7 +142,7 @@ to the operator window, since no caption rows are drawn.
 
 ## Two caption languages
 
-With a second caption language (Step 03, translation only), each source gets a row per
+With a second caption language (Step 04, translation only), each source gets a row per
 language, the first above the second, in the order remote-first, room-second. The labels
 become language codes — `FR`, `EN` — with the source name too when both sources are on
 screen; a name would crowd the caption at projector distance. Each row is marked up with its

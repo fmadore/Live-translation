@@ -30,6 +30,7 @@ export const fr: Messages = {
 		applies: 'Les modifications s’appliquent immédiatement.',
 		clearFilters: 'Effacer les filtres',
 		newProfile: 'Enregistrer la configuration…',
+		updateProfile: 'Mettre à jour avec la configuration actuelle',
 		rename: 'Renommer',
 		saveName: 'Enregistrer le nom',
 		manageProfiles: 'Gérer les profils',
@@ -236,7 +237,8 @@ export const fr: Messages = {
 		graphicsNote:
 			'Plus rapide si l’ordinateur en a un qui convient ; sinon, ou en cas d’échec, Whisper fonctionne sur le processeur.',
 		download: 'Télécharger le modèle',
-		downloadSized: (model: string, mib: number) => `Télécharger ${model} (${mib}\u00a0Mio)`,
+		sizeMb: (mb: number) => `${mb}\u00a0Mo`,
+		downloadSized: (model: string, mb: number) => `Télécharger ${model} (${mb}\u00a0Mo)`,
 		remove: 'Supprimer le modèle',
 		cancel: 'Annuler le téléchargement',
 		ready: 'Modèle prêt pour la transcription hors ligne.',
@@ -449,7 +451,7 @@ export const fr: Messages = {
 			whatToShow: 'Ce qu’il faut afficher',
 			whereFrom: 'D’où vient l’audio',
 			engine: 'Moteur',
-			/** Step 03's heading, which asks a different question per mode. */
+			/** Step 04's heading, which asks a different question per mode. */
 			roomReads: 'La salle lit',
 			demoLanguage: 'Langue de la démo',
 			spokenLanguage: 'Langue parlée'
@@ -461,7 +463,7 @@ export const fr: Messages = {
 		},
 		transcribe: {
 			title: 'Sous-titres',
-			desc: 'Transcrivez la parole localement avec Whisper ou Cohere, ou via Voxtral ou Gemini. Export en texte, Markdown, SRT ou VTT.'
+			desc: 'Transcrivez la parole localement avec Whisper ou Cohere, ou dans le cloud avec Voxtral, Gemini ou OpenAI. Export en texte, Markdown, SRT ou VTT.'
 		},
 
 		sourceHint:
@@ -485,9 +487,10 @@ export const fr: Messages = {
 		demoLanguageHint:
 			'Choisissez la langue de la démonstration intégrée. Ce mode illustre la surimpression et l’export ; il n’écoute pas la salle.',
 
-		/** Step 03 with Voxtral: the names and terms it is asked to favour for the session. */
+		/** Step 04: the names and terms the engine is asked to favour for the session. */
 		glossary: {
 			heading: 'Noms et termes',
+			summary: (n: number) => (n === 0 ? 'Aucun' : n === 1 ? '1 entrée' : `${n} entrées`),
 			hint: (engine: string) =>
 				`${engine} privilégie ces graphies : noms des intervenants, institutions, sigles, jargon. Un nom ou un terme par entrée. S’applique au prochain démarrage.`,
 			whisperLimit:
@@ -630,6 +633,7 @@ export const fr: Messages = {
 		},
 
 		heading: 'Surimpression',
+		captionStyle: 'Style des sous-titres',
 		captionSize: 'Taille des sous-titres',
 		smaller: 'Réduire les sous-titres',
 		larger: 'Agrandir les sous-titres',
@@ -712,6 +716,20 @@ export const fr: Messages = {
 		cleared: 'La surimpression affiche de nouveau les sous-titres.'
 	},
 
+	overlayPresets: {
+		heading: 'Positions enregistrées',
+		saveCurrent: 'Enregistrer la position…',
+		nameLabel: 'Nom de la position',
+		namePlaceholder: 'ex. Projecteur bas',
+		save: 'Enregistrer',
+		cancel: 'Annuler',
+		remove: (name: string) => `Retirer « ${name} »`,
+		applied: (name: string) => `Surimpression déplacée vers « ${name} ».`,
+		saved: (name: string) => `Position « ${name} » enregistrée.`,
+		removed: (name: string) => `Position « ${name} » supprimée.`,
+		limit: (max: number) => `Jusqu’à ${max} positions enregistrées. Retirez-en une d’abord.`
+	},
+
 	window: {
 		heading: 'Fenêtre',
 		minimizeToTray: 'Réduire dans la zone de notification',
@@ -769,6 +787,8 @@ export const fr: Messages = {
 		/** Opens the setup guide, which is in English, in the browser. */
 		guide: 'Guide de configuration pas à pas (en anglais)',
 		link: 'Lien de sous-titrage (jeton d’API)',
+		showLink: 'Afficher le lien',
+		hideLink: 'Masquer le lien',
 		linkHint:
 			'Traité comme un mot de passe : conservé seulement jusqu’à la fermeture de l’application, jamais enregistré dans les configurations ni dans les profils.',
 		language: 'Langue des sous-titres',
@@ -835,6 +855,7 @@ export const fr: Messages = {
 	preflight: {
 		kicker: 'Avant de démarrer',
 		heading: 'Prêt quand vous l’êtes',
+		headingBlocked: 'Quelques points à vérifier',
 		intro:
 			'Les vérifications ci-dessous, puis Démarrer en haut de la fenêtre. Tout ce qui se trouve à gauche se verrouille pendant le sous-titrage : rien ne peut être modifié par accident en pleine session.',
 
@@ -857,8 +878,8 @@ export const fr: Messages = {
 			/** What was heard, in the past tense, once a test has confirmed it. */
 			heard: {
 				microphone: 'Le micro de la salle captait du son',
-				system: 'Le rebouclage WASAPI recevait du son',
-				both: 'Le micro de la salle et le rebouclage WASAPI recevaient tous les deux du son',
+				system: 'L’audio système recevait du son',
+				both: 'Le micro de la salle et l’audio système recevaient tous les deux du son',
 				demo: 'L’échantillon fourni est prêt — aucun microphone n’est ouvert'
 			},
 			/** The same fact in the present tense, while the test is still running. English
@@ -866,8 +887,8 @@ export const fr: Messages = {
 			 *  translation, so both tenses are written out. */
 			hearing: {
 				microphone: 'Le micro de la salle capte du son — arrêtez le test quand vous êtes satisfait',
-				system: 'Le rebouclage WASAPI reçoit du son — arrêtez le test quand vous êtes satisfait',
-				both: 'Le micro de la salle et le rebouclage WASAPI reçoivent tous les deux du son — arrêtez le test quand vous êtes satisfait',
+				system: 'L’audio système reçoit du son — arrêtez le test quand vous êtes satisfait',
+				both: 'Le micro de la salle et l’audio système reçoivent tous les deux du son — arrêtez le test quand vous êtes satisfait',
 				demo: 'L’échantillon fourni est prêt — aucun microphone n’est ouvert'
 			},
 			listening: 'Écoute en cours — parlez dans le micro ou lancez un son',

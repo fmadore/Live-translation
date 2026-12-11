@@ -1,12 +1,12 @@
 <script lang="ts">
 	import ModeStep from './setup/ModeStep.svelte';
 	import SourceStep from './setup/SourceStep.svelte';
-	import LanguageStep from './setup/LanguageStep.svelte';
 	import EngineStep from './setup/EngineStep.svelte';
+	import LanguageStep from './setup/LanguageStep.svelte';
 	import type { SetupActions } from './setupActions';
 
-	/** The idle rail: the numbered setup sheet — what to show, where from, in which language
-	 *  and with which engine, one component per step under `setup/`. The source and engine
+	/** The idle rail: the numbered setup sheet — what to show, where from, with which engine
+	 *  and in which language, one component per step under `setup/`. The source and engine
 	 *  steps read the pre-flight controller from the page's context. */
 	let {
 		actions,
@@ -35,8 +35,8 @@
 
 <div class="divider"></div>
 
-<LanguageStep {actions} {locked} {languageError} />
+<EngineStep {actions} {locked} {browserMode} />
 
 <div class="divider"></div>
 
-<EngineStep {actions} {locked} {browserMode} />
+<LanguageStep {actions} {locked} {languageError} />

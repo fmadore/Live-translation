@@ -51,6 +51,7 @@
 	let linkEl = $state<HTMLInputElement | null>(null);
 	let startEl = $state<HTMLButtonElement | null>(null);
 	let testEl = $state<HTMLButtonElement | null>(null);
+	let showLink = $state(false);
 
 	const status = $derived(zoom.status);
 	const active = $derived(zoom.active);
@@ -147,21 +148,32 @@
 		}}
 	>
 		<div class="link">
-			<!-- Masked: the link lets anyone post captions to the meeting, and this screen may be
-			     on a projector. Never bound to anything that persists. -->
+			<!-- Masked by default: the link lets anyone post captions to the meeting, and this
+			     screen may be on a projector. An optional toggle lets the operator verify a paste. -->
 			<Field label={$t.zoom.link}>
-				<input
-					bind:this={linkEl}
-					bind:value={zoom.link}
-					type="password"
-					autocomplete="off"
-					autocapitalize="off"
-					autocorrect="off"
-					spellcheck="false"
-					aria-describedby={hintId}
-					disabled={active}
-					readonly={zoom.pending !== null}
-				/>
+				<div class="link-row">
+					<input
+						bind:this={linkEl}
+						bind:value={zoom.link}
+						type={showLink ? 'text' : 'password'}
+						autocomplete="off"
+						autocapitalize="off"
+						autocorrect="off"
+						spellcheck="false"
+						aria-describedby={hintId}
+						disabled={active}
+						readonly={zoom.pending !== null}
+					/>
+					<ToolButton
+						variant="ghost"
+						size="sm"
+						aria-pressed={showLink}
+						disabled={active}
+						onclick={() => (showLink = !showLink)}
+					>
+						{showLink ? $t.zoom.hideLink : $t.zoom.showLink}
+					</ToolButton>
+				</div>
 			</Field>
 			<p class="hint" id={hintId}>{$t.zoom.linkHint}</p>
 		</div>
@@ -285,10 +297,20 @@
 		gap: var(--space-1);
 		min-width: 0;
 	}
+	.link-row {
+		display: flex;
+		align-items: stretch;
+		gap: var(--space-2);
+		min-width: 0;
+	}
 	/* The link's field fills the row: a token is a long opaque string, and seeing that the
 	   whole of it was pasted matters more than the field's proportions. */
 	.link :global(input) {
-		width: 100%;
+		flex: 1 1 0;
+		min-width: 0;
+	}
+	.link-row > :global(.ui-tool) {
+		flex: 0 0 auto;
 	}
 	.link :global(input:focus) {
 		border-color: var(--accent-border);

@@ -28,12 +28,30 @@
 </script>
 
 <section class="device-recovery" aria-label={$t.devices.retry}>
-	<p class="hint">
-		<strong>{failed === 'microphone' ? $t.source.microphone : $t.source.system}</strong>: {application
-			? $t.applications.recovery
-			: $t.devices.recovery}
+	<p class="message">
+		<svg
+			class="alert-icon"
+			width="0.95rem"
+			height="0.95rem"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M12 9v4M12 17h.01" /><path
+				d="M10.3 3.9 1.8 18.5a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"
+			/>
+		</svg>
+		<span>
+			<strong>{failed === 'microphone' ? $t.source.microphone : $t.source.system}</strong>: {application
+				? $t.applications.recovery
+				: $t.devices.recovery}
+		</span>
 	</p>
-	<ToolButton disabled={busy} onclick={onRetry}>{$t.devices.retry}</ToolButton>
+	<ToolButton variant="primary" disabled={busy} onclick={onRetry}>{$t.devices.retry}</ToolButton>
 	<ToolButton disabled={busy} onclick={application ? onReselect : onFallback}>
 		{application ? $t.applications.reselect : $t.devices.fallback}
 	</ToolButton>
@@ -44,13 +62,27 @@
 		padding: var(--space-3) var(--space-5);
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--space-2);
-		border-bottom: 1px solid var(--line-strong);
+		background: var(--danger-wash);
+		border-bottom: 1px solid var(--danger-border);
 	}
-	.device-recovery p {
-		flex-basis: 100%;
+	.message {
+		flex: 1 0 100%;
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-2);
+		margin: 0;
+		font-size: var(--type-small);
+		line-height: var(--leading-body);
+		color: var(--text-body);
+	}
+	.alert-icon {
+		flex: 0 0 auto;
+		margin-top: 2px;
+		color: var(--danger-soft);
 	}
 	.device-recovery > :global(.ui-tool) {
-		flex: 1;
+		flex: 0 0 auto;
 	}
 </style>

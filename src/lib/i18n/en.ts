@@ -24,6 +24,7 @@ export const en = {
 		applies: 'Changes apply immediately.',
 		clearFilters: 'Clear filters',
 		newProfile: 'Save current setup…',
+		updateProfile: 'Update with current setup',
 		rename: 'Rename',
 		saveName: 'Save name',
 		manageProfiles: 'Manage profiles',
@@ -242,8 +243,10 @@ export const en = {
 		graphicsNote:
 			'Faster where the computer has a suitable one; otherwise, or if it fails, Whisper runs on the processor.',
 		download: 'Download model',
+		/** The model's size, in megabytes. */
+		sizeMb: (mb: number) => `${mb}\u00a0MB`,
 		/** The pre-flight row's button on a first run: the chosen model and its size. */
-		downloadSized: (model: string, mib: number) => `Download ${model} (${mib}\u00a0MiB)`,
+		downloadSized: (model: string, mb: number) => `Download ${model} (${mb}\u00a0MB)`,
 		remove: 'Remove model',
 		cancel: 'Cancel download',
 		ready: 'Model ready for offline transcription.',
@@ -471,7 +474,7 @@ export const en = {
 			whatToShow: 'What to show',
 			whereFrom: 'Where the audio comes from',
 			engine: 'Engine',
-			/** Step 03's heading, which asks a different question per mode. */
+			/** Step 04's heading, which asks a different question per mode. */
 			roomReads: 'The room reads',
 			demoLanguage: 'Demo language',
 			spokenLanguage: 'Spoken language'
@@ -483,7 +486,7 @@ export const en = {
 		},
 		transcribe: {
 			title: 'Subtitles',
-			desc: 'Transcribe speech locally with Whisper or Cohere, or through Voxtral or Gemini. Export as text, Markdown, SRT or VTT.'
+			desc: 'Transcribe speech locally with Whisper or Cohere, or in the cloud with Voxtral, Gemini or OpenAI. Export as text, Markdown, SRT or VTT.'
 		},
 
 		sourceHint:
@@ -504,16 +507,17 @@ export const en = {
 
 		autoDetectHint: (engine: string) =>
 			`${engine} auto-detects the spoken language and writes same-language subtitles. No translation target is needed.`,
-		/** Step 03 with Gemini Transcribe, under its spoken-language picker. */
+		/** Step 04 with Gemini Transcribe, under its spoken-language picker. */
 		geminiLanguageHint:
 			'Gemini writes subtitles in the language being spoken. Choose it when you know it, to steady short sentences. Automatic detection follows a speaker who changes language.',
 		flipHint: 'Swap the first two favourites before starting with',
 		demoLanguageHint:
 			'Choose the bundled demonstration language. This mode demonstrates the overlay and export; it does not listen to the room.',
 
-		/** Step 03 with Voxtral: the names and terms it is asked to favour for the session. */
+		/** Step 04: the names and terms the engine is asked to favour for the session. */
 		glossary: {
 			heading: 'Names and terms',
+			summary: (n: number) => (n === 0 ? 'None' : n === 1 ? '1 entry' : `${n} entries`),
 			hint: (engine: string) =>
 				`${engine} favours these spellings: speaker names, institutions, acronyms, jargon. One name or term per entry. Applies from the next Start.`,
 			whisperLimit:
@@ -644,6 +648,7 @@ export const en = {
 		},
 
 		heading: 'Overlay',
+		captionStyle: 'Caption style',
 		captionSize: 'Caption size',
 		smaller: 'Smaller captions',
 		larger: 'Larger captions',
@@ -733,6 +738,22 @@ export const en = {
 		cleared: 'The overlay shows captions again.'
 	},
 
+	/** Named overlay placement presets (`overlayPresets.ts`) for one-click switching between
+	 *  displays or room layouts. */
+	overlayPresets: {
+		heading: 'Saved positions',
+		saveCurrent: 'Save position…',
+		nameLabel: 'Position name',
+		namePlaceholder: 'e.g. Projector bottom',
+		save: 'Save',
+		cancel: 'Cancel',
+		remove: (name: string) => `Remove “${name}”`,
+		applied: (name: string) => `Overlay moved to “${name}”.`,
+		saved: (name: string) => `Position “${name}” saved.`,
+		removed: (name: string) => `Position “${name}” removed.`,
+		limit: (max: number) => `Up to ${max} saved positions. Remove one first.`
+	},
+
 	window: {
 		heading: 'Window',
 		minimizeToTray: 'Minimize to tray',
@@ -804,6 +825,8 @@ export const en = {
 		/** Opens the setup guide, which is in English, in the browser. */
 		guide: 'Step-by-step setup guide',
 		link: 'Caption link (API token)',
+		showLink: 'Show link',
+		hideLink: 'Hide link',
 		linkHint:
 			'Treated like a password: kept only until the app closes, never saved in setups or profiles.',
 		language: 'Caption language',
@@ -869,6 +892,7 @@ export const en = {
 	preflight: {
 		kicker: 'Pre-flight',
 		heading: 'Ready when you are',
+		headingBlocked: 'Before you start',
 		intro:
 			'The checks below, then Start at the top of the window. Everything on the left locks while captions are running, so nothing can be changed by accident mid-session.',
 
@@ -893,8 +917,8 @@ export const en = {
 			/** What was heard, in the past tense, once a test has confirmed it. */
 			heard: {
 				microphone: 'The room mic was picking up sound',
-				system: 'WASAPI loopback was receiving sound',
-				both: 'Both the room mic and WASAPI loopback were receiving sound',
+				system: 'System audio was receiving sound',
+				both: 'Both the room mic and system audio were receiving sound',
 				demo: 'Bundled sample is ready — no microphone is opened'
 			},
 			/** The same fact in the present tense, while the test is still running. English
@@ -902,8 +926,8 @@ export const en = {
 			 *  translation, so both tenses are written out. */
 			hearing: {
 				microphone: 'The room mic is picking up sound — stop the test when you are satisfied',
-				system: 'WASAPI loopback is receiving sound — stop the test when you are satisfied',
-				both: 'Both the room mic and WASAPI loopback are receiving sound — stop the test when you are satisfied',
+				system: 'System audio is receiving sound — stop the test when you are satisfied',
+				both: 'Both the room mic and system audio are receiving sound — stop the test when you are satisfied',
 				demo: 'Bundled sample is ready — no microphone is opened'
 			},
 			listening: 'Listening — say something into the mic or play some audio',

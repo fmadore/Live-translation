@@ -44,11 +44,12 @@
 			languageName(n.language, $locale)
 		);
 	});
+	const anyEnded = $derived(origins.some((origin) => !reconnecting(origin)));
 </script>
 
-<section class="source-fallback" aria-label={$t.fallback.region}>
+<section class="source-fallback" class:ended={anyEnded} aria-label={$t.fallback.region}>
 	{#each origins as origin (origin)}
-		<p class="hint">
+		<p class="message">
 			{(reconnecting(origin) ? $t.fallback.reconnecting : $t.fallback.ended)(
 				$t.source[origin],
 				$t.provider.vendor[from(origin)]
@@ -81,14 +82,25 @@
 		padding: var(--space-3) var(--space-5);
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--space-2);
-		border-bottom: 1px solid var(--line-strong);
+		background: var(--warn-wash);
+		border-bottom: 1px solid var(--warn-border);
+	}
+	.source-fallback.ended {
+		background: var(--danger-wash);
+		border-bottom-color: var(--danger-border);
 	}
 	.source-fallback p {
 		flex-basis: 100%;
 		margin: 0;
 	}
+	.message {
+		font-size: var(--type-small);
+		line-height: var(--leading-body);
+		color: var(--text-body);
+	}
 	.source-fallback > :global(.ui-tool) {
-		flex: 1;
+		flex: 0 0 auto;
 	}
 </style>

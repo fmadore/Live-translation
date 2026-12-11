@@ -16,6 +16,8 @@
 		disabled = false,
 		cancelDisabled = disabled,
 		variant = 'default',
+		idleVariant = variant,
+		size = 'md',
 		class: className = '',
 		onask,
 		onconfirm,
@@ -30,6 +32,9 @@
 		/** Cancel's own state; by default the same as the button's. */
 		cancelDisabled?: boolean;
 		variant?: 'default' | 'danger';
+		/** Variant before the first press; defaults to `variant`. */
+		idleVariant?: 'default' | 'ghost' | 'danger';
+		size?: 'sm' | 'md' | 'lg';
 		class?: string;
 		/** The first press: ask. */
 		onask: () => void;
@@ -40,12 +45,18 @@
 </script>
 
 <ToolButton
-	{variant}
+	variant={confirming ? variant : idleVariant}
+	{size}
 	class={className}
 	{disabled}
 	onclick={() => (confirming ? onconfirm() : onask())}
 >
 	{confirming ? confirmLabel : label}
-</ToolButton>{#if confirming}<ToolButton disabled={cancelDisabled} onclick={oncancel}>
+</ToolButton>{#if confirming}<ToolButton
+		variant={idleVariant === 'ghost' ? 'ghost' : 'default'}
+		{size}
+		disabled={cancelDisabled}
+		onclick={oncancel}
+	>
 		{cancelLabel}
 	</ToolButton>{/if}

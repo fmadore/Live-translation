@@ -133,7 +133,7 @@
 		padding: var(--space-3);
 		border: 1px solid var(--line);
 		border-radius: var(--radius-card);
-		background: var(--surface-1);
+		background: var(--surface-0);
 	}
 	.showing p {
 		margin: 0;
