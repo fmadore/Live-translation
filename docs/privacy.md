@@ -1,9 +1,9 @@
 # Privacy Policy — Live Translation & Subtitles
 
 **Effective date:** 11 December 2026 (Gemini subtitles now use Google's Gemini Transcribe Live 1
-model, and the names and terms list holds up to 1,000 entries: Gemini subtitles receive all of
-them, Mistral, OpenAI subtitles and Qwen the first 100; a list imported from or exported to a
-file stays on your computer)
+model with local pause detection, and the names and terms list holds up to 1,000 entries: Gemini
+subtitles receive all of them, and Gemini translation, Mistral, OpenAI subtitles and Qwen the
+first 100; a list imported from or exported to a file stays on your computer)
 
 Previous version: 9 December 2026 (added Cohere Transcribe 2 as a local model: it runs on your
 computer in the bundled `transcribe-helper`, and its model files download from Hugging Face like
@@ -59,8 +59,8 @@ On Windows and Linux, Whisper can run in `whisper-vulkan`, a bundled helper that
 processor. Audio reaches it only through local memory, never over a network, and it keeps nothing
 once the session ends. Cohere Transcribe runs in `transcribe-helper`, another bundled helper, on
 every system, in the same way: audio reaches it through local memory only, and it keeps nothing
-once the session ends. The speech-detection model that skips silence before either is bundled
-with the app and is never downloaded.
+once the session ends. The speech-detection model that skips silence before either — and marks natural speech pauses
+locally for Gemini subtitles — is bundled with the app and is never downloaded.
 
 Whisper and Cohere model files download only when you click **Download model**. Downloads contact
 Hugging Face and its file-delivery infrastructure (Whisper's from the `ggerganov/whisper.cpp`
@@ -300,14 +300,15 @@ account, API key and terms, and links to this policy. Nothing is sent unless you
 answer is remembered locally for that provider. Deleting a provider's API key stops all traffic to
 it.
 
-With Mistral, Gemini or OpenAI subtitles, any names and terms you entered are sent to that
-provider at session start alongside the audio to guide spelling: the whole list (up to 1,000
-entries) to Gemini, the first 100 to Mistral and OpenAI. Enter only names you are comfortable
+With Mistral, Gemini or OpenAI subtitles, and with Gemini translation, any names and terms you
+entered are sent to that provider at session start alongside the audio to guide spelling: the
+whole list (up to 1,000 entries) to Gemini subtitles, and the first 100 to Gemini translation
+(via `systemInstruction`), Mistral and OpenAI subtitles. Enter only names you are comfortable
 sharing with that provider. Importing the list from a file or exporting it to one happens on your
 computer; the file is not sent anywhere. With OpenAI subtitles, your chosen spoken language (if set)
 is sent too, using the same API key as OpenAI translation. Local Whisper uses names and terms on
-your computer alone; Cohere Transcribe does not use them. Qwen LiveTranslate receives them too (below); Gemini, OpenAI and DeepL
-translation do not.
+your computer alone; Cohere Transcribe does not use them. Qwen LiveTranslate receives the first
+100 entries too (below); OpenAI and DeepL translation do not.
 
 With **DeepL** (translation only), audio from your chosen sources and the target caption language
 are streamed to DeepL SE (Cologne, Germany) while the session runs, and DeepL returns the source

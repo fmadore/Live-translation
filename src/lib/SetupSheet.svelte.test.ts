@@ -180,11 +180,16 @@ describe('Names and terms', () => {
 		}
 	});
 
-	it('are hidden with the translation models, and kept for when one that takes them returns', async () => {
+	it('are offered with Gemini Live Translate, hidden with OpenAI translate, and kept across switches', async () => {
 		options.set({ ...DEFAULT_START_OPTIONS, provider: 'mistral', glossary: ['UNESCO'] });
 		const view = mount(false);
 		await fireEvent.click(view.getByRole('button', { name: /^Live translation/ }));
-		expect(get(options).provider).not.toBe('mistral');
+		expect(get(options).provider).toBe('gemini');
+		expect(view.getByRole('group', { name: 'Names and terms' })).toBeInTheDocument();
+		expect(get(options).glossary).toEqual(['UNESCO']);
+
+		await fireEvent.click(view.getByRole('button', { name: /^OpenAI/ }));
+		expect(get(options).provider).toBe('openai');
 		expect(view.queryByRole('group', { name: 'Names and terms' })).toBeNull();
 		expect(get(options).glossary).toEqual(['UNESCO']);
 	});

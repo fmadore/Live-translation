@@ -41,6 +41,18 @@ controls. New installations open on Whisper / Base / automatic detection, and ex
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
 
+## Unreleased (after 2.1.1)
+
+- **Gemini Live Translate — Names and terms ([#348](https://github.com/fmadore/Live-translation/issues/348)):**
+  Gemini translation (`gemini-4-live-translate`) now receives the first 100 entries of the
+  **Names and terms** list at session start via `setup.systemInstruction`. Update *Optional cloud
+  features* and the privacy policy effective date in the next release's Store submission.
+- **Gemini subtitles — Silero Hybrid VAD pause cuts ([#281](https://github.com/fmadore/Live-translation/issues/281)):**
+  Gemini subtitles (`gemini-transcribe-live-1`) now use the bundled local Silero speech-detection
+  model to send `audioStreamEnd: true` at real pauses (400 ms after ≥ 1.5 s of speech, tightening
+  to 200 ms after 7 s, plus an idle flush for quiet Windows WASAPI loopback), producing cleaner
+  sentence-shaped captions without losing words. No new capability or network recipient.
+
 ## What 2.1.1 adds
 
 - **Cloud sessions on quiet system audio and long meetings:** silence keepalives for Gemini (60 s),

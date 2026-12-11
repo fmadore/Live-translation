@@ -1,8 +1,9 @@
 //! The operator's names and terms: speaker names, institutions, acronyms and jargon the speech
 //! engine is asked to favour for a whole session. One list in the setup, sent the way each
-//! engine takes it: Voxtral's `context_bias`, Gemini Transcribe's `customVocabulary`, OpenAI's
-//! `keywords`, Qwen's `translation.corpus.phrases` and local Whisper's decoder prompt
-//! (`whisper::prompt`). The other translation engines take none.
+//! engine takes it: Gemini Live Translate's `systemInstruction`, Voxtral's `context_bias`,
+//! Gemini Transcribe's `customVocabulary`, OpenAI's `keywords`, Qwen's
+//! `translation.corpus.phrases` and local Whisper's decoder prompt (`whisper::prompt`). OpenAI
+//! translation and DeepL take none.
 
 use anyhow::Result;
 
@@ -14,10 +15,10 @@ use crate::types::Provider;
 pub const MAX_TERMS: usize = 1000;
 pub const MAX_TERM_CHARS: usize = 200;
 
-/// How many of the list's first terms Voxtral, OpenAI's transcription and Qwen are sent: the
-/// list's length through 2.0.0, before Gemini's 1,000. Voxtral shares a 65,536-token window
-/// between the list and the audio and refuses the session when it overflows; OpenAI and Qwen
-/// publish no limit. None has been tried live with more.
+/// How many of the list's first terms Gemini Live Translate, Voxtral, OpenAI's transcription
+/// and Qwen are sent: the list's length through 2.0.0, before Gemini Transcribe's 1,000.
+/// Voxtral shares a 65,536-token window and Gemini Live Translate a 16,384-token window between
+/// the list and the audio; OpenAI and Qwen publish no limit.
 pub const SHORT_LIST_TERMS: usize = 100;
 
 /// How many of the list's first terms `provider` is sent; `None` for every one of them. Local
@@ -25,7 +26,9 @@ pub const SHORT_LIST_TERMS: usize = 100;
 pub fn engine_limit(provider: Provider) -> Option<usize> {
     match provider {
         Provider::GeminiTranscribe => Some(MAX_TERMS),
-        Provider::Mistral | Provider::OpenAiTranscribe | Provider::Qwen => Some(SHORT_LIST_TERMS),
+        Provider::Gemini | Provider::Mistral | Provider::OpenAiTranscribe | Provider::Qwen => {
+            Some(SHORT_LIST_TERMS)
+        }
         _ => None,
     }
 }
@@ -83,6 +86,7 @@ mod tests {
             MAX_TERMS
         );
         for provider in [
+            Provider::Gemini,
             Provider::Mistral,
             Provider::OpenAiTranscribe,
             Provider::Qwen,

@@ -175,13 +175,15 @@ impl Provider {
         matches!(self, Provider::Whisper | Provider::WhisperTranslate)
     }
 
-    /// Whether the engine takes the session's names and terms (`glossary`). The other
-    /// translation models document no vocabulary field, and the demo recognises nothing; Qwen
-    /// takes them as `translation.corpus.phrases`.
+    /// Whether the engine takes the session's names and terms (`glossary`). Gemini Live Translate
+    /// takes them in `setup.systemInstruction`, Qwen as `translation.corpus.phrases`, the cloud
+    /// subtitle engines in their vocabulary fields, and local Whisper in its decoder prompt.
+    /// OpenAI translation, DeepL and the demo take none.
     pub fn takes_glossary(self) -> bool {
         matches!(
             self,
-            Provider::Mistral
+            Provider::Gemini
+                | Provider::Mistral
                 | Provider::GeminiTranscribe
                 | Provider::OpenAiTranscribe
                 | Provider::Qwen
@@ -221,8 +223,9 @@ mod provider_tests {
     }
 
     #[test]
-    fn the_speech_engines_take_the_glossary_and_the_translation_models_do_not() {
+    fn the_engines_with_a_glossary_field_take_the_glossary_and_the_others_do_not() {
         for provider in [
+            Provider::Gemini,
             Provider::Mistral,
             Provider::GeminiTranscribe,
             Provider::OpenAiTranscribe,
@@ -232,12 +235,7 @@ mod provider_tests {
         ] {
             assert!(provider.takes_glossary(), "{provider:?}");
         }
-        for provider in [
-            Provider::Gemini,
-            Provider::OpenAi,
-            Provider::DeepL,
-            Provider::OnDevice,
-        ] {
+        for provider in [Provider::OpenAi, Provider::DeepL, Provider::OnDevice] {
             assert!(!provider.takes_glossary(), "{provider:?}");
         }
     }

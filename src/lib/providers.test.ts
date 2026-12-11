@@ -169,8 +169,9 @@ describe('engineName', () => {
 });
 
 describe('providerTakesGlossary', () => {
-	it('is true for the speech engines and Qwen, false for the other translation models and the demo', () => {
+	it('is true for the engines with a glossary field or prompt, false for OpenAI translate, DeepL and the demo', () => {
 		for (const provider of [
+			'gemini',
 			'mistral',
 			'gemini-transcribe',
 			'openai-transcribe',
@@ -179,7 +180,7 @@ describe('providerTakesGlossary', () => {
 			'whisper-translate'
 		] as const)
 			expect(providerTakesGlossary(provider), provider).toBe(true);
-		for (const provider of ['gemini', 'openai', 'deepl', 'ondevice'] as const)
+		for (const provider of ['openai', 'deepl', 'ondevice'] as const)
 			expect(providerTakesGlossary(provider), provider).toBe(false);
 	});
 });

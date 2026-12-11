@@ -219,14 +219,17 @@ describe('names and terms', () => {
 			sorted(
 				(
 					arms.match(
-						new RegExp(`((?:Provider::\\w+ \\| )*Provider::\\w+) => Some\\(${limit}\\)`)
+						new RegExp(
+							`((?:Provider::\\w+\\s*\\|\\s*)*Provider::\\w+)\\s*=>\\s*\\{?\\s*Some\\(${limit}\\)`
+						)
 					)?.[1] ?? ''
 				)
-					.split(' | ')
-					.map((name) => name.replace('Provider::', ''))
+					.split(/\s*\|\s*/)
+					.map((name) => name.trim().replace('Provider::', ''))
 			);
-		expect(arm('SHORT_LIST_TERMS')).toEqual(['Mistral', 'OpenAiTranscribe', 'Qwen']);
+		expect(arm('SHORT_LIST_TERMS')).toEqual(['Gemini', 'Mistral', 'OpenAiTranscribe', 'Qwen']);
 		expect(arm('MAX_TERMS')).toEqual(['GeminiTranscribe']);
+		expect(glossaryEngineLimit('gemini')).toBe(SHORT_LIST_TERMS);
 		expect(glossaryEngineLimit('mistral')).toBe(SHORT_LIST_TERMS);
 		expect(glossaryEngineLimit('openai-transcribe')).toBe(SHORT_LIST_TERMS);
 		expect(glossaryEngineLimit('qwen')).toBe(SHORT_LIST_TERMS);

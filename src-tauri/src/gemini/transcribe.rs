@@ -5,6 +5,7 @@
 //! accumulator's `text`, where Live Translate puts its translation, and reaches the export
 //! through the ordinary caption path — the arrangement Mistral already uses.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
@@ -19,6 +20,7 @@ use crate::realtime::{
     CaptionUpdate, Keepalive, MessageOutcome, RealtimeProtocol, TurnAccumulator, parse_or_log,
 };
 use crate::types::Origin;
+use crate::whisper::vad::Vad;
 
 pub const DEFAULT_TRANSCRIBE_MODEL: &str = "gemini-transcribe-live-1";
 
@@ -27,6 +29,138 @@ pub const DEFAULT_TRANSCRIBE_MODEL: &str = "gemini-transcribe-live-1";
 /// Deliberately longer than Mistral's 900 ms so it never races the server's own
 /// finalization and splits one utterance across two transcript lines.
 const FINALIZE_AFTER: Duration = Duration::from_secs(3);
+
+/// Gemini Transcribe's input sample rate, in Hz.
+const SAMPLE_RATE_HZ: u64 = 16_000;
+/// Rolling context fed to Silero (1.25 s = 40 frames of 512 samples) so its LSTM hidden state
+/// is warm despite `whisper.cpp` resetting it on every call.
+const VAD_WINDOW_SAMPLES: usize = 20_000;
+/// Minimum context before running Silero (100 ms).
+const VAD_MIN_WINDOW_SAMPLES: usize = 1_600;
+/// Trailing 32 ms Silero frames checked for current speech (~96 ms, matching a 100 ms chunk).
+const VAD_TAIL_FRAMES: usize = 3;
+/// Silero's default speech probability threshold.
+const VAD_THRESHOLD: f32 = 0.5;
+/// Minimum speech accumulated before a client pause cut (`audioStreamEnd: true`): avoids
+/// chopping brief interjections; server VAD still finalizes short isolated utterances.
+const MIN_SPEECH_BEFORE_CUT: Duration = Duration::from_millis(1_500);
+/// Continuous Silero silence that marks a real clause or sentence pause (verified live on
+/// `gemini-transcribe-live-1` on 11 December 2026: 9/9 sentences finalized in 0.1–0.34 s with
+/// zero words lost).
+const PAUSE_TO_CUT: Duration = Duration::from_millis(400);
+/// After this much continuous speech without a 400 ms pause, cut on the first 200 ms micro-pause
+/// so the cut still lands in silence ahead of any server-side forced cut.
+const LONG_SPEECH_BEFORE_SHORT_CUT: Duration = Duration::from_millis(7_000);
+const SHORT_PAUSE_TO_CUT: Duration = Duration::from_millis(200);
+
+/// Speech classifier backing Hybrid VAD: the bundled Silero model in production (`Arc<Vad>`),
+/// or a deterministic stub in unit tests.
+trait SpeechGate: Send {
+    /// Whether the trailing audio of `window` (16 kHz mono f32) contains speech; `None` if the
+    /// detector could not run.
+    fn is_speech(&self, window: &[f32]) -> Option<bool>;
+}
+
+impl SpeechGate for Arc<Vad> {
+    fn is_speech(&self, window: &[f32]) -> Option<bool> {
+        let probs = self.probabilities(window)?;
+        let tail = probs.len().saturating_sub(VAD_TAIL_FRAMES);
+        Some(probs[tail..].iter().any(|&p| p >= VAD_THRESHOLD))
+    }
+}
+
+/// Client-side half of Google's Hybrid VAD (`docs/gemini-live-api.md`, issue #281).
+///
+/// Server-side automatic VAD stays enabled to detect speech starts with prefix padding. This
+/// detector watches the 16 kHz PCM stream with Silero and asks the client to send
+/// `{"realtimeInput":{"audioStreamEnd":true}}` once a real pause follows speech, so segments
+/// finalize at natural sentence boundaries rather than running into long multi-sentence blocks
+/// or server-forced mid-word cuts.
+struct HybridVad {
+    gate: Box<dyn SpeechGate>,
+    ring: Vec<f32>,
+    speech: Duration,
+    quiet: Duration,
+}
+
+impl HybridVad {
+    fn new(gate: Box<dyn SpeechGate>) -> Self {
+        Self {
+            gate,
+            ring: Vec::with_capacity(VAD_WINDOW_SAMPLES + 1_600),
+            speech: Duration::ZERO,
+            quiet: Duration::ZERO,
+        }
+    }
+
+    /// Inspect one 16 kHz mono PCM16 LE chunk; returns `true` when `audioStreamEnd` should
+    /// follow it.
+    fn push(&mut self, pcm_le: &[u8]) -> bool {
+        let (pairs, _) = pcm_le.as_chunks::<2>();
+        if pairs.is_empty() {
+            return false;
+        }
+        let chunk_dur = Duration::from_micros(pairs.len() as u64 * 1_000_000 / SAMPLE_RATE_HZ);
+        self.ring.extend(
+            pairs
+                .iter()
+                .map(|&pair| f32::from(i16::from_le_bytes(pair)) / 32_768.0),
+        );
+        if self.ring.len() > VAD_WINDOW_SAMPLES {
+            let excess = self.ring.len() - VAD_WINDOW_SAMPLES;
+            self.ring.drain(..excess);
+        }
+        if self.ring.len() < VAD_MIN_WINDOW_SAMPLES {
+            return false;
+        }
+        match self.gate.is_speech(&self.ring) {
+            Some(true) => {
+                self.speech += chunk_dur;
+                self.quiet = Duration::ZERO;
+            }
+            Some(false) => {
+                if !self.speech.is_zero() {
+                    self.quiet += chunk_dur;
+                }
+            }
+            None => return false,
+        }
+        let normal_pause = self.speech >= MIN_SPEECH_BEFORE_CUT && self.quiet >= PAUSE_TO_CUT;
+        let long_pause =
+            self.speech >= LONG_SPEECH_BEFORE_SHORT_CUT && self.quiet >= SHORT_PAUSE_TO_CUT;
+        if normal_pause || long_pause {
+            self.on_segment_closed();
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Windows event-driven WASAPI loopback stops delivering chunks when remote audio stops.
+    /// If any speech was sent since the last cut and no chunk arrived for `PAUSE_TO_CUT`, flush
+    /// the buffered turn now.
+    fn on_audio_idle(&mut self) -> bool {
+        if !self.speech.is_zero() {
+            self.on_segment_closed();
+            true
+        } else {
+            false
+        }
+    }
+
+    /// The server (or a client cut) just closed the current segment: zero speech/quiet counters
+    /// while keeping the rolling context warm for the next utterance.
+    fn on_segment_closed(&mut self) {
+        self.speech = Duration::ZERO;
+        self.quiet = Duration::ZERO;
+    }
+
+    /// Fresh connection (after Pause/Resume, handover, or reconnect): clear rolling audio too.
+    fn reset(&mut self) {
+        self.ring.clear();
+        self.on_segment_closed();
+    }
+}
 
 #[derive(Clone)]
 pub struct GeminiTranscribeConfig {
@@ -38,6 +172,8 @@ pub struct GeminiTranscribeConfig {
     pub language_codes: &'static [&'static str],
     /// The session's names and terms, sent as `customVocabulary`.
     pub custom_vocabulary: Vec<String>,
+    /// Bundled Silero VAD for Hybrid VAD pause cuts; `None` falls back to server-side VAD only.
+    pub vad: Option<Arc<Vad>>,
     pub origin: Origin,
 }
 
@@ -140,9 +276,20 @@ pub fn validate_spoken_language(spoken: Option<&str>) -> Result<()> {
 
 impl GeminiTranscribeConfig {
     pub fn into_client(self) -> GeminiTranscribeClient {
+        let hybrid_vad = self.vad.clone().map(|vad| HybridVad::new(Box::new(vad)));
         GeminiTranscribeClient {
             config: self,
             closed_without_final: false,
+            hybrid_vad,
+        }
+    }
+
+    #[cfg(test)]
+    fn into_client_with_gate(self, gate: Box<dyn SpeechGate>) -> GeminiTranscribeClient {
+        GeminiTranscribeClient {
+            config: self,
+            closed_without_final: false,
+            hybrid_vad: Some(HybridVad::new(gate)),
         }
     }
 }
@@ -155,6 +302,8 @@ pub struct GeminiTranscribeClient {
     /// and is not captioned twice. Cleared by the next `ACTIVITY_START`, the next interim, or a
     /// new connection.
     closed_without_final: bool,
+    /// Client-side Silero pause detector for Hybrid VAD (`audioStreamEnd: true` at real pauses).
+    hybrid_vad: Option<HybridVad>,
 }
 
 impl RealtimeProtocol for GeminiTranscribeClient {
@@ -184,8 +333,31 @@ impl RealtimeProtocol for GeminiTranscribeClient {
         ))?)
     }
 
+    fn after_audio(&mut self, pcm_le: &[u8]) -> Option<String> {
+        self.hybrid_vad
+            .as_mut()
+            .and_then(|vad| vad.push(pcm_le).then(|| AUDIO_STREAM_END.to_string()))
+    }
+
     fn keepalive(&self) -> Option<Keepalive> {
         Some(gemini_keepalive())
+    }
+
+    /// When Windows event-driven WASAPI loopback stops delivering chunks after remote speech,
+    /// `after_audio` sees no quiet chunks. Flush once `PAUSE_TO_CUT` passes with speech open.
+    fn audio_idle_after(&self) -> Option<Duration> {
+        self.hybrid_vad.is_some().then_some(PAUSE_TO_CUT)
+    }
+
+    fn on_audio_idle(&mut self) -> Result<Vec<String>> {
+        if self
+            .hybrid_vad
+            .as_mut()
+            .is_some_and(HybridVad::on_audio_idle)
+        {
+            return Ok(vec![AUDIO_STREAM_END.to_string()]);
+        }
+        Ok(Vec::new())
     }
 
     fn wait_for_setup_complete(&self) -> bool {
@@ -193,6 +365,9 @@ impl RealtimeProtocol for GeminiTranscribeClient {
     }
 
     fn closing_json(&mut self) -> Result<Vec<String>> {
+        if let Some(vad) = &mut self.hybrid_vad {
+            vad.reset();
+        }
         Ok(vec![AUDIO_STREAM_END.to_string()])
     }
 
@@ -209,6 +384,9 @@ impl RealtimeProtocol for GeminiTranscribeClient {
 
         if msg.setup_complete.is_some() {
             self.closed_without_final = false;
+            if let Some(vad) = &mut self.hybrid_vad {
+                vad.reset();
+            }
         }
         if let Some(outcome) = msg.control(self, "Gemini Transcribe error") {
             return outcome;
@@ -221,9 +399,14 @@ impl RealtimeProtocol for GeminiTranscribeClient {
         if let Some(activity) = &msg.voice_activity {
             match activity.kind.as_str() {
                 ACTIVITY_START => self.closed_without_final = false,
-                ACTIVITY_END if !acc.is_empty() => {
-                    self.closed_without_final = true;
-                    return MessageOutcome::activity(CaptionUpdate::Final);
+                ACTIVITY_END => {
+                    if let Some(vad) = &mut self.hybrid_vad {
+                        vad.on_segment_closed();
+                    }
+                    if !acc.is_empty() {
+                        self.closed_without_final = true;
+                        return MessageOutcome::activity(CaptionUpdate::Final);
+                    }
                 }
                 _ => {}
             }
@@ -236,6 +419,11 @@ impl RealtimeProtocol for GeminiTranscribeClient {
             self.closed_without_final = false;
         } else if self.closed_without_final && content.input_transcription.is_some() {
             return MessageOutcome::default();
+        }
+        if content.input_transcription.is_some()
+            && let Some(vad) = &mut self.hybrid_vad
+        {
+            vad.on_segment_closed();
         }
 
         // Empty finalized captions retract speculative text in both windows and the pending
@@ -380,6 +568,7 @@ mod client_tests {
                 host: crate::gemini::DEFAULT_HOST.to_string(),
                 language_codes: &[],
                 custom_vocabulary: Vec::new(),
+                vad: None,
                 origin: Origin::Microphone,
             }
             .into_client(),
@@ -418,6 +607,7 @@ mod client_tests {
             host: crate::gemini::DEFAULT_HOST.to_string(),
             language_codes: &[],
             custom_vocabulary: Vec::new(),
+            vad: None,
             origin: Origin::Microphone,
         };
         let translate = crate::gemini::GeminiConfig {
@@ -425,6 +615,7 @@ mod client_tests {
             model: crate::gemini::DEFAULT_TRANSLATE_MODEL.to_string(),
             host: config.host.clone(),
             target_language_code: "fr".to_string(),
+            glossary: Vec::new(),
             origin: Origin::Microphone,
         };
         assert_eq!(
@@ -456,6 +647,7 @@ mod client_tests {
             host: crate::gemini::DEFAULT_HOST.to_string(),
             language_codes: language_codes(spoken).unwrap(),
             custom_vocabulary: Vec::new(),
+            vad: None,
             origin: Origin::Microphone,
         };
         assert_eq!(
@@ -635,6 +827,7 @@ mod client_tests {
             host: crate::gemini::DEFAULT_HOST.to_string(),
             language_codes: &[],
             custom_vocabulary: Vec::new(),
+            vad: None,
             origin: Origin::Microphone,
         }
         .into_client()
@@ -862,6 +1055,7 @@ mod client_tests {
                 host: crate::gemini::DEFAULT_HOST.to_string(),
                 language_codes: &[],
                 custom_vocabulary: Vec::new(),
+                vad: None,
                 origin: Origin::Microphone,
             }
             .into_client(),
@@ -871,6 +1065,192 @@ mod client_tests {
         assert!(!h.proto.drain_complete(&interim));
         let last = h.send(r#"{"serverContent":{"inputTranscription":{"text":"And finally."}}}"#);
         assert!(h.proto.drain_complete(&last));
+    }
+
+    /// Deterministic fake gate for Hybrid VAD tests: looks at the trailing 100 ms RMS of the
+    /// rolling window, so tests pass loud chunks for speech and zero chunks for pauses without
+    /// loading Silero.
+    struct EnergyGate;
+
+    impl SpeechGate for EnergyGate {
+        fn is_speech(&self, window: &[f32]) -> Option<bool> {
+            let tail = &window[window.len().saturating_sub(1_600)..];
+            Some(tail.iter().any(|&s| s.abs() > 0.05))
+        }
+    }
+
+    fn pcm_chunk(sample: i16) -> Vec<u8> {
+        let mut out = Vec::with_capacity(3_200);
+        let bytes = sample.to_le_bytes();
+        for _ in 0..1_600 {
+            out.extend_from_slice(&bytes);
+        }
+        out
+    }
+
+    fn hybrid_client() -> GeminiTranscribeClient {
+        GeminiTranscribeConfig {
+            api_key: String::new(),
+            model: DEFAULT_TRANSCRIBE_MODEL.to_string(),
+            host: crate::gemini::DEFAULT_HOST.to_string(),
+            language_codes: &[],
+            custom_vocabulary: Vec::new(),
+            vad: None,
+            origin: Origin::Microphone,
+        }
+        .into_client_with_gate(Box::new(EnergyGate))
+    }
+
+    #[test]
+    fn hybrid_vad_cuts_at_a_real_pause_and_ignores_quiet_keepalives() {
+        let mut c = hybrid_client();
+        let speech = pcm_chunk(10_000);
+        let silence = pcm_chunk(0);
+
+        // Pure silence (or keepalive frames in a quiet room) never emits audioStreamEnd.
+        for _ in 0..10 {
+            assert_eq!(c.after_audio(&silence), None);
+        }
+        // Brief speech (< 1.5 s) followed by silence does not trigger a client cut.
+        for _ in 0..10 {
+            assert_eq!(c.after_audio(&speech), None);
+        }
+        for _ in 0..5 {
+            assert_eq!(c.after_audio(&silence), None);
+        }
+        // Once speech reaches 1.5 s (5 more chunks = 1.5 s total) and pauses for 400 ms, cut.
+        for _ in 0..5 {
+            assert_eq!(c.after_audio(&speech), None);
+        }
+        for _ in 0..3 {
+            assert_eq!(c.after_audio(&silence), None);
+        }
+        assert_eq!(c.after_audio(&silence).as_deref(), Some(AUDIO_STREAM_END));
+        // Further silence after the cut does not re-fire.
+        for _ in 0..6 {
+            assert_eq!(c.after_audio(&silence), None);
+        }
+    }
+
+    #[test]
+    fn hybrid_vad_tightens_to_short_pause_after_long_continuous_speech() {
+        let mut c = hybrid_client();
+        let speech = pcm_chunk(10_000);
+        let silence = pcm_chunk(0);
+
+        // 7.0 s of continuous speech (70 chunks of 100 ms).
+        for _ in 0..70 {
+            assert_eq!(c.after_audio(&speech), None);
+        }
+        // A 200 ms micro-pause now triggers the cut ahead of any server forced cut.
+        assert_eq!(c.after_audio(&silence), None);
+        assert_eq!(c.after_audio(&silence).as_deref(), Some(AUDIO_STREAM_END));
+    }
+
+    #[test]
+    fn hybrid_vad_resets_across_server_close_pause_stop_handover_and_reconnect() {
+        use crate::realtime::test_support::Harness;
+        let mut h = Harness::new(hybrid_client());
+        let speech = pcm_chunk(10_000);
+        let silence = pcm_chunk(0);
+
+        // 1) Server finalizes the segment first: subsequent silence must not double-cut.
+        for _ in 0..20 {
+            assert_eq!(h.proto.after_audio(&speech), None);
+        }
+        h.send(&final_frame("Already finalized."));
+        for _ in 0..6 {
+            assert_eq!(h.proto.after_audio(&silence), None);
+        }
+
+        // 2) Server ACTIVITY_END resets too.
+        for _ in 0..20 {
+            assert_eq!(h.proto.after_audio(&speech), None);
+        }
+        h.send(END);
+        for _ in 0..6 {
+            assert_eq!(h.proto.after_audio(&silence), None);
+        }
+
+        // 3) Pause / Stop / handover close flushes and clears state; setupComplete on the
+        //    next connection starts fresh so prior speech never carries over.
+        for _ in 0..20 {
+            assert_eq!(h.proto.after_audio(&speech), None);
+        }
+        assert_eq!(h.proto.closing_json().unwrap(), [AUDIO_STREAM_END]);
+        for _ in 0..6 {
+            assert_eq!(h.proto.after_audio(&silence), None);
+        }
+        for _ in 0..20 {
+            assert_eq!(h.proto.after_audio(&speech), None);
+        }
+        h.send(r#"{"setupComplete":{}}"#);
+        for _ in 0..6 {
+            assert_eq!(h.proto.after_audio(&silence), None);
+        }
+    }
+
+    #[test]
+    fn hybrid_vad_flushes_on_audio_idle_for_quiet_loopback_and_stays_off_without_vad() {
+        let mut hybrid = hybrid_client();
+        assert_eq!(hybrid.audio_idle_after(), Some(PAUSE_TO_CUT));
+        // Quiet session: nothing to flush.
+        assert!(hybrid.on_audio_idle().unwrap().is_empty());
+        // Speech followed by loopback going silent (no more chunks delivered): flushes once.
+        assert_eq!(hybrid.after_audio(&pcm_chunk(10_000)), None);
+        assert_eq!(hybrid.on_audio_idle().unwrap(), [AUDIO_STREAM_END]);
+        assert!(hybrid.on_audio_idle().unwrap().is_empty());
+
+        // Without Silero (unsupported CPU or missing model): pure server-side VAD fallback.
+        let mut plain = client();
+        assert_eq!(plain.audio_idle_after(), None);
+        assert!(plain.on_audio_idle().unwrap().is_empty());
+        for _ in 0..20 {
+            assert_eq!(plain.after_audio(&pcm_chunk(10_000)), None);
+        }
+        for _ in 0..6 {
+            assert_eq!(plain.after_audio(&pcm_chunk(0)), None);
+        }
+    }
+
+    /// Real bundled Silero on `rehearsal-en.wav`: cuts at the recording's natural sentence pauses
+    /// and never in silence.
+    #[test]
+    fn bundled_silero_cuts_the_rehearsal_recording_at_real_pauses() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources");
+        let vad = Arc::new(Vad::load(&root.join(crate::whisper::vad::RESOURCE)).unwrap());
+        let samples =
+            crate::audio::fixture::load_fixture(&root.join("fixtures/rehearsal-en.wav")).unwrap();
+        let mut c = GeminiTranscribeConfig {
+            api_key: String::new(),
+            model: DEFAULT_TRANSCRIBE_MODEL.to_string(),
+            host: crate::gemini::DEFAULT_HOST.to_string(),
+            language_codes: &[],
+            custom_vocabulary: Vec::new(),
+            vad: Some(vad),
+            origin: Origin::Microphone,
+        }
+        .into_client();
+
+        let mut pcm = Vec::new();
+        let mut cuts = 0usize;
+        for chunk in samples.chunks(crate::audio::chunk_samples(16_000)) {
+            pcm.clear();
+            crate::audio::resample::f32_to_pcm16_le(chunk, &mut pcm);
+            if let Some(frame) = c.after_audio(&pcm) {
+                assert_eq!(frame, AUDIO_STREAM_END);
+                cuts += 1;
+            }
+        }
+        // Four sentences with real pauses in `rehearsal-en.wav`: expect at least 3 pause cuts.
+        assert!(
+            cuts >= 3,
+            "expected pause cuts on rehearsal-en.wav, got {cuts}"
+        );
+        // Silence afterwards never triggers another cut.
+        for _ in 0..10 {
+            assert_eq!(c.after_audio(&pcm_chunk(0)), None);
+        }
     }
 }
 
@@ -1063,6 +1443,7 @@ mod live_probe {
             host: DEFAULT_HOST.to_string(),
             language_codes,
             custom_vocabulary: Vec::new(),
+            vad: None,
             origin: Origin::Microphone,
         }
     }
@@ -1473,5 +1854,90 @@ mod live_probe {
             println!("--- final {i} ({} chars)\n{text}", text.chars().count());
         }
         assert!(finals.len() > 1, "expected more than one final");
+    }
+
+    /// Issue #281: run the production `GeminiTranscribeClient` with bundled Silero Hybrid VAD
+    /// through the real session runner (`crate::realtime::run_session`) on continuous speech
+    /// (`rehearsal-en.wav` twice with no silence between), verifying every sentence is captioned
+    /// cleanly with no lost words.
+    #[tokio::test]
+    #[ignore = "streams ~42s of continuous speech with Hybrid VAD to Google and bills the key"]
+    async fn hybrid_vad_on_continuous_speech() {
+        use crate::audio::AudioChunk;
+
+        let vad_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("resources")
+            .join(crate::whisper::vad::RESOURCE);
+        let vad = Arc::new(
+            crate::whisper::vad::Vad::load(&vad_path).expect("bundled Silero should load"),
+        );
+        let english = load_fixture(std::path::Path::new(FIXTURE))
+            .expect("the bundled rehearsal fixture should load");
+        let stream = [&english[..], &english[..]].concat();
+
+        let client = GeminiTranscribeConfig {
+            vad: Some(vad),
+            ..config(&[])
+        }
+        .into_client();
+
+        let (events, recorded) = std::sync::mpsc::channel();
+        let (audio, audio_rx) = tokio::sync::mpsc::channel(5);
+        let (_pause, pause_rx) = tokio::sync::watch::channel(false);
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let session = tokio::spawn(crate::realtime::run_session(
+            Live(events),
+            client,
+            audio_rx,
+            cancel.clone(),
+            crate::timing::SessionClock::start(),
+            pause_rx,
+            crate::realtime::Track {
+                lane: 0,
+                turns: crate::realtime::TurnCounter::default(),
+            },
+        ));
+        let started = std::time::Instant::now();
+        for chunk in stream.chunks(chunk_samples(RATE)) {
+            let mut pcm_le = Vec::new();
+            f32_to_pcm16_le(chunk, &mut pcm_le);
+            audio.send(AudioChunk { pcm_le }).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        cancel.cancel();
+        session.await.unwrap();
+
+        let finals: Vec<String> = recorded
+            .try_iter()
+            .filter_map(|(at, text, final_)| {
+                if final_ && !text.is_empty() {
+                    println!(
+                        "{:>6.1}s FINAL: {text}",
+                        at.duration_since(started).as_secs_f32()
+                    );
+                    Some(text)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let joined = finals.join(" ");
+        println!("Hybrid VAD through run_session: {} finals", finals.len());
+        assert!(
+            finals.len() >= 6,
+            "expected sentence-shaped finals, got {}",
+            finals.len()
+        );
+        for phrase in [
+            "rehearsal recording for the live caption system",
+            "speaker is presenting to an audience",
+            "every sentence is transcribed and shown on screen as it is spoken",
+            "corrected once the sentence becomes clear",
+            "check the overlay before the room fills up",
+        ] {
+            let count = joined.to_lowercase().matches(phrase).count();
+            assert_eq!(count, 2, "expected '{phrase}' twice in: {joined}");
+        }
     }
 }

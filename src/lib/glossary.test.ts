@@ -205,9 +205,9 @@ describe('many names and terms at once', () => {
 });
 
 describe('what each engine is sent', () => {
-	it('sends Gemini the whole list and the other cloud engines its first 100', () => {
+	it('sends Gemini subtitles the whole list and the other cloud engines its first 100', () => {
 		expect(glossaryEngineLimit('gemini-transcribe')).toBe(MAX_GLOSSARY_TERMS);
-		for (const provider of ['mistral', 'openai-transcribe', 'qwen'] as const)
+		for (const provider of ['gemini', 'mistral', 'openai-transcribe', 'qwen'] as const)
 			expect(glossaryEngineLimit(provider)).toBe(SHORT_LIST_TERMS);
 		// Whisper fits its prompt itself.
 		expect(glossaryEngineLimit('whisper')).toBeNull();

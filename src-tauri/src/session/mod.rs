@@ -253,6 +253,17 @@ impl SessionManager {
         };
         // A key from the environment never went through `set_api_key`'s check.
         secrets::check_plan(provider, &api_key)?;
+        let vad = if provider == Provider::GeminiTranscribe {
+            let vad_app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                whisper::vad::Vad::load_bundled(&vad_app).map(Arc::new)
+            })
+            .await
+            .ok()
+            .flatten()
+        } else {
+            None
+        };
         let settings = ProviderSettings::resolve(provider)?
             .with_glossary(&options.glossary)
             .with_spoken_language(options.spoken_language.as_deref());
@@ -304,6 +315,7 @@ impl SessionManager {
             app,
             settings,
             api_key,
+            vad,
         };
         for origin in origins {
             let mut slot = SourceSlot::new(origin, provider, session.cancel.child_token());
@@ -404,6 +416,7 @@ impl SessionManager {
                     app,
                     settings: ProviderSettings::Whisper,
                     api_key: String::new(),
+                    vad: None,
                 }
                 .build_source(session, slot)
             },

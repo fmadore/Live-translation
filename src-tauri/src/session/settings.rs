@@ -1,6 +1,8 @@
 //! Which provider a session speaks to and how: its endpoint and model, and the client each
 //! caption lane gets.
 
+use std::sync::Arc;
+
 use anyhow::{Context, Result};
 use tauri::async_runtime::JoinHandle as AsyncJoinHandle;
 
@@ -30,6 +32,8 @@ pub(super) enum ProviderSettings {
     Gemini {
         host: String,
         model: String,
+        /// The session's glossary, sent as `setup.systemInstruction`; see `with_glossary`.
+        glossary: Vec<String>,
     },
     GeminiTranscribe {
         host: String,
@@ -93,6 +97,7 @@ impl ProviderSettings {
             Provider::Gemini => Self::Gemini {
                 host: host("GEMINI_WS_HOST", DEFAULT_HOST),
                 model: value("GEMINI_TRANSLATE_MODEL", DEFAULT_TRANSLATE_MODEL),
+                glossary: Vec::new(),
             },
             Provider::GeminiTranscribe => Self::GeminiTranscribe {
                 host: host("GEMINI_WS_HOST", DEFAULT_HOST),
@@ -139,14 +144,18 @@ impl ProviderSettings {
         })
     }
 
-    /// Add the session's glossary for the realtime clients that send it: Mistral as
-    /// `context_bias`, Gemini Transcribe as `customVocabulary`, OpenAI's transcription as
-    /// `keywords`, Qwen as `translation.corpus.phrases`. Local Whisper takes it from the start
-    /// options (`SessionBuilder::add_local_source`); the other translation clients ignore it.
-    /// Each is sent the list's first terms, as many as it takes (`glossary::engine_limit`).
+    /// Add the session's glossary for the realtime clients that send it: Gemini Live Translate as
+    /// `systemInstruction`, Mistral as `context_bias`, Gemini Transcribe as `customVocabulary`,
+    /// OpenAI's transcription as `keywords`, Qwen as `translation.corpus.phrases`. Local Whisper
+    /// takes it from the start options (`SessionBuilder::add_local_source`); OpenAI translation
+    /// and DeepL ignore it. Each is sent the list's first terms, as many as it takes
+    /// (`glossary::engine_limit`).
     pub(super) fn with_glossary(mut self, glossary: &[String]) -> Self {
         let first = |provider| crate::glossary::for_engine(provider, glossary);
         match &mut self {
+            Self::Gemini {
+                glossary: terms, ..
+            } => *terms = first(Provider::Gemini),
             Self::Mistral {
                 context_bias: terms,
                 ..
@@ -161,11 +170,7 @@ impl ProviderSettings {
             Self::Qwen {
                 glossary: terms, ..
             } => *terms = first(Provider::Qwen),
-            Self::Gemini { .. }
-            | Self::OpenAi { .. }
-            | Self::DeepL { .. }
-            | Self::OnDevice
-            | Self::Whisper => {}
+            Self::OpenAi { .. } | Self::DeepL { .. } | Self::OnDevice | Self::Whisper => {}
         }
         self
     }
@@ -195,16 +200,22 @@ impl ProviderSettings {
         io: ClientIo,
         api_key: &str,
         target: TargetLanguage,
+        vad: Option<&Arc<crate::whisper::vad::Vad>>,
     ) -> Result<AsyncJoinHandle<()>> {
         let origin = io.origin;
         let api_key = api_key.to_string();
         let target_language_code = target.bcp47().to_string();
         Ok(match self {
-            Self::Gemini { host, model } => io.spawn_realtime(GeminiConfig {
+            Self::Gemini {
+                host,
+                model,
+                glossary,
+            } => io.spawn_realtime(GeminiConfig {
                 api_key,
                 model: model.clone(),
                 host: host.clone(),
                 target_language_code,
+                glossary: glossary.clone(),
                 origin,
             }),
             Self::GeminiTranscribe {
@@ -219,6 +230,7 @@ impl ProviderSettings {
                     host: host.clone(),
                     language_codes,
                     custom_vocabulary: custom_vocabulary.clone(),
+                    vad: vad.cloned(),
                     origin,
                 }
                 .into_client(),
@@ -417,7 +429,18 @@ mod tests {
                 .with_spoken_language(Some("fr")),
             ProviderSettings::resolve_with(Provider::Mistral, none).unwrap()
         );
-        // Qwen, alone among the translation models, takes it as `translation.corpus.phrases`.
+        // Gemini Live Translate takes it in `setup.systemInstruction`.
+        let ProviderSettings::Gemini {
+            glossary: gemini_terms,
+            ..
+        } = ProviderSettings::resolve_with(Provider::Gemini, none)
+            .unwrap()
+            .with_glossary(&glossary)
+        else {
+            panic!("wrong provider settings")
+        };
+        assert_eq!(gemini_terms, glossary);
+        // Qwen takes it as `translation.corpus.phrases`.
         let ProviderSettings::Qwen {
             glossary: phrases, ..
         } = ProviderSettings::resolve_with(Provider::Qwen, none)
@@ -427,8 +450,8 @@ mod tests {
             panic!("wrong provider settings")
         };
         assert_eq!(phrases, glossary);
-        // The other translation models document no vocabulary field.
-        for provider in [Provider::Gemini, Provider::OpenAi, Provider::DeepL] {
+        // The remaining translation models document no vocabulary field.
+        for provider in [Provider::OpenAi, Provider::DeepL] {
             assert_eq!(
                 ProviderSettings::resolve_with(provider, none)
                     .unwrap()
@@ -453,6 +476,16 @@ mod tests {
             panic!("wrong provider settings")
         };
         assert_eq!(custom_vocabulary, glossary);
+        let ProviderSettings::Gemini {
+            glossary: gemini_terms,
+            ..
+        } = ProviderSettings::resolve_with(Provider::Gemini, none)
+            .unwrap()
+            .with_glossary(&glossary)
+        else {
+            panic!("wrong provider settings")
+        };
+        assert_eq!(gemini_terms, glossary[..crate::glossary::SHORT_LIST_TERMS]);
         let ProviderSettings::Mistral { context_bias, .. } =
             ProviderSettings::resolve_with(Provider::Mistral, none)
                 .unwrap()

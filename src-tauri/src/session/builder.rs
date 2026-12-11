@@ -101,6 +101,8 @@ pub(super) struct SessionBuilder<'a> {
     pub(super) app: &'a AppHandle,
     pub(super) settings: ProviderSettings,
     pub(super) api_key: String,
+    /// Bundled Silero speech detector shared by Gemini Transcribe sources for Hybrid VAD.
+    pub(super) vad: Option<Arc<whisper::vad::Vad>>,
 }
 
 impl SessionBuilder<'_> {
@@ -162,7 +164,8 @@ impl SessionBuilder<'_> {
             pause: session.pause.subscribe(),
             turns: slot.turns[usize::from(lane)].clone(),
         };
-        self.settings.spawn_client(io, &self.api_key, target)
+        self.settings
+            .spawn_client(io, &self.api_key, target, self.vad.as_ref())
     }
 
     fn build_local_source(&self, session: &ActiveSession, slot: &mut SourceSlot) -> Result<()> {

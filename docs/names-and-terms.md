@@ -9,18 +9,20 @@ engine to favour your spellings for the whole session.
 | Engine | How it is sent | Entries it reads |
 | --- | --- | --- |
 | Gemini subtitles (Transcribe Live 1) | `customVocabulary` | all, up to 1,000 |
+| Gemini translation (Gemini 4 Live Translate) | `systemInstruction` | the first 100 |
 | Mistral Voxtral | `context_bias` | the first 100 |
 | OpenAI subtitles | `keywords` | the first 100 |
 | Qwen LiveTranslate | translation phrases | the first 100 |
 | Whisper, on this computer | its decoder prompt | as many as fit, often a few dozen ([details](local-whisper.md#names-and-terms)) |
 | Cohere, on this computer | — | none |
 
-Gemini, OpenAI and DeepL translation take no list. The list is saved with your setup and in
+OpenAI and DeepL translation take no list. The list is saved with your setup and in
 meeting profiles, and kept when you switch engines, so one list serves every engine you use.
 
-Gemini documents up to 1,000 terms. Mistral, OpenAI and Qwen publish no count, and Mistral
-refuses a session whose list and audio together overflow its context window, so they are sent the
-first 100 entries until a longer list has been tried with each. The setup says so once your list
+Gemini subtitles document up to 1,000 terms. Gemini translation shares a 16,384-token context
+window between its instructions and the audio, Mistral shares a 65,536-token window and refuses
+a session that overflows it, and OpenAI subtitles and Qwen publish no count — so those four are
+sent the first 100 entries. The setup says so once your list
 is longer than the selected engine reads. **Put the names that matter most at the top.**
 
 ## Adding entries
