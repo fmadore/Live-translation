@@ -1,15 +1,21 @@
-# Partner Center listing text — 2.1.0
+# Partner Center listing text — 2.1.1
 
-Written for **2.1.0 / MSIX 2.1.0.0**, prepared on 11 December 2026. The Store serves 2.0.0
-(MSIX 2.0.0.0) ([handoff](store-updates.md#release-200-handoff)); 2.1.0 replaces it
-([handoff](store-updates.md#release-210-handoff)). What's new is replaced with one paragraph on the
+Written for **2.1.1 / MSIX 2.1.1.0**, prepared on 11 December 2026. The Store serves 2.1.0
+(MSIX 2.1.0.0) ([handoff](store-updates.md#release-210-handoff)); 2.1.1 replaces it
+([handoff](store-updates.md#release-211-handoff)). Only What's new and the certification notes'
+first paragraph change: What's new covers the 2.1.1 fixes for cloud sessions on quiet system
+audio and long meetings, local engines, the echo filter, Names and terms import and OpenAI
+subtitles' spoken language (674, 781 and 758 characters of 1,500 in English, French and German).
+The descriptions, feature lines, short descriptions, keywords and screenshots stay as 2.1.0 left
+them. Every French and German sentence new in 2.1.1 needs the maintainer's review.
+
+For 2.1.0, What's new was replaced with one paragraph on the
 names and terms list (up to 1,000 entries, paste, import, export) and Gemini Transcribe Live 1, and
 one line on the Rehearse fix (633, 810 and 770 characters of 1,500 in English, French and German).
 The description's names-and-terms sentence and the fifth feature line (186, 185 and 176
 characters of 200) say the list holds up to 1,000 entries and can be imported; the certification
-notes' first paragraph says what changed since 2.0.0, and *Optional cloud features* how many
-entries each provider receives. The short descriptions, keywords and screenshots stay as they are.
-Every French and German sentence new in 2.1.0 needs the maintainer's review.
+notes' first paragraph said what changed since 2.0.0, and *Optional cloud features* how many
+entries each provider receives. The short descriptions, keywords and screenshots stayed as they were.
 
 For 2.0.0, What's new was replaced with one paragraph on
 Cohere Transcribe 2, the new offline engine beside Whisper (649, 719 and 782 characters of 1,500
@@ -113,7 +119,15 @@ Requires Windows 11 and the Microsoft Edge WebView2 Runtime, with native x64 and
 Zoom is a trademark of Zoom Communications, Inc. Live Translation & Subtitles is not affiliated with or endorsed by Zoom.
 ```
 
-### What's new in this version — 2.1.0
+### What's new in this version — 2.1.1
+
+```text
+Fixes: cloud sessions across Gemini, OpenAI, Qwen, Mistral and DeepL now handle quiet system audio and long meetings cleanly. Silent calls stay open instead of timing out, trailing phrases finish on pause or silence, OpenAI subtitles apply microphone noise reduction and keep your chosen spoken language when you switch engines, and long Mistral sessions hand over to a fresh session when they reach the context limit.
+
+Offline and setup fixes: Cohere Transcribe resets between utterances, local model verification streams files instead of loading them whole into memory, the echo filter ignores commas, and CSV import for Names and terms handles quoted semicolons and tabs.
+```
+
+What's new in 2.1.0, kept for reference:
 
 ```text
 New: your names and terms list now holds up to 1,000 entries. Paste a whole list at once, import one from a text or CSV file, export it for your next event or clear it in one go, and search a long list as you type. Gemini subtitles read every entry; Mistral, OpenAI and Qwen read the first 100, so put the most important at the top. Gemini subtitles now use Google's new Gemini Transcribe Live 1 model, which Google says follows noisy rooms and short replies better, for less: about $0.23 to $0.38 an hour in provider charges.
@@ -220,7 +234,15 @@ Nécessite Windows 11 et Microsoft Edge WebView2 Runtime, avec paquets natifs x6
 Zoom est une marque de Zoom Communications, Inc. Live Translation & Subtitles n'est ni affiliée à Zoom ni approuvée par Zoom.
 ```
 
-### Nouveautés de cette version — 2.1.0
+### Nouveautés de cette version — 2.1.1
+
+```text
+Corrections : les sessions cloud (Gemini, OpenAI, Qwen, Mistral et DeepL) gèrent désormais mieux les silences de l'audio système et les longues réunions. Les appels calmes restent ouverts au lieu d'expirer, les fins de phrase se terminent à la pause ou au silence, les sous-titres OpenAI réduisent le bruit du microphone et conservent la langue parlée choisie lorsque vous changez de moteur, et les longues séances Mistral passent le relais à une nouvelle session quand la fenêtre de contexte est pleine.
+
+Hors ligne et configuration : Cohere Transcribe se réinitialise entre chaque énoncé, la vérification des modèles locaux consomme moins de mémoire, le filtre d'écho ignore les virgules, et l'import CSV de Noms et termes lit les points-virgules et tabulations entre guillemets.
+```
+
+Nouveautés de la 2.1.0, pour mémoire :
 
 ```text
 Nouveau : votre liste de noms et termes accueille désormais jusqu'à 1 000 entrées. Collez une liste entière d'un coup, importez-la depuis un fichier texte ou CSV, exportez-la pour votre prochain événement ou effacez-la en une fois, et cherchez dans une longue liste au fil de la frappe. Les sous-titres Gemini lisent toutes les entrées ; Mistral, OpenAI et Qwen les 100 premières, alors placez les plus importantes en tête. Les sous-titres Gemini utilisent désormais le nouveau modèle Gemini Transcribe Live 1 de Google, qui selon Google suit mieux les salles bruyantes et les réponses brèves, pour moins cher : environ 0,23 à 0,38 $ de l'heure en frais fournisseur.
@@ -327,7 +349,15 @@ Erfordert Windows 11 und die Microsoft Edge WebView2-Runtime, mit nativen Pakete
 Zoom ist eine Marke von Zoom Communications, Inc. Live Translation & Subtitles ist nicht mit Zoom verbunden und wird nicht von Zoom unterstützt.
 ```
 
-### Neu in dieser Version — 2.1.0
+### Neu in dieser Version — 2.1.1
+
+```text
+Korrekturen: Cloud-Sitzungen mit Gemini, OpenAI, Qwen, Mistral und DeepL kommen jetzt zuverlässiger mit stillem Systemaudio und langen Besprechungen zurecht. Ruhige Anrufe bleiben offen statt abzubrechen, Satzenden schließen bei Pause oder Stille ab, OpenAI-Untertitel nutzen die Rauschunterdrückung für Mikrofone und behalten beim Engine-Wechsel die gewählte gesprochene Sprache, und lange Mistral-Sitzungen wechseln bei vollem Kontextfenster auf eine neue Sitzung.
+
+Offline und Einrichtung: Cohere Transcribe setzt zwischen Abschnitten zurück, die lokale Modellprüfung liest Dateien schrittweise statt ganz im Arbeitsspeicher, der Echofilter ignoriert Kommas, und der CSV-Import für Namen und Begriffe liest Semikolons und Tabulatoren in Anführungszeichen.
+```
+
+Neu in 2.1.0, zur Erinnerung:
 
 ```text
 Neu: Ihre Liste mit Namen und Begriffen fasst jetzt bis zu 1.000 Einträge. Fügen Sie eine ganze Liste auf einmal ein, importieren Sie sie aus einer Text- oder CSV-Datei, exportieren Sie sie für Ihre nächste Veranstaltung oder leeren Sie sie in einem Schritt, und durchsuchen Sie lange Listen beim Tippen. Gemini-Untertitel lesen alle Einträge, Mistral, OpenAI und Qwen die ersten 100: Stellen Sie die wichtigsten an den Anfang. Gemini-Untertitel nutzen jetzt Googles neues Modell Gemini Transcribe Live 1, das laut Google laute Räume und kurze Antworten besser erfasst und weniger kostet: etwa 0,23 bis 0,38 $ pro Stunde beim Anbieter.
@@ -454,7 +484,7 @@ Zugriff auf die Audioquelle für Spracherkennung; ein Mikrofon ist nur für Mikr
 ## Notes for certification
 
 ```text
-Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 2.1.0.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 2.0.0, this update changes three things. Gemini subtitles use Google's model gemini-transcribe-live-1 in place of gemini-3.5-transcribe-live, at the same address (generativelanguage.googleapis.com), with the same data and the user's own key. The optional Names and terms list in the setup holds up to 1,000 entries instead of 100: entries can be typed, pasted as several lines, imported from a .txt or .csv file the user picks in the standard Windows Open dialog, exported through the Save dialog, or cleared after a confirmation. Imported and exported files are read and written on the PC only. Gemini subtitles receive the whole list; Mistral, OpenAI subtitles and Qwen the first 100, as before. With subtitles, Rehearse plays its bundled recording in the chosen spoken language (French or English). It adds no capability, no product declaration and no recipient of data; the privacy policy's new date (11 December 2026) says how many entries each provider receives and that the files stay on the PC. To try the list, choose Subtitles › On this computer in step 1 below: Names and terms shows under the spoken language; paste a few lines into its field, then use Export and Import from file. 2.0.0 added a second offline speech engine beside Whisper: Cohere Transcribe 2 (Cohere Nano and Cohere 2B, 14 languages), downloaded only when the user chooses Download model, over HTTPS from Hugging Face with its SHA-256 verified, and run on the processor in the bundled transcribe-helper.exe, which opens no network connection or port. 1.18.0 added Qwen LiveTranslate (Alibaba Cloud Model Studio, Singapore region) as an optional cloud translation engine on the user's own key. The test routes below are as in 2.0.0.
+Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 2.1.1.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 2.1.0, this update is a reliability release with no new feature, capability, product declaration or recipient of data. Across cloud engines, it adds silence keepalives, idle-commit and silence-flush handling for quiet Windows WASAPI loopback audio (Gemini, OpenAI Translate, OpenAI Subtitles and Qwen), microphone noise-reduction parity for OpenAI Subtitles, DashScope idle-timeout recovery, mid-session context-window handover for Mistral, and paced handover replay for DeepL. Locally, it verifies helper models by streaming SHA-256 chunks instead of buffering whole files, resets per-request state in transcribe-helper.exe across utterances, ignores punctuation in the Both-sources echo filter, fixes quoted-delimiter CSV import and paste/clear edge cases in Names and terms, and preserves the spoken language when switching to OpenAI Subtitles. The 11 December 2026 privacy policy is unchanged. 2.1.0 moved Gemini subtitles to gemini-transcribe-live-1 and expanded the optional Names and terms list to 1,000 entries with paste, .txt/.csv import and export (all kept on the PC; Gemini receives the full list, Mistral, OpenAI subtitles and Qwen the first 100). 2.0.0 added Cohere Transcribe 2 (Cohere Nano and Cohere 2B, 14 languages) in transcribe-helper.exe beside Whisper. 1.18.0 added Qwen LiveTranslate (Alibaba Cloud Model Studio, Singapore region). The test routes below are as in 2.1.0.
 
 Optional Captions in Zoom (off until the user starts it): the Zoom captions button in the operator window's toolbar opens a dialog where the user pastes the caption link (API token) that a Zoom meeting's host copies with Show Captions > Set up manual captioner > Copy the API token, and chooses Start sharing. From then until Stop sharing or the app quits, the app posts finished caption text in one caption language over HTTPS directly to that zoom.us or zoomgov.com address, and Zoom shows it in the meeting's caption bar. This includes captions made offline with Whisper or by the built-in demo; no audio, API key or device information is sent, and nothing passes through a developer server. The dialog says that caption text is sent to Zoom above its Start sharing button, and the privacy policy describes the flow. The link is held in memory only and never saved. To exercise it, host a Zoom meeting (a free Basic account is enough) on an account whose settings have Manual captions on and the third-party caption API token allowed, copy the API token in the meeting, paste it, start sharing, choose Send test caption, then run the built-in demo or Whisper: attendees see the captions after choosing Show Captions. Without a Zoom meeting, open the dialog and paste any https address outside Zoom: it is refused locally with an explanation and nothing is sent. The rest of the app works the same whether or not Zoom is used. Zoom is named descriptively only; the app uses no Zoom logo and is not affiliated with Zoom Communications, Inc.
 
