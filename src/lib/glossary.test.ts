@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addGlossaryTerm,
+	glossaryEngineLimit,
+	glossaryEntries,
+	glossaryText,
+	importGlossaryTerms,
 	MAX_GLOSSARY_TERM_LENGTH,
 	MAX_GLOSSARY_TERMS,
 	normalizeGlossary,
-	removeGlossaryTerm
+	removeGlossaryTerm,
+	SHORT_LIST_TERMS
 } from './glossary';
 
 /** `count` distinct terms. */
@@ -99,5 +104,65 @@ describe('reading a stored list', () => {
 	it('keeps the first terms up to the limit', () => {
 		const stored = terms(MAX_GLOSSARY_TERMS + 5);
 		expect(normalizeGlossary(stored)).toEqual(stored.slice(0, MAX_GLOSSARY_TERMS));
+	});
+});
+
+describe('many names and terms at once', () => {
+	it('reads one entry per line, whatever the line ending, and a spreadsheet row’s first cell', () => {
+		expect(glossaryEntries('\uFEFFIWAC\r\nUNESCO\rKi-Zerbo\nOuaga\tBurkina\n')).toEqual([
+			'IWAC',
+			'UNESCO',
+			'Ki-Zerbo',
+			'Ouaga',
+			''
+		]);
+	});
+
+	it('reads a CSV file’s first field, quotes, commas and line breaks inside them included', () => {
+		const csv = 'Term,Note\r\n"Ki-Zerbo, Joseph",historian\n"Say ""hi""",x\n"Two\nlines"\nIWAC';
+		expect(glossaryEntries(csv, true)).toEqual([
+			'Term',
+			'Ki-Zerbo, Joseph',
+			'Say "hi"',
+			'Two\nlines',
+			'IWAC'
+		]);
+		expect(glossaryEntries('\n,only a note\n', true)).toEqual(['', '']);
+	});
+
+	it('adds each by the rules of one, and counts what it left out', () => {
+		const result = importGlossaryTerms(
+			['UNESCO'],
+			['IWAC', ' unesco ', '', 'x'.repeat(MAX_GLOSSARY_TERM_LENGTH + 1), 'iwac', 'Ki-Zerbo']
+		);
+		expect(result).toEqual({
+			list: ['UNESCO', 'IWAC', 'Ki-Zerbo'],
+			added: 2,
+			duplicate: 2,
+			length: 1,
+			full: 0
+		});
+	});
+
+	it('stops at the limit and counts the rest', () => {
+		const result = importGlossaryTerms(terms(MAX_GLOSSARY_TERMS - 1), ['A', 'B', 'C']);
+		expect(result.list).toHaveLength(MAX_GLOSSARY_TERMS);
+		expect(result).toMatchObject({ added: 1, full: 2 });
+	});
+
+	it('exports what an import reads back', () => {
+		const list = ['UNESCO', 'Université Joseph Ki-Zerbo'];
+		expect(glossaryText(list)).toBe('UNESCO\nUniversité Joseph Ki-Zerbo\n');
+		expect(importGlossaryTerms([], glossaryEntries(glossaryText(list))).list).toEqual(list);
+	});
+});
+
+describe('what each engine is sent', () => {
+	it('sends Gemini the whole list and the other cloud engines its first 100', () => {
+		expect(glossaryEngineLimit('gemini-transcribe')).toBe(MAX_GLOSSARY_TERMS);
+		for (const provider of ['mistral', 'openai-transcribe', 'qwen'] as const)
+			expect(glossaryEngineLimit(provider)).toBe(SHORT_LIST_TERMS);
+		// Whisper fits its prompt itself.
+		expect(glossaryEngineLimit('whisper')).toBeNull();
 	});
 });

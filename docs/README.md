@@ -30,6 +30,8 @@ earlier audits.
 - [Language coverage](language-coverage.md): translation targets, spoken-language selection and verification limits.
 - [Audio checks](audio-device-testing.md) and [application capture](application-capture.md).
 - [Meeting controls and profiles](usability.md): Pause, two caption languages and shortcuts.
+- [Names and terms](names-and-terms.md): the spellings each engine is asked to favour, added
+  one at a time, pasted or imported from a file, and exported.
 - [Caption layout](caption-layout.md): overlay placement, reading modes and filler-word lists.
 - [Captions in Zoom](zoom-captions.md): sharing one caption language with a Zoom meeting's
   caption bar.

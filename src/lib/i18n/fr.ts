@@ -492,14 +492,44 @@ export const fr: Messages = {
 				`${engine} privilégie ces graphies : noms des intervenants, institutions, sigles, jargon. Un nom ou un terme par entrée. S’applique au prochain démarrage.`,
 			whisperLimit:
 				'Whisper lit la liste comme une courte amorce : au-delà de quelques dizaines d’entrées, seules les premières comptent. Placez les plus importantes en tête.',
+			engineLimit: (engine: string, limit: number) =>
+				`${engine} reçoit les ${limit} premières entrées : placez les plus importantes en tête.`,
+			importHint:
+				'Pour en ajouter beaucoup d’un coup, collez plusieurs lignes dans le champ ou importez un fichier .txt ou .csv : un nom ou un terme par ligne, la première colonne d’un tableur.',
 			cohereIgnores:
 				'Cohere ne lit pas les noms et termes : la liste reste enregistrée pour les autres moteurs et les modèles Whisper.',
+			count: (n: number, max: number) => `${n} entrée${n > 1 ? 's' : ''} sur ${max}.`,
 			empty: 'Aucun nom ni terme pour l’instant.',
 			add: 'Ajouter un nom ou un terme',
 			addButton: 'Ajouter',
 			remove: (term: string) => `Retirer « ${term} »`,
 			added: (term: string) => `« ${term} » ajouté.`,
 			removed: (term: string) => `« ${term} » retiré.`,
+			search: 'Chercher dans la liste',
+			noMatch: 'Aucune entrée ne correspond.',
+			importFile: 'Importer un fichier…',
+			exportFile: 'Exporter…',
+			exportName: 'noms-et-termes.txt',
+			clear: 'Tout effacer',
+			clearConfirm: (n: number) => (n === 1 ? 'Retirer l’entrée' : `Retirer les ${n} entrées`),
+			cancel: 'Annuler',
+			cleared: 'La liste est vide.',
+			imported: (added: number, duplicate: number, length: number, full: number) =>
+				[
+					added > 1 ? `${added} entrées ajoutées.` : `${added} entrée ajoutée.`,
+					duplicate
+						? `${duplicate} ${duplicate > 1 ? 'figuraient' : 'figurait'} déjà dans la liste.`
+						: '',
+					length
+						? `${length} trop longue${length > 1 ? 's' : ''}, laissée${length > 1 ? 's' : ''} de côté.`
+						: '',
+					full ? `${full} n’${full > 1 ? 'ont' : 'a'} pas trouvé place : la liste est pleine.` : ''
+				]
+					.filter(Boolean)
+					.join(' '),
+			importFailed: 'Le fichier n’a pas pu être lu. Choisissez un fichier texte ou CSV.',
+			exported: (path: string) => `Liste enregistrée dans ${path}.`,
+			exportFailed: 'La liste n’a pas pu être enregistrée.',
 			problem: {
 				length: (max: number) => `Une entrée peut compter au plus ${max} caractères.`,
 				duplicate: (term: string) => `« ${term} » figure déjà dans la liste.`,

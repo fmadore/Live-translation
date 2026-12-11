@@ -19,6 +19,12 @@ helper program, `transcribe-helper`, since its ggml cannot share a program with 
 on every system; still to try on real Windows and Mac hardware, and in the App Store build, whose
 sandbox the helper inherits.
 
+On `main` since 2.0.0, not yet released: Gemini subtitles on Google's
+`gemini-transcribe-live-1`, a cheaper drop-in for `gemini-3.5-transcribe-live`
+([Gemini notes](docs/gemini-live-api.md)); and a **names and terms** list of up to 1,000 entries
+that can be pasted, imported from a `.txt` or `.csv` file and exported, sent whole to Gemini and
+its first 100 entries to Mistral, OpenAI and Qwen ([guide](docs/names-and-terms.md)).
+
 [**1.18.2**](https://github.com/fmadore/Live-translation/releases/tag/v1.18.2), published on
 8 December 2026 and live in the Store by 9 December 2026 as the maintainer reported ([release notes](docs/release-1.18.2.md),
 [handoff](docs/store-updates.md#release-1182-handoff)), is the first release with the Linux
@@ -210,6 +216,10 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   The [21 October check](docs/mistral-realtime-api.md#live-check-21-october-2026) used the
   synthetic rehearsal recordings: both models were word-perfect, and every caption closed on a
   whole sentence.
+- **Gemini Transcribe Live 1 and long lists:** a live session on `gemini-transcribe-live-1`
+  (the `live_probe` tests), one with a list of several hundred names, and whether Mistral, OpenAI
+  and Qwen take more than 100 ([guide](docs/names-and-terms.md)). Importing a file from the
+  Mac's sandboxed build is not tried yet.
 - **Cloud caption languages** ([#78](https://github.com/fmadore/Live-translation/issues/78)):
   live endpoint and speech acceptance ([language coverage](docs/language-coverage.md)).
 - **Accessibility and tray** ([#24](https://github.com/fmadore/Live-translation/issues/24),

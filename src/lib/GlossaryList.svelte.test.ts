@@ -1,11 +1,17 @@
 import { get } from 'svelte/store';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import GlossaryList from './GlossaryList.svelte';
 import { options } from './stores';
 import { DEFAULT_START_OPTIONS, SESSION_OPTIONS_KEY } from './startOptions';
 import { MAX_GLOSSARY_TERMS } from './glossary';
 import { setLocale } from './i18n';
+import { api } from './tauri';
+
+vi.mock('./tauri', async (original) => {
+	const actual = await original<typeof import('./tauri')>();
+	return { ...actual, api: { ...actual.api, saveTranscript: vi.fn() } };
+});
 
 const VOXTRAL = { ...DEFAULT_START_OPTIONS, provider: 'mistral' } as const;
 
@@ -14,6 +20,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.mocked(api.saveTranscript).mockReset();
 	options.set({ ...DEFAULT_START_OPTIONS });
 	setLocale('en');
 });
@@ -88,7 +95,7 @@ it('refuses a term past the limit', async () => {
 	});
 	await fireEvent.click(view.getByRole('button', { name: 'Add' }));
 	expect(view.getByRole('alert')).toHaveTextContent(
-		'The list holds up to 100 names and terms. Remove one first.'
+		'The list holds up to 1000 names and terms. Remove one first.'
 	);
 	expect(get(options).glossary).toEqual(full);
 });
@@ -135,4 +142,95 @@ it('says Cohere does not read the list, which stays for the other engines', () =
 	const whisper = render(GlossaryList, { locked: false });
 	expect(whisper.getByText(/Whisper favours these spellings/)).toBeInTheDocument();
 	expect(whisper.getByText(/reads the list as a short prompt/)).toBeInTheDocument();
+});
+
+/** `count` distinct terms. */
+const terms = (count: number) => Array.from({ length: count }, (_, i) => `Term ${i}`);
+
+it('adds every line pasted into the field, and says what it left out', async () => {
+	const view = render(GlossaryList, { locked: false });
+	const field = view.getByLabelText('Add a name or term');
+	await fireEvent.paste(field, {
+		clipboardData: { getData: () => 'IWAC\r\nunesco\n\nOuagadougou\tBurkina Faso\n' }
+	});
+	expect(get(options).glossary).toEqual(['UNESCO', 'Ki-Zerbo', 'IWAC', 'Ouagadougou']);
+	expect(field).toHaveValue('');
+	await waitFor(() =>
+		expect(view.getByRole('status')).toHaveTextContent('2 entries added. 1 already in the list.')
+	);
+});
+
+it('leaves a single pasted line to the field', async () => {
+	const view = render(GlossaryList, { locked: false });
+	await fireEvent.paste(view.getByLabelText('Add a name or term'), {
+		clipboardData: { getData: () => 'IWAC' }
+	});
+	expect(get(options).glossary).toEqual(['UNESCO', 'Ki-Zerbo']);
+});
+
+it('imports a CSV file’s first column', async () => {
+	const view = render(GlossaryList, { locked: false });
+	const file = new File(['Term,Note\n"Ki-Zerbo, Joseph",historian\nIWAC,archive\n'], 'terms.csv', {
+		type: 'text/csv'
+	});
+	const picker = view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
+	await fireEvent.change(picker, { target: { files: [file] } });
+	await waitFor(() =>
+		expect(get(options).glossary).toEqual([
+			'UNESCO',
+			'Ki-Zerbo',
+			'Term',
+			'Ki-Zerbo, Joseph',
+			'IWAC'
+		])
+	);
+	await waitFor(() => expect(view.getByRole('status')).toHaveTextContent('3 entries added.'));
+});
+
+it('exports the list as a text file, one term per line', async () => {
+	vi.mocked(api.saveTranscript).mockResolvedValue('C:\\names-and-terms.txt');
+	const view = render(GlossaryList, { locked: false });
+	await fireEvent.click(view.getByRole('button', { name: 'Export…' }));
+	expect(api.saveTranscript).toHaveBeenCalledWith('UNESCO\nKi-Zerbo\n', 'names-and-terms.txt');
+	await waitFor(() =>
+		expect(view.getByRole('status')).toHaveTextContent('List saved to C:\\names-and-terms.txt.')
+	);
+});
+
+it('says when the export failed', async () => {
+	vi.mocked(api.saveTranscript).mockRejectedValue(new Error('disk full'));
+	const view = render(GlossaryList, { locked: false });
+	await fireEvent.click(view.getByRole('button', { name: 'Export…' }));
+	await waitFor(() =>
+		expect(view.getByRole('alert')).toHaveTextContent('The list could not be saved.')
+	);
+});
+
+it('clears the whole list after asking once', async () => {
+	const view = render(GlossaryList, { locked: false });
+	await fireEvent.click(view.getByRole('button', { name: 'Clear all' }));
+	expect(get(options).glossary).toEqual(['UNESCO', 'Ki-Zerbo']);
+	await fireEvent.click(view.getByRole('button', { name: 'Remove all 2 entries' }));
+	expect(get(options).glossary).toEqual([]);
+	await waitFor(() => expect(view.getByRole('status')).toHaveTextContent('The list is empty.'));
+});
+
+it('finds entries in a long list, and says which engines are sent only the first ones', async () => {
+	options.set({ ...VOXTRAL, glossary: terms(150) });
+	const view = render(GlossaryList, { locked: false });
+	expect(view.getByText('150 of 1000 entries.')).toBeInTheDocument();
+	expect(
+		view.getByText(/is sent the first 100 entries: put the most important at the top\./)
+	).toBeInTheDocument();
+	await fireEvent.input(view.getByLabelText('Find in the list'), { target: { value: 'term 14' } });
+	// Term 14 and Term 140 to 149.
+	expect(view.getAllByRole('button', { name: /^Remove “Term 14/ })).toHaveLength(11);
+	await fireEvent.input(view.getByLabelText('Find in the list'), { target: { value: 'nothing' } });
+	expect(view.getByText('No entry matches.')).toBeInTheDocument();
+	view.unmount();
+
+	// Gemini Transcribe is sent all of them.
+	options.set({ ...VOXTRAL, provider: 'gemini-transcribe', glossary: terms(150) });
+	const gemini = render(GlossaryList, { locked: false });
+	expect(gemini.queryByText(/is sent the first/)).toBeNull();
 });

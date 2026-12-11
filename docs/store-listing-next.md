@@ -36,6 +36,20 @@ controls. New installations open on Whisper / Base / automatic detection, and ex
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
 
+## On main since 2.0.0 (not yet released)
+
+- **Gemini subtitles** move to Google's `gemini-transcribe-live-1` (stable, 10 December 2026), a
+  drop-in replacement for `gemini-3.5-transcribe-live`: same languages, cheaper ($0.23–0.38 an
+  hour instead of $0.30–0.54). The listing names no Gemini model or subtitle rate, so its copy
+  is unchanged.
+- **Names and terms** hold up to 1,000 entries (Gemini subtitles take all of them; Mistral,
+  OpenAI and Qwen the first 100), added one at a time, pasted as several lines or imported from a
+  `.txt` or `.csv` file, and exported to a text file. The listing's names-and-terms sentences
+  stay true; a later What's new can mention the import.
+- **Privacy policy:** effective **11 December 2026**, saying how many entries each engine
+  receives and that the files stay on the computer. No new recipient, capability or product
+  declaration.
+
 ## What 2.0.0 adds
 
 Cohere Transcribe 2 as a second local engine beside Whisper

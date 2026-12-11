@@ -16,6 +16,9 @@
 - page: usability.md
   title: Meeting controls and profiles
   blurb: Pause, two caption languages, spending guard, profiles and shortcuts.
+- page: names-and-terms.md
+  title: Names and terms
+  blurb: Teach the engine speakers' names and jargon, one at a time or a list of up to 1,000.
 - page: caption-layout.md
   title: Caption layout
   blurb: Overlay placement, reading modes and custom filler-word lists.

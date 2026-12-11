@@ -122,13 +122,24 @@ names, institutions, acronyms and jargon to favour for the whole session. Voxtra
 ([Whisper notes](local-whisper.md#names-and-terms)); the translation engines take none
 (`Provider::takes_glossary`).
 
-- **Limits:** up to 100 entries of up to 200 characters each. Duplicates are compared regardless
-  of case. The setup sheet enforces these limits (`glossary.ts`), and the core checks them again
-  at Start (`glossary::validate`), whichever engine it is sent to.
+- **Limits:** up to 1,000 entries of up to 200 characters each, as many as Gemini Transcribe
+  takes. Duplicates are compared regardless of case. The setup sheet enforces these limits
+  (`glossary.ts`), and the core checks them again at Start (`glossary::validate`), whichever
+  engine it is sent to.
+- **What each engine is sent:** Gemini Transcribe the whole list; Voxtral, OpenAI's
+  transcription and Qwen its first 100 entries (`glossary::engine_limit`,
+  `glossaryEngineLimit`), the list's length through 2.0.0, until a longer one has been tried
+  with each; local Whisper as many as fit its prompt. The setup says so once the list is longer
+  than the selected engine takes.
+- **Many at once:** several lines pasted into the field, or a `.txt` or `.csv` file (first
+  column, RFC 4180 quoting) read in the interface, are added by the rules of one entry, and the
+  app counts what it left out. **Export…** writes one entry per line through the transcript Save
+  dialog (`save_transcript`, `.txt`); no new command. See the
+  [user guide](names-and-terms.md).
 - **Storage:** the list is saved with the last setup and in meeting profiles, and kept when
   another engine is selected.
-- **Context window:** the entries share Realtime 3's 65,536-token window with the audio. A
-  full list is a few thousand tokens.
+- **Context window:** the entries share Realtime 3's 65,536-token window with the audio, and an
+  overflow is refused with a 400, nothing cut. A hundred entries are a few thousand tokens.
 - **Keyphrases or descriptions:** an entry may be a description of the talk, but in realtime
   Mistral finds keyphrases more reliable, so the hint asks for one name or term per entry.
 - **Changes:** settings are fixed once audio starts, so a change applies from the next Start.

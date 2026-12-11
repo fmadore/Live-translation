@@ -519,14 +519,40 @@ export const en = {
 			whisperLimit:
 				'Whisper reads the list as a short prompt: from a few dozen entries on, only the first ones count, so put the most important at the top.',
 			/** In place of the two notes above when a Cohere model runs the local engine. */
+			engineLimit: (engine: string, limit: number) =>
+				`${engine} is sent the first ${limit} entries: put the most important at the top.`,
+			importHint:
+				'To add many at once, paste several lines into the field or import a .txt or .csv file: one name or term per line, the first column of a spreadsheet.',
 			cohereIgnores:
 				'Cohere does not read names and terms: the list stays saved for the other engines and Whisper’s models.',
+			count: (n: number, max: number) => `${n} of ${max} entries.`,
 			empty: 'No names or terms yet.',
 			add: 'Add a name or term',
 			addButton: 'Add',
 			remove: (term: string) => `Remove “${term}”`,
 			added: (term: string) => `“${term}” added.`,
 			removed: (term: string) => `“${term}” removed.`,
+			search: 'Find in the list',
+			noMatch: 'No entry matches.',
+			importFile: 'Import from file…',
+			exportFile: 'Export…',
+			exportName: 'names-and-terms.txt',
+			clear: 'Clear all',
+			clearConfirm: (n: number) => (n === 1 ? 'Remove the entry' : `Remove all ${n} entries`),
+			cancel: 'Cancel',
+			cleared: 'The list is empty.',
+			imported: (added: number, duplicate: number, length: number, full: number) =>
+				[
+					added === 1 ? '1 entry added.' : `${added} entries added.`,
+					duplicate ? `${duplicate} already in the list.` : '',
+					length ? `${length} longer than the limit, left out.` : '',
+					full ? `${full} did not fit: the list is full.` : ''
+				]
+					.filter(Boolean)
+					.join(' '),
+			importFailed: 'The file could not be read. Choose a text or CSV file.',
+			exported: (path: string) => `List saved to ${path}.`,
+			exportFailed: 'The list could not be saved.',
 			problem: {
 				length: (max: number) => `An entry can be at most ${max} characters long.`,
 				duplicate: (term: string) => `“${term}” is already in the list.`,

@@ -49,7 +49,8 @@ Singapore console linked above.
 ## Glossary (names and terms)
 
 Any names, acronyms or terms you enter in **Names and terms** are sent to Qwen at session start
-as `translation.corpus.phrases`, helping keep speaker names and domain terms consistent.
+as `translation.corpus.phrases`, helping keep speaker names and domain terms consistent. Qwen
+is sent the list's first 100 entries; see [Names and terms](names-and-terms.md).
 
 ## Privacy and pricing
 

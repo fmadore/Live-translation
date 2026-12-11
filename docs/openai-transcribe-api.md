@@ -159,7 +159,7 @@ fix the other two engines use.
   code OpenAI refuses ends the source during setup, with OpenAI's message. `delay` and
   `prompt` are not sent.
 - **Glossary.** The setup's names and terms go as `keywords`, `<`, `>` and line breaks replaced
-  by spaces. The shared limits of 100 entries of 200 characters apply
+  by spaces: the list's first 100 entries, of up to 200 characters each
   ([Mistral notes](mistral-realtime-api.md#glossary)).
 - **Spoken language.** Step 03 shows the spoken-language selector Whisper uses, with automatic
   detection as the default. A chosen language goes as the one entry of `languages`, Whisper's

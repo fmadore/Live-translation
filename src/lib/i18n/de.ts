@@ -489,14 +489,45 @@ export const de: Messages = {
 				`${engine} bevorzugt diese Schreibweisen: Namen der Vortragenden, Institutionen, Abkürzungen, Fachbegriffe. Ein Name oder Begriff pro Eintrag. Gilt ab dem nächsten Start.`,
 			whisperLimit:
 				'Whisper liest die Liste als kurzen Prompt: Ab einigen Dutzend Einträgen zählen nur die ersten. Stellen Sie die wichtigsten an den Anfang.',
+			engineLimit: (engine: string, limit: number) =>
+				`${engine} erhält die ersten ${limit} Einträge: Stellen Sie die wichtigsten an den Anfang.`,
+			importHint:
+				'Um viele auf einmal hinzuzufügen, fügen Sie mehrere Zeilen in das Feld ein oder importieren eine .txt- oder .csv-Datei: ein Name oder Begriff pro Zeile, die erste Spalte einer Tabelle.',
 			cohereIgnores:
 				'Cohere liest die Namen und Begriffe nicht: Die Liste bleibt für die anderen Engines und die Whisper-Modelle gespeichert.',
+			count: (n: number, max: number) => `${n} von ${max} Einträgen.`,
 			empty: 'Noch keine Namen oder Begriffe.',
 			add: 'Namen oder Begriff hinzufügen',
 			addButton: 'Hinzufügen',
 			remove: (term: string) => `„${term}“ entfernen`,
 			added: (term: string) => `„${term}“ hinzugefügt.`,
 			removed: (term: string) => `„${term}“ entfernt.`,
+			search: 'In der Liste suchen',
+			noMatch: 'Kein Eintrag passt.',
+			importFile: 'Aus Datei importieren…',
+			exportFile: 'Exportieren…',
+			exportName: 'namen-und-begriffe.txt',
+			clear: 'Alle entfernen',
+			clearConfirm: (n: number) =>
+				n === 1 ? 'Den Eintrag entfernen' : `Alle ${n} Einträge entfernen`,
+			cancel: 'Abbrechen',
+			cleared: 'Die Liste ist leer.',
+			imported: (added: number, duplicate: number, length: number, full: number) =>
+				[
+					added === 1 ? '1 Eintrag hinzugefügt.' : `${added} Einträge hinzugefügt.`,
+					duplicate ? `${duplicate} bereits in der Liste.` : '',
+					length ? `${length} zu lang, ausgelassen.` : '',
+					full === 1
+						? '1 passte nicht mehr hinein: Die Liste ist voll.'
+						: full
+							? `${full} passten nicht mehr hinein: Die Liste ist voll.`
+							: ''
+				]
+					.filter(Boolean)
+					.join(' '),
+			importFailed: 'Die Datei konnte nicht gelesen werden. Wählen Sie eine Text- oder CSV-Datei.',
+			exported: (path: string) => `Liste unter ${path} gespeichert.`,
+			exportFailed: 'Die Liste konnte nicht gespeichert werden.',
 			problem: {
 				length: (max: number) => `Ein Eintrag darf höchstens ${max} Zeichen lang sein.`,
 				duplicate: (term: string) => `„${term}“ steht bereits in der Liste.`,
