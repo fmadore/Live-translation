@@ -1,7 +1,7 @@
 name: Release installers
 
 # Builds the x64 one-click installers, the signed, notarised macOS disk image and the Linux
-# beta's packages and attaches them to a draft GitHub release, then packages native x64 and ARM64 MSIX packages and combines
+# packages and attaches them to a draft GitHub release, then packages native x64 and ARM64 MSIX packages and combines
 # them into one unsigned multi-architecture .msixbundle for the Microsoft Store (see
 # docs/microsoft-store.md, docs/packaging-msix.md, docs/store-updates.md and docs/macos.md).
 #
@@ -14,7 +14,7 @@ name: Release installers
 #                                                           signed and notarised (docs/macos.md)
 #                 Live.Translation_<version>_amd64.deb,
 #                 Live.Translation_<version>_x86_64.rpm,
-#                 Live.Translation_<version>_amd64.AppImage — the Linux beta, x64 (docs/linux.md)
+#                 Live.Translation_<version>_amd64.AppImage — Linux, x64 (docs/linux.md)
 #
 # The Mac App Store build is uploaded by its own workflow, app-store.yml, run by hand.
 #
@@ -479,7 +479,7 @@ jobs:
           spctl --assess --type execute --verbose=4 "$app"
           ls -l src-tauri/target/release/bundle/dmg/
 
-  # The Linux beta: linux.yml builds, checks and starts the three packages for the tag, and
+  # Linux: linux.yml builds, checks and starts the three packages for the tag, and
   # this job attaches them under fixed names (Tauri's carry the product name's space).
   linux:
     name: Linux packages

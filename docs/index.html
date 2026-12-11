@@ -53,8 +53,7 @@
 		<link rel="canonical" href="https://live-translation.frederickmadore.com/" />
 		<!--
 			Structured data for search results: the site and the app. Keep it to what the page says
-			(free, Windows 11, macOS 15 on Apple silicon and a Linux beta, the Store and GitHub
-			downloads); no
+			(free, Windows 11, macOS 15 on Apple silicon and Linux, the Store and GitHub downloads); no
 			version number or rating, which would go stale or could not be backed up.
 		-->
 		<script type="application/ld+json">
@@ -159,7 +158,7 @@
 				height: 56px;
 				width: auto;
 			}
-			.mac-button {
+			.download-button {
 				display: inline-flex;
 				flex-direction: column;
 				justify-content: center;
@@ -171,16 +170,16 @@
 				text-decoration: none;
 				line-height: 1.25;
 			}
-			.brand .mac-button {
+			.brand .download-button {
 				color: var(--brand-line);
 			}
-			.mac-button:hover {
+			.download-button:hover {
 				background: rgba(90, 209, 160, 0.14);
 			}
-			.mac-button strong {
+			.download-button strong {
 				font-weight: 600;
 			}
-			.mac-button span {
+			.download-button span {
 				font-size: 0.8125rem;
 				color: var(--brand-text);
 			}
@@ -606,19 +605,27 @@
 							/>
 						</a>
 						<a
-							class="mac-button"
+							class="download-button"
 							href="https://github.com/fmadore/Live-translation/releases/latest"
 							data-asset="_aarch64.dmg"
 						>
 							<strong>Download for Mac</strong>
 							<span>Disk image · Apple silicon, macOS 15+</span>
 						</a>
+						<a
+							class="download-button"
+							href="https://github.com/fmadore/Live-translation/releases/latest"
+							data-asset="_amd64.AppImage"
+						>
+							<strong>Download for Linux</strong>
+							<span>AppImage · x64 · .deb and .rpm below</span>
+						</a>
 					</div>
 					<ul class="facts" aria-label="At a glance">
 						<li>Free, every feature included</li>
 						<li>Windows 11, x64 and ARM64</li>
 						<li>macOS on Apple silicon (new)</li>
-						<li>Linux, in beta</li>
+						<li>Linux x64: AppImage, .deb, .rpm</li>
 						<li>English, French and German interface</li>
 					</ul>
 					<p class="byline">
@@ -1262,7 +1269,7 @@
 							</div>
 						</div>
 						<div class="card">
-							<h3>Linux (beta)</h3>
+							<h3>Linux</h3>
 							<ul>
 								<li>x64, as a <code>.deb</code>, an <code>.rpm</code> or an AppImage.</li>
 								<li>

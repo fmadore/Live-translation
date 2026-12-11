@@ -1,6 +1,6 @@
 name: Linux test build
 
-# The Linux beta (docs/linux.md): `.deb`, `.rpm` and AppImage bundles built on Ubuntu 22.04,
+# The Linux port (docs/linux.md): `.deb`, `.rpm` and AppImage bundles built on Ubuntu 22.04,
 # checked, started under a virtual X server with a PulseAudio server, and uploaded as a workflow
 # artifact. On a branch push that is all; release.yml calls this workflow for a tag and attaches
 # the artifact's three packages to the release.

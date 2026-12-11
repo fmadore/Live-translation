@@ -6,12 +6,12 @@ one public function behind `#[cfg(target_os = "linux")]`, beside the Windows and
 
 ## Status (7 December 2026)
 
-**Beta, published with each release.** `release.yml` calls `linux.yml` for every tag and
+**Published with each release.** `release.yml` calls `linux.yml` for every tag and
 attaches its `.deb`, `.rpm` and AppImage (x64) to the GitHub release, and those copies can show
 the optional new-version notice, as the Windows installer and the Mac disk image do
 ([Installing](#installing)). Before this work the Rust core already compiled, linted and passed its
 tests on Linux in CI (the `ubuntu-24.04` lane), but every feature that touches the system was a
-stub. Those stubs are now filled in for an X11-first beta. System audio capture has been tested
+stub. Those stubs are now filled in, X11 first. System audio capture has been tested
 against a PulseAudio server with virtual outputs, and the release build was bundled and started
 under Xvfb: the window renders, and the microphone list leaves the outputs' monitors out.
 On 7 December the `.deb` was installed and run through the [first run checklist](#first-run-checklist)

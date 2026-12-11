@@ -15,7 +15,7 @@ packaging. This file and the docs win where they differ, and every rule here hol
   macOS port is built, signed and launched in CI and has had one first run on a real Mac
   ([docs/macos.md](docs/macos.md), #195): every change must keep it compiling, and a pull
   request says what has not been tried on a Mac.
-- A Linux port is in beta ([docs/linux.md](docs/linux.md)): system audio from a PulseAudio or
+- A Linux port ([docs/linux.md](docs/linux.md)): system audio from a PulseAudio or
   PipeWire monitor, built and started by `linux.yml`, whose `.deb`, `.rpm` and AppImage
   `release.yml` attaches to each release. Its code sits beside the others behind
   `#[cfg(target_os = "linux")]`, and its wording is in `src/lib/i18n/linux.ts`.

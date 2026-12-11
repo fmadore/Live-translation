@@ -11,7 +11,7 @@ Whisper's)
 
 ## What this app is
 
-Live Translation & Subtitles is a desktop application for Windows and macOS, with a Linux beta,
+Live Translation & Subtitles is a desktop application for Windows, macOS and Linux,
 with three modes of operation:
 
 - local multilingual speech transcription using Whisper or Cohere Transcribe on your computer,
@@ -274,7 +274,7 @@ governed by Apple's privacy policy.
 
 ## Linux
 
-The Linux version is a beta, published as `.deb`, `.rpm` and AppImage packages on the project's
+The Linux version is published as `.deb`, `.rpm` and AppImage packages on the project's
 GitHub releases page. It records the microphone or an output's monitor through the desktop's
 PulseAudio or PipeWire sound server, which asks for no permission. API keys are kept in the
 desktop's keyring through the Secret Service, and the data folder (Whisper models, optional
