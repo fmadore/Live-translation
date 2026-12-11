@@ -9,13 +9,70 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 2.1.1 handoff
+
+**Prepared on 11 December 2026** in the release PR, when the Store served **2.1.0.0**, as the
+maintainer reported on 11 December 2026 ([2.1.0's handoff](#release-210-handoff)). Target app
+version: **2.1.1**, MSIX **2.1.1.0**, in `Live.Translation_2.1.1.msixbundle`, with
+`Live.Translation_2.1.1_aarch64.dmg` for the Mac and Linux's `Live.Translation_2.1.1_amd64.deb`,
+`_x86_64.rpm` and `_amd64.AppImage`.
+
+**Why a patch release.** All changes since `v2.1.0` are reliability fixes for cloud sessions,
+offline helpers, the echo filter and Names and terms; no new user-facing feature or permission.
+Saved setups, profiles and transcripts carry over unchanged.
+
+Since `v2.1.0` (`8d7372f`):
+
+- [#335](https://github.com/fmadore/Live-translation/pull/335): documentation only (*Download for
+  Linux* button on the home page, Linux no longer marked beta).
+- [#349](https://github.com/fmadore/Live-translation/pull/349): 12 audit fixes (#336–#347),
+  including Gemini 120 s inactivity keepalive and non-fatal 1008 inactivity reconnect, `TurnTimer`
+  disarm on sentence-closing finals, OpenAI Subtitles close drain for just-committed turns and
+  newly buffered speech, streaming SHA-256 verification of helper models, Names and terms
+  CSV/paste/clear fixes, EchoGuard punctuation handling, Cohere `transcribe-helper` multi-chunk
+  reset, preserving `spokenLanguage` for OpenAI Subtitles, excluding setup/prepare time from
+  stable uptime, and release/CI helper checks.
+- [#350](https://github.com/fmadore/Live-translation/pull/350): non-Gemini realtime provider
+  hardening, adding OpenAI Subtitles `on_audio_idle` commit, 24 kHz keepalive and `noise_reduction`
+  parity (`far_field` / `null`), OpenAI Translate 3×200 ms silence flush and 24 kHz keepalive, Qwen
+  15 s keepalive and DashScope `Gateway:IDLE_TIMEOUT`/`Throttling` retry, Mistral mid-session
+  65,536-token context-window handover, and DeepL handover backlog paced at 60 ms (~1.67× real
+  time).
+
+**Changed under the surface:** no command, event, error id, capability, CSP or privacy-policy
+change. The MSIX template, `bundle.config.json` and the 11 December 2026 [privacy policy](privacy.md)
+stand, so the Store's privacy answers are unchanged ([walkthrough](partner-center-walkthrough.md)).
+
+### Preparation
+
+- [ ] The release PR merged with the version bump in the files of [the route](#the-route),
+  `CITATION.cff` (2.1.1, 11 December 2026) and `docs/release-2.1.1.md`; `npm run verify` and
+  `npm run verify:rust` pass; CI passes on all platforms.
+- [ ] The French and German sentences added to 2.1.1's *What's new* reviewed by the maintainer.
+
+### Release and Store acceptance
+
+- [ ] Tag `v2.1.1` (annotated: "Live Translation & Subtitles v2.1.1") on the release PR's merge;
+  the workflow publishes the release with `docs/release-2.1.1.md` and nine assets.
+- [ ] Verify the bundle at **2.1.1.0** with the [1.8.0 checks](#release-180-handoff), plus
+  `whisper-vulkan.exe`, `transcribe-helper.exe` and `models/ggml-silero-v5.1.2.bin` in both
+  packages, each helper built for its package's processor; the disk image signed and stapled.
+- [ ] Sideload-test the per-architecture `.msix` on Windows (including Names and terms import from
+  an Excel `.csv` file and quiet system audio on a cloud engine).
+- [ ] Submit `Live.Translation_2.1.1.msixbundle` in Partner Center with the 2.1.1 What's new and
+  certification notes ([store-listing.md](store-listing.md)); descriptions, features, short
+  descriptions, keywords and *Pricing and properties* stay as in 2.1.0
+  ([walkthrough](partner-center-walkthrough.md)). Rollout **gradual**, starting at 10%.
+- [ ] Open checks from the [2.1.0](#release-210-handoff) and earlier handoffs carry over.
+
 ## Release 2.1.0 handoff
 
-**Prepared on 11 December 2026** in the release PR, when the Store served **2.0.0.0**, as the
-maintainer reported on 10 December 2026 ([2.0.0's handoff](#release-200-handoff)).
-Target app version: **2.1.0**, MSIX **2.1.0.0**, in `Live.Translation_2.1.0.msixbundle`, with
-`Live.Translation_2.1.0_aarch64.dmg` for the Mac and Linux's
-`Live.Translation_2.1.0_amd64.deb`, `_x86_64.rpm` and `_amd64.AppImage`.
+**Live in the Store as 2.1.0.0**, as the maintainer reported on 11 December 2026; tagged `v2.1.0`
+on `8d7372f` and published on GitHub on 11 December 2026 with all nine assets. Prepared on
+11 December 2026 in the release PR, when the Store served **2.0.0.0**, as the maintainer reported
+on 10 December 2026 ([2.0.0's handoff](#release-200-handoff)). Target app version: **2.1.0**,
+MSIX **2.1.0.0**, in `Live.Translation_2.1.0.msixbundle`, with `Live.Translation_2.1.0_aarch64.dmg`
+for the Mac and Linux's `Live.Translation_2.1.0_amd64.deb`, `_x86_64.rpm` and `_amd64.AppImage`.
 
 **Why a minor release.** A longer names and terms list with import and export is a new feature,
 and Gemini subtitles change model; saved setups, profiles and transcripts carry over unchanged.

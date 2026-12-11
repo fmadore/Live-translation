@@ -1,17 +1,16 @@
-# Next Store submission — 2.1.0
+# Next Store submission — 2.1.1
 
-**2.1.0 prepared on 11 December 2026; Store submission pending.** The Store serves
-**2.0.0.0**, as the maintainer reported on 10 December 2026. The next submission is
-**2.1.0.0**, replacing 2.0.0: one unsigned bundle with native x64 and ARM64 packages, at
-`https://github.com/fmadore/Live-translation/releases/download/v2.1.0/Live.Translation_2.1.0.msixbundle`
+**2.1.1 prepared on 11 December 2026; Store submission pending.** The Store serves
+**2.1.0.0**, as the maintainer reported on 11 December 2026. The next submission is
+**2.1.1.0**, replacing 2.1.0: one unsigned bundle with native x64 and ARM64 packages, at
+`https://github.com/fmadore/Live-translation/releases/download/v2.1.1/Live.Translation_2.1.1.msixbundle`
 once the tag is built.
 
-What's new is replaced in all three languages with one paragraph on the names and terms list and
-Gemini Transcribe Live 1, and one line on the Rehearse fix. The description's names-and-terms
-sentence and the fifth feature line say the list holds up to 1,000 entries and can be imported,
-and the certification notes say what changed since 2.0.0 and how many entries each provider
-receives ([store-listing.md](store-listing.md), [release notes](release-2.1.0.md)). The short
-descriptions, keywords and screenshots stay as they are.
+Only What's new (in all three languages) and the certification notes' first paragraph change:
+What's new covers the 2.1.1 cloud-session, offline-engine, echo-filter, CSV-import and OpenAI
+spoken-language fixes ([store-listing.md](store-listing.md), [release notes](release-2.1.1.md)).
+The descriptions, feature lines, short descriptions, keywords and screenshots stay as 2.1.0 left
+them.
 
 For 2.0.0, What's new was replaced in all three languages with one paragraph on Cohere
 Transcribe 2. The description's first and third paragraphs and the second feature line named
@@ -41,6 +40,22 @@ overlay and optional cloud translation; the scripted demo is a secondary way to 
 controls. New installations open on Whisper / Base / automatic detection, and existing saved
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
+
+## What 2.1.1 adds
+
+- **Cloud sessions on quiet system audio and long meetings:** silence keepalives for Gemini (60 s),
+  OpenAI (30 s, 24 kHz) and Qwen (15 s); post-speech idle commit for OpenAI Subtitles and 600 ms
+  200 ms-aligned silence flush for OpenAI Translate; `noise_reduction` parity on OpenAI Subtitles;
+  DashScope idle-timeout and throttling recovery; Mistral mid-session context-window handover;
+  paced DeepL handover replay (60 ms / ~1.67× real time); `TurnTimer` disarm and setup-uptime
+  accounting ([#349](https://github.com/fmadore/Live-translation/pull/349),
+  [#350](https://github.com/fmadore/Live-translation/pull/350)).
+- **Offline engines, echo filter and setup:** streaming SHA-256 checks for helper models, Cohere
+  helper per-request reset, comma-insensitive echo matching, quoted-delimiter CSV import, bounded
+  pastes, clear-confirmation reset and preserved spoken language when switching to OpenAI Subtitles
+  ([#349](https://github.com/fmadore/Live-translation/pull/349)).
+- **No Store capability, declaration or privacy change:** the 11 December 2026 privacy policy
+  stands.
 
 ## What 2.1.0 adds
 
@@ -402,20 +417,20 @@ capabilities are unchanged (`runFullTrust` and `microphone`); `AppxManifest.xml.
 
 ## The copy
 
-[store-listing.md](store-listing.md) holds the 2.1.0 copy in English, French and German: What's
-new, the updated descriptions and fifth feature line (names and terms up to 1,000 entries with
-file import), and the certification notes.
+[store-listing.md](store-listing.md) holds the 2.1.1 copy in English, French and German: What's
+new and the certification notes updated for 2.1.1; the descriptions, features, short descriptions
+and keywords are unchanged from 2.1.0.
 
 - [EN/FR/DE descriptions, What's new and certification notes](store-listing.md)
-- [Release notes](release-2.1.0.md)
-- [Build evidence and acceptance checklist](store-updates.md#release-210-handoff)
+- [Release notes](release-2.1.1.md)
+- [Build evidence and acceptance checklist](store-updates.md#release-211-handoff)
 - [Names and terms guide](names-and-terms.md)
 - [Captions in Zoom guide](zoom-captions.md), which the app's dialog opens
 - [Screenshot plan](store-screenshots/README.md)
 - [Partner Center walkthrough](partner-center-walkthrough.md)
 
-Before submission, complete the 2.1.0 checks in
-[store-updates.md](store-updates.md#release-210-handoff) (sideload test on Windows, names and
+Before submission, complete the 2.1.1 checks in
+[store-updates.md](store-updates.md#release-211-handoff) (sideload test on Windows, names and
 terms import/export and Gemini Transcribe Live 1 check, and Partner Center copy/rollout).
 
 Use the normal Store identity: the side-by-side Local Test installation is for feedback, not the
