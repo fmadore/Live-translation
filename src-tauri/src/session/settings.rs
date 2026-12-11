@@ -143,22 +143,24 @@ impl ProviderSettings {
     /// `context_bias`, Gemini Transcribe as `customVocabulary`, OpenAI's transcription as
     /// `keywords`, Qwen as `translation.corpus.phrases`. Local Whisper takes it from the start
     /// options (`SessionBuilder::add_local_source`); the other translation clients ignore it.
+    /// Each is sent the list's first terms, as many as it takes (`glossary::engine_limit`).
     pub(super) fn with_glossary(mut self, glossary: &[String]) -> Self {
+        let first = |provider| crate::glossary::for_engine(provider, glossary);
         match &mut self {
             Self::Mistral {
                 context_bias: terms,
                 ..
-            }
-            | Self::GeminiTranscribe {
+            } => *terms = first(Provider::Mistral),
+            Self::GeminiTranscribe {
                 custom_vocabulary: terms,
                 ..
-            }
-            | Self::OpenAiTranscribe {
+            } => *terms = first(Provider::GeminiTranscribe),
+            Self::OpenAiTranscribe {
                 keywords: terms, ..
-            }
-            | Self::Qwen {
+            } => *terms = first(Provider::OpenAiTranscribe),
+            Self::Qwen {
                 glossary: terms, ..
-            } => *terms = glossary.to_vec(),
+            } => *terms = first(Provider::Qwen),
             Self::Gemini { .. }
             | Self::OpenAi { .. }
             | Self::DeepL { .. }
@@ -434,6 +436,31 @@ mod tests {
                 ProviderSettings::resolve_with(provider, none).unwrap()
             );
         }
+    }
+
+    #[test]
+    fn a_long_glossary_goes_whole_to_gemini_and_in_part_to_the_others() {
+        let glossary: Vec<String> = (0..crate::glossary::MAX_TERMS)
+            .map(|i| format!("term {i}"))
+            .collect();
+        let none = |_: &str| None;
+        let ProviderSettings::GeminiTranscribe {
+            custom_vocabulary, ..
+        } = ProviderSettings::resolve_with(Provider::GeminiTranscribe, none)
+            .unwrap()
+            .with_glossary(&glossary)
+        else {
+            panic!("wrong provider settings")
+        };
+        assert_eq!(custom_vocabulary, glossary);
+        let ProviderSettings::Mistral { context_bias, .. } =
+            ProviderSettings::resolve_with(Provider::Mistral, none)
+                .unwrap()
+                .with_glossary(&glossary)
+        else {
+            panic!("wrong provider settings")
+        };
+        assert_eq!(context_bias, glossary[..crate::glossary::SHORT_LIST_TERMS]);
     }
 
     #[test]

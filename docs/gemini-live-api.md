@@ -6,7 +6,7 @@ cloud connection, see [local Whisper](local-whisper.md).
 | Model | Status | Mode it serves |
 | --- | --- | --- |
 | `gemini-4-live-translate` | Stable | Translated captions |
-| `gemini-3.5-transcribe-live` | Stable | Same-language subtitles |
+| `gemini-transcribe-live-1` | Stable | Same-language subtitles |
 
 Live Translate re-verified 2 December 2026 against Google's
 [Gemini 4 Live Translate model page](https://aistudio.google.com/docs/models/gemini-4-live-translate)
@@ -15,11 +15,21 @@ and [Live translation guide](https://aistudio.google.com/docs/live-api/live-tran
 is stable and replaces `gemini-3.5-live-translate-preview` as a drop-in upgrade: same endpoint,
 setup, audio format and target languages, token prices unchanged ($3.50 / $21.00 per million,
 about $0.0368 a minute), and Google says it roughly halves the wait before the first
-translation. No live session has run on it yet. Transcribe was last re-verified 27 August 2026
-against the
-[Live transcription guide](https://ai.google.dev/gemini-api/docs/live-api/live-transcribe)
-(last updated 2026-08-26), the [model list](https://ai.google.dev/gemini-api/docs/models) and
-the [Live API reference](https://ai.google.dev/api/live).
+translation. No live session has run on it yet.
+
+Transcribe re-verified 10 December 2026 against Google's
+[Gemini Transcribe Live 1 model page](https://aistudio.google.com/docs/models/gemini-transcribe-live-1),
+the [Live transcription guide](https://aistudio.google.com/docs/live-api/live-transcribe) and
+the [pricing page](https://aistudio.google.com/docs/pricing), after the
+[10 December 2026 announcement](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-transcribe-1/).
+`gemini-transcribe-live-1` is stable and replaces `gemini-3.5-transcribe-live`, which Google
+now calls previous-generation (still listed, no shutdown date), as a drop-in upgrade: same
+endpoint, setup message, audio frame and server messages; only the model string changes.
+Google reports lower latency, better accuracy on noisy and 8 kHz telephone audio, short replies
+and spelled-out codes. It is cheaper: $2.50 per million audio tokens in (about $0.0038 a
+minute) and $15.00 per million text tokens out (about $0.0026 a minute), against $3.50 and
+$21.00, so $0.23–0.38 an hour instead of $0.30–0.54. No live session has run on it yet: run
+[the probes](#re-verifying-against-the-live-endpoint) before an event.
 
 ## Gemini 4 Live Translate
 
@@ -101,7 +111,7 @@ and the turn accumulated so far is still finalized. Things to confirm on the fir
 the drain ends well before four seconds on Stop mid-sentence, the last words are translated,
 and nothing is logged as `provider error while closing`.
 
-## Gemini 3.5 Transcribe Live
+## Gemini Transcribe Live 1
 
 Same endpoint, audio frame and key; a subtitle engine rather than a translator, so the setup
 message and transcription fields differ.
@@ -111,7 +121,7 @@ message and transcription fields differ.
 ```json
 {
   "setup": {
-    "model": "models/gemini-3.5-transcribe-live",
+    "model": "models/gemini-transcribe-live-1",
     "generationConfig": {
       "responseModalities": ["TEXT"]
     },
@@ -128,10 +138,12 @@ message and transcription fields differ.
 - `inputAudioTranscription` is a `BidiGenerateContentSetup` field here too, and carries
   configuration rather than being an empty marker.
 - `languageCodes: []` enables automatic language identification across utterances, including
-  code-switching — the right default for a bilingual room. The guide's table lists 84 entries:
-  **83 distinct BCP-47 codes and 77 distinct languages** once locale variants collapse
-  (`en-US`/`en-GB`/`en-IN`, `bn-BD`/`bn-IN`, …). User-facing copy therefore says "over 70
-  languages", not "100+".
+  code-switching — the right default for a bilingual room. Google says Transcribe Live 1
+  recognises **88 languages**, but the guide's table, introduced with "including", still lists
+  the same **83 distinct BCP-47 codes and 77 distinct languages** as for 3.5 once locale
+  variants collapse (`en-US`/`en-GB`/`en-IN`, `bn-BD`/`bn-IN`, …), checked 10 December 2026.
+  Automatic detection may cover the five languages the table does not name; a language hint
+  can only name one it does.
 - A chosen spoken language goes in `languageCodes` instead; see
   [the spoken-language hint](#the-spoken-language-hint).
 - `mode: "VERBATIM"`, Google's default, returns a literal transcript, one final per speech
@@ -143,8 +155,9 @@ message and transcription fields differ.
   are conversational audio models, not replacements for this integration.
 - `customVocabulary` carries the setup's **Names and terms** list, inside
   `inputAudioTranscription` beside `languageCodes`, and is left out when the list is empty.
-  Google documents up to 1,000 terms with the best results at up to 100; the app's list holds
-  100 (see [the glossary limits](mistral-realtime-api.md#glossary)). The guide says nothing
+  Google documents up to 1,000 terms (the guide for 3.5 put the best results at up to 100;
+  the Transcribe Live 1 guide no longer says so), and the app's list holds and sends that many
+  (see [the glossary limits](mistral-realtime-api.md#glossary)). The guide says nothing
   about changing it mid-session, so the app sends it once, in the setup message.
   `transcribe::live_probe` sends two terms, which proves the server accepts the field where the
   client puts it, not how much it helps. Live Translate documents no such field ("no support
@@ -338,9 +351,11 @@ words. A `goAway` straight after connecting still backs off, so a server refusin
 is never hammered. Opening the new socket before closing the old one would remove even the
 latency; the runner holds one socket per client today.
 
-Speaker diarization and word-level timestamps are not available over the Live API; they belong
-to the non-streaming `gemini-3.5-transcribe` model, which takes uploaded files and cannot serve
-this app.
+Speaker diarization and word-level timestamps are not available over the Live API (setting
+`diarization` returns `400 INVALID_ARGUMENT`); they belong to the non-streaming
+`gemini-transcribe-1` model (previously `gemini-3.5-transcribe`), which takes recordings of up
+to eight hours and cannot serve this app. Finals may also carry the detected BCP-47
+`languageCode` "when available"; the client does not read it.
 
 ## Re-verifying against the live endpoint
 

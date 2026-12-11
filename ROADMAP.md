@@ -5,19 +5,31 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 1.18.2 in the Store, 2.0.0 prepared
+## Current status — 2.0.0 in the Store, 2.1.0 prepared
 
-**2.0.0**, prepared on 9 December 2026 ([release notes](docs/release-2.0.0.md),
-[handoff](docs/store-updates.md#release-200-handoff)), adds **Cohere Transcribe 2 as local
-models** ([#326](https://github.com/fmadore/Live-translation/pull/326)): Cohere Nano and Cohere
-2B join Whisper's models under the local engine, now called *On this computer*, for 14 languages,
+**2.1.0**, prepared on 11 December 2026 ([release notes](docs/release-2.1.0.md),
+[handoff](docs/store-updates.md#release-210-handoff)): the **names and terms** list holds up to
+1,000 entries, which can be pasted, imported from a `.txt` or `.csv` file and exported; Gemini is
+sent the whole list and Mistral, OpenAI and Qwen its first 100 ([guide](docs/names-and-terms.md)).
+Gemini subtitles move to Google's `gemini-transcribe-live-1`, a cheaper drop-in for
+`gemini-3.5-transcribe-live` ([Gemini notes](docs/gemini-live-api.md)), and for subtitles
+Rehearse plays the recording in the spoken language
+([#329](https://github.com/fmadore/Live-translation/pull/329)). Still to try: a live session on
+the new model, a long list in a real session, and the file import on Windows and in the Mac's
+sandbox.
+
+[**2.0.0**](https://github.com/fmadore/Live-translation/releases/tag/v2.0.0), published on
+9 December 2026 and live in the Store by 10 December 2026 as the maintainer reported
+([release notes](docs/release-2.0.0.md), [handoff](docs/store-updates.md#release-200-handoff)),
+adds **Cohere Transcribe 2 as local models**
+([#326](https://github.com/fmadore/Live-translation/pull/326)): Cohere Nano and Cohere 2B join
+Whisper's models under the local engine, now called *On this computer*, for 14 languages,
 transcription only. In the trial
 ([`experiments/cohere-transcribe`](experiments/cohere-transcribe/README.md)) Nano matched Large
 v3 Turbo's accuracy at about 25 times its speed on the processor. They run in transcribe.cpp in a
 helper program, `transcribe-helper`, since its ggml cannot share a program with whisper.cpp's
-([Cohere notes](docs/local-whisper.md#cohere-transcribe)). Built, signed and smoke-tested in CI
-on every system; still to try on real Windows and Mac hardware, and in the App Store build, whose
-sandbox the helper inherits.
+([Cohere notes](docs/local-whisper.md#cohere-transcribe)). Checked on Linux; still to try on real
+Windows and Mac hardware, and in the App Store build, whose sandbox the helper inherits.
 
 [**1.18.2**](https://github.com/fmadore/Live-translation/releases/tag/v1.18.2), published on
 8 December 2026 and live in the Store by 9 December 2026 as the maintainer reported ([release notes](docs/release-1.18.2.md),
@@ -210,6 +222,10 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   The [21 October check](docs/mistral-realtime-api.md#live-check-21-october-2026) used the
   synthetic rehearsal recordings: both models were word-perfect, and every caption closed on a
   whole sentence.
+- **Gemini Transcribe Live 1 and long lists:** a live session on `gemini-transcribe-live-1`
+  (the `live_probe` tests), one with a list of several hundred names, and whether Mistral, OpenAI
+  and Qwen take more than 100 ([guide](docs/names-and-terms.md)). Importing a file from the
+  Mac's sandboxed build is not tried yet.
 - **Cloud caption languages** ([#78](https://github.com/fmadore/Live-translation/issues/78)):
   live endpoint and speech acceptance ([language coverage](docs/language-coverage.md)).
 - **Accessibility and tray** ([#24](https://github.com/fmadore/Live-translation/issues/24),
@@ -429,7 +445,11 @@ glossaries, live corrections and offline text translation are not planned.
 
 ## Shipped
 
-- **1.18.2** (8 December 2026; prepared): the first Linux beta packages, with the new-version
+- **2.0.0** (9 December 2026; live in the Store by 10 December 2026): Cohere Transcribe 2 as
+  local models beside Whisper's, Cohere Nano and Cohere 2B in 14 languages, run by
+  `transcribe-helper`; the local engine renamed *On this computer* (#326).
+  [Release body](docs/release-2.0.0.md).
+- **1.18.2** (8 December 2026; live in the Store by 9 December 2026): the first Linux beta packages, with the new-version
   notice (#322); the Linux overlay without a graphics processor, and the operator window fitted
   to small screens on every system (#321). [Release body](docs/release-1.18.2.md).
 - **1.18.1** (7 December 2026; tagged on GitHub): the Mac overlay over full-screen apps again (#317); no

@@ -15,6 +15,8 @@
 		save,
 		describe,
 		locked = false,
+		search,
+		paste,
 		notes,
 		footer
 	}: {
@@ -39,6 +41,12 @@
 		describe: (problem: Problem, item: string) => string;
 		/** Shown but not editable: the list is part of a session that is running. */
 		locked?: boolean;
+		/** From `from` entries on, a field that narrows the chips shown, and a list that
+		 *  scrolls rather than push the rest of the page down. */
+		search?: { from: number; label: string; noMatch: string };
+		/** Several lines pasted into the field, handed over whole instead of typed in. The
+		 *  caller adds them and reports through `replaced`. */
+		paste?: (text: string) => void;
 		/** Under the heading, before the chips. */
 		notes?: Snippet;
 		/** After the form, before the status region. */
@@ -48,12 +56,18 @@
 	const id = $props.id();
 
 	let draft = $state('');
+	let query = $state('');
 	let problem = $state<{ kind: Problem; item: string } | null>(null);
 	let announcement = $state('');
 	let chips = $state<HTMLUListElement>();
 	let field = $state<HTMLInputElement>();
 
 	const message = $derived(problem ? describe(problem.kind, problem.item) : '');
+	const long = $derived(search !== undefined && items.length >= search.from);
+	const needle = $derived(long ? query.trim().toLowerCase() : '');
+	const shown = $derived(
+		needle ? items.filter((item) => item.toLowerCase().includes(needle)) : items
+	);
 
 	/** Said once by the status region. Cleared first, so removing, re-adding and removing the
 	 *  same entry is announced every time rather than only the first. */
@@ -69,6 +83,13 @@
 		problem = null;
 		void announce(text);
 		field?.focus();
+	}
+
+	function pasted(event: ClipboardEvent) {
+		const text = event.clipboardData?.getData('text/plain') ?? '';
+		if (locked || !paste || !/[\r\n]/.test(text.trim())) return;
+		event.preventDefault();
+		paste(text);
 	}
 
 	function submit(event: SubmitEvent) {
@@ -102,9 +123,16 @@
 <div class="chip-list" role="group" aria-labelledby="{id}-heading">
 	<span class="heading" id="{id}-heading">{labels.heading}</span>
 	{@render notes?.()}
-	{#if items.length}
-		<ul bind:this={chips} aria-labelledby="{id}-heading">
-			{#each items as item, index (item.toLowerCase())}
+	{#if long && search}
+		<Field label={search.label}>
+			<input type="search" bind:value={query} autocomplete="off" spellcheck="false" />
+		</Field>
+	{/if}
+	{#if items.length && !shown.length}
+		<p class="note">{search?.noMatch}</p>
+	{:else if items.length}
+		<ul bind:this={chips} class:long aria-labelledby="{id}-heading">
+			{#each shown as item, index (item.toLowerCase())}
 				<li>
 					<ToolButton
 						size="sm"
@@ -143,6 +171,7 @@
 				aria-invalid={problem ? 'true' : undefined}
 				aria-describedby={problem ? `${id}-problem` : undefined}
 				oninput={() => (problem = null)}
+				onpaste={pasted}
 			/>
 		</Field>
 		<ToolButton type="submit" disabled={locked || !draft.trim()}>{labels.addButton}</ToolButton>
@@ -174,6 +203,14 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+	/* A long list scrolls inside its own box, so the field and the next step stay in reach. */
+	ul.long {
+		max-height: 14rem;
+		overflow-y: auto;
+		padding: var(--space-1);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-card);
 	}
 	/* An entry can be a long institution's name: it wraps inside its chip rather than widen it. */
 	li {

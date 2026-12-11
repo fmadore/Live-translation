@@ -16,6 +16,12 @@ import {
 import type { SourceSwitch } from './types';
 import { DEMO_LANGUAGES } from './languages';
 import { GLOBAL_SHORTCUT_KEYS } from './globalShortcuts';
+import {
+	glossaryEngineLimit,
+	MAX_GLOSSARY_TERM_LENGTH,
+	MAX_GLOSSARY_TERMS,
+	SHORT_LIST_TERMS
+} from './glossary';
 
 // The interface and the core agree on command names, event names and the string values of
 // shared enums only by convention: nothing at runtime connects them, and a mismatch shows up
@@ -189,5 +195,41 @@ describe('SourceSwitch', () => {
 			/pub async fn switch_source_engine\([^)]*request: SourceSwitch/
 		);
 		expect(TAURI_TS).toMatch(/invoke<void>\('switch_source_engine', \{ request \}\)/);
+	});
+});
+
+describe('names and terms', () => {
+	const source = rust('glossary.rs');
+	const constant = (name: string) => {
+		const found = source.match(new RegExp(`pub const ${name}: usize = (\\d+);`));
+		if (!found) throw new Error(`${name} not found in glossary.rs`);
+		return Number(found[1]);
+	};
+
+	it('has the limits the core enforces', () => {
+		expect(MAX_GLOSSARY_TERMS).toBe(constant('MAX_TERMS'));
+		expect(MAX_GLOSSARY_TERM_LENGTH).toBe(constant('MAX_TERM_CHARS'));
+		expect(SHORT_LIST_TERMS).toBe(constant('SHORT_LIST_TERMS'));
+	});
+
+	it('sends each engine as many terms as the core does', () => {
+		const body = source.slice(source.indexOf('pub fn engine_limit'));
+		const arms = body.slice(0, body.indexOf('\n}'));
+		const arm = (limit: string) =>
+			sorted(
+				(
+					arms.match(
+						new RegExp(`((?:Provider::\\w+ \\| )*Provider::\\w+) => Some\\(${limit}\\)`)
+					)?.[1] ?? ''
+				)
+					.split(' | ')
+					.map((name) => name.replace('Provider::', ''))
+			);
+		expect(arm('SHORT_LIST_TERMS')).toEqual(['Mistral', 'OpenAiTranscribe', 'Qwen']);
+		expect(arm('MAX_TERMS')).toEqual(['GeminiTranscribe']);
+		expect(glossaryEngineLimit('mistral')).toBe(SHORT_LIST_TERMS);
+		expect(glossaryEngineLimit('openai-transcribe')).toBe(SHORT_LIST_TERMS);
+		expect(glossaryEngineLimit('qwen')).toBe(SHORT_LIST_TERMS);
+		expect(glossaryEngineLimit('gemini-transcribe')).toBe(MAX_GLOSSARY_TERMS);
 	});
 });

@@ -37,7 +37,7 @@ describe('the two Gemini backends', () => {
 	});
 
 	it('bills the subtitle model separately from the translation model', () => {
-		expect(PROVIDER_META['gemini-transcribe'].modelId).toBe('gemini-3.5-transcribe-live');
+		expect(PROVIDER_META['gemini-transcribe'].modelId).toBe('gemini-transcribe-live-1');
 		expect(PROVIDER_META['gemini-transcribe'].hourlyEstimate).toBeLessThan(
 			PROVIDER_META.gemini.hourlyEstimate
 		);

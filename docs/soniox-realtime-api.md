@@ -279,8 +279,8 @@ Soniox is the first translation engine with a vocabulary field that works with t
   `translation_terms` as well would keep speakers' and institutions' names untranslated, which is
   what the list is for. `Provider::takes_glossary` and `providerTakesGlossary` would include
   Soniox.
-- **Size:** 8,000 tokens in all, about 10,000 characters. The app allows 100 entries of up to 200
-  characters, up to 20,000 characters, so a full list can exceed Soniox's cap and end the session
+- **Size:** 8,000 tokens in all, about 10,000 characters. The app sends Voxtral, OpenAI and Qwen
+  100 entries of up to 200 characters, up to 20,000 characters, so a full list can exceed Soniox's cap and end the session
   with 400 (`Context is too long`). The core would need a Soniox-specific size check at Start
   (`glossary::validate`), not a refusal from the provider.
 - Soniox says a term is used only where it fits the sentence, and recommends writing terms in the
@@ -337,7 +337,7 @@ Per hour of audio, one stream (one source, one caption language):
 | Gemini Live Translate | Translate | $1.25–2.21 | $0.0368 a minute = $2.21 ([pricing](https://aistudio.google.com/docs/pricing)) |
 | OpenAI `gpt-realtime-translate` | Translate | $3.06 | $0.034 a minute = **$2.04** ([pricing](https://developers.openai.com/api/docs/pricing)) |
 | DeepL Voice | Translate | ≈ $1.85 | not public; third-party figure ([DeepL notes](deepl-voice-api.md)) |
-| Gemini Transcribe Live | Transcribe | $0.30–0.54 | about $0.009 a minute = $0.54 ([pricing](https://aistudio.google.com/docs/pricing)) |
+| Gemini Transcribe Live 1 | Transcribe | $0.23–0.38 | about $0.0064 a minute = $0.38 ([pricing](https://aistudio.google.com/docs/pricing), 10 December) |
 | Mistral Voxtral Realtime 3 | Transcribe | $0.48 | $0.008 a minute ([Mistral notes](mistral-realtime-api.md#scope), 21 October) |
 
 For a six-hour conference day with both sources and two caption languages (four streams):

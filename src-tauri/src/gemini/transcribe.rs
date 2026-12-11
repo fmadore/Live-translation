@@ -1,4 +1,4 @@
-//! Gemini 3.5 Transcribe Live: same-language subtitles over the same `BidiGenerateContent`
+//! Gemini Transcribe Live 1: same-language subtitles over the same `BidiGenerateContent`
 //! socket the translate client uses, with the same 16 kHz PCM frame and the same API key.
 //!
 //! Unlike Live Translate, the transcript *is* the audience caption, so it goes in the
@@ -20,7 +20,7 @@ use crate::realtime::{
 };
 use crate::types::Origin;
 
-pub const DEFAULT_TRANSCRIBE_MODEL: &str = "gemini-3.5-transcribe-live";
+pub const DEFAULT_TRANSCRIBE_MODEL: &str = "gemini-transcribe-live-1";
 
 /// Safety net, not the normal path: the server finalizes a segment when the speaker pauses,
 /// and this only fires if an interim hypothesis is left stranded with no final behind it.
@@ -456,7 +456,7 @@ mod client_tests {
         };
         assert_eq!(
             config("fr").into_client().setup_json().unwrap().unwrap(),
-            r#"{"setup":{"model":"models/gemini-3.5-transcribe-live","generationConfig":{"responseModalities":["TEXT"]},"inputAudioTranscription":{"languageCodes":["fr-FR"],"mode":"VERBATIM"}}}"#
+            r#"{"setup":{"model":"models/gemini-transcribe-live-1","generationConfig":{"responseModalities":["TEXT"]},"inputAudioTranscription":{"languageCodes":["fr-FR"],"mode":"VERBATIM"}}}"#
         );
         let mut h = Harness::new(config("en").into_client());
         assert!(

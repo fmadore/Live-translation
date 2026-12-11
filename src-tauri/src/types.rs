@@ -105,7 +105,7 @@ impl TryFrom<TargetLanguage> for DemoLanguage {
 pub enum Provider {
     #[default]
     Gemini,
-    /// Gemini 3.5 Transcribe Live — subtitles, not translation. Shares Gemini's endpoint
+    /// Gemini Transcribe Live 1 — subtitles, not translation. Shares Gemini's endpoint
     /// and API key; a separate variant because the wire format, the rate and the mode it
     /// serves are all different.
     #[serde(rename = "gemini-transcribe")]

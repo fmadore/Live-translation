@@ -1,25 +1,34 @@
-# Partner Center submission walkthrough — 2.0.0
+# Partner Center submission walkthrough — 2.1.0
 
-Target: **Live Translation & Subtitles 2.0.0**, Product ID `9PFB8LR3RR9X`. **Prepared on
-9 December 2026; not yet submitted.**
-The Store serves 1.18.2 (MSIX 1.18.2.0), as the maintainer reported on 9 December 2026;
-2.0.0.0 replaces it. Keep this walkthrough as the template for the next submission. The combined
+Target: **Live Translation & Subtitles 2.1.0**, Product ID `9PFB8LR3RR9X`. **Prepared on
+11 December 2026; not yet submitted.**
+The Store serves 2.0.0 (MSIX 2.0.0.0), as the maintainer reported on 10 December 2026;
+2.1.0.0 replaces it. Keep this walkthrough as the template for the next submission. The combined
 x64 + ARM64 bundle will be at
-`https://github.com/fmadore/Live-translation/releases/download/v2.0.0/Live.Translation_2.0.0.msixbundle`
+`https://github.com/fmadore/Live-translation/releases/download/v2.1.0/Live.Translation_2.1.0.msixbundle`
 once the tag is built.
-The [release handoff](store-updates.md#release-200-handoff) has the package evidence and
+The [release handoff](store-updates.md#release-210-handoff) has the package evidence and
 outstanding acceptance checks.
 
-**For 2.0.0, follow the steps below with these differences:** the package and version are
+**For 2.1.0, follow the steps below with these differences:** the package and version are
+`Live.Translation_2.1.0.msixbundle` and **2.1.0.0**; in each language, replace *What's new*, the
+description's names-and-terms sentence (its fourth paragraph), the fifth feature line, and in the
+certification notes the first paragraph and the last sentence of *Optional cloud features*
+([store-listing.md](store-listing.md)). *Pricing and properties* stays as 2.0.0 set it: the same
+providers receive the same kinds of data, and *Personal-information transmission* already says
+that Mistral, Gemini, OpenAI and Qwen receive any names and terms entered. The Privacy URL stays
+the same; the policy behind it is dated 11 December 2026. The screenshots, their captions, the
+short descriptions and the keywords stay as 1.16.1 left them.
+
+For 2.0.0, the differences were: the package and version are
 `Live.Translation_2.0.0.msixbundle` and **2.0.0.0**; in each language, replace *What's new*, the
 description's first and third paragraphs (they name Cohere Transcribe beside Whisper), the second
 feature line, and in the certification notes the first paragraph, test steps 1 and 7 (the engine's
 new name, *On this computer*) and the last paragraph (`transcribe-helper.exe`)
 ([store-listing.md](store-listing.md)). Under **Pricing and properties**, *Personal-information
 transmission* and *Recommended memory* name Cohere, as in the table below; both are
-clarifications, since Cohere sends nothing anywhere. The Privacy URL stays the same; the policy
-behind it is dated 9 December 2026. The screenshots, their captions, the short descriptions and
-the keywords stay as 1.16.1 left them.
+clarifications, since Cohere sends nothing anywhere. The policy behind the Privacy URL was dated
+9 December 2026.
 
 For 1.18.2, the differences were: the package and version are
 `Live.Translation_1.18.2.msixbundle` and **1.18.2.0**; in each language, replace only *What's
