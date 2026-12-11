@@ -209,17 +209,43 @@
 	const actions = document.createElement('div');
 	actions.className = 'lightbox-actions';
 
+	const svgIcon = (paths, size = 20) => {
+		const ns = 'http://www.w3.org/2000/svg';
+		const svg = document.createElementNS(ns, 'svg');
+		svg.setAttribute('viewBox', '0 0 24 24');
+		svg.setAttribute('width', String(size));
+		svg.setAttribute('height', String(size));
+		svg.setAttribute('fill', 'none');
+		svg.setAttribute('stroke', 'currentColor');
+		svg.setAttribute('stroke-width', '2');
+		svg.setAttribute('stroke-linecap', 'round');
+		svg.setAttribute('stroke-linejoin', 'round');
+		svg.setAttribute('aria-hidden', 'true');
+		for (const d of paths) {
+			const path = document.createElementNS(ns, 'path');
+			path.setAttribute('d', d);
+			svg.append(path);
+		}
+		return svg;
+	};
+
 	const openLink = document.createElement('a');
 	openLink.className = 'lightbox-open';
 	openLink.target = '_blank';
-	openLink.rel = 'noopener';
-	openLink.textContent = 'Open full image';
+	openLink.rel = 'noopener noreferrer';
+	openLink.append(
+		document.createTextNode('Open full image'),
+		svgIcon(
+			['M15 3h6v6', 'M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
+			15
+		)
+	);
 
 	const closeBtn = document.createElement('button');
 	closeBtn.type = 'button';
 	closeBtn.className = 'lightbox-btn lightbox-close';
 	closeBtn.setAttribute('aria-label', 'Close screenshot');
-	closeBtn.textContent = '×';
+	closeBtn.append(svgIcon(['M18 6 6 18', 'M6 6 18 18'], 20));
 
 	actions.append(openLink, closeBtn);
 	bar.append(count, actions);
@@ -231,7 +257,7 @@
 	prevBtn.type = 'button';
 	prevBtn.className = 'lightbox-btn lightbox-nav lightbox-prev';
 	prevBtn.setAttribute('aria-label', 'Previous screenshot');
-	prevBtn.textContent = '‹';
+	prevBtn.append(svgIcon(['M15 18l-6-6 6-6'], 22));
 
 	const preview = document.createElement('img');
 	preview.alt = '';
@@ -240,7 +266,7 @@
 	nextBtn.type = 'button';
 	nextBtn.className = 'lightbox-btn lightbox-nav lightbox-next';
 	nextBtn.setAttribute('aria-label', 'Next screenshot');
-	nextBtn.textContent = '›';
+	nextBtn.append(svgIcon(['M9 18l6-6-6-6'], 22));
 
 	stage.append(prevBtn, preview, nextBtn);
 
