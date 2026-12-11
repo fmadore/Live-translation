@@ -9,6 +9,75 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 2.1.0 handoff
+
+**Prepared on 11 December 2026** in the release PR, when the Store served **2.0.0.0**, as the
+maintainer reported on 10 December 2026 ([2.0.0's handoff](#release-200-handoff)).
+Target app version: **2.1.0**, MSIX **2.1.0.0**, in `Live.Translation_2.1.0.msixbundle`, with
+`Live.Translation_2.1.0_aarch64.dmg` for the Mac and the Linux beta's
+`Live.Translation_2.1.0_amd64.deb`, `_x86_64.rpm` and `_amd64.AppImage`.
+
+**Why a minor release.** A longer names and terms list with import and export is a new feature,
+and Gemini subtitles change model; saved setups, profiles and transcripts carry over unchanged.
+
+Since `v2.0.0` (`667e804`):
+
+- [#329](https://github.com/fmadore/Live-translation/pull/329): for subtitles, Rehearse plays the
+  recording in the spoken language the engine is told to expect (French when that is French,
+  English otherwise), found in the 2.0.0 Linux check below.
+- The release PR: Gemini subtitles on `gemini-transcribe-live-1`, Google's stable drop-in for
+  `gemini-3.5-transcribe-live` (same endpoint, setup and messages; $0.23–0.38 an hour instead of
+  $0.30–0.54) ([Gemini notes](gemini-live-api.md)); the names and terms list holds 1,000 entries,
+  takes several pasted lines, imports a `.txt` or `.csv` file, exports a text file and clears in
+  one step, with a search field from 30 entries; Gemini is sent the whole list and Voxtral, OpenAI
+  and Qwen its first 100 (`glossary::engine_limit`) ([guide](names-and-terms.md)).
+- [#330](https://github.com/fmadore/Live-translation/pull/330),
+  [#331](https://github.com/fmadore/Live-translation/pull/331): documentation only (the Mac and
+  Linux downloads straight from the home page).
+
+**Changed under the surface:** no command, event, error id, capability or CSP change: the file is
+read with the WebView's own file input, and the export goes through `save_transcript`'s Save
+dialog. The MSIX template, `bundle.config.json` and the package's capabilities are unchanged.
+[privacy.md](privacy.md) is dated 11 December 2026: it says how many entries each provider
+receives and that imported and exported files stay on the computer. No new recipient, so the
+Store's privacy answers stand ([walkthrough](partner-center-walkthrough.md)).
+
+### Preparation
+
+- [ ] The release PR merged with the version bump in the files of [the route](#the-route),
+  `CITATION.cff` (2.1.0, 11 December 2026) and `docs/release-2.1.0.md`; `npm run verify` and
+  `npm run verify:rust` pass; its CI passes, the Edge computed-style snapshots included (their
+  six new lines per Voxtral and Whisper state were worked out on Chromium).
+- [ ] **Gemini check before the tag:** the `live_probe` tests against `gemini-transcribe-live-1`
+  ([Gemini notes](gemini-live-api.md#re-verifying-against-the-live-endpoint)), then a Rehearse
+  and a few minutes of live speech with Gemini subtitles; one session with a list of several
+  hundred names.
+- [ ] **Names and terms on Windows:** in a release build, Import from file… opens the Windows Open
+  dialog and reads a `.txt` and a `.csv` file (one saved by Excel included); Export… writes a
+  `.txt` file that imports back; pasting several lines adds each.
+- [ ] **On a Mac:** the same import in the Developer ID build, and in the App Store build, whose
+  sandbox must let the WebView's Open panel read the chosen file.
+- [ ] **Rehearse:** with subtitles and the spoken language French, Rehearse plays the French
+  recording, on the local engine and on a cloud engine.
+- [ ] The French and German Store copy new in 2.1.0 (What's new, the description's sentence on the
+  list, the fifth feature line) reviewed by the maintainer.
+
+### Release and Store acceptance
+
+- [ ] Tag `v2.1.0` (annotated: "Live Translation & Subtitles v2.1.0") on the release PR's merge;
+  the workflow publishes the release with `docs/release-2.1.0.md` and nine assets.
+- [ ] Verify the bundle at **2.1.0.0** with the [1.8.0 checks](#release-180-handoff), plus
+  `whisper-vulkan.exe`, `transcribe-helper.exe` and `models/ggml-silero-v5.1.2.bin` in both
+  packages, each helper built for its package's processor; the disk image signed and stapled.
+- [ ] Submit `Live.Translation_2.1.0.msixbundle` in Partner Center with the 2.1.0 What's new,
+  description, feature line and certification notes ([store-listing.md](store-listing.md));
+  *Pricing and properties* unchanged ([walkthrough](partner-center-walkthrough.md)). Rollout
+  **gradual**, starting at 10%.
+- [ ] The open checks of the [2.0.0](#release-200-handoff), [1.18.2](#release-1182-handoff),
+  [1.18.1](#release-1181-handoff), [1.18.0](#release-1180-handoff),
+  [1.17.1](#release-1171-handoff), [1.17.0](#release-1170-handoff),
+  [1.16.1](#release-1161-handoff) and [1.16.0](#release-1160-handoff) handoffs carry over.
+
 ## Release 2.0.0 handoff
 
 **Live in the Store as 2.0.0.0**, as the maintainer reported on 10 December 2026; tagged `v2.0.0`

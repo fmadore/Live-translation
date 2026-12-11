@@ -1,6 +1,6 @@
 [package]
 name = "transcribe-helper"
-version = "2.0.0"
+version = "2.1.0"
 description = "Live Translation's Cohere Transcribe 2, through transcribe.cpp, as a helper program"
 authors = ["Frédérick Madore"]
 edition = "2024"

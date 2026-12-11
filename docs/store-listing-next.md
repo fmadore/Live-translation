@@ -1,18 +1,24 @@
-# Next Store submission — 2.0.0
+# Next Store submission — 2.1.0
 
-**2.0.0 prepared on 9 December 2026; Store submission pending.** The Store serves
-**1.18.2.0**, as the maintainer reported on 9 December 2026. The next submission is
-**2.0.0.0**, replacing 1.18.2: one unsigned bundle with native x64 and ARM64 packages, at
-`https://github.com/fmadore/Live-translation/releases/download/v2.0.0/Live.Translation_2.0.0.msixbundle`
+**2.1.0 prepared on 11 December 2026; Store submission pending.** The Store serves
+**2.0.0.0**, as the maintainer reported on 10 December 2026. The next submission is
+**2.1.0.0**, replacing 2.0.0: one unsigned bundle with native x64 and ARM64 packages, at
+`https://github.com/fmadore/Live-translation/releases/download/v2.1.0/Live.Translation_2.1.0.msixbundle`
 once the tag is built.
 
-What's new is replaced in all three languages with one paragraph on Cohere Transcribe 2. The
-description's first and third paragraphs and the second feature line name Cohere Transcribe
-beside Whisper, and the certification notes say what changed since 1.18.2, follow the engine's
-new name in test steps 1 and 7 and name `transcribe-helper.exe`
-([store-listing.md](store-listing.md), [release notes](release-2.0.0.md)). The short
-descriptions, keywords and screenshots stay as they are. The screenshots, taken with 1.16.1, show
-the engine's old name, *Local Whisper*; retaking them can wait for a later release.
+What's new is replaced in all three languages with one paragraph on the names and terms list and
+Gemini Transcribe Live 1, and one line on the Rehearse fix. The description's names-and-terms
+sentence and the fifth feature line say the list holds up to 1,000 entries and can be imported,
+and the certification notes say what changed since 2.0.0 and how many entries each provider
+receives ([store-listing.md](store-listing.md), [release notes](release-2.1.0.md)). The short
+descriptions, keywords and screenshots stay as they are.
+
+For 2.0.0, What's new was replaced in all three languages with one paragraph on Cohere
+Transcribe 2. The description's first and third paragraphs and the second feature line named
+Cohere Transcribe beside Whisper, and the certification notes said what changed since 1.18.2,
+followed the engine's new name in test steps 1 and 7 and named `transcribe-helper.exe`
+([release notes](release-2.0.0.md)). The screenshots, taken with 1.16.1, show the engine's old
+name, *Local Whisper*; retaking them can wait for a later release.
 
 For 1.18.2, What's new kept 1.18.1's paragraph in all three languages, opened by the window that now fits
 small screens, and the certification notes' first paragraph said what changed since 1.18.0
@@ -36,16 +42,18 @@ controls. New installations open on Whisper / Base / automatic detection, and ex
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
 
-## On main since 2.0.0 (not yet released)
+## What 2.1.0 adds
 
 - **Gemini subtitles** move to Google's `gemini-transcribe-live-1` (stable, 10 December 2026), a
   drop-in replacement for `gemini-3.5-transcribe-live`: same languages, cheaper ($0.23–0.38 an
-  hour instead of $0.30–0.54). The listing names no Gemini model or subtitle rate, so its copy
-  is unchanged.
+  hour instead of $0.30–0.54). What's new names the model and the rate; the description names
+  neither, so it is unchanged there.
+- **Rehearse** plays the recording in the spoken language for subtitles
+  ([#329](https://github.com/fmadore/Live-translation/pull/329)): one line in What's new.
 - **Names and terms** hold up to 1,000 entries (Gemini subtitles take all of them; Mistral,
   OpenAI and Qwen the first 100), added one at a time, pasted as several lines or imported from a
-  `.txt` or `.csv` file, and exported to a text file. The listing's names-and-terms sentences
-  stay true; a later What's new can mention the import.
+  `.txt` or `.csv` file, and exported to a text file. What's new, the description's
+  names-and-terms sentence and the fifth feature line say so.
 - **Privacy policy:** effective **11 December 2026**, saying how many entries each engine
   receives and that the files stay on the computer. No new recipient, capability or product
   declaration.

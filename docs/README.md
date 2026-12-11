@@ -15,10 +15,11 @@ heading, the section being read in the bar under the masthead and an *On this pa
 user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
-These guides describe `main`, prepared as **2.0.0** (9 December 2026, not yet tagged): Cohere
-Transcribe 2 as a second local engine beside Whisper, after
-**[1.18.2](https://github.com/fmadore/Live-translation/releases/tag/v1.18.2)** (tagged on
-8 December 2026), which the Microsoft Store serves (MSIX 1.18.2.0, live by 9 December 2026). See the release sections below for each version's notes
+These guides describe `main`, prepared as **2.1.0** (11 December 2026, not yet tagged): names
+and terms up to 1,000 entries with paste, import and export, and Gemini subtitles on Gemini
+Transcribe Live 1, after **[2.0.0](https://github.com/fmadore/Live-translation/releases/tag/v2.0.0)**
+(tagged on 9 December 2026), which the Microsoft Store serves (MSIX 2.0.0.0, live by
+10 December 2026). See the release sections below for each version's notes
 and Store handoff, and the [app reviews](app-review-2026-11-16.md) and [archive](archive/) for
 earlier audits.
 
@@ -62,14 +63,21 @@ earlier audits.
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
 
-## Release 2.0.0 (9 December 2026, prepared)
+## Release 2.1.0 (11 December 2026, prepared)
+
+- [Release notes](release-2.1.0.md): names and terms up to 1,000 entries, pasted, imported from a
+  file and exported; Gemini subtitles on Gemini Transcribe Live 1; Rehearse in the spoken
+  language for subtitles.
+- [Release handoff](store-updates.md#release-210-handoff) and
+  [the Store copy](store-listing.md).
+
+## Release 2.0.0 (9 December 2026, in the Store)
 
 - [Release notes](release-2.0.0.md): Cohere Transcribe 2 on your computer, Cohere Nano and
   Cohere 2B beside Whisper's models; the local engine renamed *On this computer*.
-- [Release handoff](store-updates.md#release-200-handoff) and
-  [the Store copy](store-listing.md).
+- [Release handoff](store-updates.md#release-200-handoff).
 
-## Release 1.18.2 (8 December 2026, in the Store)
+## Release 1.18.2 (8 December 2026)
 
 - [Release notes](release-1.18.2.md): a first Linux beta (`.deb`, `.rpm`, AppImage) with the
   opt-in new-version notice, and the operator window fitted to small screens.
