@@ -187,6 +187,25 @@ it('imports a CSV file’s first column', async () => {
 	await waitFor(() => expect(view.getByRole('status')).toHaveTextContent('3 entries added.'));
 });
 
+it('imports a CSV file Excel saved on a French Windows', async () => {
+	const view = render(GlossaryList, { locked: false });
+	// Windows-1252 with semicolons, as Excel's "CSV" writes where `;` is the list separator.
+	const text = 'Nom;Rôle\r\nAïssata Cissé;Oratrice\r\nUniversité de Lomé;Institution\r\n';
+	const bytes = Uint8Array.from(text, (char) => char.charCodeAt(0));
+	const file = new File([bytes], 'noms.csv', { type: 'text/csv' });
+	const picker = view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
+	await fireEvent.change(picker, { target: { files: [file] } });
+	await waitFor(() =>
+		expect(get(options).glossary).toEqual([
+			'UNESCO',
+			'Ki-Zerbo',
+			'Nom',
+			'Aïssata Cissé',
+			'Université de Lomé'
+		])
+	);
+});
+
 it('exports the list as a text file, one term per line', async () => {
 	vi.mocked(api.saveTranscript).mockResolvedValue('C:\\names-and-terms.txt');
 	const view = render(GlossaryList, { locked: false });

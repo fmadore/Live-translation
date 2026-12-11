@@ -3,6 +3,7 @@
 	import { options } from './stores';
 	import {
 		addGlossaryTerm,
+		decodeListFile,
 		glossaryEngineLimit,
 		glossaryEntries,
 		glossaryText,
@@ -70,7 +71,9 @@
 		if (!file || locked) return;
 		try {
 			if (file.size > MAX_FILE_BYTES) throw new Error('too large');
-			addAll(glossaryEntries(await file.text(), /\.csv$/i.test(file.name)));
+			// Excel saves in the system's legacy code page unless told otherwise.
+			const text = decodeListFile(new Uint8Array(await file.arrayBuffer()));
+			addAll(glossaryEntries(text, /\.csv$/i.test(file.name)));
 		} catch {
 			failure = m.importFailed;
 		}

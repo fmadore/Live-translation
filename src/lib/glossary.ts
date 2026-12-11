@@ -79,13 +79,68 @@ export interface GlossaryImport {
  *  understood, so `"Ki-Zerbo, Joseph"` stays one term. A byte-order mark is dropped. */
 export function glossaryEntries(text: string, csv = false): string[] {
 	const body = text.replace(/^\uFEFF/, '');
-	if (csv) return csvFirstFields(body);
+	if (csv) return csvFirstFields(body, csvSeparator(body));
 	return body.split(/\r\n|\r|\n/).map((line) => line.split('\t')[0]);
 }
 
-/** The first field of every CSV record (RFC 4180: a quoted field may hold commas, line
- *  breaks and doubled quotes). */
-function csvFirstFields(text: string): string[] {
+/** A list file's text. UTF-8, with or without a byte-order mark, and UTF-16 with one (Excel's
+ *  "Unicode text"); anything else is read as Windows-1252, which is how Excel saves "CSV" and
+ *  "Text" on a Windows set to a Western European language. */
+export function decodeListFile(bytes: Uint8Array): string {
+	if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+	if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+	try {
+		return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+	} catch {
+		return new TextDecoder('windows-1252').decode(bytes);
+	}
+}
+
+/** The separators a CSV file may use, most specific first: Excel writes `;` where the
+ *  system's list separator is one (French, German and most of Europe), `,` elsewhere. */
+const CSV_SEPARATORS = [';', '\t', ','] as const;
+
+/** The separator of `text`: the one found, outside quotes, in more than half of its non-empty
+ *  records (and in the most of them, if several are), or `null` when none is, so a
+ *  single-column file whose names hold a comma or two keeps them whole. */
+function csvSeparator(text: string): string | null {
+	const records = new Map<string, number>(CSV_SEPARATORS.map((s) => [s, 0]));
+	let seen = new Set<string>();
+	let filled = 0;
+	let nonEmpty = false;
+	let quoted = false;
+	const endRecord = () => {
+		if (nonEmpty) {
+			filled++;
+			for (const s of seen) records.set(s, records.get(s)! + 1);
+		}
+		seen = new Set();
+		nonEmpty = false;
+	};
+	for (const char of text) {
+		if (char === '"') quoted = !quoted;
+		if (quoted) {
+			nonEmpty = true;
+			continue;
+		}
+		if (char === '\n' || char === '\r') endRecord();
+		else {
+			nonEmpty = true;
+			if (records.has(char)) seen.add(char);
+		}
+	}
+	endRecord();
+	let best: string | null = null;
+	for (const s of CSV_SEPARATORS) {
+		const count = records.get(s)!;
+		if (count * 2 > filled && (best === null || count > records.get(best)!)) best = s;
+	}
+	return best;
+}
+
+/** The first field of every CSV record (RFC 4180: a quoted field may hold separators, line
+ *  breaks and doubled quotes). With no `separator`, each record is one field. */
+function csvFirstFields(text: string, separator: string | null): string[] {
 	const firsts: string[] = [];
 	let field = '';
 	let column = 0;
@@ -99,7 +154,7 @@ function csvFirstFields(text: string): string[] {
 				i++;
 			} else quoted = false;
 		} else if (char === '"' && field === '') quoted = true;
-		else if (char === ',') {
+		else if (char === separator) {
 			if (column === 0) firsts.push(field);
 			column++;
 			field = '';

@@ -11,8 +11,9 @@ speakers' names, institutions, acronyms and jargon, now holds **1,000 entries** 
 
 - **Many at once.** Paste several lines into the field and each becomes an entry; from a
   spreadsheet, each row's first cell. **Import from file…** reads a `.txt` file, one entry per
-  line, or the first column of a `.csv` file. The app says how many it added, and how many it left
-  out as duplicates, too long, or past 1,000.
+  line, or the first column of a `.csv` file, separated by commas or by the semicolons Excel uses
+  on a French or German Windows, with its accents in whichever encoding Excel saved it. The app
+  says how many it added, and how many it left out as duplicates, too long, or past 1,000.
 - **Export…** saves the list as a text file that Import reads back: one list per conference, or
   the same list on another computer. **Clear all** empties it after asking once.
 - **Long lists** get a search field from 30 entries, and scroll in their own box.

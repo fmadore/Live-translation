@@ -29,7 +29,9 @@ is longer than the selected engine reads. **Put the names that matter most at th
 - **Several at once:** paste several lines into the same field. Each line becomes an entry; from
   a spreadsheet, each row's first cell.
 - **From a file:** **Import from file…** reads a `.txt` file, one entry per line, or the first
-  column of a `.csv` file (a comma inside quotes stays part of the entry). A header row is read
+  column of a `.csv` file, whether its cells are separated by commas, semicolons (as Excel saves
+  them on a French or German Windows) or tabs; a separator inside quotes stays part of the entry.
+  Files saved as UTF-8, UTF-16 or Excel's plain "CSV" keep their accents. A header row is read
   as an entry too: remove it from the list afterwards, or from the file before.
 
 After a paste or an import the app says how many entries were added, and how many were left out
