@@ -75,7 +75,7 @@ Only finalised text is sent, so attendees never see shifting interim hypotheses:
   160 characters without sentence-ending punctuation is sent up to its last whole word.
 - **Gemini Transcribe Live** and **DeepL** revise tentative text before finalising, so only their
   finalised lines are shared.
-- **Local Whisper** emits finalised lines only.
+- **On this computer** (Whisper and Cohere Transcribe) emits finalised lines only.
 
 Each Zoom caption is capped at 120 characters, split between sentences where possible and between
 words otherwise. Newlines become spaces.

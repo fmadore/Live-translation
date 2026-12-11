@@ -334,10 +334,10 @@ Per hour of audio, one stream (one source, one caption language):
 | --- | --- | --- | --- |
 | **Soniox `stt-rt-v6`** | Translate | — | ≈ $0.18 (token estimate above) |
 | **Soniox `stt-rt-v6`** | Transcribe | — | ≈ $0.12 |
-| Gemini Live Translate | Translate | $1.25–2.21 | $0.0368 a minute = $2.21 ([pricing](https://aistudio.google.com/docs/pricing)) |
+| Gemini Live Translate | Translate | $1.25–2.21 | $0.0368 a minute = $2.21 ([model page](https://aistudio.google.com/docs/models/gemini-4-live-translate)) |
 | OpenAI `gpt-realtime-translate` | Translate | $3.06 | $0.034 a minute = **$2.04** ([pricing](https://developers.openai.com/api/docs/pricing)) |
 | DeepL Voice | Translate | ≈ $1.85 | not public; third-party figure ([DeepL notes](deepl-voice-api.md)) |
-| Gemini Transcribe Live 1 | Transcribe | $0.23–0.38 | about $0.0064 a minute = $0.38 ([pricing](https://aistudio.google.com/docs/pricing), 10 December) |
+| Gemini Transcribe Live 1 | Transcribe | $0.23–0.38 | about $0.0064 a minute = $0.38 ([model page](https://aistudio.google.com/docs/models/gemini-transcribe-live-1), 10 December) |
 | Mistral Voxtral Realtime 3 | Transcribe | $0.48 | $0.008 a minute ([Mistral notes](mistral-realtime-api.md#scope), 21 October) |
 
 For a six-hour conference day with both sources and two caption languages (four streams):

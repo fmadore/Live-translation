@@ -723,6 +723,14 @@ section[id] {
 	border: 1px solid var(--line-strong);
 	border-radius: var(--radius-card);
 }
+.prose img.is-zoomable,
+.steps a.shot {
+	cursor: zoom-in;
+}
+.prose img.is-zoomable:hover,
+.steps a.shot:hover {
+	border-color: var(--accent-border);
+}
 .prose hr {
 	margin: 2.5em 0;
 	border: 0;
@@ -738,4 +746,143 @@ section[id] {
 	padding-top: 0;
 	border-top: 0;
 	font-size: 1.25rem;
+}
+
+/* Screenshot lightbox: native <dialog> for tour screenshots (a.shot) and guide images (.prose img).
+   Uses dark chrome in both light and dark themes so bright and dark screenshots keep steady contrast. */
+body:has(dialog.lightbox[open]) {
+	overflow: hidden;
+}
+dialog.lightbox {
+	width: 100vw;
+	height: 100dvh;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--brand-line);
+	color-scheme: dark;
+	--focus: var(--brand-wave-soft);
+}
+dialog.lightbox::backdrop {
+	background: rgba(10, 12, 16, 0.88);
+	backdrop-filter: blur(8px);
+}
+dialog.lightbox[open] {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	align-items: center;
+	justify-items: center;
+	gap: 12px;
+	padding: 16px var(--gutter) 20px;
+}
+.lightbox-bar {
+	width: min(100%, 1360px);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+.lightbox-count {
+	font-family: var(--font-mono);
+	font-size: 0.875rem;
+	color: var(--brand-text);
+}
+.lightbox-actions {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-left: auto;
+}
+.lightbox-open {
+	display: inline-flex;
+	align-items: center;
+	min-height: 40px;
+	padding: 6px 12px;
+	border: 1px solid rgba(233, 235, 239, 0.2);
+	border-radius: var(--radius-control);
+	background: rgba(25, 29, 35, 0.9);
+	color: var(--brand-text);
+	font-size: 0.875rem;
+	text-decoration: none;
+}
+.lightbox-open:hover {
+	border-color: var(--brand-wave);
+	color: var(--brand-line);
+}
+.lightbox-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 1px solid rgba(233, 235, 239, 0.24);
+	border-radius: 999px;
+	background: rgba(25, 29, 35, 0.94);
+	color: var(--brand-line);
+	font-family: var(--font-sans);
+	font-size: 1.5rem;
+	line-height: 1;
+	cursor: pointer;
+}
+.lightbox-btn:hover {
+	border-color: var(--brand-wave);
+	background: #232932;
+	color: #ffffff;
+}
+.lightbox-stage {
+	position: relative;
+	width: min(100%, 1360px);
+	height: 100%;
+	min-height: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 14px;
+}
+.lightbox-stage img {
+	max-width: 100%;
+	max-height: 100%;
+	width: auto;
+	height: auto;
+	object-fit: contain;
+	border: 1px solid rgba(233, 235, 239, 0.16);
+	border-radius: var(--radius-card);
+	box-shadow: 0 24px 72px rgba(0, 0, 0, 0.65);
+	background: var(--brand-ground);
+}
+.lightbox-nav {
+	flex: none;
+}
+.lightbox-nav[hidden] {
+	display: none;
+}
+.lightbox-caption {
+	max-width: 64rem;
+	text-align: center;
+	font-size: 0.9375rem;
+	color: var(--brand-text);
+}
+@media (max-width: 719px) {
+	.lightbox-stage {
+		gap: 8px;
+	}
+	.lightbox-nav {
+		position: fixed;
+		bottom: 18px;
+		z-index: 2;
+	}
+	.lightbox-prev {
+		left: 16px;
+	}
+	.lightbox-next {
+		right: 16px;
+	}
+	.lightbox-caption {
+		padding-bottom: 48px;
+		font-size: 0.875rem;
+	}
 }

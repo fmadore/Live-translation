@@ -184,3 +184,202 @@
 			// The release page is still a step away from the file.
 		});
 })();
+
+// Screenshot lightbox: opens tour screenshots (`a.shot`) and guide images (`.prose img`) inside a
+// native <dialog> with a Close (×) button, Escape key, backdrop click and keyboard navigation so
+// visitors never have to use the browser Back button after viewing a screenshot. Without script,
+// links still open the image directly.
+(() => {
+	const tourLinks = [...document.querySelectorAll('.steps a.shot')];
+	const guideImages = [...document.querySelectorAll('.prose img')].filter(
+		(img) => !img.closest('a')
+	);
+	if (tourLinks.length === 0 && guideImages.length === 0) return;
+
+	const dialog = document.createElement('dialog');
+	dialog.className = 'lightbox';
+	dialog.setAttribute('aria-label', 'Screenshot preview');
+
+	const bar = document.createElement('div');
+	bar.className = 'lightbox-bar';
+
+	const count = document.createElement('span');
+	count.className = 'lightbox-count';
+
+	const actions = document.createElement('div');
+	actions.className = 'lightbox-actions';
+
+	const openLink = document.createElement('a');
+	openLink.className = 'lightbox-open';
+	openLink.target = '_blank';
+	openLink.rel = 'noopener';
+	openLink.textContent = 'Open full image';
+
+	const closeBtn = document.createElement('button');
+	closeBtn.type = 'button';
+	closeBtn.className = 'lightbox-btn lightbox-close';
+	closeBtn.setAttribute('aria-label', 'Close screenshot');
+	closeBtn.textContent = '×';
+
+	actions.append(openLink, closeBtn);
+	bar.append(count, actions);
+
+	const stage = document.createElement('div');
+	stage.className = 'lightbox-stage';
+
+	const prevBtn = document.createElement('button');
+	prevBtn.type = 'button';
+	prevBtn.className = 'lightbox-btn lightbox-nav lightbox-prev';
+	prevBtn.setAttribute('aria-label', 'Previous screenshot');
+	prevBtn.textContent = '‹';
+
+	const preview = document.createElement('img');
+	preview.alt = '';
+
+	const nextBtn = document.createElement('button');
+	nextBtn.type = 'button';
+	nextBtn.className = 'lightbox-btn lightbox-nav lightbox-next';
+	nextBtn.setAttribute('aria-label', 'Next screenshot');
+	nextBtn.textContent = '›';
+
+	stage.append(prevBtn, preview, nextBtn);
+
+	const caption = document.createElement('p');
+	caption.className = 'lightbox-caption';
+
+	dialog.append(bar, stage, caption);
+	document.body.append(dialog);
+
+	let items = [];
+	let index = 0;
+	let returnFocus = null;
+
+	const render = () => {
+		const item = items[index];
+		if (!item) return;
+		preview.src = item.src;
+		preview.alt = item.alt;
+		openLink.href = item.src;
+		caption.textContent = item.caption;
+		const multiple = items.length > 1;
+		count.textContent = multiple ? `${index + 1} / ${items.length}` : '';
+		prevBtn.hidden = !multiple;
+		nextBtn.hidden = !multiple;
+	};
+
+	const open = (gallery, startIndex, trigger) => {
+		items = gallery;
+		index = startIndex;
+		returnFocus = trigger;
+		render();
+		if (!dialog.open) dialog.showModal();
+		closeBtn.focus();
+	};
+
+	const step = (delta) => {
+		if (items.length < 2) return;
+		index = (index + delta + items.length) % items.length;
+		render();
+	};
+
+	closeBtn.addEventListener('click', () => dialog.close());
+	prevBtn.addEventListener('click', () => step(-1));
+	nextBtn.addEventListener('click', () => step(1));
+
+	// Clicking the dark backdrop or empty space around the image closes the lightbox.
+	dialog.addEventListener('click', (event) => {
+		if (event.target === dialog || event.target === stage) dialog.close();
+	});
+
+	dialog.addEventListener('keydown', (event) => {
+		if (event.key === 'ArrowLeft') {
+			event.preventDefault();
+			step(-1);
+		} else if (event.key === 'ArrowRight') {
+			event.preventDefault();
+			step(1);
+		}
+	});
+
+	dialog.addEventListener('close', () => {
+		if (returnFocus instanceof HTMLElement) returnFocus.focus();
+		returnFocus = null;
+	});
+
+	// Home page tour: collect only the currently visible OS set (Windows or macOS).
+	const visibleTourItems = () =>
+		tourLinks
+			.filter((link) => link.offsetParent !== null)
+			.map((link) => {
+				const img = link.querySelector('img');
+				const heading = link.closest('li')?.querySelector('h3')?.textContent?.trim() ?? '';
+				const alt = img?.alt ?? '';
+				return {
+					link,
+					src: link.getAttribute('href') || img?.currentSrc || img?.src || '',
+					alt,
+					caption: heading && alt ? `${heading} — ${alt}` : alt || heading
+				};
+			});
+
+	for (const link of tourLinks) {
+		link.addEventListener('click', (event) => {
+			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+				return;
+			}
+			const gallery = visibleTourItems();
+			const start = gallery.findIndex((item) => item.link === link);
+			if (start === -1) return;
+			event.preventDefault();
+			open(gallery, start, link);
+		});
+	}
+
+	// Guide pages: allow clicking or pressing Enter/Space on any standalone guide screenshot.
+	const guideItems = guideImages.map((img) => ({
+		img,
+		src: img.currentSrc || img.src,
+		alt: img.alt || '',
+		caption: img.alt || ''
+	}));
+
+	for (let i = 0; i < guideImages.length; i++) {
+		const img = guideImages[i];
+		img.classList.add('is-zoomable');
+		img.tabIndex = 0;
+		img.setAttribute('role', 'button');
+		img.setAttribute(
+			'aria-label',
+			img.alt ? `Enlarge screenshot: ${img.alt}` : 'Enlarge screenshot'
+		);
+		const launch = () => open(guideItems, i, img);
+		img.addEventListener('click', launch);
+		img.addEventListener('keydown', (event) => {
+			if (event.key === 'Enter' || event.key === ' ') {
+				event.preventDefault();
+				launch();
+			}
+		});
+	}
+})();
+
+// External links: open links to other sites in a new tab so readers stay on the guide or home
+// page. Direct package downloads (`a[data-asset]`) keep their normal behaviour.
+(() => {
+	const here = window.location.origin;
+	for (const link of document.querySelectorAll('a[href]')) {
+		if (link.hasAttribute('data-asset') || link.hasAttribute('target')) continue;
+		const href = link.getAttribute('href') || '';
+		if (!/^https?:\/\//i.test(href)) continue;
+		try {
+			if (new URL(href).origin === here) continue;
+		} catch {
+			continue;
+		}
+		link.target = '_blank';
+		const rel = new Set((link.getAttribute('rel') || '').split(/\s+/).filter(Boolean));
+		rel.add('noopener');
+		rel.add('noreferrer');
+		link.setAttribute('rel', [...rel].join(' '));
+	}
+})();

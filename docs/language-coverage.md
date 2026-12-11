@@ -1,6 +1,6 @@
 # Caption languages
 
-Which spoken and translation languages each engine supports (current for 1.18.1). The dated
+Which spoken and translation languages each engine supports (current for 2.2.0). The dated
 verification notes below record the latest live checks rather than fresh endpoint probes.
 
 | Engine | Caption language control |
@@ -9,8 +9,9 @@ verification notes below record the latest live checks rather than fresh endpoin
 | OpenAI Realtime Translate | 13 searchable targets; endpoint code probe pending |
 | DeepL Voice | 42 searchable targets; spoken language detected automatically |
 | Qwen LiveTranslate | 60 searchable targets; spoken language detected automatically |
-| Local Whisper (subtitles) | 99 spoken languages or automatic detection; same-language subtitles |
-| Local Whisper (translation) | English only, translated from 99 spoken languages or automatic detection |
+| On this computer — Whisper (subtitles) | 99 spoken languages or automatic detection; same-language subtitles |
+| On this computer — Cohere Transcribe (subtitles) | 14 spoken languages or automatic detection; same-language subtitles |
+| On this computer — Whisper (translation) | English only, translated from 99 spoken languages or automatic detection |
 | Built-in demo | English/French script buttons only |
 | Gemini Transcribe | 71 of Whisper's spoken languages or automatic detection; same-language subtitles |
 | Mistral | Auto-detection hint, no language selector |
@@ -60,7 +61,7 @@ for scripts the bundled font does not cover.
 
 ## Keyboard and accessibility
 
-![The caption language combobox with English typed: the matching row, EN · English, with its pin button, above the Second caption language field set to None.](assets/guides/language-picker.png)
+![The caption language combobox with eng typed: matching rows including EN · English with its pin button, above the collapsed Second caption language and Names and terms controls.](assets/guides/language-picker.png)
 
 - Focus/click opens the combobox and selects its displayed text for replacement.
 - Type to filter; Up/Down navigate, Home/End jump, Enter selects a supported row.
