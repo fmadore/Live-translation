@@ -33,6 +33,8 @@ Captions** stores up to six named placements (`overlay.presets` in local storage
 saved position moves the overlay immediately without entering move mode or reloading a meeting
 profile; saving again under the same name updates that preset in place.
 
+![Saved overlay positions (Projector bottom, Laptop top), Save position, and the Notice on the overlay controls in the running rail.](assets/guides/overlay-positions-notice.png)
+
 When both sources have visible captions, system audio sits above the microphone with origin labels
 and shares the available height; a single visible source uses the full strip without a label. If
 the strip is too shallow for one line per row at your chosen font size (for example, four rows in

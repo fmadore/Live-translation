@@ -1,16 +1,21 @@
-# Next Store submission — 2.1.1
+# Next Store submission — 2.2.0
 
-**2.1.1 prepared on 11 December 2026; Store submission pending.** The Store serves
-**2.1.0.0**, as the maintainer reported on 11 December 2026. The next submission is
-**2.1.1.0**, replacing 2.1.0: one unsigned bundle with native x64 and ARM64 packages, at
-`https://github.com/fmadore/Live-translation/releases/download/v2.1.1/Live.Translation_2.1.1.msixbundle`
-once the tag is built.
+**2.2.0 prepared on 11 December 2026 (`v2.2.0-rc1` tagged); Store submission pending.** The Store
+serves **2.1.0.0**, as the maintainer reported on 11 December 2026. The next submission is
+**2.2.0.0**, replacing 2.1.0 directly (and rolling in 2.1.1's fixes): one unsigned bundle with
+native x64 and ARM64 packages, at
+`https://github.com/fmadore/Live-translation/releases/download/v2.2.0/Live.Translation_2.2.0.msixbundle`
+once `v2.2.0` is tagged.
 
-Only What's new (in all three languages) and the certification notes' first paragraph change:
-What's new covers the 2.1.1 cloud-session, offline-engine, echo-filter, CSV-import and OpenAI
-spoken-language fixes ([store-listing.md](store-listing.md), [release notes](release-2.1.1.md)).
-The descriptions, feature lines, short descriptions, keywords and screenshots stay as 2.1.0 left
-them.
+What's new (in all three languages), the certification notes (first paragraph and *Optional cloud
+features*) and the **10-screenshot set in EN, FR and DE** (`1920×1080`, Dark theme) change
+([store-listing.md](store-listing.md), [release notes](release-2.2.0.md),
+[screenshot notes](store-screenshots/README.md)). The descriptions, feature lines, short
+descriptions and keywords stay as 2.1.0 left them.
+
+For 2.1.1 (tagged on GitHub, rolled into 2.2.0 for the Store), What's new covered the 2.1.1
+cloud-session, offline-engine, echo-filter, CSV-import and OpenAI spoken-language fixes
+([release notes](release-2.1.1.md)).
 
 For 2.0.0, What's new was replaced in all three languages with one paragraph on Cohere
 Transcribe 2. The description's first and third paragraphs and the second feature line named
@@ -41,12 +46,12 @@ controls. New installations open on Whisper / Base / automatic detection, and ex
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
 
-## Unreleased (after 2.1.1)
+## What 2.2.0 adds
 
 - **Gemini Live Translate — Names and terms ([#348](https://github.com/fmadore/Live-translation/issues/348)):**
   Gemini translation (`gemini-4-live-translate`) now receives the first 100 entries of the
-  **Names and terms** list at session start via `setup.systemInstruction`. Update *Optional cloud
-  features* and the privacy policy effective date in the next release's Store submission.
+  **Names and terms** list at session start via `setup.systemInstruction`. Reflected in
+  *Optional cloud features* and the 11 December 2026 privacy policy.
 - **Gemini subtitles — Silero Hybrid VAD pause cuts ([#281](https://github.com/fmadore/Live-translation/issues/281)):**
   Gemini subtitles (`gemini-transcribe-live-1`) now use the bundled local Silero speech-detection
   model to send `audioStreamEnd: true` at real pauses (400 ms after ≥ 1.5 s of speech, tightening
@@ -63,6 +68,10 @@ listing is for Windows: 1.13 and later also ship a Mac app, which the listing do
   banners; coherent pre-flight heading (**Before you start** vs **Ready when you are**) with
   language-blocker row; preserved audio test across live engine switches; reveal toggle on the
   Zoom caption link; and plain-language copy (System audio, MB). No privacy or capability change.
+- **Refreshed Store screenshots (10 per language in EN/FR/DE, `1920×1080`):**
+  Replaces the 6-image 1.16.1 set with 10 images covering offline subtitles, overlay, bilingual +
+  saved positions, translation engines + Names and terms, live transcript search/markers/break
+  notices, Captions in Zoom, appearance, reading, history, and the cloud spending guard.
 
 ## What 2.1.1 adds
 
@@ -440,21 +449,21 @@ capabilities are unchanged (`runFullTrust` and `microphone`); `AppxManifest.xml.
 
 ## The copy
 
-[store-listing.md](store-listing.md) holds the 2.1.1 copy in English, French and German: What's
-new and the certification notes updated for 2.1.1; the descriptions, features, short descriptions
-and keywords are unchanged from 2.1.0.
+[store-listing.md](store-listing.md) holds the 2.2.0 copy in English, French and German: What's
+new, certification notes and all 10 screenshot captions updated for 2.2.0; the descriptions,
+features, short descriptions and keywords stay as 2.1.0 left them.
 
-- [EN/FR/DE descriptions, What's new and certification notes](store-listing.md)
-- [Release notes](release-2.1.1.md)
-- [Build evidence and acceptance checklist](store-updates.md#release-211-handoff)
+- [EN/FR/DE descriptions, What's new, screenshot captions and certification notes](store-listing.md)
+- [Release notes](release-2.2.0.md)
+- [Build evidence and acceptance checklist](store-updates.md#release-220-handoff)
 - [Names and terms guide](names-and-terms.md)
 - [Captions in Zoom guide](zoom-captions.md), which the app's dialog opens
 - [Screenshot plan](store-screenshots/README.md)
 - [Partner Center walkthrough](partner-center-walkthrough.md)
 
-Before submission, complete the 2.1.1 checks in
-[store-updates.md](store-updates.md#release-211-handoff) (sideload test on Windows, names and
-terms import/export and Gemini Transcribe Live 1 check, and Partner Center copy/rollout).
+Before submission, complete the 2.2.0 checks in
+[store-updates.md](store-updates.md#release-220-handoff) (final `v2.2.0` bundle check, Windows
+sideload smoke check, and Partner Center copy/screenshots/rollout).
 
 Use the normal Store identity: the side-by-side Local Test installation is for feedback, not the
 Store submission package.

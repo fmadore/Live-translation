@@ -4,6 +4,8 @@ Speech engines misspell what they have never heard: a speaker's surname, an inst
 acronym, the jargon of a field. The **Names and terms** list, collapsible under step 04 of the
 setup, asks the engine to favour your spellings for the whole session.
 
+![Step 04 showing Names and terms expanded with six sample entries, the Add field, Import from file, Export and Clear all.](assets/guides/names-and-terms.png)
+
 ## Which engines read it
 
 | Engine | How it is sent | Entries it reads |

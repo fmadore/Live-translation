@@ -9,6 +9,67 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 2.2.0 handoff
+
+**Prepared on 11 December 2026** in PR [#354](https://github.com/fmadore/Live-translation/pull/354)
+(with release candidate `v2.2.0-rc1` tagged), when the Store served **2.1.0.0**
+([2.1.0's handoff](#release-210-handoff)). Target app version: **2.2.0**, MSIX **2.2.0.0**, in
+`Live.Translation_2.2.0.msixbundle`, with `Live.Translation_2.2.0_aarch64.dmg` for the Mac and
+Linux's `Live.Translation_2.2.0_amd64.deb`, `_x86_64.rpm` and `_amd64.AppImage`.
+
+**Why a minor release.** Operator UI redesign with one-click saved overlay positions and profile
+updates, Names and terms + sentence-end finalisation on Gemini 4 Live Translate, local Silero
+Hybrid VAD pause detection on Gemini subtitles, and a refreshed 10-screenshot Store and guide set
+(rolling in 2.1.1's reliability fixes for Store users upgrading from 2.1.0). Saved setups,
+profiles and transcripts carry over unchanged.
+
+Since `v2.1.1`:
+
+- [#352](https://github.com/fmadore/Live-translation/pull/352): Names and terms (first 100
+  entries via `setup.systemInstruction`) on Gemini 4 Live Translate (#348) and local Silero Hybrid
+  VAD pause detection (`audioStreamEnd: true`) on Gemini subtitles (#281).
+- [#353](https://github.com/fmadore/Live-translation/pull/353): sentence-end and 2.5 s idle turn
+  finalisation on Gemini 4 Live Translate (live-verified on `rehearsal-en.wav`), plus the full
+  operator UI intuitiveness overhaul (reordered 01–04 rail, collapsible secondary sections, saved
+  overlay positions `overlay.presets`, one-click profile loading and in-place updates, coherent
+  pre-flight headings, high-salience banners, Zoom link reveal toggle, plain-language labels).
+- [#354](https://github.com/fmadore/Live-translation/pull/354): 2.2.0 version bump, 10 refreshed
+  Microsoft Store screenshots in EN/FR/DE (`1920×1080`), 11 refreshed/new guide screenshots,
+  expanded 10-screen Windows tour on the home page, and 2.2.0 release/Store copy.
+
+**Changed under the surface:** no new MSIX capability, CSP change or network recipient. The
+[11 December 2026 privacy policy](privacy.md) reflects Gemini translation receiving the first 100
+Names and terms entries, local pause detection for Gemini subtitles and locally stored saved
+overlay positions. RC package verification (`Live.Translation_2.2.0_x64.msix` and `Live.Translation_2.2.0_arm64.msix`
+from `v2.2.0-rc1`) confirmed `Version="2.2.0.0"`, `runFullTrust` + `microphone`,
+`live-translation.exe`, `whisper-vulkan.exe`, `transcribe-helper.exe` and
+`models/ggml-silero-v5.1.2.bin` in both architectures, with all nine release assets built.
+
+### Preparation
+
+- [x] Version bump in all 8 files (`2.2.0`, `CITATION.cff` 11 December 2026), `docs/release-2.2.0.md`,
+  10 EN/FR/DE Store screenshots, 11 guide screenshots and `docs/index.html`; `npm run verify` and
+  CI pass on all platforms.
+- [ ] The French and German sentences added to 2.2.0's *What's new* and screenshot captions
+  reviewed by the maintainer.
+
+### Release and Store acceptance
+
+- [ ] Merge PR [#354](https://github.com/fmadore/Live-translation/pull/354) and tag `v2.2.0`
+  (annotated: "Live Translation & Subtitles v2.2.0") on `main`; the workflow publishes the release
+  with `docs/release-2.2.0.md` and nine assets. Delete the draft `v2.2.0-rc1` prerelease/tag once
+  `v2.2.0` is published.
+- [ ] Verify the final `Live.Translation_2.2.0.msixbundle` at **2.2.0.0** (both x64 and ARM64
+  packages with `whisper-vulkan.exe`, `transcribe-helper.exe` and `models/ggml-silero-v5.1.2.bin`)
+  and confirm the Apple silicon `.dmg` is signed and stapled.
+- [ ] Sideload-test the per-architecture `.msix` on Windows (saved overlay positions across
+  displays, one-click profile loading, Gemini translation + Names and terms).
+- [ ] Submit `Live.Translation_2.2.0.msixbundle` in Partner Center with the 2.2.0 *What's new*,
+  certification notes and all **10 new screenshots** per language (`en/`, `fr/`, `de/`) with their
+  captions ([store-listing.md](store-listing.md)); descriptions, features, short descriptions,
+  keywords and *Pricing and properties* stay as in 2.1.0
+  ([walkthrough](partner-center-walkthrough.md)). Rollout **gradual**, starting at 10%.
+
 ## Release 2.1.1 handoff
 
 **Prepared on 11 December 2026** in the release PR, when the Store served **2.1.0.0**, as the

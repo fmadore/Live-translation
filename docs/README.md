@@ -15,9 +15,12 @@ heading, the section being read in the bar under the masthead and an *On this pa
 user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
-These guides describe `main`, prepared as **2.1.1** (11 December 2026, not yet tagged):
-cloud-session hardening for quiet system audio and long sessions plus the 11 December audit fixes,
-after **[2.1.0](https://github.com/fmadore/Live-translation/releases/tag/v2.1.0)** (tagged on
+These guides describe `main`, prepared as **2.2.0** (11 December 2026, release candidate
+`v2.2.0-rc1` tagged): the operator UI overhaul with one-click saved overlay positions, Names and
+terms and sentence-end finalisation on Gemini 4 Live Translate, local Silero pause detection on
+Gemini subtitles, and refreshed 10-image Store and guide screenshots, after
+**[2.1.1](https://github.com/fmadore/Live-translation/releases/tag/v2.1.1)** and
+**[2.1.0](https://github.com/fmadore/Live-translation/releases/tag/v2.1.0)** (tagged on
 11 December 2026), which the Microsoft Store serves (MSIX 2.1.0.0). See the release sections
 below for each version's notes and Store handoff, and the
 [app reviews](app-review-2026-11-16.md) and [archive](archive/) for earlier audits.
@@ -62,7 +65,17 @@ below for each version's notes and Store handoff, and the
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
 
-## Release 2.1.1 (11 December 2026, prepared)
+## Release 2.2.0 (11 December 2026, prepared)
+
+- [Release notes](release-2.2.0.md): reordered setup rail with collapsible sections, one-click
+  saved overlay positions across monitors, one-click meeting profile loading and in-place updates;
+  Names and terms (first 100 entries) and clean sentence-end turn finalisation on Gemini 4 Live
+  Translate; local Silero Hybrid VAD pause detection on Gemini subtitles; refreshed 10-screenshot
+  Store and guide visuals.
+- [Release handoff](store-updates.md#release-220-handoff) and
+  [the Store copy](store-listing.md).
+
+## Release 2.1.1 (11 December 2026, tagged on GitHub)
 
 - [Release notes](release-2.1.1.md): cloud-session keepalives, idle commits and silence flushes on
   quiet system audio across Gemini, OpenAI, Qwen, Mistral and DeepL; streaming helper-model
