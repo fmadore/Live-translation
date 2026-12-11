@@ -210,8 +210,8 @@ The app stores ordinary interface preferences locally on your device:
   caption languages, names and terms entered for Mistral, Gemini Transcribe, OpenAI subtitles,
   Qwen and local Whisper, and which cloud providers you have agreed to send audio to.
 - **Overlay and reading:** overlay position and size for up to eight display arrangements
-  (recorded as display positions, resolutions and scaling so it reopens in the same spot), caption
-  size, layout (Fit window, Compact or Stable reading), compact line width, caption hold time and
+  (recorded as display positions, resolutions and scaling so it reopens in the same spot), up to
+  six named saved overlay positions, caption size, layout (Fit window, Compact or Stable reading), compact line width, caption hold time and
   update pace, filler-word cleanup and its word list, and whether a break notice clears itself
   when captions resume (the notice text itself is never stored).
 - **Session and app behaviour:** cloud spending-guard choices, whether history or crash recovery
