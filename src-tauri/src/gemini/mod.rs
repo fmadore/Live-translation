@@ -92,6 +92,7 @@ mod tests {
                 host: DEFAULT_HOST.to_string(),
                 language_codes: &[],
                 custom_vocabulary: Vec::new(),
+                vad: None,
                 origin: Origin::Microphone,
             }
             .into_client(),
@@ -134,6 +135,7 @@ mod tests {
             model: DEFAULT_TRANSLATE_MODEL.to_string(),
             host: DEFAULT_HOST.to_string(),
             target_language_code: "fr".to_string(),
+            glossary: Vec::new(),
             origin: Origin::Microphone,
         });
         assert_eq!(
@@ -147,6 +149,7 @@ mod tests {
                 host: DEFAULT_HOST.to_string(),
                 language_codes: &[],
                 custom_vocabulary: Vec::new(),
+                vad: None,
                 origin: Origin::Microphone,
             }
             .into_client(),
@@ -168,6 +171,7 @@ mod tests {
                 host: DEFAULT_HOST.to_string(),
                 language_codes: &[],
                 custom_vocabulary: Vec::new(),
+                vad: None,
                 origin: Origin::Microphone,
             }
             .into_client(),
@@ -195,6 +199,7 @@ mod tests {
             model: DEFAULT_TRANSLATE_MODEL.to_string(),
             host: DEFAULT_HOST.to_string(),
             target_language_code: "fr".to_string(),
+            glossary: Vec::new(),
             origin: Origin::Microphone,
         };
         let transcribe = GeminiTranscribeConfig {
@@ -203,6 +208,7 @@ mod tests {
             host: DEFAULT_HOST.to_string(),
             language_codes: &[],
             custom_vocabulary: Vec::new(),
+            vad: None,
             origin: Origin::Microphone,
         }
         .into_client();

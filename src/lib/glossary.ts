@@ -13,14 +13,20 @@ import type { Provider } from './types';
  *  `chars()` does, not UTF-16 units. As long as Gemini Transcribe takes. */
 export const MAX_GLOSSARY_TERMS = 1000;
 export const MAX_GLOSSARY_TERM_LENGTH = 200;
-/** How many of the list's first terms Voxtral, OpenAI's transcription and Qwen are sent. */
+/** How many of the list's first terms Gemini Live Translate, Voxtral, OpenAI's transcription
+ *  and Qwen are sent. */
 export const SHORT_LIST_TERMS = 100;
 
 /** How many of the list's first terms `provider` is sent, or `null` for all of them: local
  *  Whisper fits as many as its prompt holds. Mirrors `glossary::engine_limit`. */
 export function glossaryEngineLimit(provider: Provider): number | null {
 	if (provider === 'gemini-transcribe') return MAX_GLOSSARY_TERMS;
-	if (provider === 'mistral' || provider === 'openai-transcribe' || provider === 'qwen')
+	if (
+		provider === 'gemini' ||
+		provider === 'mistral' ||
+		provider === 'openai-transcribe' ||
+		provider === 'qwen'
+	)
 		return SHORT_LIST_TERMS;
 	return null;
 }

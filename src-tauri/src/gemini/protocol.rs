@@ -14,11 +14,26 @@ pub struct SetupMessage {
 #[serde(rename_all = "camelCase")]
 pub struct Setup {
     pub model: String,
+    /// Setup-time terminology guidance (`glossary_instruction`), omitted when the operator has
+    /// no names and terms. Top-level on `BidiGenerateContentSetup`, never under
+    /// `generationConfig`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub system_instruction: Option<SystemInstruction>,
     pub generation_config: GenerationConfig,
     // Transcription sidecars are `BidiGenerateContentSetup` fields, not
     // `generationConfig` ones; the server rejects the whole setup if they are nested.
     pub input_audio_transcription: Empty,
     pub output_audio_transcription: Empty,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SystemInstruction {
+    pub parts: Vec<TextPart>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TextPart {
+    pub text: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -56,11 +71,36 @@ pub struct AudioBlob {
     pub data: String,
 }
 
+/// Build `setup.systemInstruction` from the operator's **Names and terms** list.
+///
+/// Omitted when the list has no non-empty entries so a glossary-free session sends the exact
+/// minimal setup. Verified live against `gemini-4-live-translate` on 11 December 2026: preserves
+/// proper nouns and acronyms (e.g. `IWAC`, `Université Joseph Ki-Zerbo`) without commentary or
+/// interfering with `echoTargetLanguage: true`.
+fn glossary_instruction(terms: &[String]) -> Option<SystemInstruction> {
+    let entries: Vec<&str> = terms
+        .iter()
+        .map(|term| term.trim())
+        .filter(|term| !term.is_empty())
+        .collect();
+    if entries.is_empty() {
+        return None;
+    }
+    let text = format!(
+        "Use these exact spellings for names, institutions, acronyms, and terms when they appear in the speech. Output only the translation with no commentary or explanations:\n{}",
+        entries.join("\n")
+    );
+    Some(SystemInstruction {
+        parts: vec![TextPart { text }],
+    })
+}
+
 impl SetupMessage {
-    pub fn live_translate(model: &str, target_language_code: &str) -> Self {
+    pub fn live_translate(model: &str, target_language_code: &str, glossary: &[String]) -> Self {
         Self {
             setup: Setup {
                 model: format!("models/{model}"),
+                system_instruction: glossary_instruction(glossary),
                 generation_config: GenerationConfig {
                     // The current translate guide documents AUDIO output only. We discard
                     // audio payloads and use outputAudioTranscription for captions.
@@ -232,6 +272,7 @@ mod tests {
         let value = serde_json::to_value(SetupMessage::live_translate(
             "gemini-4-live-translate",
             "en",
+            &[],
         ))
         .unwrap();
         let setup = &value["setup"];
@@ -239,6 +280,8 @@ mod tests {
         assert_eq!(generation["responseModalities"][0], "AUDIO");
         assert_eq!(generation["translationConfig"]["targetLanguageCode"], "en");
         assert_eq!(generation["translationConfig"]["echoTargetLanguage"], true);
+        // No names and terms, no systemInstruction field.
+        assert!(setup.get("systemInstruction").is_none());
 
         // The transcription sidecars sit on setup itself. Nesting them under
         // generationConfig makes the server reject setup with "Cannot find field".
@@ -246,6 +289,23 @@ mod tests {
         assert!(setup["outputAudioTranscription"].is_object());
         assert!(generation.get("inputAudioTranscription").is_none());
         assert!(generation.get("outputAudioTranscription").is_none());
+    }
+
+    #[test]
+    fn the_glossary_goes_in_live_translate_setup_as_system_instruction() {
+        let terms = ["IWAC".to_string(), "Université Joseph Ki-Zerbo".to_string()];
+        let value = serde_json::to_value(SetupMessage::live_translate(
+            "gemini-4-live-translate",
+            "en",
+            &terms,
+        ))
+        .unwrap();
+        let setup = &value["setup"];
+        assert!(setup["generationConfig"].get("systemInstruction").is_none());
+        let text = setup["systemInstruction"]["parts"][0]["text"]
+            .as_str()
+            .expect("systemInstruction text part");
+        assert!(text.contains("IWAC\nUniversité Joseph Ki-Zerbo"), "{text}");
     }
 
     #[test]

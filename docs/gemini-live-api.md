@@ -8,14 +8,16 @@ cloud connection, see [local Whisper](local-whisper.md).
 | `gemini-4-live-translate` | Stable | Translated captions |
 | `gemini-transcribe-live-1` | Stable | Same-language subtitles |
 
-Live Translate re-verified 2 December 2026 against Google's
+Live Translate re-verified 11 December 2026 against Google's
 [Gemini 4 Live Translate model page](https://aistudio.google.com/docs/models/gemini-4-live-translate)
 and [Live translation guide](https://aistudio.google.com/docs/live-api/live-translate)
 (the `ai.google.dev` guides now redirect to `aistudio.google.com/docs`). `gemini-4-live-translate`
 is stable and replaces `gemini-3.5-live-translate-preview` as a drop-in upgrade: same endpoint,
 setup, audio format and target languages, token prices unchanged ($3.50 / $21.00 per million,
 about $0.0368 a minute), and Google says it roughly halves the wait before the first
-translation. No live session has run on it yet.
+translation. Verified live on 11 December 2026 (`gemini::client::live_probe`): first translated
+output arrived in 1.7–2.0 s, `setup.systemInstruction` carried names and terms cleanly, and
+continuous speech dropped no words mid-stream.
 
 Transcribe re-verified 10 December 2026 against Google's
 [Gemini Transcribe Live 1 model page](https://aistudio.google.com/docs/models/gemini-transcribe-live-1),
@@ -50,6 +52,13 @@ wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.G
 {
   "setup": {
     "model": "models/gemini-4-live-translate",
+    "systemInstruction": {
+      "parts": [
+        {
+          "text": "Use these exact spellings for names, institutions, acronyms, and terms when they appear in the speech. Output only the translation with no commentary or explanations:\nIWAC\nUniversité Joseph Ki-Zerbo"
+        }
+      ]
+    },
     "generationConfig": {
       "responseModalities": ["AUDIO"],
       "translationConfig": {
@@ -65,10 +74,18 @@ wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.G
 
 The SDKs flatten both levels into one `LiveConnectConfig`, but on the wire they are distinct:
 
-- `inputAudioTranscription` and `outputAudioTranscription` are fields of
+- `systemInstruction`, `inputAudioTranscription` and `outputAudioTranscription` are fields of
   `BidiGenerateContentSetup` itself ([Live API reference](https://ai.google.dev/api/live)).
   Nested under `generationConfig`, they make the server reject the whole session with
   `Unknown name "inputAudioTranscription" at 'setup.generation_config': Cannot find field.`
+- `systemInstruction` is optional and omitted when the **Names and terms** list is empty. It is
+  setup-time only on `gemini-4-live-translate`, and the app sends the first 100 entries
+  (`glossary::SHORT_LIST_TERMS`) to stay safely inside the model's 16,384-token context window.
+  **Live check, 11 December 2026** (`gemini::client::live_probe`, issue #348): setup accepted both
+  100 and 1,000 entries; a French clip with proper nouns and acronyms improved from *"Iwak"* /
+  *"Joseph Kizerbo University"* without `systemInstruction` to *"IWAC"* / *"Université Joseph
+  Ki-Zerbo"* with it, with zero commentary, 1.7–2.0 s first-output latency, and
+  `echoTargetLanguage: true` intact on a bilingual French + English stream.
 - `translationConfig` *is* a `generationConfig` field, and is Gemini Developer API only —
   the SDKs raise on it in Enterprise/Vertex mode.
 
@@ -108,12 +125,13 @@ Pause and Stop send `{"realtimeInput":{"audioStreamEnd":true}}`, then drain unti
 `turnComplete` that follows it (at most four seconds) before closing — unless no turn is open
 and nothing has been captioned for three seconds, when they close at once. Closing at once, as the
 client did through 1.6.1, discards whatever translation of the last one to three seconds of
-speech is still in flight. Google's December 2026 `gemini-4-live-translate` guide explicitly
-documents `audioStreamEnd: true` to flush buffered audio; a live run against the endpoint is still
-worth confirming (that the drain ends well before four seconds on Stop mid-sentence, the last words
-are translated, and nothing is logged as `provider error while closing`). The client is safe either
-way: an `error` or a close during the drain ends it quietly — no error status — and the turn
-accumulated so far is still finalized.
+speech is still in flight. **Live check, 11 December 2026** (`continuous_speech_turn_boundaries`,
+issue #281): streaming 42 s of continuous English speech (twice with no silence between) into
+`gemini-4-live-translate` translated continuously with ~1 s deltas and dropped no words mid-stream;
+unlike Transcribe Live, `gemini-4-live-translate` did not emit `turnComplete` frames during
+continuous speech or on `audioStreamEnd: true`, so client-side Hybrid VAD pause cuts are kept on
+Transcribe Live only. The close drain remains safe: any `error` or close ends it quietly and the
+accumulated turn is still finalized.
 
 ## Gemini Transcribe Live 1
 
@@ -164,9 +182,8 @@ message and transcription fields differ.
   (see [the glossary limits](mistral-realtime-api.md#glossary)). The guide says nothing
   about changing it mid-session, so the app sends it once, in the setup message.
   `transcribe::live_probe` sends two terms, which proves the server accepts the field where the
-  client puts it, not how much it helps. Google's December 2026 `gemini-4-live-translate` guide
-  now documents `setup.systemInstruction` for custom terminology and glossaries; translated
-  captions do not send the list yet pending a live probe (tracked in issue #348).
+  client puts it, not how much it helps. Translated captions (`gemini-4-live-translate`) now also
+  receive the first 100 entries via `setup.systemInstruction` (see [Setup](#setup), issue #348).
 
 ### The spoken-language hint
 
@@ -330,15 +347,34 @@ after its segment's `ACTIVITY_END`. Two things the client can mend and does:
   A space goes back after `.`, `!` or `?` that follows a word of two or more lower-case letters
   and precedes a capital (`space_sentences`), so "U.S.Army" and "3.5" stay as they are.
 
-Two setups were tried on the same stream and changed nothing worth having:
-`realtimeInputConfig.automaticActivityDetection` with `prefixPaddingMs: 500` and
-`silenceDurationMs: 800` was accepted (the `gemini-transcribe-live-1` guide now documents Hybrid
-VAD alongside `disabled`) and gave
-the same cuts, one word lost at each ("transcribed" became "described"; "check" and "A" were
-lost); with `disabled: true` and no `activityStart` from the client nothing at all was
-transcribed. Cutting the stream at real pauses on the client, with the bundled Silero speech
-detection sending `activityStart` and `activityEnd` (or trying Hybrid VAD on
-`gemini-transcribe-live-1`), is the remaining way to keep every word; it is not built (issue #281).
+Two setups were tried on `gemini-3.5-transcribe-live` on 24 November 2026 and changed nothing
+worth having: `realtimeInputConfig.automaticActivityDetection` with `prefixPaddingMs: 500` and
+`silenceDurationMs: 800` was accepted and gave the same cuts, one word lost at each ("transcribed"
+became "described"; "check" and "A" were lost); with `disabled: true` and no `activityStart` from
+the client nothing at all was transcribed.
+
+**Hybrid VAD on `gemini-transcribe-live-1`, 11 December 2026** (issue #281): re-running
+`every_frame_of_continuous_speech` on `gemini-transcribe-live-1` without client cuts kept every
+word across the 42-second stream, unlike 3.5, but grouped speech into long 11–17 s multi-sentence
+segments (and echoed one overlapping trailing word on a segment interim). The client now uses
+Google's documented **Hybrid VAD**:
+
+- Server-side automatic VAD stays enabled so Gemini detects speech starts with its own prefix
+  audio padding (no front-word clipping and no `activityStart`/`activityEnd` state machine).
+- The bundled local Silero VAD (`whisper/vad.rs`, single-threaded) watches a 1.25 s rolling
+  context window of the 16 kHz PCM stream and sends `{"realtimeInput":{"audioStreamEnd":true}}`
+  after 400 ms of continuous silence following at least 1.5 s of speech (tightening to 200 ms once
+  continuous speech reaches 7 s, to cut in a real micro-pause ahead of any server-forced cut).
+- On Windows event-driven WASAPI loopback, when remote audio stops and no silent chunks arrive,
+  `on_audio_idle` sends `audioStreamEnd: true` after 400 ms if speech was open.
+- On processors lacking ggml's required instruction sets (or if the bundled Silero model is
+  missing), Silero is skipped and the client falls back cleanly to server-side automatic VAD.
+
+**Live check, 11 December 2026** (`hybrid_vad_on_continuous_speech`): on the identical 42-second
+continuous stream (`rehearsal-en.wav` twice with no silence between), Hybrid VAD made 9 pause
+cuts and produced 9 sentence-shaped finals, each arriving 0.10–0.34 s after the pause, with every
+word kept and zero overlapping or lost words (1.52 s total Silero CPU time in debug mode, ~3.6 ms
+per chunk).
 
 ### The ten-minute cap
 
@@ -391,7 +427,14 @@ session runner, the one to rerun), `verbatim_finals_across_three_passages` (ever
 `smart_finals_across_three_passages` (the old mode, for comparison).
 `every_frame_of_continuous_speech` streams the English recording twice without a pause, about
 fifty seconds, and prints every frame, interims included: the one to rerun for how segments
-end in continuous speech.
+end in continuous speech. `hybrid_vad_on_continuous_speech` streams the same continuous audio
+through the production client and `run_session` with bundled Silero Hybrid VAD enabled, asserting
+every sentence appears twice with no lost words.
+
+For Live Translate (`gemini::client::live_probe`), `system_instruction_glossary_and_echo` checks
+`setup.systemInstruction` setup acceptance (100 and 1,000 entries) plus live French-to-English
+translation and English echo (`echoTargetLanguage: true`), and
+`continuous_speech_turn_boundaries` checks 42 s of continuous English-to-French speech.
 
 ## Target-language catalog
 

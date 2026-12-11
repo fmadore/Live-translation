@@ -163,8 +163,8 @@ estimate stops billing the failed stream and counts Whisper time as free.
 
 Cohere's models take no prompt and ignore the list; this section is about Whisper's.
 
-The **Names and terms** list in setup (step 03, shared with Mistral, Gemini Transcribe, OpenAI
-subtitles and Qwen LiveTranslate) feeds Whisper's decoder prompt. The entries, joined with commas, act as preceding
+The **Names and terms** list in setup (step 03, shared with Gemini translation and subtitles,
+Mistral, OpenAI subtitles and Qwen LiveTranslate) feeds Whisper's decoder prompt. The entries, joined with commas, act as preceding
 context for every window to steer the spelling of names, institutions and jargon. During English
 translation, it helps Whisper recognise names carried into English.
 

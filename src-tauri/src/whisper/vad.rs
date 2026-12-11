@@ -12,8 +12,10 @@ use std::ops::Range;
 use std::path::Path;
 use std::sync::Mutex;
 
+use tauri::{AppHandle, Manager};
 use whisper_rs::{WhisperVadContext, WhisperVadContextParams, WhisperVadParams};
 
+use super::cpu;
 use crate::sync::lock;
 
 /// The bundled model's place among the app's resources, and its exact size.
@@ -27,23 +29,57 @@ const MARGIN: usize = 16_000 / 5;
 pub struct Vad(Mutex<WhisperVadContext>);
 
 impl Vad {
-    /// The model at `path`, or `None` (logged) when it is missing or will not load: Whisper then
-    /// decodes every window, as it did before speech detection.
+    /// The model at `path`, or `None` (logged) when it is missing, this processor cannot run
+    /// ggml, or loading fails. Callers fall back to running without speech detection.
     pub fn load(path: &Path) -> Option<Self> {
+        if !cpu::support().supported {
+            tracing::warn!(
+                missing = ?cpu::support().missing,
+                "speech detection is unavailable on this processor"
+            );
+            return None;
+        }
         let usable = std::fs::metadata(path).is_ok_and(|m| m.len() == BYTES);
         let loaded = usable.then(|| path.to_str()).flatten().and_then(|path| {
             let mut params = WhisperVadContextParams::new();
-            params.set_n_threads(2);
+            // Single-threaded: Silero's 0.88 MB LSTM is too small for multi-thread ggml
+            // synchronization, which caused multi-second stalls on Windows ARM64 when called
+            // every 100 ms; on one thread each 1.25 s check runs in ~3.6 ms in debug builds.
+            params.set_n_threads(1);
             params.set_use_gpu(false);
             WhisperVadContext::new(path, params).ok()
         });
         if loaded.is_none() {
             tracing::warn!(
                 path = %path.display(),
-                "speech detection is unavailable; Whisper will decode every window"
+                "speech detection is unavailable; running without it"
             );
         }
         loaded.map(|context| Self(Mutex::new(context)))
+    }
+
+    /// Load the bundled Silero model from the app's resource directory, or `None` when
+    /// unavailable (missing file or processor without ggml's required instruction sets).
+    pub fn load_bundled(app: &AppHandle) -> Option<Self> {
+        let path = app
+            .path()
+            .resolve(RESOURCE, tauri::path::BaseDirectory::Resource)
+            .ok()?;
+        Self::load(&path)
+    }
+
+    /// Speech probabilities per 512-sample (32 ms at 16 kHz) Silero window, or `None` on
+    /// failure. `whisper.cpp` resets the LSTM hidden state on every call, so streaming callers
+    /// pass a short rolling tail buffer (~1 s) and inspect the trailing frames.
+    pub fn probabilities(&self, samples: &[f32]) -> Option<Vec<f32>> {
+        let mut ctx = lock(&self.0);
+        match ctx.detect_speech(samples) {
+            Ok(()) => Some(ctx.probabilities().to_vec()),
+            Err(error) => {
+                tracing::warn!("speech detection failed on a window: {error}");
+                None
+            }
+        }
     }
 
     /// The part of `samples` that holds speech, with a margin; `None` when there is none. On a

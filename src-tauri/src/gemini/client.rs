@@ -23,6 +23,8 @@ pub struct GeminiConfig {
     pub model: String,
     pub host: String,
     pub target_language_code: String,
+    /// The session's names and terms, sent as `setup.systemInstruction`.
+    pub glossary: Vec<String>,
     pub origin: Origin,
 }
 
@@ -38,7 +40,8 @@ impl RealtimeProtocol for GeminiConfig {
     }
 
     fn setup_json(&self) -> Result<Option<String>> {
-        let setup = SetupMessage::live_translate(&self.model, &self.target_language_code);
+        let setup =
+            SetupMessage::live_translate(&self.model, &self.target_language_code, &self.glossary);
         Ok(Some(serde_json::to_string(&setup)?))
     }
 
@@ -119,6 +122,7 @@ mod tests {
             model: DEFAULT_TRANSLATE_MODEL.to_string(),
             host: DEFAULT_HOST.to_string(),
             target_language_code: "fr".to_string(),
+            glossary: Vec::new(),
             origin: Origin::Microphone,
         }
     }
@@ -206,5 +210,291 @@ mod tests {
             MessageControl::Fatal(_)
         ));
         assert!(h.captions.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod live_probe {
+    use std::time::Duration;
+
+    use base64::Engine;
+    use futures_util::{SinkExt, StreamExt};
+    use tokio_tungstenite::connect_async;
+    use tokio_tungstenite::tungstenite::Message;
+
+    use super::*;
+    use crate::audio::fixture::load_fixture;
+    use crate::audio::{chunk_samples, resample::f32_to_pcm16_le};
+
+    const RATE: u32 = 16_000;
+
+    fn frame_json(message: &Message) -> Option<String> {
+        match message {
+            Message::Text(text) => Some(text.to_string()),
+            Message::Binary(bytes) => String::from_utf8(bytes.to_vec()).ok(),
+            _ => None,
+        }
+    }
+
+    fn translate_config(target: &str, glossary: Vec<String>) -> GeminiConfig {
+        let _ = dotenvy::dotenv();
+        GeminiConfig {
+            api_key: crate::secrets::resolve_api_key(crate::types::Provider::Gemini)
+                .expect("save a Gemini key in the app, or set GEMINI_API_KEY"),
+            model: DEFAULT_TRANSLATE_MODEL.to_string(),
+            host: DEFAULT_HOST.to_string(),
+            target_language_code: target.to_string(),
+            glossary,
+            origin: Origin::Microphone,
+        }
+    }
+
+    async fn connect_with_setup(
+        config: &GeminiConfig,
+        setup_json: String,
+    ) -> Result<
+        tokio_tungstenite::WebSocketStream<
+            tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+        >,
+        String,
+    > {
+        let (mut socket, _) = connect_async(config.connect_request().unwrap())
+            .await
+            .map_err(|e| format!("connect failed: {e}"))?;
+        socket
+            .send(Message::Text(setup_json.into()))
+            .await
+            .map_err(|e| format!("send setup failed: {e}"))?;
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+        loop {
+            let msg = tokio::time::timeout_at(deadline, socket.next())
+                .await
+                .map_err(|_| "timed out waiting for setupComplete".to_string())?
+                .ok_or_else(|| "closed before setupComplete".to_string())?
+                .map_err(|e| format!("ws error: {e}"))?;
+            if let Message::Close(frame) = &msg {
+                return Err(format!("closed: {frame:?}"));
+            }
+            if let Some(json) = frame_json(&msg) {
+                let parsed: ServerMessage = serde_json::from_str(&json)
+                    .map_err(|e| format!("unparsed setup reply: {e} :: {json}"))?;
+                if let Some(err) = parsed.error {
+                    return Err(format!("error: {err}"));
+                }
+                if parsed.setup_complete.is_some() {
+                    return Ok(socket);
+                }
+            }
+        }
+    }
+
+    /// Issue #348: verify `setup.systemInstruction` on `gemini-4-live-translate`:
+    /// 1) setup-only acceptance for 100 and 1,000 glossary entries,
+    /// 2) live FR->EN translation + EN->EN echo (`echoTargetLanguage: true`) with the production
+    ///    100-term `setup_json()`, checking latency and clean translation/echo output.
+    #[tokio::test]
+    #[ignore = "streams fixtures to gemini-4-live-translate and bills the key; run with --ignored"]
+    async fn system_instruction_glossary_and_echo() {
+        // 1) Setup acceptance for 100 vs 1,000 entries (no audio billed).
+        for count in [100usize, 1000usize] {
+            let mut terms = vec![
+                "IWAC".to_string(),
+                "Université Joseph Ki-Zerbo".to_string(),
+                "STIAS".to_string(),
+            ];
+            for i in terms.len()..count {
+                terms.push(format!("Institute of African Studies {i}"));
+            }
+            let config = translate_config("en", terms);
+            let setup = config.setup_json().unwrap().unwrap();
+            let res = connect_with_setup(&config, setup).await;
+            println!(
+                "setup with {count} glossary terms: {:?}",
+                res.as_ref().map(|_| "accepted")
+            );
+            if let Ok(mut sock) = res {
+                let _ = sock.close(None).await;
+            }
+        }
+
+        // 2) Live test: 100-term glossary through the production `setup_json()`, streaming
+        //    French (translated to EN) + 3 s silence + English (echoed in EN).
+        let mut terms = vec![
+            "IWAC".to_string(),
+            "Université Joseph Ki-Zerbo".to_string(),
+            "STIAS".to_string(),
+            "Bayreuth".to_string(),
+        ];
+        for i in terms.len()..100 {
+            terms.push(format!("Colloquium Term {i}"));
+        }
+        let config = translate_config("en", terms);
+        let setup = config.setup_json().unwrap().unwrap();
+        let socket = connect_with_setup(&config, setup)
+            .await
+            .expect("100-term setup should be accepted");
+        let (mut write, mut read) = socket.split();
+
+        let fr = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-fr.wav")).unwrap();
+        let en = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-en.wav")).unwrap();
+        let silence = vec![0.0_f32; RATE as usize * 3];
+        let stream = [&fr[..], &silence[..], &en[..]].concat();
+        println!(
+            "streaming {:.1}s (FR {:.1}s + 3s silence + EN {:.1}s) to {} with 100-term systemInstruction",
+            stream.len() as f32 / RATE as f32,
+            fr.len() as f32 / RATE as f32,
+            en.len() as f32 / RATE as f32,
+            config.model
+        );
+
+        let frames = config.clone();
+        let started = tokio::time::Instant::now();
+        let sender = tokio::spawn(async move {
+            let mut pcm = Vec::new();
+            for chunk in stream.chunks(chunk_samples(RATE)) {
+                pcm.clear();
+                f32_to_pcm16_le(chunk, &mut pcm);
+                let data = base64::engine::general_purpose::STANDARD.encode(&pcm);
+                let frame = frames.audio_json(data).unwrap();
+                if write.send(Message::Text(frame.into())).await.is_err() {
+                    return (write, started.elapsed());
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            let end_sent = started.elapsed();
+            let _ = write.send(Message::Text(AUDIO_STREAM_END.into())).await;
+            (write, end_sent)
+        });
+
+        let deadline = started + Duration::from_secs(90);
+        let mut first_out_at: Option<Duration> = None;
+        let mut all_in = String::new();
+        let mut all_out = String::new();
+        let mut turn_completes = 0usize;
+        let mut end_sent_at: Option<tokio::time::Instant> = None;
+
+        while let Ok(Some(Ok(msg))) = tokio::time::timeout_at(deadline, read.next()).await {
+            if let Message::Close(frame) = &msg {
+                println!("{:>6.2}s CLOSE: {frame:?}", started.elapsed().as_secs_f32());
+                break;
+            }
+            let Some(json) = frame_json(&msg) else {
+                continue;
+            };
+            let parsed: ServerMessage =
+                serde_json::from_str(&json).unwrap_or_else(|e| panic!("unparsed: {e} :: {json}"));
+            assert!(parsed.error.is_none(), "provider error: {:?}", parsed.error);
+            if let Some(content) = parsed.server_content {
+                if let Some(t) = content.input_transcription {
+                    all_in.push_str(&t.text);
+                }
+                if let Some(t) = content.output_transcription {
+                    if !t.text.is_empty() && first_out_at.is_none() {
+                        first_out_at = Some(started.elapsed());
+                    }
+                    all_out.push_str(&t.text);
+                }
+                if content.turn_complete.unwrap_or(false) {
+                    turn_completes += 1;
+                    if sender.is_finished() {
+                        break;
+                    }
+                }
+            }
+            if sender.is_finished() {
+                let since = *end_sent_at.get_or_insert_with(tokio::time::Instant::now);
+                if since.elapsed() > Duration::from_secs(6) {
+                    break;
+                }
+            }
+        }
+        let (_write, audio_end) = sender.await.unwrap();
+        println!("IN:  {all_in}\nOUT: {all_out}");
+        println!(
+            "first output at {:?}, audioStreamEnd sent at {:.2}s, turnComplete frames: {turn_completes}",
+            first_out_at,
+            audio_end.as_secs_f32(),
+        );
+        assert!(
+            all_out.contains("rehearsal") && all_out.contains("overlay"),
+            "expected translated French and echoed English output; got: {all_out}"
+        );
+    }
+
+    /// Issue #281: check whether `gemini-4-live-translate` drops words at turn boundaries on
+    /// continuous speech (the English rehearsal recording twice with no silence between,
+    /// translating into French).
+    #[tokio::test]
+    #[ignore = "streams ~42s of continuous English to gemini-4-live-translate and bills the key"]
+    async fn continuous_speech_turn_boundaries() {
+        let config = translate_config("fr", Vec::new());
+        let setup = config.setup_json().unwrap().unwrap();
+        let socket = connect_with_setup(&config, setup)
+            .await
+            .expect("setup accepted");
+        let (mut write, mut read) = socket.split();
+
+        let en = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-en.wav")).unwrap();
+        let stream = [&en[..], &en[..]].concat();
+        let frames = config.clone();
+        let started = tokio::time::Instant::now();
+        let sender = tokio::spawn(async move {
+            let mut pcm = Vec::new();
+            for chunk in stream.chunks(chunk_samples(RATE)) {
+                pcm.clear();
+                f32_to_pcm16_le(chunk, &mut pcm);
+                let data = base64::engine::general_purpose::STANDARD.encode(&pcm);
+                let frame = frames.audio_json(data).unwrap();
+                if write.send(Message::Text(frame.into())).await.is_err() {
+                    return write;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            let _ = write.send(Message::Text(AUDIO_STREAM_END.into())).await;
+            write
+        });
+
+        let deadline = started + Duration::from_secs(90);
+        let mut turn_in = String::new();
+        let mut turn_out = String::new();
+        let mut drained_at: Option<tokio::time::Instant> = None;
+
+        while let Ok(Some(Ok(msg))) = tokio::time::timeout_at(deadline, read.next()).await {
+            let Some(json) = frame_json(&msg) else {
+                continue;
+            };
+            let parsed: ServerMessage =
+                serde_json::from_str(&json).unwrap_or_else(|e| panic!("unparsed: {e} :: {json}"));
+            assert!(parsed.error.is_none(), "provider error: {:?}", parsed.error);
+            if let Some(content) = parsed.server_content {
+                if let Some(t) = content.input_transcription {
+                    turn_in.push_str(&t.text);
+                }
+                if let Some(t) = content.output_transcription {
+                    turn_out.push_str(&t.text);
+                }
+                if content.turn_complete.unwrap_or(false) {
+                    println!(
+                        "{:>6.2}s TURN COMPLETE\n    IN:  {turn_in}\n    OUT: {turn_out}",
+                        started.elapsed().as_secs_f32()
+                    );
+                    turn_in.clear();
+                    turn_out.clear();
+                    if sender.is_finished() {
+                        break;
+                    }
+                }
+            }
+            if sender.is_finished() {
+                let at = *drained_at.get_or_insert_with(tokio::time::Instant::now);
+                if at.elapsed() > Duration::from_secs(6) {
+                    break;
+                }
+            }
+        }
+        drop(sender.await.unwrap());
+        if !turn_in.is_empty() || !turn_out.is_empty() {
+            println!("TRAILING\n    IN:  {turn_in}\n    OUT: {turn_out}");
+        }
     }
 }

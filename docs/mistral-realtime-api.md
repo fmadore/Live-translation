@@ -116,21 +116,21 @@ comes first ([architecture](architecture.md#provider-contracts) has the runner's
 
 Step 03 of the setup sheet has a **Names and terms** list (see `GlossaryList.svelte`): speaker
 names, institutions, acronyms and jargon to favour for the whole session. Voxtral receives it as
-`context_bias`. The same list goes to Gemini Transcribe as `customVocabulary`
-([Gemini notes](gemini-live-api.md)), to OpenAI's transcription as `keywords`
-([OpenAI notes](openai-transcribe-api.md#the-engine)) and to local Whisper as its decoder prompt
-([Whisper notes](local-whisper.md#names-and-terms)); the translation engines take none
-(`Provider::takes_glossary`).
+`context_bias`. The same list goes to Gemini Transcribe as `customVocabulary` and Gemini Live
+Translate as `setup.systemInstruction` ([Gemini notes](gemini-live-api.md)), to OpenAI's
+transcription as `keywords` ([OpenAI notes](openai-transcribe-api.md#the-engine)), to Qwen
+LiveTranslate as `translation.corpus.phrases` ([Qwen notes](qwen-livetranslate.md)) and to local
+Whisper as its decoder prompt ([Whisper notes](local-whisper.md#names-and-terms)); OpenAI
+translation and DeepL take none (`Provider::takes_glossary`).
 
 - **Limits:** up to 1,000 entries of up to 200 characters each, as many as Gemini Transcribe
   takes. Duplicates are compared regardless of case. The setup sheet enforces these limits
   (`glossary.ts`), and the core checks them again at Start (`glossary::validate`), whichever
   engine it is sent to.
-- **What each engine is sent:** Gemini Transcribe the whole list; Voxtral, OpenAI's
-  transcription and Qwen its first 100 entries (`glossary::engine_limit`,
-  `glossaryEngineLimit`), the list's length through 2.0.0, until a longer one has been tried
-  with each; local Whisper as many as fit its prompt. The setup says so once the list is longer
-  than the selected engine takes.
+- **What each engine is sent:** Gemini Transcribe the whole list; Gemini Live Translate, Voxtral,
+  OpenAI's transcription and Qwen its first 100 entries (`glossary::engine_limit`,
+  `glossaryEngineLimit`); local Whisper as many as fit its prompt. The setup says so once the list
+  is longer than the selected engine takes.
 - **Many at once:** several lines pasted into the field, or a `.txt` or `.csv` file (first
   column, RFC 4180 quoting) read in the interface, are added by the rules of one entry, and the
   app counts what it left out. **Export…** writes one entry per line through the transcript Save
