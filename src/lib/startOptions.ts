@@ -5,7 +5,7 @@ import whisperLanguages from './whisperLanguages.json';
 import { normalizeGlossary } from './glossary';
 import { TARGET_LANGUAGES, type TargetLanguage } from './languages';
 import { readStored } from './persisted';
-import { isLocalWhisper, providerCanTranslate } from './providers';
+import { isLocalWhisper, providerCanTranslate, providerTakesSpokenLanguage } from './providers';
 import { AUDIO_SOURCES, OUTPUT_MODES, PROVIDERS, WHISPER_MODELS, type StartOptions } from './types';
 
 /** Fresh-install setup for local speech recognition. The user downloads a model before
@@ -61,7 +61,7 @@ export function normalizeStartOptions(parsed: unknown): StartOptions {
 	// keeps them. Absent when empty: no list and an emptied one mean the same thing.
 	const glossary = normalizeGlossary(stored.glossary);
 	// The spoken language, from Whisper's list, comes back with Whisper's choices, and with
-	// Gemini Transcribe, which takes it too.
+	// every engine that takes a spoken-language hint (Gemini Transcribe, OpenAI subtitles).
 	const spokenLanguage =
 		typeof stored.spokenLanguage === 'string' &&
 		whisperLanguages.some((l) => l.code === stored.spokenLanguage)
@@ -82,7 +82,7 @@ export function normalizeStartOptions(parsed: unknown): StartOptions {
 					...(stored.whisperGpu === false ? { whisperGpu: false } : {}),
 					spokenLanguage
 				}
-			: provider === 'gemini-transcribe'
+			: provider === stored.provider && providerTakesSpokenLanguage(provider)
 				? { spokenLanguage }
 				: {}),
 		micDeviceName: typeof stored.micDeviceName === 'string' ? stored.micDeviceName : null,

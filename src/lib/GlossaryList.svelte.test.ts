@@ -253,3 +253,66 @@ it('finds entries in a long list, and says which engines are sent only the first
 	const gemini = render(GlossaryList, { locked: false });
 	expect(gemini.queryByText(/is sent the first/)).toBeNull();
 });
+
+it('shows import, export and clear feedback visibly (not only in sr-only)', async () => {
+	vi.mocked(api.saveTranscript).mockResolvedValue('C:\\names-and-terms.txt');
+	const view = render(GlossaryList, { locked: false });
+	const field = view.getByLabelText('Add a name or term');
+
+	await fireEvent.paste(field, { clipboardData: { getData: () => 'IWAC\nunesco\n' } });
+	const notice = view.container.querySelector('.notice');
+	expect(notice).not.toBeNull();
+	expect(notice).toHaveTextContent('1 entry added. 1 already in the list.');
+	expect(notice).not.toHaveClass('sr-only');
+
+	await fireEvent.click(view.getByRole('button', { name: 'Export…' }));
+	await waitFor(() =>
+		expect(view.container.querySelector('.notice')).toHaveTextContent(
+			'List saved to C:\\names-and-terms.txt.'
+		)
+	);
+
+	// Rejecting an oversized clipboard paste surfaces the import error without hanging.
+	await fireEvent.paste(field, {
+		clipboardData: { getData: () => `${'a'.repeat(1024 * 1024 + 10)}\nb` }
+	});
+	expect(view.getByRole('alert')).toHaveTextContent('The file could not be read.');
+	expect(view.container.querySelector('.notice')).toBeNull();
+});
+
+it('resets clear confirmation on lock, empty list, or batch import, and clears search on import', async () => {
+	options.set({ ...VOXTRAL, glossary: terms(35) });
+	const view = render(GlossaryList, { locked: false });
+
+	// Filter to a non-matching query, then paste new entries: the filter resets so they appear.
+	const search = view.getByLabelText('Find in the list');
+	await fireEvent.input(search, { target: { value: 'does-not-match' } });
+	expect(view.getByText('No entry matches.')).toBeInTheDocument();
+
+	await fireEvent.click(view.getByRole('button', { name: 'Clear all' }));
+	expect(view.getByRole('button', { name: 'Remove all 35 entries' })).toBeInTheDocument();
+
+	await fireEvent.paste(view.getByLabelText('Add a name or term'), {
+		clipboardData: { getData: () => 'Abidjan\nLomé\n' }
+	});
+	expect(search).toHaveValue('');
+	expect(view.getByRole('button', { name: 'Remove “Abidjan”' })).toBeInTheDocument();
+	expect(view.queryByRole('button', { name: /Remove all/ })).toBeNull();
+	expect(view.getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
+
+	// Removing the last entry while confirming clear resets confirmation mode.
+	options.set({ ...VOXTRAL, glossary: ['Only'] });
+	await fireEvent.click(view.getByRole('button', { name: 'Clear all' }));
+	expect(view.getByRole('button', { name: 'Remove the entry' })).toBeInTheDocument();
+	await fireEvent.click(view.getByRole('button', { name: 'Remove “Only”' }));
+	await waitFor(() => expect(view.queryByRole('button', { name: 'Remove the entry' })).toBeNull());
+	expect(view.getByRole('button', { name: 'Clear all' })).toBeDisabled();
+
+	// Locking while confirming clear also cancels confirmation.
+	options.set({ ...VOXTRAL, glossary: ['Only'] });
+	await fireEvent.click(view.getByRole('button', { name: 'Clear all' }));
+	expect(view.getByRole('button', { name: 'Remove the entry' })).toBeInTheDocument();
+	await view.rerender({ locked: true });
+	expect(view.queryByRole('button', { name: 'Remove the entry' })).toBeNull();
+	expect(view.getByRole('button', { name: 'Clear all' })).toBeDisabled();
+});

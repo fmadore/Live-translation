@@ -146,6 +146,13 @@ describe('many names and terms at once', () => {
 		]);
 	});
 
+	it('ignores unquoted mid-cell quotes when detecting CSV separators, and honours Excel sep=', () => {
+		const unquoted = 'Name;Note\r\n12" Monitor;hardware\r\nKi-Zerbo;historian\r\nIWAC;archive\r\n';
+		expect(glossaryEntries(unquoted, true)).toEqual(['Name', '12" Monitor', 'Ki-Zerbo', 'IWAC']);
+		const withSep = 'sep=;\r\nName;Note\r\nKi-Zerbo, Joseph;historian\r\nIWAC;archive\r\n';
+		expect(glossaryEntries(withSep, true)).toEqual(['Name', 'Ki-Zerbo, Joseph', 'IWAC']);
+	});
+
 	it('reads a file saved as UTF-8, UTF-16 or Excel’s Windows-1252', () => {
 		const text = 'Université de Lomé;Aïssata\r\n';
 		const utf8 = new TextEncoder().encode(text);
@@ -178,10 +185,22 @@ describe('many names and terms at once', () => {
 		expect(result).toMatchObject({ added: 1, full: 2 });
 	});
 
-	it('exports what an import reads back', () => {
-		const list = ['UNESCO', 'Université Joseph Ki-Zerbo'];
-		expect(glossaryText(list)).toBe('UNESCO\nUniversité Joseph Ki-Zerbo\n');
+	it('exports what an import reads back, including collapsed multiline CSV entries', () => {
+		const list = importGlossaryTerms(
+			[],
+			glossaryEntries('"Two\nlines",note\nUNESCO,org\n', true)
+		).list;
+		expect(list).toEqual(['Two lines', 'UNESCO']);
+		expect(glossaryText(list)).toBe('Two lines\nUNESCO\n');
 		expect(importGlossaryTerms([], glossaryEntries(glossaryText(list))).list).toEqual(list);
+	});
+
+	it('imports tens of thousands of entries in linear time without stalling', () => {
+		const many = Array.from({ length: 20_000 }, (_, i) => `Entry ${i}`);
+		const result = importGlossaryTerms([], many);
+		expect(result.added).toBe(MAX_GLOSSARY_TERMS);
+		expect(result.full).toBe(20_000 - MAX_GLOSSARY_TERMS);
+		expect(result.list).toHaveLength(MAX_GLOSSARY_TERMS);
 	});
 });
 
