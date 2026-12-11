@@ -226,13 +226,19 @@ async fn stream<P: RealtimeProtocol, E: Events>(
         );
     }
     let backlog = std::mem::take(io.backlog);
-    for chunk in backlog.chunks {
-        if let Err(end) = conn.send_chunk(proto, &chunk.pcm_le).await {
-            return end;
+    let (pending_backlog, replayed) = if proto.backlog_pace().is_some() {
+        (backlog.chunks, false)
+    } else {
+        let had_chunks = !backlog.chunks.is_empty();
+        for chunk in backlog.chunks {
+            if let Err(end) = conn.send_chunk(proto, &chunk.pcm_le).await {
+                return end;
+            }
         }
-    }
+        (VecDeque::new(), had_chunks)
+    };
 
-    pump(io, proto, acc, conn, catch_up).await
+    pump(io, proto, acc, conn, catch_up, pending_backlog, replayed).await
 }
 
 /// Connect and, where the provider asks for it, wait for its setup acknowledgement. Pause and
@@ -446,6 +452,8 @@ async fn pump<P: RealtimeProtocol, E: Events>(
     acc: &mut TurnAccumulator,
     conn: &mut Connection,
     mut catch_up: bool,
+    mut pending_backlog: VecDeque<AudioChunk>,
+    replayed: bool,
 ) -> RunEnd {
     let SocketIo {
         events,
@@ -475,6 +483,26 @@ async fn pump<P: RealtimeProtocol, E: Events>(
         |keepalive| last_audio + keepalive.after,
     ));
     tokio::pin!(idle_audio);
+    // One-shot post-speech idle hook (OpenAI Translate silence flush / OpenAI Subtitles commit
+    // when event-driven WASAPI loopback goes silent after speech). Re-armed lazily like
+    // `silence` and disabled once fired until the next live chunk arrives.
+    let audio_idle_after = proto.audio_idle_after();
+    let mut audio_since_idle = replayed;
+    let mut last_live_audio = Instant::now();
+    let audio_idle = sleep_until(match (audio_idle_after, audio_since_idle) {
+        (Some(after), true) => last_live_audio + after,
+        _ => Instant::now() + super::turn_timer::IDLE,
+    });
+    tokio::pin!(audio_idle);
+    // Paced replay of handover backlog (DeepL's 2× real-time cap). Ready immediately for the
+    // first chunk, then spaced by `pace` while arriving live chunks append behind it.
+    let backlog_pace = proto.backlog_pace();
+    let backlog_tick = sleep_until(if pending_backlog.is_empty() {
+        Instant::now() + super::turn_timer::IDLE
+    } else {
+        Instant::now()
+    });
+    tokio::pin!(backlog_tick);
 
     loop {
         tokio::select! {
@@ -494,16 +522,53 @@ async fn pump<P: RealtimeProtocol, E: Events>(
 
             maybe_chunk = audio_rx.recv() => {
                 match maybe_chunk {
+                    Some(chunk) if !pending_backlog.is_empty() => {
+                        // A paced replay is still draining ahead of live audio: keep strict
+                        // chronological order and bound memory to the handover cap.
+                        if pending_backlog.len() == HANDOVER_BACKLOG {
+                            pending_backlog.pop_front();
+                        }
+                        pending_backlog.push_back(chunk);
+                    }
                     Some(chunk) => {
                         let chunk = next_chunk(chunk, audio_rx, &mut catch_up);
                         if let Err(end) = conn.send_chunk(proto, &chunk.pcm_le).await {
                             return end;
                         }
-                        last_audio = Instant::now();
+                        let now = Instant::now();
+                        last_audio = now;
+                        let was_idle = !audio_since_idle;
+                        audio_since_idle = true;
+                        last_live_audio = now;
+                        if was_idle && let Some(after) = audio_idle_after {
+                            audio_idle.as_mut().reset(now + after);
+                        }
                     }
                     None => {
                         graceful_close(events, proto, conn, acc, last_caption).await;
                         return RunEnd::Stopped;
+                    }
+                }
+            }
+
+            () = &mut backlog_tick, if !pending_backlog.is_empty() => {
+                if let Some(chunk) = pending_backlog.pop_front() {
+                    if let Err(end) = conn.send_chunk(proto, &chunk.pcm_le).await {
+                        return end;
+                    }
+                    let now = Instant::now();
+                    last_audio = now;
+                    let was_idle = !audio_since_idle;
+                    audio_since_idle = true;
+                    last_live_audio = now;
+                    if was_idle && let Some(after) = audio_idle_after {
+                        audio_idle.as_mut().reset(now + after);
+                    }
+                    if pending_backlog.is_empty() {
+                        catch_up = false;
+                        backlog_tick.as_mut().reset(now + super::turn_timer::IDLE);
+                    } else if let Some(pace) = backlog_pace {
+                        backlog_tick.as_mut().reset(now + pace);
                     }
                 }
             }
@@ -610,6 +675,32 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                     last_audio = Instant::now();
                 }
                 idle_audio.as_mut().reset(last_audio + keepalive.after);
+            }
+
+            () = &mut audio_idle, if audio_since_idle && audio_idle_after.is_some() => {
+                let Some(after) = audio_idle_after else { continue };
+                let deadline = last_live_audio + after;
+                if deadline > Instant::now() {
+                    audio_idle.as_mut().reset(deadline);
+                    continue;
+                }
+                audio_since_idle = false;
+                let frames = match proto.on_audio_idle() {
+                    Ok(frames) => frames,
+                    Err(error) => return error.into(),
+                };
+                let sent_any = !frames.is_empty();
+                for frame in frames {
+                    if let Err(end) = conn
+                        .send(Message::Text(frame.into()), "failed to send idle frame")
+                        .await
+                    {
+                        return end;
+                    }
+                }
+                if sent_any {
+                    last_audio = Instant::now();
+                }
             }
 
             () = &mut finalize => {
@@ -1000,5 +1091,204 @@ mod tests {
         backlog.clear();
         assert!(backlog.chunks.is_empty());
         assert_eq!(backlog.dropped, 0);
+    }
+
+    /// A protocol with `audio_idle_after` + `on_audio_idle`: fires once after live audio stops,
+    /// does not loop during silence, and re-arms once new live audio arrives.
+    struct IdleFlush {
+        after: Duration,
+        flushes: usize,
+    }
+
+    impl RealtimeProtocol for IdleFlush {
+        const NAME: &'static str = "IdleFlush";
+
+        fn origin(&self) -> Origin {
+            Origin::System
+        }
+
+        fn connect_request(
+            &self,
+        ) -> anyhow::Result<tokio_tungstenite::tungstenite::handshake::client::Request> {
+            anyhow::bail!("tests open their own sockets")
+        }
+
+        fn setup_json(&self) -> anyhow::Result<Option<String>> {
+            Ok(None)
+        }
+
+        fn audio_json(&self, base64_pcm: String) -> anyhow::Result<String> {
+            Ok(base64_pcm)
+        }
+
+        fn audio_idle_after(&self) -> Option<Duration> {
+            Some(self.after)
+        }
+
+        fn on_audio_idle(&mut self) -> anyhow::Result<Vec<String>> {
+            self.flushes += 1;
+            Ok(vec![format!("flush-{}", self.flushes)])
+        }
+
+        fn handle_message(&mut self, _text: &str, _acc: &mut TurnAccumulator) -> MessageOutcome {
+            MessageOutcome::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn audio_idle_fires_once_after_audio_stops_and_rearms_on_next_chunk() {
+        let (mut conn, mut server) = connected().await;
+        let events = States::default();
+        let (audio_tx, mut audio_rx) = mpsc::channel(8);
+        let cancel = CancellationToken::new();
+        let (_pause_tx, mut pause) = watch::channel(false);
+        let mut backlog = Backlog::default();
+        let mut proto = IdleFlush {
+            after: Duration::from_millis(60),
+            flushes: 0,
+        };
+        let mut acc = TurnAccumulator::new(
+            SessionClock::start(),
+            0,
+            crate::realtime::TurnCounter::default(),
+        );
+        let cancel_driver = cancel.clone();
+        let runner = tokio::spawn(async move {
+            let io = SocketIo {
+                events: &events,
+                audio_rx: &mut audio_rx,
+                cancel: &cancel_driver,
+                pause: &mut pause,
+                backlog: &mut backlog,
+            };
+            let end = stream(io, &mut proto, &mut acc, &mut conn, false).await;
+            (end, proto.flushes)
+        });
+
+        // One chunk, then silence: flush fires once and does not repeat.
+        audio_tx.send(chunk(1)).await.unwrap();
+        assert_eq!(server.next().await.unwrap().unwrap(), Message::text("AQ=="));
+        assert_eq!(
+            timeout(Duration::from_secs(1), server.next())
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap(),
+            Message::text("flush-1")
+        );
+        assert!(
+            timeout(Duration::from_millis(140), server.next())
+                .await
+                .is_err(),
+            "idle flush must not loop while silence continues"
+        );
+
+        // Next speech chunk re-arms the one-shot flush.
+        audio_tx.send(chunk(2)).await.unwrap();
+        assert_eq!(server.next().await.unwrap().unwrap(), Message::text("Ag=="));
+        assert_eq!(
+            timeout(Duration::from_secs(1), server.next())
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap(),
+            Message::text("flush-2")
+        );
+
+        cancel.cancel();
+        let (end, flushes) = runner.await.unwrap();
+        assert!(matches!(end, RunEnd::Stopped), "{end:?}");
+        assert_eq!(flushes, 2);
+    }
+
+    /// A protocol with `backlog_pace` paces backlog chunks and preserves live chunks arriving
+    /// during the replay in chronological order.
+    struct Paced(Duration);
+
+    impl RealtimeProtocol for Paced {
+        const NAME: &'static str = "Paced";
+
+        fn origin(&self) -> Origin {
+            Origin::System
+        }
+
+        fn connect_request(
+            &self,
+        ) -> anyhow::Result<tokio_tungstenite::tungstenite::handshake::client::Request> {
+            anyhow::bail!("tests open their own sockets")
+        }
+
+        fn setup_json(&self) -> anyhow::Result<Option<String>> {
+            Ok(None)
+        }
+
+        fn audio_json(&self, base64_pcm: String) -> anyhow::Result<String> {
+            Ok(base64_pcm)
+        }
+
+        fn backlog_pace(&self) -> Option<Duration> {
+            Some(self.0)
+        }
+
+        fn handle_message(&mut self, _text: &str, _acc: &mut TurnAccumulator) -> MessageOutcome {
+            MessageOutcome::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn paced_backlog_spaces_chunks_and_keeps_live_audio_in_order() {
+        let (mut conn, mut server) = connected().await;
+        let events = States::default();
+        let (audio_tx, mut audio_rx) = mpsc::channel(8);
+        let cancel = CancellationToken::new();
+        let (_pause_tx, mut pause) = watch::channel(false);
+        let mut backlog = Backlog::default();
+        for tag in [1u8, 2, 3] {
+            backlog.push(chunk(tag));
+        }
+        let mut proto = Paced(Duration::from_millis(45));
+        let mut acc = TurnAccumulator::new(
+            SessionClock::start(),
+            0,
+            crate::realtime::TurnCounter::default(),
+        );
+        let cancel_driver = cancel.clone();
+        let runner = tokio::spawn(async move {
+            let io = SocketIo {
+                events: &events,
+                audio_rx: &mut audio_rx,
+                cancel: &cancel_driver,
+                pause: &mut pause,
+                backlog: &mut backlog,
+            };
+            stream(io, &mut proto, &mut acc, &mut conn, true).await
+        });
+
+        // Push a live chunk while the 3-chunk backlog is still being replayed.
+        let started = Instant::now();
+        assert_eq!(server.next().await.unwrap().unwrap(), Message::text("AQ=="));
+        audio_tx.send(chunk(4)).await.unwrap();
+        let mut received = vec!["AQ==".to_string()];
+        for _ in 0..3 {
+            let Message::Text(text) = timeout(Duration::from_secs(1), server.next())
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap()
+            else {
+                panic!("expected text frame");
+            };
+            received.push(text.to_string());
+        }
+        let elapsed = started.elapsed();
+        // 3 intervals of 45 ms between 4 chunks -> at least ~100 ms (allowing timer jitter).
+        assert!(
+            elapsed >= Duration::from_millis(90),
+            "replay was not paced: {elapsed:?}"
+        );
+        assert_eq!(received, ["AQ==", "Ag==", "Aw==", "BA=="]);
+
+        cancel.cancel();
+        assert!(matches!(runner.await.unwrap(), RunEnd::Stopped));
     }
 }
