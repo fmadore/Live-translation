@@ -78,12 +78,13 @@
 					<nav aria-label="Site">
 						<ul>
 							<li class="wide"><a href="{{ '/#features' | relative_url }}">Features</a></li>
+							<li class="wide"><a href="{{ '/#tour' | relative_url }}">Tour</a></li>
 							<li class="wide"><a href="{{ '/#engines' | relative_url }}">Engines and costs</a></li>
 							<li>
-								<a href="{{ '/#guides' | relative_url }}"{% if guide %} aria-current="true"{% endif %}>Guides</a>
+								<a href="{{ '/privacy.html' | relative_url }}"{% if is_privacy %} aria-current="page"{% endif %}>Privacy</a>
 							</li>
 							<li>
-								<a href="{{ '/privacy.html' | relative_url }}"{% if is_privacy %} aria-current="page"{% endif %}>Privacy</a>
+								<a href="{{ '/#guides' | relative_url }}"{% if guide %} aria-current="true"{% endif %}>Guides</a>
 							</li>
 							<li><a href="{{ '/#download' | relative_url }}">Download</a></li>
 						</ul>

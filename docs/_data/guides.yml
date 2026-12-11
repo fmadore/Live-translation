@@ -21,7 +21,7 @@
   blurb: Teach the engine speakers' names and jargon, one at a time or a list of up to 1,000.
 - page: caption-layout.md
   title: Caption layout
-  blurb: Overlay placement, reading modes and custom filler-word lists.
+  blurb: Overlay placement, saved positions, reading modes and custom filler-word lists.
 - page: language-coverage.md
   title: Caption languages
   blurb: Supported spoken and target languages across every engine.

@@ -20,9 +20,8 @@ output arrived in 1.7–2.0 s, `setup.systemInstruction` carried names and terms
 continuous speech dropped no words mid-stream.
 
 Transcribe re-verified 10 December 2026 against Google's
-[Gemini Transcribe Live 1 model page](https://aistudio.google.com/docs/models/gemini-transcribe-live-1),
-the [Live transcription guide](https://aistudio.google.com/docs/live-api/live-transcribe) and
-the [pricing page](https://aistudio.google.com/docs/pricing), after the
+[Gemini Transcribe Live 1 model page](https://aistudio.google.com/docs/models/gemini-transcribe-live-1)
+and the [Live transcription guide](https://aistudio.google.com/docs/live-api/live-transcribe), after the
 [10 December 2026 announcement](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-transcribe-1/).
 `gemini-transcribe-live-1` is stable and replaces `gemini-3.5-transcribe-live`, which Google
 now calls previous-generation (still listed, no shutdown date), as a drop-in upgrade: same

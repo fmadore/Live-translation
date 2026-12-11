@@ -16,7 +16,7 @@ source-language transcript to the operator's monitor alongside the translation.
 
 ## Setup in the app
 
-1. Switch the mode to **Live translation** and select **Qwen LiveTranslate** in step 04 (**Engine**).
+1. Switch the mode to **Live translation** and select **Qwen LiveTranslate** in step 03 (**Engine**).
 2. In the pre-flight checklist, paste your **Qwen key** and click **Save**. The key is stored in
    Windows Credential Manager, the macOS Keychain or, on Linux, the desktop's keyring (Secret
    Service), and is read only by the native Rust core.
@@ -33,7 +33,7 @@ source-language transcript to the operator's monitor alongside the translation.
   was said, which the operator window shows, and the overlay too when **Show the original speech
   under translations** is on ([caption layout](caption-layout.md#original-speech-under-translations)).
 - **Translation only.** Qwen has no same-language subtitles mode; for subtitles, use Whisper,
-  Gemini, Mistral or OpenAI.
+  Cohere Transcribe, Gemini, Mistral or OpenAI.
 - **Two caption languages, two sessions.** A second caption language opens a second Qwen session
   for each audio source, and each session is billed.
 - **If Qwen stops mid-session** (a refused key, exhausted quota or a network failure that does

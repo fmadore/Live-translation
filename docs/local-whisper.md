@@ -46,12 +46,12 @@ the app can quit. Always click Stop and wait for completion if you need a full t
 
 | Model | Download | Intended choice |
 | --- | ---: | --- |
-| Tiny Q5_1 | 31 MiB | Lowest CPU and memory load; try first on older or slower machines |
-| Base Q5_1 (default) | 57 MiB | Balanced speed and accuracy |
-| Small Q5_1 | 182 MiB | Higher accuracy, with heavier CPU and memory demand; recommended for English translation |
-| Large v3 Turbo Q5_0 | 547 MiB | Whisper's highest transcription accuracy; subtitles only; best with a [graphics processor](#graphics-processor) |
-| Cohere Nano Q8_0 | 503 MiB | As accurate as Large v3 Turbo and much faster on the processor, in [14 languages](#cohere-transcribe); subtitles only |
-| Cohere 2B Q4_K_M | 1,340 MiB | The most accurate, in the same 14 languages, noisy rooms included; subtitles only; needs a fast processor |
+| Tiny Q5_1 | 31 MB | Lowest CPU and memory load; try first on older or slower machines |
+| Base Q5_1 (default) | 57 MB | Balanced speed and accuracy |
+| Small Q5_1 | 182 MB | Higher accuracy, with heavier CPU and memory demand; recommended for English translation |
+| Large v3 Turbo Q5_0 | 547 MB | Whisper's highest transcription accuracy; subtitles only; best with a [graphics processor](#graphics-processor) |
+| Cohere Nano Q8_0 | 503 MB | As accurate as Large v3 Turbo and much faster on the processor, in [14 languages](#cohere-transcribe); subtitles only |
+| Cohere 2B Q4_K_M | 1,340 MB | The most accurate, in the same 14 languages, noisy rooms included; subtitles only; needs a fast processor |
 
 Whisper's four are multilingual models rather than English-only `.en` variants. The selector offers the
 99 language tokens they share; listing a language does not guarantee equal accuracy across all 99.
@@ -163,7 +163,7 @@ estimate stops billing the failed stream and counts Whisper time as free.
 
 Cohere's models take no prompt and ignore the list; this section is about Whisper's.
 
-The **Names and terms** list in setup (step 03, shared with Gemini translation and subtitles,
+The **Names and terms** list in setup (step 04, shared with Gemini translation and subtitles,
 Mistral, OpenAI subtitles and Qwen LiveTranslate) feeds Whisper's decoder prompt. The entries, joined with commas, act as preceding
 context for every window to steer the spelling of names, institutions and jargon. During English
 translation, it helps Whisper recognise names carried into English.
@@ -189,15 +189,15 @@ hands Whisper a near-empty window dominated by the prompt.
 ## Translation into English
 
 Whisper's models have a second task besides transcription: translating what is said, in any of
-their 99 languages, into English. The app offers it as **Local Whisper** under **Live
-translation** ("Offline · into English only"), the one translation engine that needs no account,
+their 99 languages, into English. The app offers it as **On this computer** under **Live
+translation** ("Whisper · into English only"), the one translation engine that needs no account,
 API key or internet connection once a model is downloaded. It is a separate provider,
 `whisper-translate`, for the same reason as the two Gemini engines: it serves the other mode. It runs
 exactly the pipeline described here — the same models and download, processor check, buffering,
 segmentation, pause, Stop drain, pending-audio discard and close prompt — and differs only in
 the task whisper.cpp is given (`translate`).
 
-1. Choose **Live translation**, the audio source and **Local Whisper**.
+1. Choose **Live translation**, the audio source and **On this computer**.
 2. Keep **English** as the caption language. Whisper translates into English only: any other
    caption language is refused with the message every engine gives for a language it cannot
    write, and Start waits until English is chosen. There is no second caption language, and the

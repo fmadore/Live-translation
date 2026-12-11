@@ -627,7 +627,7 @@
 					<ul class="facts" aria-label="At a glance">
 						<li>Free, every feature included</li>
 						<li>Windows 11, x64 and ARM64</li>
-						<li>macOS on Apple silicon (new)</li>
+						<li>macOS on Apple silicon</li>
 						<li>Linux x64: AppImage, .deb, .rpm</li>
 						<li>English, French and German interface</li>
 					</ul>
@@ -656,7 +656,7 @@
 					<h2 id="features-title">Captions where people look, in the language they read</h2>
 					<p class="lede">
 						Keep speech readable on screen for everyone in the room or on the call, whether you stay
-						offline with Whisper or translate live for a multilingual audience.
+						offline with Whisper or Cohere Transcribe or translate live for a multilingual audience.
 					</p>
 					<div class="cards">
 						<article class="card">
@@ -973,8 +973,9 @@
 					<p class="kicker">Engines and costs</p>
 					<h2 id="engines-title">Offline, or with your own cloud key</h2>
 					<p class="lede">
-						Whisper runs free on your computer. Cloud engines use your own account and API key,
-						billed directly by the provider; the app sells no subscriptions, credits or API access.
+						Whisper and Cohere Transcribe run free on your computer. Cloud engines use your own
+						account and API key, billed directly by the provider; the app sells no subscriptions,
+						credits or API access.
 					</p>
 					<table class="engines">
 						<caption>
@@ -1005,7 +1006,7 @@
 									</p>
 									<p>
 										Download Whisper's Tiny, Base, Small or Large v3 Turbo once (about 31, 57, 182
-										or 547 MiB), or Cohere Nano or 2B (about 503 or 1,340 MiB), the most accurate in
+										or 547 MB), or Cohere Nano or 2B (about 503 or 1,340 MB), the most accurate in
 										their 14 languages.
 									</p>
 								</td>
@@ -1019,15 +1020,21 @@
 							<tr>
 								<th scope="row">
 									Google Gemini
-									<small><a href="https://aistudio.google.com/apikey">Get a key</a></small>
+									<small><a href="https://aistudio.google.com/api-keys">Get a key</a></small>
 								</th>
 								<td data-label="What it does">
 									<p>
-										Translation into 78 languages with Gemini 4 Live Translate
+										Translation into 78 languages with
+										<a href="https://aistudio.google.com/docs/models/gemini-4-live-translate"
+											>Gemini 4 Live Translate</a
+										>
 										<span class="model mono">gemini-4-live-translate</span>
 									</p>
 									<p>
-										Subtitles in the spoken language, detected by the model or set by you
+										Subtitles in the spoken language, detected by the model or set by you, with
+										<a href="https://aistudio.google.com/docs/models/gemini-transcribe-live-1"
+											>Gemini Transcribe Live 1</a
+										>
 										<span class="model mono">gemini-transcribe-live-1</span>
 									</p>
 								</td>
@@ -1133,12 +1140,21 @@
 						</p>
 						<ul>
 							<li>
-								Gemini and OpenAI: the
-								<a href="https://ai.google.dev/gemini-api/docs/pricing">Gemini API pricing</a> and
+								Gemini: the
+								<a href="https://aistudio.google.com/docs/models/gemini-4-live-translate"
+									>Gemini 4 Live Translate</a
+								>
+								(checked 2 December 2026) and
+								<a href="https://aistudio.google.com/docs/models/gemini-transcribe-live-1"
+									>Gemini Transcribe Live 1</a
+								>
+								(checked 10 December 2026) model pages. Gemini is a range because its output is
+								billed only while it translates or transcribes.
+							</li>
+							<li>
+								OpenAI: the
 								<a href="https://developers.openai.com/api/docs/pricing">OpenAI API pricing</a>
-								pages, checked 2 December 2026 for Gemini translation, 10 December 2026 for Gemini
-								subtitles and 23 November 2026 for OpenAI. Gemini is a range because its output is
-								billed only while it translates; OpenAI's translation figure includes the transcript
+								page (checked 23 November 2026). OpenAI's translation figure includes the transcript
 								of the original speech, billed on top of the translation, and OpenAI subtitles are
 								$0.017 per minute.
 							</li>
@@ -1257,7 +1273,10 @@
 						<li>
 							<a href="caption-layout.html">
 								<strong>Caption layout</strong>
-								<span>Overlay placement, reading modes and custom filler-word lists.</span>
+								<span
+									>Overlay placement, saved positions, reading modes and custom filler-word
+									lists.</span
+								>
 							</a>
 						</li>
 						<li>
@@ -1349,7 +1368,7 @@
 									Tried on Ubuntu 24.04 with GNOME;
 									<a href="linux.html">the Linux notes</a> say what is still to test.
 								</li>
-								<li>Packages come with each release from 1.18.2.</li>
+								<li>Unsigned packages available on GitHub Releases.</li>
 							</ul>
 							<div class="cta">
 								<a

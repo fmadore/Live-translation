@@ -165,7 +165,7 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 		hourlyRate: '$1.25–2.21',
 		hourlyEstimate: 1.73,
 		perStream: true,
-		keyUrl: 'https://aistudio.google.com/apikey'
+		keyUrl: 'https://aistudio.google.com/api-keys'
 	},
 	'gemini-transcribe': {
 		id: 'gemini-transcribe',
@@ -176,7 +176,7 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 		hourlyRate: '$0.23–0.38',
 		hourlyEstimate: 0.31,
 		perStream: true,
-		keyUrl: 'https://aistudio.google.com/apikey'
+		keyUrl: 'https://aistudio.google.com/api-keys'
 	},
 	openai: {
 		id: 'openai',

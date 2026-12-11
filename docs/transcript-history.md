@@ -82,7 +82,7 @@ run abruptly to verify its last saved snapshot.
 Saved sessions can be renamed (up to 120 characters; clearing the title restores the date label),
 even while a session is still live. Renaming never modifies caption text.
 
-![Settings, Transcript history tab: a search for gardens finds one session titled Community gardens talk, shown with its title field, Copy transcript, the export format, Save as, Delete and the transcript.](assets/guides/transcript-history.png)
+![Settings, Transcript history tab: three saved sessions with search, date and language filters, Community gardens — Annual seminar selected with its title field, Copy transcript, export format, Save as, Delete and transcript preview.](assets/guides/transcript-history.png)
 
 Search matches session titles, caption text, markers and available source text. The language
 filter checks the translation target (either target in a two-language session) or known subtitle
