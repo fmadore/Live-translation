@@ -51,14 +51,23 @@ Store's privacy answers stand ([walkthrough](partner-center-walkthrough.md)).
 - [ ] **Gemini check before the tag:** the `live_probe` tests against `gemini-transcribe-live-1`
   ([Gemini notes](gemini-live-api.md#re-verifying-against-the-live-endpoint)), then a Rehearse
   and a few minutes of live speech with Gemini subtitles; one session with a list of several
-  hundred names.
+  hundred names. On 11 December 2026: the seven `live_probe` tests passed, and a Rehearse in
+  French with a list of 315 names went live in 0.3 s, with a first caption 1.9 s later and the
+  recording transcribed accurately. Live speech is still to try.
 - [ ] **Names and terms on Windows:** in a release build, Import from file… opens the Windows Open
   dialog and reads a `.txt` and a `.csv` file (one saved by Excel included); Export… writes a
   `.txt` file that imports back; pasting several lines adds each.
+  On 11 December 2026, in the e2e debug build on a Windows set to French (Canada): pasting,
+  a `.txt` file, a comma-separated `.csv`, 300 names, search, Clear all, Export… through the
+  Save dialog and Import from file… through the Open dialog all worked, but both CSV files Excel
+  saved there (its "CSV" and "CSV UTF-8") used `;` between cells, and "CSV" was Windows-1252:
+  whole rows became entries, with `�` for accents. The import now detects `;`, tab or `,` and
+  reads a file that is not UTF-8 as Windows-1252; retry with a release build.
 - [ ] **On a Mac:** the same import in the Developer ID build, and in the App Store build, whose
   sandbox must let the WebView's Open panel read the chosen file.
-- [ ] **Rehearse:** with subtitles and the spoken language French, Rehearse plays the French
-  recording, on the local engine and on a cloud engine.
+- [x] **Rehearse:** with subtitles and the spoken language French, Rehearse plays the French
+  recording, on the local engine and on a cloud engine (Whisper Tiny and Gemini, 11 December
+  2026, in the e2e debug build).
 - [ ] The French and German Store copy new in 2.1.0 (What's new, the description's sentence on the
   list, the fifth feature line) reviewed by the maintainer.
 

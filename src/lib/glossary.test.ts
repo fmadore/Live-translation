@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addGlossaryTerm,
+	decodeListFile,
 	glossaryEngineLimit,
 	glossaryEntries,
 	glossaryText,
@@ -128,6 +129,33 @@ describe('many names and terms at once', () => {
 			'IWAC'
 		]);
 		expect(glossaryEntries('\n,only a note\n', true)).toEqual(['', '']);
+	});
+
+	it('reads the first column of a CSV file Excel saved with semicolons', () => {
+		// Excel on a French or German Windows: `;` between cells, and no quotes around a comma.
+		const csv = 'Nom;Rôle\r\nAïssata Cissé;Oratrice\r\nKi-Zerbo, Joseph;Historien\r\n;\r\n';
+		expect(glossaryEntries(csv, true)).toEqual(['Nom', 'Aïssata Cissé', 'Ki-Zerbo, Joseph', '']);
+		expect(glossaryEntries('"Two; one"\tx\nIWAC\tarchive\n', true)).toEqual(['Two; one', 'IWAC']);
+	});
+
+	it('keeps a single-column CSV file’s names whole when a few of them hold a comma', () => {
+		expect(glossaryEntries('Ki-Zerbo, Joseph\r\nIWAC\r\nUNESCO\r\n', true)).toEqual([
+			'Ki-Zerbo, Joseph',
+			'IWAC',
+			'UNESCO'
+		]);
+	});
+
+	it('reads a file saved as UTF-8, UTF-16 or Excel’s Windows-1252', () => {
+		const text = 'Université de Lomé;Aïssata\r\n';
+		const utf8 = new TextEncoder().encode(text);
+		expect(decodeListFile(utf8)).toBe(text);
+		expect(decodeListFile(new Uint8Array([0xef, 0xbb, 0xbf, ...utf8]))).toBe(text);
+		// What Excel's "CSV" writes on a Western European Windows: é is 0xE9, ï is 0xEF.
+		const ansi = Uint8Array.from(text, (char) => char.charCodeAt(0));
+		expect(decodeListFile(ansi)).toBe(text);
+		const utf16 = new Uint8Array([0xff, 0xfe, ...[...text].flatMap((c) => [c.charCodeAt(0), 0])]);
+		expect(decodeListFile(utf16)).toBe(text);
 	});
 
 	it('adds each by the rules of one, and counts what it left out', () => {
