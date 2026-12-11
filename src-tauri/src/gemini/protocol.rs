@@ -115,7 +115,7 @@ pub struct AudioTranscriptionConfig {
     /// `VERBATIM`, Google's default, or `SMART`; see [`MODE_VERBATIM`].
     pub mode: &'static str,
     /// The session's names and terms (`crate::glossary`), which bias recognition toward their
-    /// spelling. Up to 1,000 documented, best results at up to 100; left out when empty.
+    /// spelling. Up to 1,000 documented; left out when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub custom_vocabulary: Vec<String>,
 }

@@ -48,7 +48,7 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ inputs.tag || github.ref_name }}
@@ -71,7 +71,8 @@ jobs:
     # Mostly waiting for CI on the tagged commit; see that step.
     timeout-minutes: 75
     # Job permissions replace the workflow's: `contents: write` creates the release, and
-    # `actions: read` reads CI's runs. The other jobs keep the workflow's `contents: write` only.
+    # `actions: read` reads CI's runs. Jobs that only build artifacts (`vulkan-helper`, `linux`)
+    # stay on the workflow's `contents: read`.
     permissions:
       contents: write
       actions: read
@@ -310,6 +311,8 @@ jobs:
 
   build:
     needs: [prepare, vulkan-helper]
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -366,6 +369,38 @@ jobs:
           releaseId: ${{ needs.prepare.outputs.release_id }}
           args: --target ${{ matrix.target }} --config src-tauri/tauri.vulkan.conf.json
 
+      # Both helpers must be inside the built installers, not merely on disk: a regression in
+      # tauri.vulkan.conf.json would otherwise reach the draft release unchecked.
+      - name: Check that the Windows installers carry both helpers
+        shell: pwsh
+        run: |
+          $bundleRoot = "src-tauri/target/${{ matrix.target }}/release/bundle"
+          $nsis = Get-ChildItem "$bundleRoot/nsis" -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $nsis) { throw 'No NSIS installer found.' }
+          $nsisList = & 7z l $nsis.FullName
+          if ($LASTEXITCODE -ne 0) { throw "7z failed to list $($nsis.FullName)" }
+          foreach ($helper in @('whisper-vulkan.exe', 'transcribe-helper.exe')) {
+            if (-not ($nsisList | Select-String -SimpleMatch $helper)) {
+              throw "NSIS installer $($nsis.Name) lacks $helper."
+            }
+          }
+
+          $msi = Get-ChildItem "$bundleRoot/msi" -Filter '*.msi' | Select-Object -First 1
+          if (-not $msi) { throw 'No MSI installer found.' }
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $db = $installer.OpenDatabase($msi.FullName, 0)
+          $view = $db.OpenView("SELECT FileName FROM File")
+          $view.Execute()
+          $msiFiles = @()
+          while ($rec = $view.Fetch()) { $msiFiles += $rec.StringData(1) }
+          $view.Close()
+          foreach ($helper in @('whisper-vulkan.exe', 'transcribe-helper.exe')) {
+            if (-not ($msiFiles | Where-Object { $_ -like "*$helper" })) {
+              throw "MSI installer $($msi.Name) lacks $helper."
+            }
+          }
+          Write-Output "NSIS ($($nsis.Name)) and MSI ($($msi.Name)) both carry whisper-vulkan.exe and transcribe-helper.exe."
+
   # The macOS disk image, for Apple silicon, built natively, signed with the Developer ID
   # Application certificate and notarised by Apple, so Gatekeeper opens it after its usual
   # question (docs/macos.md). The bundler imports APPLE_CERTIFICATE (the .p12, base64) into a
@@ -376,6 +411,8 @@ jobs:
   macos:
     name: Disk image (Apple silicon)
     needs: prepare
+    permissions:
+      contents: write
     runs-on: macos-26
     # Notarisation usually answers in minutes, but Apple's queue can hold a submission for
     # hours, a new app's first ones especially.
@@ -491,6 +528,8 @@ jobs:
   linux-attach:
     name: Attach the Linux packages
     needs: linux
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -537,6 +576,8 @@ jobs:
   msix:
     name: MSIX package (${{ matrix.arch }})
     needs: [prepare, vulkan-helper]
+    permissions:
+      contents: write
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     strategy:
@@ -644,6 +685,8 @@ jobs:
     # Also waits for the installers, the disk image and the Linux packages, so a release is
     # published only with every asset.
     needs: [build, msix, macos, linux-attach]
+    permissions:
+      contents: write
     runs-on: windows-latest
     timeout-minutes: 15
     steps:

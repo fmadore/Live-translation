@@ -52,8 +52,8 @@ Stopping a session finishes any remaining audio; discarding the backlog, or clos
 it finishes, keeps captions already produced but leaves the transcript incomplete. Pausing
 excludes new audio from recognition and temporary storage while keeping input meters active.
 
-If a cloud source stops mid-session, you can continue it with local Whisper; from that point on,
-that source's audio stays on your computer.
+If a cloud source stops mid-session, you can continue it offline on your computer (with Whisper
+or Cohere Transcribe); from that point on, that source's audio stays on your computer.
 
 On Windows and Linux, Whisper can run in `whisper-vulkan`, a bundled helper that uses your graphics
 processor. Audio reaches it only through local memory, never over a network, and it keeps nothing
@@ -147,8 +147,8 @@ untouched, and the filter makes no network requests.
 Sharing captions with Zoom is **off until you start it** for a meeting. Once you paste the caption
 link (API token) copied by the meeting's host and start sharing, the app sends finished caption
 text in your chosen language and from your chosen sources directly to Zoom, which displays it to
-attendees. This includes captions generated locally by Whisper: once sharing is active, their text
-leaves your computer, though the audio never does. No audio, API key, device name or transcript
+attendees. This includes captions generated locally on your computer (by Whisper or Cohere
+Transcribe): once sharing is active, their text leaves your computer, though the audio never does. No audio, API key, device name or transcript
 file is sent, and nothing passes through a developer server. Because captions reflect what was
 said, they may contain names or other personal information, visible to anyone in the meeting who
 turns captions on. **Send test caption** sends one fixed sentence in the interface language ("Test
@@ -195,7 +195,8 @@ The developer receives nothing from this check: the request goes straight to Git
 
 ## API keys
 
-Local Whisper and the built-in demonstration need no API key. Optional provider keys are stored in
+Local transcription (Whisper and Cohere Transcribe) and the built-in demonstration need no API
+key. Optional provider keys are stored in
 Windows Credential Manager, the macOS Keychain or, on Linux, the desktop's keyring (the Secret
 Service: GNOME Keyring or KWallet), and read only by the native application core.
 Each key is sent solely to the provider that issued it to authenticate live sessions. The

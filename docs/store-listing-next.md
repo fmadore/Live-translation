@@ -402,33 +402,21 @@ capabilities are unchanged (`runFullTrust` and `microphone`); `AppxManifest.xml.
 
 ## The copy
 
-[store-listing.md](store-listing.md) is the 1.16.0 copy, with every block in English, French and
-German: What's new, the descriptions' new sentences, two feature lines and the certification
-notes. The French and German sentences new in 1.16.0 need the maintainer's review.
+[store-listing.md](store-listing.md) holds the 2.1.0 copy in English, French and German: What's
+new, the updated descriptions and fifth feature line (names and terms up to 1,000 entries with
+file import), and the certification notes.
 
 - [EN/FR/DE descriptions, What's new and certification notes](store-listing.md)
-- [Release notes](release-1.16.0.md)
-- [Build evidence and acceptance checklist](store-updates.md#release-1161-handoff)
+- [Release notes](release-2.1.0.md)
+- [Build evidence and acceptance checklist](store-updates.md#release-210-handoff)
+- [Names and terms guide](names-and-terms.md)
 - [Captions in Zoom guide](zoom-captions.md), which the app's dialog opens
 - [Screenshot plan](store-screenshots/README.md)
 - [Partner Center walkthrough](partner-center-walkthrough.md)
 
-Before submission, complete:
-
-- a test of the 1.16.0 package on Windows hardware: at least an OpenAI subtitles session with an
-  OpenAI key (names and terms, a chosen spoken language), Gemini subtitles arriving once each
-  without earlier text and with a chosen spoken language, the first words after Start and Resume
-  on a cloud engine, and Continue with offline Whisper after a cloud engine stops (a revoked key,
-  or the network cut for 30 seconds), with the marker in the transcript and one history entry;
-- the final-package checks, including `whisper-vulkan.exe` and the bundled model in both
-  packages, and the checks still open from earlier releases
-  ([1.15.0's](store-updates.md#release-1150-handoff),
-  [1.14.0's](store-updates.md#release-1140-handoff),
-  [1.13.1's](store-updates.md#release-1131-handoff) and
-  [1.13.0's](store-updates.md#release-1130-handoff));
-- uploading the 1.16.1 screenshots in each language, in filename order;
-- the German and French copy review of the 1.16.0 sentences;
-- Windows App Certification Kit on the final packages.
+Before submission, complete the 2.1.0 checks in
+[store-updates.md](store-updates.md#release-210-handoff) (sideload test on Windows, names and
+terms import/export and Gemini Transcribe Live 1 check, and Partner Center copy/rollout).
 
 Use the normal Store identity: the side-by-side Local Test installation is for feedback, not the
 Store submission package.

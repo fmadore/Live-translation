@@ -14,7 +14,7 @@ packages are built.
 **Prepared on 11 December 2026** in the release PR, when the Store served **2.0.0.0**, as the
 maintainer reported on 10 December 2026 ([2.0.0's handoff](#release-200-handoff)).
 Target app version: **2.1.0**, MSIX **2.1.0.0**, in `Live.Translation_2.1.0.msixbundle`, with
-`Live.Translation_2.1.0_aarch64.dmg` for the Mac and the Linux beta's
+`Live.Translation_2.1.0_aarch64.dmg` for the Mac and Linux's
 `Live.Translation_2.1.0_amd64.deb`, `_x86_64.rpm` and `_amd64.AppImage`.
 
 **Why a minor release.** A longer names and terms list with import and export is a new feature,
@@ -1273,7 +1273,7 @@ over unchanged.
    is `v` followed by the version in all five manifests, then that CI passed on the tagged
    commit, waiting up to an hour for a run still going, before anything is built. It then
    creates the GitHub release as a **draft** and attaches the NSIS and MSI installers, the
-   macOS disk image, the Linux beta's `.deb`, `.rpm` and AppImage (from 1.18.2), both
+   macOS disk image, the Linux `.deb`, `.rpm` and AppImage packages (from 1.18.2), both
    architectures' `.msix` and one multi-architecture `Live.Translation_<version>.msixbundle`. Only once the bundle is attached does it publish
    the release, titled "Live Translation & Subtitles X.Y.Z", with `docs/release-X.Y.Z.md` as
    the body. Download the bundle from there.

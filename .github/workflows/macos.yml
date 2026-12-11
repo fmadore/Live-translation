@@ -28,6 +28,8 @@ on:
     branches: ["**"]
     paths:
       - .github/workflows/macos.yml
+      - .cargo/config.toml
+      - rust-toolchain.toml
       - src-tauri/**
       - scripts/build-transcribe-helper.mjs
       - src/**

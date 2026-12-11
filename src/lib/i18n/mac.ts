@@ -68,8 +68,7 @@ export const macEn: MacMessages = {
 		needsDesktop: 'Needs the desktop app — a browser preview has no menu bar icon.'
 	},
 	zoom: {
-		privacy:
-			'Sharing sends caption text to Zoom, even when captions are made on this Mac with Whisper.'
+		privacy: 'Sharing sends caption text to Zoom, even when captions are made on this Mac.'
 	},
 	key: {
 		saved: 'Saved in the macOS Keychain · read only by the Rust core',
@@ -177,7 +176,7 @@ export const macFr: MacMessages = {
 	},
 	zoom: {
 		privacy:
-			'Le partage envoie le texte des sous-titres à Zoom, même quand ils sont produits sur ce Mac par Whisper.'
+			'Le partage envoie le texte des sous-titres à Zoom, même quand ils sont produits sur ce Mac.'
 	},
 	key: {
 		saved: 'Enregistrée dans le trousseau macOS · lue uniquement par le cœur Rust',
@@ -286,7 +285,7 @@ export const macDe: MacMessages = {
 	},
 	zoom: {
 		privacy:
-			'Beim Teilen wird Untertiteltext an Zoom gesendet, auch wenn die Untertitel mit Whisper auf diesem Mac entstehen.'
+			'Beim Teilen wird Untertiteltext an Zoom gesendet, auch wenn die Untertitel auf diesem Mac entstehen.'
 	},
 	key: {
 		saved: 'Im macOS-Schlüsselbund gespeichert · nur vom Rust-Kern gelesen',

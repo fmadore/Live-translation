@@ -6,9 +6,9 @@
 [![MIT licence](https://img.shields.io/github/license/fmadore/Live-translation)](LICENSE)
 
 Live captions over meetings, lectures, video calls and slides on Windows, macOS and Linux. Run speech
-transcription locally with **Whisper**, or translate into English offline and into dozens of other
-languages with your own **Google Gemini**, **OpenAI**, **DeepL** or **Qwen** (Alibaba Cloud)
-API key, all in a transparent overlay.
+transcription locally with **Whisper** or **Cohere Transcribe**, or translate into English offline
+and into dozens of other languages with your own **Google Gemini**, **OpenAI**, **DeepL** or
+**Qwen** (Alibaba Cloud) API key, all in a transparent overlay.
 
 <a href="https://apps.microsoft.com/detail/9PFB8LR3RR9X?referrer=appbadge&mode=direct"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" height="48"></a>&nbsp;&nbsp;<a href="https://buymeacoffee.com/fmadore"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="48"></a>
 
@@ -47,12 +47,13 @@ English, French and German interface · MIT licence**
 
 ## What it does
 
-- **Offline subtitles.** Whisper runs locally with 99 spoken languages or automatic detection,
-  using your graphics processor when available (Metal on macOS, Vulkan on Windows and Linux) and falling back
-  to the CPU otherwise. Download Tiny (31 MiB), Base (57 MiB), Small (182 MiB) or Large v3 Turbo
-  (547 MiB) once, then caption completely offline with no account or API key. Built-in speech
-  detection skips silence and music before Whisper processes them. Speed and accuracy depend on
-  your hardware, model and language; on x64, Whisper requires AVX2.
+- **Offline subtitles.** Run locally on your computer with **Whisper** (99 spoken languages or
+  automatic detection; Tiny 31 MiB, Base 57 MiB, Small 182 MiB or Large v3 Turbo 547 MiB, using
+  your graphics processor when available via Metal on macOS or Vulkan on Windows and Linux) or
+  **Cohere Transcribe 2** (14 languages; Nano 427 MiB or 2B 1.31 GiB on the CPU). Download a model
+  once, then caption completely offline with no account or API key. Built-in speech detection skips
+  silence and music before decoding. Speed and accuracy depend on your hardware, model and
+  language; on x64, local models require AVX2.
 - **Offline translation into English.** Whisper translates speech from any of its 99 languages into
   English locally, with no API key (Large v3 Turbo only transcribes). Pick Small for translation,
   as Tiny and Base translate poorly.
