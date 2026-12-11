@@ -251,9 +251,10 @@ which the app does not do.
   language, so a second caption language is a second session over the same audio, billed again.
   Follow-up: share one session between both lanes.
 - **Input speed:** capped at twice real time. Capture sends at real time. After a planned
-  handover the runner replays the audio that queued while it reconnected, about a second, in a
-  burst; whether DeepL throttles that is unverified, and a planned handover only follows a
-  mid-stream `end_of_stream` after at least 30 seconds of a healthy session.
+  handover the runner paces the backlog replay at 60 ms per 100 ms chunk (~1.67× real time,
+  `backlog_pace`) while keeping arriving live chunks in order behind it, staying below the 2×
+  ceiling while still catching up cleanly; a planned handover only follows a mid-stream
+  `end_of_stream` after at least 30 seconds of a healthy session.
 - **Session length and concurrency:** DeepL states no maximum for either.
 
 ## What is unverified
@@ -274,7 +275,7 @@ Until the live probe runs with a paid key:
 - the keepalive: that 100 ms of silence every 10 seconds keeps a quiet session open;
 - what a resume returns once the latest token has expired, and how long tokens live;
 - whether DeepL closes the socket itself after `end_of_stream`;
-- the 2× real-time cap against the handover replay.
+- the 2× real-time cap against the paced handover replay.
 
 Verified: on 11 November 2026, `api-free.deepl.com` answered `POST /v3/voice/realtime` with 404
 and `api.deepl.com` with 403, both without credentials.

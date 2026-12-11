@@ -17,7 +17,8 @@ use crate::audio::AudioChunk;
 /// 30 seconds after which DeepL and Mistral end a session.
 const KEEPALIVE_AFTER: Duration = Duration::from_secs(10);
 /// 100 ms of 16 kHz mono PCM16, like every chunk capture sends.
-const SILENCE_BYTES: usize = 3_200;
+const DEFAULT_KEEPALIVE_RATE_HZ: u32 = 16_000;
+const DEFAULT_KEEPALIVE_MS: usize = 100;
 
 /// The keepalive of a provider that ends a session after 30 seconds without audio, as DeepL
 /// and Mistral both do: 100 ms of silence whenever the source has sent none for
@@ -26,12 +27,19 @@ pub fn idle_keepalive() -> Keepalive {
     idle_keepalive_after(KEEPALIVE_AFTER)
 }
 
-/// 100 ms of silence whenever the source has sent no audio for `after`.
+/// 100 ms of 16 kHz silence whenever the source has sent no audio for `after`.
 pub fn idle_keepalive_after(after: Duration) -> Keepalive {
+    idle_keepalive_at(after, DEFAULT_KEEPALIVE_RATE_HZ, DEFAULT_KEEPALIVE_MS)
+}
+
+/// `duration_ms` of mono PCM16 silence at `sample_rate` Hz whenever the source has sent no
+/// audio for `after`. Use this for 24 kHz providers (OpenAI) or frame-aligned silence (200 ms).
+pub fn idle_keepalive_at(after: Duration, sample_rate: u32, duration_ms: usize) -> Keepalive {
+    let bytes = sample_rate as usize * duration_ms / 1_000 * 2;
     Keepalive {
         after,
         silence: AudioChunk {
-            pcm_le: vec![0; SILENCE_BYTES],
+            pcm_le: vec![0; bytes],
         },
     }
 }
@@ -131,7 +139,7 @@ const FATAL_WORDING: [&str; 9] = [
 /// client was idle.", which the keepalive should prevent and a new session undoes. Specific on
 /// purpose: a bare "unavailable" could also describe a model the key cannot use, and a bare
 /// "timeout" a limit the request broke.
-const TRANSIENT_WORDING: [&str; 9] = [
+const TRANSIENT_WORDING: [&str; 11] = [
     "statuscode.unavailable",
     "grpc_status:14",
     "statuscode.deadline_exceeded",
@@ -141,11 +149,14 @@ const TRANSIENT_WORDING: [&str; 9] = [
     "grpc streaming transcription error",
     "enginedeaderror",
     "no new audio received",
+    "idle timeout",
+    "idle_timeout",
 ];
 
-/// Error names that a new connection can get past: OpenAI's and Mistral's `type`/`code` names,
-/// and the transient statuses of Google's `google.rpc.Code`, compared in lower case.
-const TRANSIENT_NAMES: [&str; 11] = [
+/// Error names that a new connection can get past: OpenAI's, Mistral's and DashScope's
+/// `type`/`code` names, and the transient statuses of Google's `google.rpc.Code`, compared in
+/// lower case.
+const TRANSIENT_NAMES: [&str; 15] = [
     "server_error",
     "rate_limit_error",
     "rate_limit_exceeded",
@@ -154,6 +165,10 @@ const TRANSIENT_NAMES: [&str; 11] = [
     "overloaded_error",
     "service_unavailable",
     "timeout",
+    "idle_timeout",
+    "gateway:idle_timeout",
+    "request_timeout",
+    "throttling",
     "unavailable",
     "internal",
     "deadline_exceeded",
@@ -250,7 +265,13 @@ impl Close {
             return Verdict::Fatal;
         }
         match self.code {
-            Some(1008) if wording.contains("inactivity") => Verdict::Retry,
+            Some(1008)
+                if wording.contains("inactivity")
+                    || wording.contains("idle timeout")
+                    || wording.contains("idle_timeout") =>
+            {
+                Verdict::Retry
+            }
             Some(1007 | 1008) => Verdict::Fatal,
             _ => Verdict::Retry,
         }
@@ -341,6 +362,11 @@ mod tests {
             (
                 Some(1008),
                 "Session closed due to client inactivity.",
+                Verdict::Retry,
+            ),
+            (
+                Some(1008),
+                "Connection closed: idle timeout.",
                 Verdict::Retry,
             ),
             (Some(1011), "API key not valid.", Verdict::Fatal),
@@ -470,6 +496,19 @@ mod tests {
                 r#"{"code":403,"message":"The caller does not have permission","status":"PERMISSION_DENIED"}"#,
                 Verdict::Fatal,
             ),
+            // Alibaba Cloud DashScope / gateway idle timeout and throttling.
+            (
+                r#"{"code":"Gateway:IDLE_TIMEOUT","message":"Connection closed due to idle timeout"}"#,
+                Verdict::Retry,
+            ),
+            (
+                r#"{"type":"error","code":"idle_timeout","message":"No audio received"}"#,
+                Verdict::Retry,
+            ),
+            (
+                r#"{"code":"Throttling","message":"Requests rate limit exceeded"}"#,
+                Verdict::Retry,
+            ),
         ] {
             let value: serde_json::Value = serde_json::from_str(error).unwrap();
             assert_eq!(classify_json(&value), verdict, "{error}");
@@ -521,5 +560,22 @@ mod tests {
             parse_or_log::<serde_json::Value>("Test", "{truncated"),
             None
         );
+    }
+
+    #[test]
+    fn keepalive_silence_matches_requested_sample_rate_and_duration() {
+        let k16 = idle_keepalive();
+        assert_eq!(k16.after, Duration::from_secs(10));
+        assert_eq!(k16.silence.pcm_le.len(), 3_200);
+        assert!(k16.silence.pcm_le.iter().all(|&b| b == 0));
+
+        let k24_100 = idle_keepalive_at(Duration::from_secs(30), 24_000, 100);
+        assert_eq!(k24_100.after, Duration::from_secs(30));
+        assert_eq!(k24_100.silence.pcm_le.len(), 4_800);
+        assert!(k24_100.silence.pcm_le.iter().all(|&b| b == 0));
+
+        let k24_200 = idle_keepalive_at(Duration::from_secs(30), 24_000, 200);
+        assert_eq!(k24_200.silence.pcm_le.len(), 9_600);
+        assert!(k24_200.silence.pcm_le.iter().all(|&b| b == 0));
     }
 }

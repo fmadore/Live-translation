@@ -14,8 +14,8 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{InputAudioAppend, NoiseReduction, ServerEvent, SessionUpdate};
 use crate::realtime::{
-    CaptionUpdate, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
-    bearer_request, parse_or_log, provider_error,
+    CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
+    bearer_request, idle_keepalive_at, parse_or_log, provider_error,
 };
 use crate::types::Origin;
 
@@ -24,6 +24,22 @@ pub const DEFAULT_OPENAI_TRANSLATE_MODEL: &str = "gpt-realtime-translate";
 /// Streaming STT model used for the source-language transcription (operator monitor).
 pub const DEFAULT_OPENAI_TRANSCRIBE_MODEL: &str = "gpt-realtime-whisper";
 pub const DEFAULT_OPENAI_HOST: &str = "api.openai.com";
+
+/// Input sample rate OpenAI's Realtime translation endpoint requires.
+const SAMPLE_RATE_HZ: u32 = 24_000;
+/// OpenAI's translation engine consumes 200 ms frames; silence keepalives and flushes align to it.
+const ENGINE_FRAME_MS: usize = 200;
+const ENGINE_FRAME_BYTES: usize = SAMPLE_RATE_HZ as usize * ENGINE_FRAME_MS / 1_000 * 2;
+/// Periodic 200 ms silence frame when a system source sends no packets while quiet (~0.67% of
+/// continuous audio).
+const KEEPALIVE_AFTER: Duration = Duration::from_secs(30);
+/// After live audio stops arriving (Windows event-driven WASAPI loopback on silence), flush
+/// trailing audio through the 200 ms engine frame and supply a brief pause so resumed speech is
+/// not treated as contiguous with the previous utterance.
+const SILENCE_FLUSH_AFTER: Duration = Duration::from_millis(500);
+/// Three 200 ms frames (600 ms of silence): pushes any odd 100 ms speech tail through a full
+/// frame and gives the model half a second of silence between phrases.
+const SILENCE_FLUSH_FRAMES: usize = 3;
 
 /// The translate stream has no turn lifecycle: finalize a caption once this much time
 /// passes with no new transcript text.
@@ -71,6 +87,23 @@ impl RealtimeProtocol for OpenAiConfig {
 
     fn audio_json(&self, base64_pcm: String) -> Result<String> {
         Ok(serde_json::to_string(&InputAudioAppend::pcm16(base64_pcm))?)
+    }
+
+    fn keepalive(&self) -> Option<Keepalive> {
+        Some(idle_keepalive_at(
+            KEEPALIVE_AFTER,
+            SAMPLE_RATE_HZ,
+            ENGINE_FRAME_MS,
+        ))
+    }
+
+    fn audio_idle_after(&self) -> Option<Duration> {
+        Some(SILENCE_FLUSH_AFTER)
+    }
+
+    fn on_audio_idle(&mut self) -> Result<Vec<String>> {
+        let frame = self.audio_frame(&[0; ENGINE_FRAME_BYTES])?;
+        Ok(vec![frame; SILENCE_FLUSH_FRAMES])
     }
 
     fn wait_for_setup_complete(&self) -> bool {
@@ -316,5 +349,32 @@ mod tests {
             assert_eq!(got, expected, "{error}");
         }
         assert!(h.captions.is_empty());
+    }
+
+    /// On Windows WASAPI loopback, silence produces no packets. A 200 ms silence keepalive and a
+    /// three-frame (600 ms) post-speech flush keep the 24 kHz stream aligned to OpenAI's 200 ms
+    /// engine frames and separate utterances across quiet spells.
+    #[test]
+    fn a_quiet_source_flushes_trailing_audio_and_sends_24khz_silence_keepalives() {
+        use base64::Engine;
+
+        let mut proto = config("");
+        let keepalive = proto.keepalive().expect("translate keepalive");
+        assert_eq!(keepalive.after, Duration::from_secs(30));
+        assert_eq!(keepalive.silence.pcm_le.len(), 9_600);
+        assert!(keepalive.silence.pcm_le.iter().all(|&b| b == 0));
+
+        assert_eq!(proto.audio_idle_after(), Some(Duration::from_millis(500)));
+        let frames = proto.on_audio_idle().unwrap();
+        assert_eq!(frames.len(), 3);
+        for frame in frames {
+            let value: serde_json::Value = serde_json::from_str(&frame).unwrap();
+            assert_eq!(value["type"], "session.input_audio_buffer.append");
+            let pcm = base64::engine::general_purpose::STANDARD
+                .decode(value["audio"].as_str().unwrap())
+                .unwrap();
+            assert_eq!(pcm.len(), 9_600);
+            assert!(pcm.iter().all(|&b| b == 0));
+        }
     }
 }

@@ -13,8 +13,8 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{InputAudioAppend, ServerEvent, SessionUpdate};
 use crate::realtime::{
-    CaptionUpdate, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
-    bearer_request, ends_sentence, parse_or_log, provider_error,
+    CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
+    bearer_request, ends_sentence, idle_keepalive_after, parse_or_log, provider_error,
 };
 use crate::types::{Origin, TargetLanguage};
 
@@ -22,6 +22,10 @@ use crate::types::{Origin, TargetLanguage};
 pub const DEFAULT_QWEN_MODEL: &str = "qwen3.8-livetranslate-flash-realtime";
 /// International (Singapore) Model Studio endpoint host.
 pub const DEFAULT_QWEN_HOST: &str = "dashscope-intl.aliyuncs.com";
+
+/// 100 ms of 16 kHz silence keeps a quiet system-audio session within DashScope's gateway idle
+/// timeout (server-side VAD skips silence for billing).
+const KEEPALIVE_AFTER: Duration = Duration::from_secs(15);
 
 /// Safety-net idle boundary if speech pauses without ending on sentence punctuation before the
 /// server's 2.5 s `silence_duration_ms` fires `response.text.done`.
@@ -105,6 +109,10 @@ impl RealtimeProtocol for QwenClient {
 
     fn audio_json(&self, base64_pcm: String) -> Result<String> {
         Ok(serde_json::to_string(&InputAudioAppend::pcm16(base64_pcm))?)
+    }
+
+    fn keepalive(&self) -> Option<Keepalive> {
+        Some(idle_keepalive_after(KEEPALIVE_AFTER))
     }
 
     fn closing_json(&mut self) -> Result<Vec<String>> {
@@ -494,6 +502,14 @@ mod tests {
                 r#"{"type":"rate_limit_error","code":"quota_exceeded","message":"Insufficient quota"}"#,
                 "fatal",
             ),
+            (
+                r#"{"code":"Gateway:IDLE_TIMEOUT","message":"Connection closed due to idle timeout"}"#,
+                "reconnect",
+            ),
+            (
+                r#"{"code":"Throttling","message":"Rate limit exceeded"}"#,
+                "reconnect",
+            ),
         ] {
             let frame = format!(r#"{{"type":"error","error":{error}}}"#);
             let got = match h.send(&frame).control {
@@ -503,6 +519,17 @@ mod tests {
             };
             assert_eq!(got, expected, "error {error}");
         }
+    }
+
+    #[test]
+    fn a_quiet_source_is_kept_open_with_16khz_silence() {
+        let keepalive = config("")
+            .into_client()
+            .keepalive()
+            .expect("qwen keepalive");
+        assert_eq!(keepalive.after, Duration::from_secs(15));
+        assert_eq!(keepalive.silence.pcm_le.len(), 3_200);
+        assert!(keepalive.silence.pcm_le.iter().all(|&b| b == 0));
     }
 
     #[test]

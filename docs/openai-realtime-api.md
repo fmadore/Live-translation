@@ -17,7 +17,10 @@ Authorization: Bearer <OPENAI_API_KEY>
 
 WebSocket input is base64 mono PCM16 LE at 24 kHz. The engine consumes 200 ms frames; the
 capture path’s 100 ms chunks are valid and the service buffers two at a time. Silence remains
-part of the continuous stream.
+part of the continuous stream: when event-driven system audio (Windows WASAPI loopback) stops
+producing packets during a quiet spell, the runner sends three 200 ms silence frames (600 ms)
+after 500 ms without live audio to flush any odd 100 ms speech tail through the 200 ms frame and
+separate phrases, plus one 200 ms silence keepalive every 30 seconds while the source stays quiet.
 
 ## Setup
 

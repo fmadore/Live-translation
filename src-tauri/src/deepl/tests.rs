@@ -1079,6 +1079,24 @@ async fn resume_after_a_pause_requests_a_new_session() {
     client.finished().await;
 }
 
+/// DeepL caps input streaming at twice real time (50 ms per 100 ms chunk). Handover backlog
+/// replay must pace slower than 2× real time while still catching up against 100 ms capture.
+#[test]
+fn handover_backlog_is_paced_under_twice_real_time() {
+    let pace = config("https://api.deepl.com")
+        .into_client()
+        .backlog_pace()
+        .expect("DeepL paces handover backlog replay");
+    assert!(
+        pace > Duration::from_millis(50),
+        "exceeds 2x real time: {pace:?}"
+    );
+    assert!(
+        pace < Duration::from_millis(100),
+        "never catches up to live capture: {pace:?}"
+    );
+}
+
 /// Records what `run_session` reports, for the live probe below.
 struct Live(std::sync::mpsc::Sender<(std::time::Instant, String, String, bool)>);
 

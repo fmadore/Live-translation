@@ -93,8 +93,9 @@ detection and no transcription. The client then sends one `session.update`:
   supported with `gpt-realtime-whisper`". The probe sent `low`: no error, but `session.updated`
   did not echo it, so whether this model applies it is unknown and the app leaves it out. The
   issue's idea of mapping it onto the reading controls waits on that.
-- **`noise_reduction`** (`near_field` or `far_field`) and `include` (log probabilities) are
-  available and unused.
+- **`noise_reduction`** (`near_field` or `far_field`, or `null` to disable) matches the
+  translation session: `{ "type": "far_field" }` for microphones and explicit `null` for system
+  audio. `include` (log probabilities) is unused.
 
 A later `session.update` may change the transcription settings mid-session.
 
@@ -140,14 +141,13 @@ The probe's `session.created` had an `expires_at` 60 minutes after the session o
 Realtime API's session cap. At the cap OpenAI sends `session_expired`, which the shared
 classification already hands over to a new session.
 
-No keepalive and no idle timeout are documented: the server-events reference has none for
-transcription sessions (its only `idle_timeout_ms` belongs to `server_vad`, which this model
-does not use, and triggers a model response rather than ending a session). So the client sets no
-`keepalive`, unlike Mistral and DeepL, which end a session after 30 seconds without audio. The
-runner's WebSocket pings prove the path while the room is quiet. **Untested:** whether a
-transcription session ends after a long stretch without audio, as a system source sends while
-nothing plays. If it does, the error it sends will say so, and a `keepalive` of silence is the
-fix the other two engines use.
+No idle timeout is documented for transcription sessions (the server-events reference's only
+`idle_timeout_ms` belongs to `server_vad`, which this model does not use). On Windows system
+audio, however, event-driven WASAPI loopback stops delivering packets as soon as remote audio goes
+quiet, which would otherwise leave a spoken turn uncommitted until speech resumed. The client
+therefore commits any buffered speech after 500 ms without live audio (`on_audio_idle`), and sends
+a 100 ms 24 kHz silence keepalive every 30 seconds while quiet. The runner's WebSocket pings
+also prove the path while the room is quiet.
 
 ## The engine
 
@@ -170,7 +170,9 @@ fix the other two engines use.
   the 100 ms chunks it sends (`RealtimeProtocol::after_audio`): once at least a second of audio
   is buffered, speech (RMS above about −40 dBFS) has been heard, and half a second has been
   quiet since, the default silence of OpenAI's own server VAD; and at 20 seconds whatever the
-  audio. A commit only bounds the server's item: the probe showed deltas streaming before any
+  audio. On a system source that stops emitting chunks altogether during silence (Windows WASAPI
+  loopback), `RealtimeProtocol::on_audio_idle` commits any buffered speech 500 ms after the last
+  live chunk. A commit only bounds the server's item: the probe showed deltas streaming before any
   commit and a mid-sentence commit losing no word, so the threshold decides where items end,
   never what is captioned.
 - **Caption lines.** Deltas append to the line, the first without its leading space. A line

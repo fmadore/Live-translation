@@ -139,7 +139,9 @@ names, institutions, acronyms and jargon to favour for the whole session. Voxtra
 - **Storage:** the list is saved with the last setup and in meeting profiles, and kept when
   another engine is selected.
 - **Context window:** the entries share Realtime 3's 65,536-token window with the audio, and an
-  overflow is refused with a 400, nothing cut. A hundred entries are a few thousand tokens.
+  overflow is refused with a 400, nothing cut. A hundred entries are a few thousand tokens. An
+  overflow during setup (an oversized glossary) stays fatal; one that arrives mid-session after
+  `session.updated` hands over to a fresh session so long meetings continue without stopping.
 - **Keyphrases or descriptions:** an entry may be a description of the talk, but in realtime
   Mistral finds keyphrases more reliable, so the hint asks for one name or term per entry.
 - **Changes:** settings are fixed once audio starts, so a change applies from the next Start.

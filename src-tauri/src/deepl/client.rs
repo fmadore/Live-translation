@@ -413,6 +413,13 @@ impl RealtimeProtocol for DeepLClient {
         Some(idle_keepalive())
     }
 
+    /// DeepL caps input streaming at twice real time (50 ms per 100 ms chunk). Pace handover
+    /// backlog replay at 60 ms (~1.67× real time) so a reconnect never bursts past the cap while
+    /// still catching up cleanly against 100 ms live capture.
+    fn backlog_pace(&self) -> Option<Duration> {
+        Some(Duration::from_millis(60))
+    }
+
     /// Ends the session: DeepL concludes what is tentative, then sends `end_of_stream`.
     fn closing_json(&mut self) -> Result<Vec<String>> {
         self.session_over();

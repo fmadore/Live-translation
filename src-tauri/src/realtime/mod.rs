@@ -36,7 +36,7 @@ use socket::{Backlog, SocketIo};
 pub(crate) use turn_timer::MAX_HOLD;
 pub use wire::{
     CLOSING_MARKS, SENTENCE_ENDERS, Verdict, bearer_request, classify, ends_sentence,
-    idle_keepalive, idle_keepalive_after, parse_or_log, provider_error,
+    idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log, provider_error,
 };
 
 /// Whether the operator has paused the session. One sender per session, a receiver per client.
@@ -326,12 +326,35 @@ pub trait RealtimeProtocol {
         None
     }
 
-    /// For a provider that ends a session whose input stops — DeepL and Mistral, after 30
-    /// seconds without audio (`idle_keepalive`): silence to send whenever the source has sent
-    /// no audio for a while. A microphone delivers chunks continuously, silence included, but
-    /// system audio can deliver none while nothing plays (event-driven WASAPI loopback is not
-    /// signalled when no stream renders). `None`: send nothing.
+    /// For a provider that ends a session whose input stops — DeepL, Mistral, Gemini, OpenAI,
+    /// and Qwen — silence to send whenever the source has sent no audio for a while. A
+    /// microphone delivers chunks continuously, silence included, but system audio can deliver
+    /// none while nothing plays (event-driven WASAPI loopback is not signalled when no stream
+    /// renders). `None`: send nothing.
     fn keepalive(&self) -> Option<Keepalive> {
+        None
+    }
+
+    /// How long after live audio stops arriving the runner should invoke [`Self::on_audio_idle`],
+    /// once per speech burst. Used by providers where Windows event-driven WASAPI loopback going
+    /// silent after speech would otherwise leave a partial 200 ms frame unaligned (OpenAI
+    /// Translate) or a client-side VAD turn uncommitted (OpenAI Subtitles). Never fires while
+    /// live chunks keep arriving (as on a continuous microphone) and never loops during prolonged
+    /// silence.
+    fn audio_idle_after(&self) -> Option<Duration> {
+        None
+    }
+
+    /// Frames to send once no live audio has arrived for [`Self::audio_idle_after`] after at
+    /// least one live chunk. See [`Self::audio_idle_after`].
+    fn on_audio_idle(&mut self) -> anyhow::Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    /// Minimum interval between chunks when replaying a handover backlog. `None` replays as
+    /// fast as the socket writes; DeepL caps input speed at twice real time and paces its
+    /// replay safely below that limit while buffering live chunks in order.
+    fn backlog_pace(&self) -> Option<Duration> {
         None
     }
 

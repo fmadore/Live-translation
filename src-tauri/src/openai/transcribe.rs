@@ -15,13 +15,20 @@ use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
+use super::protocol::NoiseReduction;
 use crate::realtime::{
-    CaptionUpdate, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
-    bearer_request, ends_sentence, parse_or_log, provider_error,
+    CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
+    bearer_request, ends_sentence, idle_keepalive_at, parse_or_log, provider_error,
 };
 use crate::types::Origin;
 
 pub const DEFAULT_OPENAI_LIVE_TRANSCRIBE_MODEL: &str = "gpt-live-transcribe";
+
+/// Input sample rate OpenAI's Realtime transcription session expects.
+const SAMPLE_RATE_HZ: u32 = 24_000;
+/// 100 ms of 24 kHz silence sent every 30 s when a quiet system source produces no packets.
+const KEEPALIVE_AFTER: Duration = Duration::from_secs(30);
+const KEEPALIVE_MS: usize = 100;
 
 /// Close a line once its text has been still this long, unless its sentence is unfinished.
 const FINALIZE_AFTER: Duration = Duration::from_millis(900);
@@ -81,6 +88,7 @@ impl OpenAiTranscribeConfig {
                             kind: "audio/pcm",
                             rate: 24_000,
                         },
+                        noise_reduction: NoiseReduction::for_origin(self.origin),
                         transcription: Transcription {
                             model: &self.model,
                             keywords,
@@ -145,6 +153,9 @@ struct Audio<'a> {
 #[derive(Debug, Serialize)]
 struct Input<'a> {
     format: Format,
+    /// Written as `null` for system audio and `far_field` for microphones, matching the
+    /// translation session (`openai::protocol::NoiseReduction`).
+    noise_reduction: Option<NoiseReduction>,
     transcription: Transcription<'a>,
     /// Always sent, as `null`: the default session has server VAD, which this model refuses.
     turn_detection: Option<()>,
@@ -296,6 +307,30 @@ impl RealtimeProtocol for OpenAiTranscribeClient {
             self.pending += 1;
             COMMIT.to_string()
         })
+    }
+
+    /// 100 ms of 24 kHz silence keeps a silent system-audio session active.
+    fn keepalive(&self) -> Option<Keepalive> {
+        Some(idle_keepalive_at(
+            KEEPALIVE_AFTER,
+            SAMPLE_RATE_HZ,
+            KEEPALIVE_MS,
+        ))
+    }
+
+    /// When Windows WASAPI loopback stops delivering packets right after remote speech,
+    /// `after_audio` sees no quiet chunks. Commit once `END_OF_TURN` passes with speech buffered.
+    fn audio_idle_after(&self) -> Option<Duration> {
+        Some(END_OF_TURN)
+    }
+
+    fn on_audio_idle(&mut self) -> Result<Vec<String>> {
+        if self.turn.heard && !self.turn.buffered.is_zero() {
+            self.turn = Turn::default();
+            self.pending += 1;
+            return Ok(vec![COMMIT.to_string()]);
+        }
+        Ok(Vec::new())
     }
 
     /// `session.updated` confirms the update, so a refused keyword or language code ends the
@@ -470,7 +505,8 @@ mod tests {
         );
     }
 
-    /// The update the live probe saw accepted, field for field.
+    /// The update the live probe saw accepted, field for field, plus source-appropriate noise
+    /// reduction (`far_field` for microphones, explicit `null` for system audio).
     #[test]
     fn the_session_update_turns_server_vad_off_and_leaves_out_unset_hints() {
         assert_eq!(
@@ -481,12 +517,18 @@ mod tests {
                     "type": "transcription",
                     "audio": { "input": {
                         "format": { "type": "audio/pcm", "rate": 24000 },
+                        "noise_reduction": { "type": "far_field" },
                         "transcription": { "model": "gpt-live-transcribe" },
                         "turn_detection": null
                     }}
                 }
             })
         );
+        let mut system = config("");
+        system.origin = Origin::System;
+        let input = &setup(system)["session"]["audio"]["input"];
+        assert!(input.as_object().unwrap().contains_key("noise_reduction"));
+        assert!(input["noise_reduction"].is_null());
     }
 
     #[test]
@@ -733,6 +775,35 @@ mod tests {
         assert_eq!(h.captions, [Emitted::final_(0, "Just committed.", "")]);
     }
 
+    /// On Windows WASAPI loopback, remote silence stops delivering chunks altogether:
+    /// `on_audio_idle` commits the buffered speech after `END_OF_TURN`, never commits empty or
+    /// silent-only buffers, and the 24 kHz keepalive keeps a long quiet stretch open.
+    #[test]
+    fn silent_system_audio_commits_buffered_speech_on_idle_and_keeps_alive_at_24khz() {
+        let mut client = config("").into_client();
+        let keepalive = client.keepalive().expect("transcribe keepalive");
+        assert_eq!(keepalive.after, Duration::from_secs(30));
+        assert_eq!(keepalive.silence.pcm_le.len(), 4_800);
+        assert!(keepalive.silence.pcm_le.iter().all(|&b| b == 0));
+
+        assert_eq!(client.audio_idle_after(), Some(END_OF_TURN));
+        // Empty buffer: never commit.
+        assert!(client.on_audio_idle().unwrap().is_empty());
+
+        // Quiet-only buffer: no speech heard, so never commit.
+        assert!(client.after_audio(&chunk(20)).is_none());
+        assert!(client.on_audio_idle().unwrap().is_empty());
+
+        // Speech followed by no more chunks (WASAPI went silent): commits once and clears state.
+        assert!(client.after_audio(&chunk(3_000)).is_none());
+        assert_eq!(client.on_audio_idle().unwrap(), [COMMIT]);
+        assert_eq!(client.pending, 1);
+        assert!(client.turn.buffered.is_zero());
+        assert!(!client.turn.heard);
+        // Calling again without new speech does nothing.
+        assert!(client.on_audio_idle().unwrap().is_empty());
+    }
+
     #[test]
     fn the_level_of_a_chunk_is_its_root_mean_square() {
         assert!(rms(&[]).abs() < f64::EPSILON);
@@ -791,6 +862,15 @@ mod tests {
         }
         fn after_audio(&mut self, pcm_le: &[u8]) -> Option<String> {
             self.0.after_audio(pcm_le)
+        }
+        fn keepalive(&self) -> Option<Keepalive> {
+            self.0.keepalive()
+        }
+        fn audio_idle_after(&self) -> Option<Duration> {
+            self.0.audio_idle_after()
+        }
+        fn on_audio_idle(&mut self) -> Result<Vec<String>> {
+            self.0.on_audio_idle()
         }
         fn wait_for_setup_complete(&self) -> bool {
             self.0.wait_for_setup_complete()

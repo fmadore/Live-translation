@@ -33,7 +33,10 @@ and [Server events](https://www.alibabacloud.com/help/en/model-studio/live-trans
    `no` mapped to `nb`), and optional `translation.corpus.phrases` (`{ term: term }`).
 3. Wait for `session.updated` (`wait_for_setup_complete = true`) before streaming audio. The
    server defaults to `turn_detection: { type: "speaker_detection", threshold: 0.5, silence_duration_ms: 2500 }`.
-4. Stream audio with `input_audio_buffer.append`.
+4. Stream audio with `input_audio_buffer.append`. When a quiet system source produces no packets
+   for 15 seconds, the runner sends a 100 ms 16 kHz silence keepalive to stay within DashScope's
+   gateway idle timeout (server-side VAD skips silence for billing); `Gateway:IDLE_TIMEOUT`,
+   `idle_timeout` and `Throttling` errors reconnect with backoff rather than ending the source.
 5. Receive `conversation.item.input_audio_transcription.delta` / `.completed` into `acc.source`,
    and `response.text.delta` into `acc.text`. Because continuous speech keeps one response open
    until 2.5 s of silence or `session.finish`, the client closes a caption line on
