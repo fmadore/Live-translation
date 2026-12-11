@@ -111,7 +111,11 @@ Both placements are pinned by `python-genai`'s converter tests (`tests/live/test
 - `serverContent.outputTranscription.text` is translated caption text.
 - `echoTargetLanguage` stays enabled so speech already in the target language still appears
   in the caption stream; this is essential for bilingual meetings.
-- `serverContent.turnComplete` finalizes and advances the per-source turn.
+- `gemini-4-live-translate` streams continuous ~1 s translation deltas without emitting
+  `serverContent.turnComplete` during speech (verified live 11 December 2026), so the client
+  closes a caption line whenever a translation delta ends a sentence (`ends_sentence`) and sets a
+  2.5 s idle safety-net timer (`finalize_after`) for unpunctuated pauses, while still honouring
+  `turnComplete` whenever the server sends one.
 - `goAway` triggers an immediate planned reconnect. Google documents continuous 60-minute
   sessions for `gemini-4-live-translate` (against [the ten-minute cap](#the-ten-minute-cap) for
   live transcription), and a 120-second client inactivity timeout (`1008`, not reset by WebSocket

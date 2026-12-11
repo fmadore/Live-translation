@@ -471,7 +471,15 @@
 				{#if $isRunning}
 					<RunningStage {statusText} />
 				{:else}
-					<IdleStage {browserMode} locked={controlsLocked} {usesMic} {usesSystem} />
+					<IdleStage
+						{browserMode}
+						locked={controlsLocked}
+						{usesMic}
+						{usesSystem}
+						ready={launch.canStart}
+						languageError={launch.languageError}
+						{statusText}
+					/>
 				{/if}
 
 				<!-- Idle, the saved transcript follows the pre-flight check, once there is one. -->
@@ -488,7 +496,7 @@
 				{/if}
 
 				{#if !$isRunning}
-					<LaunchNotes {statusText} />
+					<LaunchNotes />
 					<UpdateNotice {updates} />
 					<AppCredit />
 				{/if}

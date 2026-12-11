@@ -1,8 +1,8 @@
 # Names and terms
 
 Speech engines misspell what they have never heard: a speaker's surname, an institution, an
-acronym, the jargon of a field. The **Names and terms** list, in step 03 of the setup, asks the
-engine to favour your spellings for the whole session.
+acronym, the jargon of a field. The **Names and terms** list, collapsible under step 04 of the
+setup, asks the engine to favour your spellings for the whole session.
 
 ## Which engines read it
 

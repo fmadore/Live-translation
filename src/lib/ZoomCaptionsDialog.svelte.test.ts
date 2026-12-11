@@ -152,6 +152,13 @@ describe('starting to share', () => {
 		expect(link).toHaveAttribute('spellcheck', 'false');
 		expect(link).toHaveAccessibleDescription(/Treated like a password/);
 
+		const toggle = getByRole('button', { name: 'Show link' });
+		expect(toggle).toHaveAttribute('aria-pressed', 'false');
+		await fireEvent.click(toggle);
+		expect(link).toHaveAttribute('type', 'text');
+		await fireEvent.click(getByRole('button', { name: 'Hide link' }));
+		expect(link).toHaveAttribute('type', 'password');
+
 		await fireEvent.input(link, { target: { value: LINK } });
 		await fireEvent.click(start());
 		await waitFor(() => expect(getByRole('button', { name: 'Stop sharing' })).toBeInTheDocument());

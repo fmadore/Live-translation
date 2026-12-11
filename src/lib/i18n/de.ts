@@ -29,6 +29,7 @@ export const de: Messages = {
 		applies: 'Änderungen werden sofort angewendet.',
 		clearFilters: 'Filter zurücksetzen',
 		newProfile: 'Aktuelle Einrichtung speichern…',
+		updateProfile: 'Mit aktueller Einrichtung aktualisieren',
 		rename: 'Umbenennen',
 		saveName: 'Namen speichern',
 		manageProfiles: 'Profile verwalten',
@@ -233,7 +234,8 @@ export const de: Messages = {
 		graphicsNote:
 			'Schneller, wenn der Computer einen geeigneten hat; sonst, oder wenn er versagt, läuft Whisper auf dem Prozessor.',
 		download: 'Modell herunterladen',
-		downloadSized: (model: string, mib: number) => `${model} herunterladen (${mib}\u00a0MiB)`,
+		sizeMb: (mb: number) => `${mb}\u00a0MB`,
+		downloadSized: (model: string, mb: number) => `${model} herunterladen (${mb}\u00a0MB)`,
 		remove: 'Modell entfernen',
 		cancel: 'Download abbrechen',
 		ready: 'Modell für die Offline-Transkription bereit.',
@@ -446,7 +448,7 @@ export const de: Messages = {
 			whatToShow: 'Was angezeigt wird',
 			whereFrom: 'Woher das Audio kommt',
 			engine: 'Engine',
-			/** Step 03's heading, which asks a different question per mode. */
+			/** Step 04's heading, which asks a different question per mode. */
 			roomReads: 'Der Raum liest',
 			demoLanguage: 'Demo-Sprache',
 			spokenLanguage: 'Gesprochene Sprache'
@@ -458,7 +460,7 @@ export const de: Messages = {
 		},
 		transcribe: {
 			title: 'Untertitel',
-			desc: 'Sprache lokal mit Whisper oder Cohere oder über Voxtral oder Gemini transkribieren. Export als Text, Markdown, SRT oder VTT.'
+			desc: 'Sprache lokal mit Whisper oder Cohere oder in der Cloud mit Voxtral, Gemini oder OpenAI transkribieren. Export als Text, Markdown, SRT oder VTT.'
 		},
 
 		sourceHint:
@@ -482,9 +484,10 @@ export const de: Messages = {
 		demoLanguageHint:
 			'Wählen Sie die Sprache der integrierten Demonstration. Dieser Modus führt Overlay und Export vor; er hört den Raum nicht ab.',
 
-		/** Step 03 with Voxtral: the names and terms it is asked to favour for the session. */
+		/** Step 04: the names and terms the engine is asked to favour for the session. */
 		glossary: {
 			heading: 'Namen und Begriffe',
+			summary: (n: number) => (n === 0 ? 'Keine' : n === 1 ? '1 Eintrag' : `${n} Einträge`),
 			hint: (engine: string) =>
 				`${engine} bevorzugt diese Schreibweisen: Namen der Vortragenden, Institutionen, Abkürzungen, Fachbegriffe. Ein Name oder Begriff pro Eintrag. Gilt ab dem nächsten Start.`,
 			whisperLimit:
@@ -624,6 +627,7 @@ export const de: Messages = {
 		},
 
 		heading: 'Overlay',
+		captionStyle: 'Untertitelstil',
 		captionSize: 'Untertitelgröße',
 		smaller: 'Kleinere Untertitel',
 		larger: 'Größere Untertitel',
@@ -706,6 +710,20 @@ export const de: Messages = {
 		cleared: 'Das Overlay zeigt wieder Untertitel.'
 	},
 
+	overlayPresets: {
+		heading: 'Gespeicherte Positionen',
+		saveCurrent: 'Position speichern…',
+		nameLabel: 'Positionsname',
+		namePlaceholder: 'z. B. Beamer unten',
+		save: 'Speichern',
+		cancel: 'Abbrechen',
+		remove: (name: string) => `„${name}“ entfernen`,
+		applied: (name: string) => `Overlay auf „${name}“ verschoben.`,
+		saved: (name: string) => `Position „${name}“ gespeichert.`,
+		removed: (name: string) => `Position „${name}“ entfernt.`,
+		limit: (max: number) => `Bis zu ${max} gespeicherte Positionen. Entfernen Sie zuerst eine.`
+	},
+
 	window: {
 		heading: 'Fenster',
 		minimizeToTray: 'In den Infobereich minimieren',
@@ -761,6 +779,8 @@ export const de: Messages = {
 		/** Opens the setup guide, which is in English, in the browser. */
 		guide: 'Schritt-für-Schritt-Anleitung (auf Englisch)',
 		link: 'Untertitel-Link (API-Token)',
+		showLink: 'Link anzeigen',
+		hideLink: 'Link verbergen',
 		linkHint:
 			'Wird wie ein Passwort behandelt: nur aufbewahrt, bis die App geschlossen wird, und nie in Konfigurationen oder Profilen gespeichert.',
 		language: 'Untertitelsprache',
@@ -827,6 +847,7 @@ export const de: Messages = {
 	preflight: {
 		kicker: 'Vorabprüfung',
 		heading: 'Bereit, wenn Sie es sind',
+		headingBlocked: 'Vor dem Start',
 		intro:
 			'Die Prüfungen unten, dann die Start-Schaltfläche oben im Fenster. Alles auf der linken Seite wird gesperrt, während Untertitel laufen, damit mitten in der Sitzung nichts versehentlich geändert wird.',
 
@@ -851,8 +872,8 @@ export const de: Messages = {
 			/** What was heard, in the past tense, once a test has confirmed it. */
 			heard: {
 				microphone: 'Das Raummikrofon hat Ton aufgenommen',
-				system: 'Der WASAPI-Loopback hat Ton empfangen',
-				both: 'Sowohl das Raummikrofon als auch der WASAPI-Loopback haben Ton empfangen',
+				system: 'Das Systemaudio hat Ton empfangen',
+				both: 'Sowohl das Raummikrofon als auch das Systemaudio haben Ton empfangen',
 				demo: 'Mitgeliefertes Beispiel ist bereit – es wird kein Mikrofon geöffnet'
 			},
 			/** The same fact in the present tense, while the test is still running. English
@@ -861,8 +882,8 @@ export const de: Messages = {
 			hearing: {
 				microphone:
 					'Das Raummikrofon nimmt Ton auf – beenden Sie den Test, wenn Sie zufrieden sind',
-				system: 'Der WASAPI-Loopback empfängt Ton – beenden Sie den Test, wenn Sie zufrieden sind',
-				both: 'Sowohl das Raummikrofon als auch der WASAPI-Loopback empfangen Ton – beenden Sie den Test, wenn Sie zufrieden sind',
+				system: 'Das Systemaudio empfängt Ton – beenden Sie den Test, wenn Sie zufrieden sind',
+				both: 'Sowohl das Raummikrofon als auch das Systemaudio empfangen Ton – beenden Sie den Test, wenn Sie zufrieden sind',
 				demo: 'Mitgeliefertes Beispiel ist bereit – es wird kein Mikrofon geöffnet'
 			},
 			listening: 'Es wird zugehört – sprechen Sie ins Mikrofon oder spielen Sie Audio ab',

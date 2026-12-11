@@ -24,7 +24,7 @@ to fetch again from the provider. Both Gemini engines share one key, and so do b
 
 Fresh installations open on Whisper with Base and automatic language detection. The pre-flight
 checklist's Whisper row includes a direct download button showing the model's size
-(**Download Base (57 MiB)**) with progress and Cancel, synced with the model step. Switching modes
+(**Download Base (57 MB)**) with progress and Cancel, synced with the model step. Switching modes
 restores the engine you last used in that mode (`setup.lastEngines` in local storage); without one,
 Subtitles defaults to Whisper (or the built-in demo on unsupported processors) and Live
 translation defaults to Gemini. Switching modes keeps your audio source without starting capture
@@ -105,10 +105,12 @@ saved to the transcript, sent to Zoom or stored on disk.
 
 ## Meeting profiles
 
-Use the profile picker above step 01, then **Manage profiles**. Choose **Save current setup…**,
-enter a name and save. Each profile row offers **Load profile** and a management menu for
-**Rename** or confirmed deletion. Each save creates a named snapshot.
-Profiles persist locally across restarts, using `meeting.profiles` in webview local storage.
+Above step 01, click **Save current setup…** to save your first profile. Once at least one profile
+exists, the profile picker loads any saved profile directly when selected; click **Manage
+profiles** beside it to open the full list, where each profile offers **Load profile** and a menu
+for **Update with current setup**, **Rename** or confirmed deletion. Each save creates a named
+snapshot. Profiles persist locally across restarts, using `meeting.profiles` in webview local
+storage.
 
 A profile includes output mode, provider, caption language, audio source and device identifiers,
 caption appearance, reading pace, hold time, cleanup toggle and the current overlay rectangle.

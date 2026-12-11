@@ -7,7 +7,7 @@
 	import type { Provider } from '../types';
 	import type { SetupActions } from '../setupActions';
 
-	/** Step 04: the engines that serve the chosen mode, with what each costs. */
+	/** Step 03: the engines that serve the chosen mode, with what each costs. */
 	let {
 		actions,
 		locked,
@@ -25,7 +25,7 @@
 
 <section class="rail-section">
 	<div class="step-head">
-		<span class="step-no">04</span>
+		<span class="step-no">03</span>
 		<h2 class="kicker">{$t.rail.step.engine}</h2>
 	</div>
 	<div class="engines">

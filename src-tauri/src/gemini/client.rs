@@ -2,13 +2,16 @@
 //! realtime session runner (`crate::realtime`). Sends 16 kHz PCM chunks and turns the
 //! returned transcriptions into caption events.
 
+use std::time::Duration;
+
 use anyhow::Result;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{AUDIO_STREAM_END, RealtimeInputMessage, ServerMessage, SetupMessage};
 use super::{gemini_keepalive, gemini_request};
 use crate::realtime::{
-    CaptionUpdate, Keepalive, MessageOutcome, RealtimeProtocol, TurnAccumulator, parse_or_log,
+    CaptionUpdate, Keepalive, MessageOutcome, RealtimeProtocol, TurnAccumulator, ends_sentence,
+    parse_or_log,
 };
 use crate::types::Origin;
 
@@ -16,6 +19,12 @@ use crate::types::Origin;
 /// transcription sidecar is extracted.
 pub const DEFAULT_TRANSLATE_MODEL: &str = "gemini-4-live-translate";
 pub const DEFAULT_HOST: &str = "generativelanguage.googleapis.com";
+
+/// Safety-net idle boundary if speech stops without sentence punctuation. `gemini-4-live-translate`
+/// streams continuous ~1 s translation deltas without emitting `turnComplete` during speech (live
+/// probes, 11 December 2026), so 2.5 s clears normal 1.0–1.3 s mid-sentence delta gaps while still
+/// finalizing an unpunctuated trailing phrase when a speaker pauses.
+const FINALIZE_AFTER: Duration = Duration::from_millis(2_500);
 
 #[derive(Clone)]
 pub struct GeminiConfig {
@@ -100,13 +109,29 @@ impl RealtimeProtocol for GeminiConfig {
         }
 
         // Emit whenever we have new text, or to mark the turn final.
+        // Confirmed live (11 Dec 2026): `gemini-4-live-translate` operates as a continuous
+        // interpreter emitting ~1 s translation deltas without `turnComplete` frames, so close the
+        // turn whenever a translation delta completes a sentence (as Qwen does) and rely on
+        // `FINALIZE_AFTER` for unpunctuated pauses, while still honouring `turnComplete` if sent.
         if content.turn_complete.unwrap_or(false) {
+            if acc.is_empty() {
+                MessageOutcome::default()
+            } else {
+                MessageOutcome::caption(CaptionUpdate::Final)
+            }
+        } else if got_translation && ends_sentence(&acc.text) {
             MessageOutcome::caption(CaptionUpdate::Final)
-        } else if got_translation || content.input_transcription.is_some() {
+        } else if got_translation {
+            MessageOutcome::activity(CaptionUpdate::Interim)
+        } else if content.input_transcription.is_some() {
             MessageOutcome::caption(CaptionUpdate::Interim)
         } else {
             MessageOutcome::default()
         }
+    }
+
+    fn finalize_after(&self) -> Option<Duration> {
+        Some(FINALIZE_AFTER)
     }
 }
 
@@ -192,6 +217,37 @@ mod tests {
         let done = h.send(r#"{"serverContent":{"turnComplete":true}}"#);
         assert!(h.proto.drain_complete(&done));
         assert_eq!(h.captions.last(), Some(&Emitted::final_(0, "Merci", "")));
+    }
+
+    #[test]
+    fn sentence_ending_translation_closes_the_turn_and_signals_idle_timer_on_interims() {
+        let mut h = harness();
+        assert_eq!(h.proto.finalize_after(), Some(FINALIZE_AFTER));
+
+        // Source text alone emits an interim without arming the idle-finalize timer.
+        let src = h.send(r#"{"serverContent":{"inputTranscription":{"text":"Bonjour."}}}"#);
+        assert_eq!(src.signal, Signal::None);
+
+        // Unfinished translation delta arms the idle-finalize timer.
+        let mid = h.send(r#"{"serverContent":{"outputTranscription":{"text":"Hello"}}}"#);
+        assert_eq!(mid.signal, Signal::TranscriptActivity);
+
+        // Completing the sentence closes the turn immediately without waiting for `turnComplete`.
+        let done = h.send(r#"{"serverContent":{"outputTranscription":{"text":" everyone."}}}"#);
+        assert_eq!(done.caption, CaptionUpdate::Final);
+
+        // A later bare `turnComplete` on an already-closed turn emits nothing.
+        let bare = h.send(r#"{"serverContent":{"turnComplete":true}}"#);
+        assert_eq!(bare.caption, CaptionUpdate::None);
+
+        assert_eq!(
+            h.captions,
+            [
+                Emitted::interim(0, "", "Bonjour."),
+                Emitted::interim(0, "Hello", "Bonjour."),
+                Emitted::final_(0, "Hello everyone.", "Bonjour."),
+            ]
+        );
     }
 
     #[test]
@@ -496,5 +552,96 @@ mod live_probe {
         if !turn_in.is_empty() || !turn_out.is_empty() {
             println!("TRAILING\n    IN:  {turn_in}\n    OUT: {turn_out}");
         }
+    }
+
+    /// Run `GeminiConfig` through the real session runner (`crate::realtime::run_session`) on
+    /// continuous English speech translated into French, verifying sentence-end closing and the
+    /// idle timer produce multiple cleanly finalized captions without waiting for `turnComplete`.
+    #[tokio::test]
+    #[ignore = "streams ~21s of English to gemini-4-live-translate through run_session and bills the key"]
+    async fn live_session_finalizes_continuous_sentences() {
+        use crate::audio::AudioChunk;
+        use crate::realtime::Events;
+        use crate::types::{Caption, StatusUpdate};
+
+        struct Recorded {
+            at: std::time::Instant,
+            turn_id: u64,
+            text: String,
+            source_text: String,
+            is_final: bool,
+        }
+        struct Recorder(std::sync::mpsc::Sender<Recorded>);
+        impl Events for Recorder {
+            fn caption(&self, caption: Caption<'_>) {
+                let _ = self.0.send(Recorded {
+                    at: std::time::Instant::now(),
+                    turn_id: caption.turn_id,
+                    text: caption.text.to_string(),
+                    source_text: caption.source_text.to_string(),
+                    is_final: caption.final_,
+                });
+            }
+            fn status(&self, _status: StatusUpdate) {}
+        }
+
+        let english = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-en.wav"))
+            .expect("the bundled rehearsal fixture should load");
+        let client = translate_config("fr", Vec::new());
+
+        let (events, recorded) = std::sync::mpsc::channel();
+        let (audio, audio_rx) = tokio::sync::mpsc::channel(5);
+        let (_pause, pause_rx) = tokio::sync::watch::channel(false);
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let session = tokio::spawn(crate::realtime::run_session(
+            Recorder(events),
+            client,
+            audio_rx,
+            cancel.clone(),
+            crate::timing::SessionClock::start(),
+            pause_rx,
+            crate::realtime::Track {
+                lane: 0,
+                turns: crate::realtime::TurnCounter::default(),
+            },
+        ));
+        let started = std::time::Instant::now();
+        for chunk in english.chunks(chunk_samples(RATE)) {
+            let mut pcm_le = Vec::new();
+            f32_to_pcm16_le(chunk, &mut pcm_le);
+            audio.send(AudioChunk { pcm_le }).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        // Let the trailing sentence flush via sentence-end or the 2.5 s idle timer.
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        cancel.cancel();
+        session.await.unwrap();
+
+        let finals: Vec<Recorded> = recorded
+            .try_iter()
+            .filter_map(|caption| {
+                if caption.is_final && !caption.text.is_empty() {
+                    println!(
+                        "{:>5.1}s FINAL #{}: {}  [src: {}]",
+                        caption.at.duration_since(started).as_secs_f32(),
+                        caption.turn_id,
+                        caption.text,
+                        caption.source_text
+                    );
+                    Some(caption)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        println!(
+            "gemini-4-live-translate via run_session: {} finals",
+            finals.len()
+        );
+        assert!(
+            finals.len() >= 3,
+            "expected multiple finalized sentences during continuous speech, got {}",
+            finals.len()
+        );
     }
 }

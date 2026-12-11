@@ -1,6 +1,8 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import CaptionPreview from './CaptionPreview.svelte';
 	import OverlayFitNotice from './OverlayFitNotice.svelte';
+	import Disclosure from './ui/Disclosure.svelte';
 	import Select from './ui/Select.svelte';
 	import Stepper from './ui/Stepper.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
@@ -28,10 +30,23 @@
 	import { captionFaceStack } from './captionFont';
 	import type { CaptionFaceId } from './captionFont';
 	import { overlayContext } from './operatorContext';
-	let { heading, compact = false }: { heading: string; compact?: boolean } = $props();
+	let {
+		heading,
+		compact = false,
+		collapsibleStyle = false,
+		primaryActions
+	}: {
+		heading: string;
+		compact?: boolean;
+		/** Fold typeface, colours, backing and reset behind a disclosure (used in the live rail). */
+		collapsibleStyle?: boolean;
+		/** High-frequency overlay actions placed right below caption size. */
+		primaryActions?: Snippet;
+	} = $props();
 	const overlay = overlayContext();
 	const idBase = $props.id();
 	const contrastId = `${idBase}-contrast`;
+	let styleOpen = $state(false);
 	/** Whether anything in the overlay's appearance has been changed from what it ships with.
 	 *  Drives the reset button's disabled state, so the control also answers the question
 	 *  "have I changed anything?" — which is the one an operator has after an hour of
@@ -80,103 +95,117 @@
 		/>
 		<!-- The rail only: the size is nudged there mid-session, while the overlay is drawing. -->
 		{#if compact}<OverlayFitNotice fit={overlay.overlayFit} />{/if}
-		<label class="face-label">
-			{$t.overlayControls.captionFace}
-			<Select
-				value={$overlayCaptionFace}
-				onchange={(e) => overlay.setCaptionFace(e.currentTarget.value as CaptionFaceId)}
-			>
-				<!-- Each option is set in the face it names, so the list is its own preview.
-				     The names are proper nouns and stay untranslated; only the note on the
-				     bundled default says anything, and it is the one thing that needs to. -->
-				{#each overlay.captionFaces as face (face.id)}
-					<option value={face.id} style="font-family: {captionFaceStack(face.id)}">
-						{face.bundled ? $t.overlayControls.faceDefault(face.label) : face.label}
-					</option>
-				{/each}
-			</Select>
-		</label>
-		<div class="palette-options">
-			{#each ['text', 'scrim'] as role (role)}
-				<div
-					role="group"
-					aria-label={role === 'text'
-						? $t.overlayControls.captionColour
-						: $t.overlayControls.scrimColour}
+		{@render primaryActions?.()}
+		{#snippet styleControls()}
+			<label class="face-label">
+				{$t.overlayControls.captionFace}
+				<Select
+					value={$overlayCaptionFace}
+					onchange={(e) => overlay.setCaptionFace(e.currentTarget.value as CaptionFaceId)}
 				>
-					<span class="swatch-label">
-						{role === 'text' ? $t.overlayControls.captionColour : $t.overlayControls.scrimColour}
-					</span>
-					<div class="swatches">
-						{#each role === 'text' ? TEXT_SWATCHES : SCRIM_SWATCHES as swatch (swatch.hex)}
-							<button
-								class="colour-choice"
-								style:background={swatch.hex}
-								aria-label={$t.overlayControls.swatch[swatch.name]}
-								aria-pressed={(role === 'text' ? $overlayPalette.text : $overlayPalette.scrim) ===
-									swatch.hex}
-								onclick={() => overlay.setPalette({ [role]: swatch.hex })}
-							></button>
-						{/each}
-						<!-- Beside its own swatches, under the heading that already names which
-						     colour, so the visible label is only "Custom…" and holds one line in
-						     every language (review V4). Its name still says which colour. -->
-						<label class="swatch">
-							<span class="swatch-label">{$t.design.custom}</span>
-							<input
-								type="color"
-								value={role === 'text' ? $overlayPalette.text : $overlayPalette.scrim}
-								aria-label={`${
-									role === 'text'
-										? $t.overlayControls.captionColour
-										: $t.overlayControls.scrimColour
-								} · ${$t.design.custom}`}
-								aria-describedby={contrastId}
-								oninput={(e) => overlay.setPalette({ [role]: e.currentTarget.value })}
-							/>
-						</label>
+					<!-- Each option is set in the face it names, so the list is its own preview.
+					     The names are proper nouns and stay untranslated; only the note on the
+					     bundled default says anything, and it is the one thing that needs to. -->
+					{#each overlay.captionFaces as face (face.id)}
+						<option value={face.id} style="font-family: {captionFaceStack(face.id)}">
+							{face.bundled ? $t.overlayControls.faceDefault(face.label) : face.label}
+						</option>
+					{/each}
+				</Select>
+			</label>
+			<div class="palette-options">
+				{#each ['text', 'scrim'] as role (role)}
+					<div
+						role="group"
+						aria-label={role === 'text'
+							? $t.overlayControls.captionColour
+							: $t.overlayControls.scrimColour}
+					>
+						<span class="swatch-label">
+							{role === 'text' ? $t.overlayControls.captionColour : $t.overlayControls.scrimColour}
+						</span>
+						<div class="swatches">
+							{#each role === 'text' ? TEXT_SWATCHES : SCRIM_SWATCHES as swatch (swatch.hex)}
+								<button
+									class="colour-choice"
+									style:background={swatch.hex}
+									aria-label={$t.overlayControls.swatch[swatch.name]}
+									aria-pressed={(role === 'text' ? $overlayPalette.text : $overlayPalette.scrim) ===
+										swatch.hex}
+									onclick={() => overlay.setPalette({ [role]: swatch.hex })}
+								></button>
+							{/each}
+							<!-- Beside its own swatches, under the heading that already names which
+							     colour, so the visible label is only "Custom…" and holds one line in
+							     every language (review V4). Its name still says which colour. -->
+							<label class="swatch">
+								<span class="swatch-label">{$t.design.custom}</span>
+								<input
+									type="color"
+									value={role === 'text' ? $overlayPalette.text : $overlayPalette.scrim}
+									aria-label={`${
+										role === 'text'
+											? $t.overlayControls.captionColour
+											: $t.overlayControls.scrimColour
+									} · ${$t.design.custom}`}
+									aria-describedby={contrastId}
+									oninput={(e) => overlay.setPalette({ [role]: e.currentTarget.value })}
+								/>
+							</label>
+						</div>
 					</div>
-				</div>
-			{/each}
-		</div>
-		<!-- Stepped in whole percent, the unit it is printed in, rather than in the stored
-		     fraction: the steps and the bounds are then integers, not sums of 0.05. -->
-		<Stepper
-			label={$t.overlayControls.scrimOpacity}
-			value={Math.round($overlayPalette.scrimOpacity * 100)}
-			min={Math.round(SCRIM_OPACITY_MIN * 100)}
-			max={Math.round(SCRIM_OPACITY_MAX * 100)}
-			step={5}
-			format={(percent) => `${percent}%`}
-			decreaseLabel={$t.overlayControls.weakerScrim}
-			increaseLabel={$t.overlayControls.strongerScrim}
-			onchange={(percent) => overlay.setPalette({ scrimOpacity: percent / 100 })}
-		/>
-		<!-- Not a live region on purpose: this changes on every step of a colour drag, and
-	     `docs/accessibility.md` keeps announcements for things worth interrupting a
-	     reader for. It is the description of the controls instead, so it is read on
-	     arrival at the one moment it is worth hearing. -->
-		<p class="contrast" class:warn={!$overlayContrast.passes} id={contrastId}>
-			<span class="contrast-ratio">{$t.overlayControls.contrast(contrastReading)}</span>
-			<span class="contrast-note">
-				{$overlayContrast.passes
-					? $t.overlayControls.contrastOk
-					: $t.overlayControls.contrastLow(
-							$t.overlayControls.contrastStep[$overlayContrast.worstStep],
-							contrastTarget
-						)}
-			</span>
-		</p>
+				{/each}
+			</div>
+			<!-- Stepped in whole percent, the unit it is printed in, rather than in the stored
+			     fraction: the steps and the bounds are then integers, not sums of 0.05. -->
+			<Stepper
+				label={$t.overlayControls.scrimOpacity}
+				value={Math.round($overlayPalette.scrimOpacity * 100)}
+				min={Math.round(SCRIM_OPACITY_MIN * 100)}
+				max={Math.round(SCRIM_OPACITY_MAX * 100)}
+				step={5}
+				format={(percent) => `${percent}%`}
+				decreaseLabel={$t.overlayControls.weakerScrim}
+				increaseLabel={$t.overlayControls.strongerScrim}
+				onchange={(percent) => overlay.setPalette({ scrimOpacity: percent / 100 })}
+			/>
+			<!-- Not a live region on purpose: this changes on every step of a colour drag, and
+		     `docs/accessibility.md` keeps announcements for things worth interrupting a
+		     reader for. It is the description of the controls instead, so it is read on
+		     arrival at the one moment it is worth hearing. -->
+			<p class="contrast" class:warn={!$overlayContrast.passes} id={contrastId}>
+				<span class="contrast-ratio">{$t.overlayControls.contrast(contrastReading)}</span>
+				<span class="contrast-note">
+					{$overlayContrast.passes
+						? $t.overlayControls.contrastOk
+						: $t.overlayControls.contrastLow(
+								$t.overlayControls.contrastStep[$overlayContrast.worstStep],
+								contrastTarget
+							)}
+				</span>
+			</p>
 
-		<ToolButton
-			variant="ghost"
-			size="sm"
-			disabled={overlayAtDefaults}
-			onclick={overlay.resetOverlayAppearance}
-			aria-label={$t.overlayControls.resetLabel}
-		>
-			{$t.overlayControls.reset}
-		</ToolButton>
+			<ToolButton
+				variant="ghost"
+				size="sm"
+				disabled={overlayAtDefaults}
+				onclick={overlay.resetOverlayAppearance}
+				aria-label={$t.overlayControls.resetLabel}
+			>
+				{$t.overlayControls.reset}
+			</ToolButton>
+		{/snippet}
+		{#if collapsibleStyle}
+			<Disclosure
+				title={$t.overlayControls.captionStyle}
+				open={styleOpen}
+				ontoggle={(next) => (styleOpen = next)}
+			>
+				{@render styleControls()}
+			</Disclosure>
+		{:else}
+			{@render styleControls()}
+		{/if}
 	</div>
 	{#if !compact}<CaptionPreview />{/if}
 </div>

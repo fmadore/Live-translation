@@ -52,6 +52,17 @@ listing is for Windows: 1.13 and later also ship a Mac app, which the listing do
   model to send `audioStreamEnd: true` at real pauses (400 ms after ≥ 1.5 s of speech, tightening
   to 200 ms after 7 s, plus an idle flush for quiet Windows WASAPI loopback), producing cleaner
   sentence-shaped captions without losing words. No new capability or network recipient.
+- **Gemini Live Translate — sentence-end and idle turn finalization:**
+  `gemini-4-live-translate` now finalizes turns cleanly on sentence-ending translation punctuation
+  with a 2.5 s idle fallback, instead of leaving continuous speech stuck in a single interim turn.
+- **UI intuitiveness overhaul & saved overlay positions:**
+  Reordered setup rail (`01 Mode → 02 Source → 03 Engine → 04 Language`) with collapsible **Second
+  caption language**, **Names and terms**, and live-rail **Caption style**; one-click **Saved
+  positions** (`overlay.presets`) for multi-monitor switching; one-click profile loading and
+  in-place **Update with current setup**; high-salience recovery, fallback and top-of-stage status
+  banners; coherent pre-flight heading (**Before you start** vs **Ready when you are**) with
+  language-blocker row; preserved audio test across live engine switches; reveal toggle on the
+  Zoom caption link; and plain-language copy (System audio, MB). No privacy or capability change.
 
 ## What 2.1.1 adds
 

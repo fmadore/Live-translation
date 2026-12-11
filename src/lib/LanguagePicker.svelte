@@ -166,7 +166,9 @@
 			chosen = rows[0]?.code;
 		}}
 	/>
-	<p class="hint" id={`${id}-help`}>{$t.language.searchHint}</p>
+	<!-- Kept in the DOM so `aria-describedby` always resolves for screen readers, and shown
+	     visually only while the list is open so two pickers do not repeat the same help text. -->
+	<p class="hint" class:sr-only={!open} id={`${id}-help`}>{$t.language.searchHint}</p>
 	<!-- Both statuses stay in the DOM and only their text changes: a live region inserted
 	     together with its text is often missed. Empty, they take no room (`.live-slot`). -->
 	<p class="error live-slot" id={`${id}-error`} role="status">

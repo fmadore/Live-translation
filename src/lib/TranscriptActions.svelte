@@ -26,6 +26,8 @@
 	} from './transcript';
 	import type { TranscriptLine, TranscriptMarker } from './types';
 	import { ariaKeyShortcut } from './shortcuts';
+	import ConfirmButton from './ui/ConfirmButton.svelte';
+	import Select from './ui/Select.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
 	import Preference from './ui/Preference.svelte';
 	import ExportFormatSelect from './ExportFormatSelect.svelte';
@@ -149,15 +151,19 @@
 		}
 	}
 
-	function clear() {
-		if ($transcriptDirty && !confirmingClear) {
-			confirmingClear = true;
-			return;
-		}
+	function clearNow() {
 		confirmingClear = false;
 		clearTranscriptStore();
 		// The spool covered exactly the text just discarded, so it goes with it.
 		if (desktop) void recovery.clear().catch(() => {});
+	}
+
+	function askOrClear() {
+		if ($transcriptDirty) {
+			confirmingClear = true;
+			return;
+		}
+		clearNow();
 	}
 </script>
 
@@ -192,16 +198,16 @@
 	{/if}
 	<div class="copy">
 		<!-- Shows the window Copy will actually use: the whole log when it has no timing. -->
-		<select
+		<Select
 			aria-label={$t.transcript.copyRange}
-			value={copyWindow}
+			value={String(copyWindow)}
 			disabled={copying || !timed}
 			onchange={(e) => (copyMinutes = Number(e.currentTarget.value) as typeof copyMinutes)}
 		>
 			{#each COPY_WINDOWS as minutes (minutes)}
-				<option value={minutes}>{$t.transcript.copyWindow(minutes)}</option>
+				<option value={String(minutes)}>{$t.transcript.copyWindow(minutes)}</option>
 			{/each}
-		</select>
+		</Select>
 		<ToolButton
 			variant="ghost"
 			size="sm"
@@ -231,14 +237,20 @@
 	>
 		{$t.transcript.saveAs}
 	</ToolButton>
-	<ToolButton
-		variant={confirmingClear ? 'danger' : 'ghost'}
+	<ConfirmButton
+		variant="danger"
+		idleVariant="ghost"
 		size="sm"
+		confirming={confirmingClear}
+		label={$t.transcript.clear}
+		confirmLabel={$t.transcript.confirmClear}
+		cancelLabel={$t.history.cancel}
 		disabled={!hasContent || saving}
-		onclick={clear}
-	>
-		{confirmingClear ? $t.transcript.confirmClear : $t.transcript.clear}
-	</ToolButton>
+		cancelDisabled={saving}
+		onask={askOrClear}
+		onconfirm={clearNow}
+		oncancel={() => (confirmingClear = false)}
+	/>
 </div>
 <!-- The two notes below are statuses that stay in the DOM and change only their text — a live
      region inserted together with its text is often missed. Empty, they take no room. -->
@@ -288,16 +300,9 @@
 	.spacer {
 		flex: 1;
 	}
-	select {
-		font: inherit;
+	.copy :global(.ui-select select) {
 		min-height: var(--control-sm);
-		font-size: var(--type-small);
-		color: var(--text-body);
 		background: var(--surface-0);
-		border: 1px solid var(--line-strong);
-		border-radius: var(--radius-control);
-		padding: var(--space-1);
-		max-width: 100%;
 	}
 	.state {
 		font-size: var(--type-caption);

@@ -215,6 +215,7 @@ const STATES = {
 			const { page, t } = app;
 			await STATES['idle-translation'].reach(app);
 			await press(page, 'button', t.source.both);
+			await press(page, 'button', startsWith(t.language.second));
 			const second = page.getByRole('combobox', { name: t.language.second });
 			await second.focus();
 			await second.fill('fr');

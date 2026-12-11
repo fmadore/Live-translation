@@ -21,13 +21,16 @@
 		browserMode,
 		locked,
 		usesMic,
-		usesSystem
+		usesSystem,
+		languageError = ''
 	}: {
 		browserMode: boolean;
 		/** Setup is locked: a session, a start or a profile load is under way. */
 		locked: boolean;
 		usesMic: boolean;
 		usesSystem: boolean;
+		/** Why the chosen caption language cannot start, or empty. */
+		languageError?: string;
 	} = $props();
 	const preflight = preflightContext();
 
@@ -214,6 +217,10 @@
 		/>
 	{/if}
 
+	{#if languageError}
+		<ChecklistRow status="wait" title={$t.usability.language} desc={languageError} warn />
+	{/if}
+
 	<ChecklistRow
 		status={audioVerified && !applicationMissing ? 'ok' : 'wait'}
 		title={$t.preflight.audio.title[audioSubject]}
@@ -238,7 +245,7 @@
 				</ToolButton>
 			{:else}
 				<ToolButton
-					variant="warn"
+					variant={audioVerified ? 'ghost' : 'warn'}
 					size="sm"
 					disabled={preflight.audioTestBusy || locked || !preflight.applicationReady($options)}
 					aria-busy={preflight.audioTestBusy}

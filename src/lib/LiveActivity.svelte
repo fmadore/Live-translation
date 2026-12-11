@@ -33,11 +33,21 @@
 			.map((row) => `${sourceName(row.origin)} · ${$t.usability[row.activity]}`)
 			.join(' ')
 	);
+	function tone(state: ReturnType<typeof activity>): 'live' | 'warn' | 'bad' | 'neutral' {
+		if (state === 'captions' || state === 'audio') return 'live';
+		if (state === 'error') return 'bad';
+		if (state === 'stale' || state === 'silenced' || state === 'reconnecting' || state === 'paused')
+			return 'warn';
+		return 'neutral';
+	}
 </script>
 
 <div class="activity" role="group" aria-label={$t.usability.activity}>
 	{#each rows as row (row.origin)}
-		<p><strong>{sourceName(row.origin)}</strong> · {$t.usability[row.activity]}</p>
+		<p class="row {tone(row.activity)}">
+			<span class="dot" aria-hidden="true"></span>
+			<span><strong>{sourceName(row.origin)}</strong> · {$t.usability[row.activity]}</span>
+		</p>
 	{/each}
 </div>
 <!-- In the DOM from the first render, empty: a live region inserted with its text is often
@@ -46,11 +56,48 @@
 
 <style>
 	.activity {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
 		font-size: var(--type-small);
 		line-height: var(--leading-body);
 		color: var(--text-secondary);
 	}
-	.activity p {
-		margin: var(--space-2) 0;
+	.row {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-2);
+		margin: 0;
+	}
+	.dot {
+		flex: 0 0 auto;
+		width: 0.45rem;
+		height: 0.45rem;
+		margin-top: var(--space-1);
+		border-radius: 50%;
+		background: var(--faint);
+	}
+	.row.live .dot {
+		background: var(--accent);
+	}
+	.row.warn {
+		color: var(--warn-soft);
+	}
+	.row.warn .dot {
+		background: var(--warn);
+	}
+	.row.bad {
+		color: var(--danger-soft);
+	}
+	.row.bad .dot {
+		background: var(--danger);
+	}
+	@media (forced-colors: active) {
+		.dot {
+			background: CanvasText;
+		}
+		.row.live .dot {
+			background: Highlight;
+		}
 	}
 </style>

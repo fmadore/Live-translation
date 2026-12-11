@@ -161,7 +161,7 @@ describe('the Whisper row on a first run', () => {
 		const view = mount({ mode: 'transcribe', provider: 'whisper' });
 		const whisper = () => row(view, 'Local transcription');
 		const download = await waitFor(() =>
-			within(whisper()).getByRole('button', { name: /^Download Base \(57\sMiB\)$/ })
+			within(whisper()).getByRole('button', { name: /^Download Base \(57\sMB\)$/ })
 		);
 		expect(download).toHaveAccessibleDescription('Download a model before starting.');
 		download.focus();
@@ -201,7 +201,7 @@ describe('the Whisper row on a first run', () => {
 		await fireEvent.click(cancel);
 		finish();
 		await waitFor(() =>
-			expect(view.getByRole('button', { name: /^Download Base \(57\sMiB\)$/ })).toHaveFocus()
+			expect(view.getByRole('button', { name: /^Download Base \(57\sMB\)$/ })).toHaveFocus()
 		);
 	});
 
@@ -209,7 +209,7 @@ describe('the Whisper row on a first run', () => {
 		mocks.models.mockResolvedValue([{ ...BASE, id: 'small', bytes: 487_601_967 }]);
 		const view = mount({ mode: 'transcribe', provider: 'whisper', whisperModel: 'small' });
 		await waitFor(() =>
-			expect(view.getByRole('button', { name: /^Download Small \(466\sMiB\)$/ })).toBeEnabled()
+			expect(view.getByRole('button', { name: /^Download Small \(466\sMB\)$/ })).toBeEnabled()
 		);
 	});
 

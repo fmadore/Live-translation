@@ -113,6 +113,23 @@
 		});
 	}
 
+	function updateProfile(id: string) {
+		return perform(async () => {
+			const placement = isTauri() ? await api.getOverlayPlacement() : null;
+			const nextOptions = normalizeStartOptions(get(options));
+			const nextAppearance = normalizeAppearance(get(appearance));
+			persist(
+				profiles.map((p) =>
+					p.id === id ? { ...p, options: nextOptions, appearance: nextAppearance, placement } : p
+				)
+			);
+			selected = id;
+			rowMenu = '';
+			editing = null;
+			notice = 'profileSaved';
+		});
+	}
+
 	function rename() {
 		return perform(async () => {
 			if (!name.trim()) return;
@@ -127,147 +144,180 @@
 </script>
 
 <section class="profiles" aria-label={$t.usability.profiles}>
-	<div class="picker">
-		<Field label={$t.usability.profiles}>
-			<!-- Named by the visible field label, so what a voice-control user reads on screen is
-			     what the control answers to (WCAG 2.5.3). -->
-			<Select
-				bind:value={selected}
+	{#if profiles.length > 0}
+		<div class="picker">
+			<Field label={$t.usability.profiles}>
+				<!-- Named by the visible field label, so what a voice-control user reads on screen is
+				     what the control answers to (WCAG 2.5.3). Picking a profile loads it straight away
+				     in the desktop app; the sliders button opens management. -->
+				<Select
+					bind:value={selected}
+					disabled={locked || busy}
+					onchange={() => {
+						confirming = false;
+						editing = null;
+						if (!selected) return;
+						if (isTauri()) void load();
+						else expanded = true;
+					}}
+				>
+					<option value="">{$t.usability.chooseProfile}</option>
+					{#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+				</Select>
+			</Field>
+			<ToolButton
+				aria-label={$t.design.manageProfiles}
+				aria-expanded={expanded}
 				disabled={locked || busy}
-				onchange={() => {
-					confirming = false;
-					editing = null;
-					expanded = true;
+				onclick={() => (expanded = !expanded)}
+				title={$t.design.manageProfiles}
+			>
+				<!-- The knobs are filled with the button's own fill (`.ui-tool`'s --surface-2), so they
+				     read as rings sitting on the rails rather than as solid dots. -->
+				<svg
+					width="0.875rem"
+					height="0.875rem"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.75"
+					aria-hidden="true"
+				>
+					<path d="M4 6h16M4 12h16M4 18h16" /><circle
+						cx="9"
+						cy="6"
+						r="2"
+						fill="var(--surface-2)"
+					/><circle cx="15" cy="12" r="2" fill="var(--surface-2)" /><circle
+						cx="9"
+						cy="18"
+						r="2"
+						fill="var(--surface-2)"
+					/>
+				</svg>
+			</ToolButton>
+		</div>
+	{:else}
+		<div class="empty-head">
+			<span class="kicker">{$t.usability.profiles}</span>
+			<ToolButton
+				variant="ghost"
+				size="sm"
+				aria-expanded={expanded}
+				disabled={locked || busy}
+				onclick={() => {
+					if (expanded) {
+						expanded = false;
+						editing = null;
+					} else {
+						expanded = true;
+						name = '';
+						editing = 'save';
+						confirming = false;
+					}
 				}}
 			>
-				<option value="">{$t.usability.chooseProfile}</option>
-				{#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-			</Select>
-		</Field>
-		<ToolButton
-			aria-label={$t.design.manageProfiles}
-			aria-expanded={expanded}
-			disabled={locked || busy}
-			onclick={() => (expanded = !expanded)}
-			title={$t.design.manageProfiles}
-		>
-			<!-- The knobs are filled with the button's own fill (`.ui-tool`'s --surface-2), so they
-			     read as rings sitting on the rails rather than as solid dots. -->
-			<svg
-				width="0.875rem"
-				height="0.875rem"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.75"
-				aria-hidden="true"
-			>
-				<path d="M4 6h16M4 12h16M4 18h16" /><circle
-					cx="9"
-					cy="6"
-					r="2"
-					fill="var(--surface-2)"
-				/><circle cx="15" cy="12" r="2" fill="var(--surface-2)" /><circle
-					cx="9"
-					cy="18"
-					r="2"
-					fill="var(--surface-2)"
-				/>
-			</svg>
-		</ToolButton>
-	</div>
+				{$t.design.newProfile}
+			</ToolButton>
+		</div>
+	{/if}
 	{#if expanded}
 		<p>{$t.usability.profileHint}</p>
 		{#if !isTauri()}<p>{$t.design.desktopOnly}</p>{/if}
-		<ul>
-			{#each profiles as p (p.id)}
-				<li>
-					<strong>{p.name}</strong>
-					<p class="summary">
-						{p.options.mode === 'translate' ? $t.mode.translate : $t.mode.transcribe} · {engineName(
-							$t,
-							p.options.provider,
-							p.options.whisperModel
-						)} · {$t.source[p.options.source]} · {captionLanguageOf(p.options)
-							? languageName(p.options.targetLanguage, $locale)
-							: $t.language.auto}
-					</p>
-					<div class="actions">
-						<ToolButton
-							disabled={locked || busy || !isTauri()}
-							onclick={() => {
-								selected = p.id;
-								void load();
-							}}
-						>
-							{$t.usability.loadProfile}
-						</ToolButton>
-						<ToolButton
-							aria-label={`${$t.design.manageProfiles}: ${p.name}`}
-							aria-expanded={rowMenu === p.id}
-							disabled={locked || busy}
-							onclick={() => {
-								rowMenu = rowMenu === p.id ? '' : p.id;
-								confirming = false;
-							}}
-						>
-							<svg
-								width="0.875rem"
-								height="0.875rem"
-								viewBox="0 0 24 24"
-								fill="currentColor"
-								aria-hidden="true"
-							>
-								<circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle
-									cx="19"
-									cy="12"
-									r="1.5"
-								/>
-							</svg>
-						</ToolButton>
-						{#if rowMenu === p.id}
+		{#if profiles.length > 0}
+			<ul>
+				{#each profiles as p (p.id)}
+					<li>
+						<strong>{p.name}</strong>
+						<p class="summary">
+							{p.options.mode === 'translate' ? $t.mode.translate : $t.mode.transcribe} · {engineName(
+								$t,
+								p.options.provider,
+								p.options.whisperModel
+							)} · {$t.source[p.options.source]} · {captionLanguageOf(p.options)
+								? languageName(p.options.targetLanguage, $locale)
+								: $t.language.auto}
+						</p>
+						<div class="actions">
 							<ToolButton
-								disabled={locked || busy}
+								disabled={locked || busy || !isTauri()}
 								onclick={() => {
 									selected = p.id;
-									name = p.name;
-									renameId = p.id;
-									editing = 'rename';
+									void load();
+								}}
+							>
+								{$t.usability.loadProfile}
+							</ToolButton>
+							<ToolButton
+								aria-label={`${$t.design.manageProfiles}: ${p.name}`}
+								aria-expanded={rowMenu === p.id}
+								disabled={locked || busy}
+								onclick={() => {
+									rowMenu = rowMenu === p.id ? '' : p.id;
 									confirming = false;
 								}}
 							>
-								{$t.design.rename}
+								<svg
+									width="0.875rem"
+									height="0.875rem"
+									viewBox="0 0 24 24"
+									fill="currentColor"
+									aria-hidden="true"
+								>
+									<circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle
+										cx="19"
+										cy="12"
+										r="1.5"
+									/>
+								</svg>
 							</ToolButton>
-							<ConfirmButton
-								variant="danger"
-								confirming={confirming && selected === p.id}
-								label={$t.usability.deleteProfile}
-								confirmLabel={$t.usability.confirmDelete}
-								cancelLabel={$t.history.cancel}
-								disabled={locked || busy}
-								cancelDisabled={busy}
-								onask={() => {
-									selected = p.id;
-									confirming = true;
-								}}
-								onconfirm={() => void remove()}
-								oncancel={() => (confirming = false)}
-							/>
-						{/if}
-					</div>
-				</li>
-			{/each}
-		</ul>
-		<ToolButton
-			disabled={locked || busy}
-			onclick={() => {
-				name = '';
-				editing = 'save';
-				confirming = false;
-			}}
-		>
-			{$t.design.newProfile}
-		</ToolButton>
+							{#if rowMenu === p.id}
+								<ToolButton disabled={locked || busy} onclick={() => void updateProfile(p.id)}>
+									{$t.design.updateProfile}
+								</ToolButton>
+								<ToolButton
+									disabled={locked || busy}
+									onclick={() => {
+										selected = p.id;
+										name = p.name;
+										renameId = p.id;
+										editing = 'rename';
+										confirming = false;
+									}}
+								>
+									{$t.design.rename}
+								</ToolButton>
+								<ConfirmButton
+									variant="danger"
+									confirming={confirming && selected === p.id}
+									label={$t.usability.deleteProfile}
+									confirmLabel={$t.usability.confirmDelete}
+									cancelLabel={$t.history.cancel}
+									disabled={locked || busy}
+									cancelDisabled={busy}
+									onask={() => {
+										selected = p.id;
+										confirming = true;
+									}}
+									onconfirm={() => void remove()}
+									oncancel={() => (confirming = false)}
+								/>
+							{/if}
+						</div>
+					</li>
+				{/each}
+			</ul>
+			<ToolButton
+				disabled={locked || busy}
+				onclick={() => {
+					name = '';
+					editing = 'save';
+					confirming = false;
+				}}
+			>
+				{$t.design.newProfile}
+			</ToolButton>
+		{/if}
 		{#if editing}
 			<form
 				onsubmit={(e) => {
@@ -282,7 +332,13 @@
 					<ToolButton type="submit" disabled={locked || busy || !name.trim()}>
 						{editing === 'rename' ? $t.design.saveName : $t.usability.saveProfile}
 					</ToolButton>
-					<ToolButton disabled={busy} onclick={() => (editing = null)}>
+					<ToolButton
+						disabled={busy}
+						onclick={() => {
+							editing = null;
+							if (profiles.length === 0) expanded = false;
+						}}
+					>
 						{$t.history.cancel}
 					</ToolButton>
 				</div>
@@ -301,8 +357,15 @@
 		min-width: 0;
 		font-size: var(--type-small);
 		color: var(--text-secondary);
-		padding-bottom: var(--space-4);
+		padding-bottom: var(--space-3);
 		border-bottom: 1px solid var(--line);
+	}
+	.empty-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
 	}
 	.picker {
 		display: grid;

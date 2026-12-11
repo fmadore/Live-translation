@@ -47,6 +47,27 @@ it('heads the idle stage with what to check, then the checklist', () => {
 	expect(view.getByText('Running cost')).toBeInTheDocument();
 });
 
+it('changes the heading when blocked, surfaces status at the top, and lists a language blocker', () => {
+	statusMessage.set('Disk full');
+	const view = render(IdleStage, {
+		props: {
+			browserMode: false,
+			locked: false,
+			usesMic: true,
+			usesSystem: false,
+			ready: false,
+			languageError: 'Whisper translates into English only — choose English.',
+			statusText: 'Disk full'
+		},
+		context: operatorContextMap({ preflight, overlay: createOverlayController() })
+	});
+	expect(view.getByRole('heading', { level: 2, name: 'Before you start' })).toBeInTheDocument();
+	expect(view.getByText('Disk full')).toHaveAttribute('aria-hidden', 'true');
+	expect(
+		view.getByText('Whisper translates into English only — choose English.')
+	).toBeInTheDocument();
+});
+
 // Start is disabled while system capture names no usable application; the audio row says why
 // rather than leaving a greyed-out button under "Ready when you are".
 it.each([
@@ -92,7 +113,7 @@ it('says nothing about the application before the first list has arrived', () =>
 
 describe('the launch notes', () => {
 	it('say where the transcript is kept: memory, the recovery spool or history', async () => {
-		const view = render(LaunchNotes, { props: { statusText: '' } });
+		const view = render(LaunchNotes);
 		expect(view.getByText(/^Transcript is held in memory until you save it\./)).toBeInTheDocument();
 		recoveryEnabled.set(true);
 		await waitFor(() =>
@@ -112,16 +133,10 @@ describe('the launch notes', () => {
 		);
 	});
 
-	it('repeat the status line for the eye, hidden from the screen reader that hears it', () => {
-		statusMessage.set('Disk full');
-		const view = render(LaunchNotes, { props: { statusText: 'Disk full' } });
-		expect(view.getByText('Disk full')).toHaveAttribute('aria-hidden', 'true');
-	});
-
 	// Review V3: the note sat unlabelled under the checklist, far from the button it is about.
 	it('lead the rehearsal note with the button’s name, and describe the button with the rest', () => {
 		options.set({ ...DEFAULT_START_OPTIONS, provider: 'gemini' });
-		const view = render(LaunchNotes, { props: { statusText: '' } });
+		const view = render(LaunchNotes);
 		const note = view.container.querySelector('.rehearse-hint')!;
 		expect(note.textContent).toMatch(/^Rehearse · Plays a bundled sample recording/);
 		// What Rehearse's `aria-describedby` reads: the sentence alone, not its name again.

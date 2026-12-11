@@ -173,6 +173,9 @@
 		<ToolButton
 			variant="ghost"
 			size="lg"
+			title={$options.provider === 'ondevice'
+				? $t.preflight.rehearse.demoHint
+				: $t.preflight.rehearse.hint}
 			aria-describedby="rehearse-hint"
 			bind:element={rehearseEl}
 			disabled={rehearseDisabled && !busy}

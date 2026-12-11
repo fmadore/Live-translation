@@ -27,15 +27,10 @@ body › div › div.app › p.sr-only[role=status]:nth(1) { white-space: collap
 body › div › div.app › p.sr-only[role=status]:nth(2) { white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
 body › div › div.app › div.body { display: grid; grid-template-columns: minmax(0px, 1fr); overflow: auto }
 aside.rail { display: flex; flex-direction: column; gap: 36px; padding: 54px; border-bottom: 1px solid #1f242b; background-color: #111419 }
-aside.rail › section.profiles "Meeting profiles" { font-size: 27px; color: #c3c9d2; min-width: 0px; max-width: 855px; padding: 0px 0px 36px; border-bottom: 1px solid #1f242b }
-aside.rail … section.profiles "Meeting profiles" › div.picker { display: grid; align-items: stretch; grid-template-columns: minmax(0px, 1fr) auto; gap: 18px }
-aside.rail … section.profiles "Meeting profiles" › div.picker › label.ui-field { display: contents; gap: 18px; min-width: 0px }
-aside.rail … section.profiles "Meeting profiles" › div.picker › label.ui-field › span { display: block; grid-column: 1 / -1 }
-aside.rail … section.profiles "Meeting profiles" › div.picker › label.ui-field › span.ui-select { display: flex; position: relative; width: 100%; min-width: 0px }
-aside.rail … section.profiles "Meeting profiles" › div.picker › label.ui-field › span.ui-select › select "Meeting profiles" { white-space: preserve nowrap; display: block; width: 100%; min-width: 0px; padding: 18px 72px 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
-aside.rail … section.profiles "Meeting profiles" › div.picker › label.ui-field › span.ui-select › svg { color: #8b93a1; display: block; position: absolute; width: 27px; height: 27px; transform: translate(0px, -50%) }
-aside.rail … section.profiles "Meeting profiles" › div.picker › button.ui-tool "Manage profiles" { font-weight: 500; line-height: 1; text-align: center; display: grid; align-items: center; justify-content: center; gap: 18px; width: 81px; min-width: 0px; max-width: 100%; padding: 0px; border: 1px solid #262b33; border-radius: 4px; background-color: #191d23 }
-aside.rail … button.ui-tool "Manage profiles" › svg { display: block; width: 31.5px; height: 31.5px }
+aside.rail › section.profiles "Meeting profiles" { font-size: 27px; color: #c3c9d2; min-width: 0px; max-width: 855px; padding: 0px 0px 27px; border-bottom: 1px solid #1f242b }
+aside.rail … section.profiles "Meeting profiles" › div.empty-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px }
+aside.rail … section.profiles "Meeting profiles" › div.empty-head › span.kicker { font-size: 24.75px; font-weight: 600; line-height: 1; letter-spacing: 2.97px; text-transform: uppercase; color: #8b93a1; display: block }
+aside.rail … section.profiles "Meeting profiles" › div.empty-head › button.ui-tool.ghost.sm "Save current setup…" { font-weight: 500; line-height: 1; text-align: center; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0px; max-width: 100%; padding: 9px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: rgba(0, 0, 0, 0) }
 aside.rail … section.profiles "Meeting profiles" › p.live-slot[role=status] { line-height: 1.5; white-space: collapse nowrap; overflow-wrap: anywhere; color: #8b93a1; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
 aside.rail › section.rail-section:nth(1) { display: flex; flex-direction: column; flex: 0 0 auto; gap: 18px; max-width: 855px }
 aside.rail › section.rail-section:nth(1) › div.step-head { display: flex; align-items: center; gap: 18px }
@@ -87,44 +82,15 @@ aside.rail › div.divider:nth(2) { flex: 0 0 auto; max-width: 855px; height: 1p
 aside.rail › section.rail-section:nth(3) { display: flex; flex-direction: column; flex: 0 0 auto; gap: 18px; max-width: 855px }
 aside.rail › section.rail-section:nth(3) › div.step-head { display: flex; align-items: center; gap: 18px }
 aside.rail › section.rail-section:nth(3) › div.step-head › span.step-no { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; font-weight: 500; line-height: 1; color: #5ad1a0; display: block }
-aside.rail › section.rail-section:nth(3) › div.step-head › h2.kicker "Spoken language" { font-size: 24.75px; font-weight: 600; line-height: 1; letter-spacing: 2.97px; text-transform: uppercase; color: #8b93a1; flex: 0 0 auto; margin: 0px }
-aside.rail › section.rail-section:nth(3) › label.ui-field { font-size: 27px; color: #c3c9d2; display: grid; gap: 18px; min-width: 0px }
-aside.rail › section.rail-section:nth(3) › label.ui-field › span { display: block }
-aside.rail › section.rail-section:nth(3) › label.ui-field › span.ui-select { display: flex; position: relative; width: 100%; min-width: 0px }
-aside.rail › section.rail-section:nth(3) › label.ui-field › span.ui-select › select "Spoken language" { white-space: preserve nowrap; display: block; width: 100%; min-width: 0px; padding: 18px 72px 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
-aside.rail › section.rail-section:nth(3) › label.ui-field › span.ui-select › svg { color: #8b93a1; display: block; position: absolute; width: 27px; height: 27px; transform: translate(0px, -50%) }
-aside.rail › section.rail-section:nth(3) › p.hint { font-size: 27px; line-height: 1.5; color: #8b93a1; margin: 0px }
-aside.rail › section.rail-section:nth(3) › div.glossary { font-size: 27px; color: #c3c9d2; min-width: 0px; margin: 18px 0px 0px }
-aside.rail › section.rail-section:nth(3) › div.glossary › div.chip-list[role=group] "Names and terms" { display: grid; gap: 18px; min-width: 0px }
-aside.rail … div.chip-list[role=group] "Names and terms" › span.heading { font-weight: 600; display: block }
-aside.rail … div.chip-list[role=group] "Names and terms" › p.note:nth(1) { line-height: 1.5; color: #8b93a1; margin: 0px }
-aside.rail … div.chip-list[role=group] "Names and terms" › p.note:nth(2) { line-height: 1.5; color: #8b93a1; margin: 0px }
-aside.rail … div.chip-list[role=group] "Names and terms" › p.note:nth(3) { line-height: 1.5; color: #8b93a1; margin: 0px }
-aside.rail … div.chip-list[role=group] "Names and terms" › form { display: grid; align-items: end; grid-template-columns: minmax(0px, 1fr) auto; gap: 18px }
-aside.rail … div.chip-list[role=group] "Names and terms" › form › label.ui-field { display: grid; gap: 18px; min-width: 0px }
-aside.rail … div.chip-list[role=group] "Names and terms" › form › label.ui-field › span { display: block }
-aside.rail … div.chip-list[role=group] "Names and terms" › form › label.ui-field › input[type=text] "Add a name or term" { display: block; min-width: 0px; max-width: 100%; padding: 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
-aside.rail … div.chip-list[role=group] "Names and terms" › form › button.ui-tool "Add" { font-weight: 500; line-height: 1; text-align: center; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0px; max-width: 100%; padding: 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #191d23; opacity: 0.5 }
-aside.rail … div.chip-list[role=group] "Names and terms" › p.note:nth(4) { line-height: 1.5; color: #8b93a1; margin: 0px }
-aside.rail … div.chip-list[role=group] "Names and terms" › div.actions { display: flex; flex-wrap: wrap; gap: 18px }
-aside.rail … div.chip-list[role=group] "Names and terms" › div.actions › input.sr-only[type=file] { white-space: collapse nowrap; display: block; position: absolute; width: 1px; height: 1px; margin: -1px }
-aside.rail … div.chip-list[role=group] "Names and terms" › div.actions › button.ui-tool.ghost "Import from file…" { font-weight: 500; line-height: 1; text-align: center; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0px; max-width: 100%; padding: 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: rgba(0, 0, 0, 0) }
-aside.rail … div.chip-list[role=group] "Names and terms" › div.actions › button.ui-tool.ghost "Export…" { font-weight: 500; line-height: 1; text-align: center; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0px; max-width: 100%; padding: 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: rgba(0, 0, 0, 0); opacity: 0.5 }
-aside.rail … div.chip-list[role=group] "Names and terms" › div.actions › button.ui-tool.danger "Clear all" { font-weight: 500; line-height: 1; text-align: center; color: #ff8f8f; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0px; max-width: 100%; padding: 18px 27px; border: 1px solid rgba(255, 92, 92, 0.4); border-radius: 4px; background-color: rgba(255, 92, 92, 0.08); opacity: 0.5 }
-aside.rail … div.chip-list[role=group] "Names and terms" › p.sr-only[role=status] { white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
-aside.rail › div.divider:nth(3) { flex: 0 0 auto; max-width: 855px; height: 1px; background-color: #1f242b }
-aside.rail › section.rail-section:nth(4) { display: flex; flex-direction: column; flex: 0 0 auto; gap: 18px; max-width: 855px }
-aside.rail › section.rail-section:nth(4) › div.step-head { display: flex; align-items: center; gap: 18px }
-aside.rail › section.rail-section:nth(4) › div.step-head › span.step-no { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; font-weight: 500; line-height: 1; color: #5ad1a0; display: block }
-aside.rail › section.rail-section:nth(4) › div.step-head › h2.kicker "Engine" { font-size: 24.75px; font-weight: 600; line-height: 1; letter-spacing: 2.97px; text-transform: uppercase; color: #8b93a1; flex: 0 0 auto; margin: 0px }
-aside.rail › section.rail-section:nth(4) › div.engines { display: flex; flex-direction: column; gap: 18px }
-aside.rail › section.rail-section:nth(4) › div.engines › button.engine.ui-card "On this computer Whisper or Coh…" { text-align: left; display: flex; align-items: center; gap: 27px; padding: 27px; border: 1px solid rgba(90, 209, 160, 0.4); border-radius: 4px; background-color: rgba(90, 209, 160, 0.08) }
+aside.rail › section.rail-section:nth(3) › div.step-head › h2.kicker "Engine" { font-size: 24.75px; font-weight: 600; line-height: 1; letter-spacing: 2.97px; text-transform: uppercase; color: #8b93a1; flex: 0 0 auto; margin: 0px }
+aside.rail › section.rail-section:nth(3) › div.engines { display: flex; flex-direction: column; gap: 18px }
+aside.rail › section.rail-section:nth(3) › div.engines › button.engine.ui-card "On this computer Whisper or Coh…" { text-align: left; display: flex; align-items: center; gap: 27px; padding: 27px; border: 1px solid rgba(90, 209, 160, 0.4); border-radius: 4px; background-color: rgba(90, 209, 160, 0.08) }
 aside.rail … button.engine.ui-card "On this computer Whisper or Coh…" › span.engine-body { display: flex; flex-direction: column; gap: 9px; min-width: 0px }
 aside.rail … button.engine.ui-card "On this computer Whisper or Coh…" › span.engine-body › span.engine-name { font-size: 29.25px; font-weight: 600; line-height: 1; display: block }
 aside.rail … button.engine.ui-card "On this computer Whisper or Coh…" › span.engine-body › span.engine-model { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
 aside.rail … button.engine.ui-card "On this computer Whisper or Coh…" › span.engine-rate { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 27px; font-weight: 500; line-height: 1; white-space: collapse nowrap; font-variant-numeric: tabular-nums; color: #7fdcb6; display: block; margin: 0px 0px 0px auto }
 aside.rail … button.engine.ui-card "On this computer Whisper or Coh…" › span.engine-rate › span.unit { color: #8b93a1 }
-aside.rail › section.rail-section:nth(4) › div.engines › button.engine.ui-card "Mistral Voxtral voxtral- mini- …" { text-align: left; display: flex; align-items: center; gap: 27px; padding: 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+aside.rail › section.rail-section:nth(3) › div.engines › button.engine.ui-card "Mistral Voxtral voxtral- mini- …" { text-align: left; display: flex; align-items: center; gap: 27px; padding: 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
 aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › span.engine-body { display: flex; flex-direction: column; gap: 9px; min-width: 0px }
 aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › span.engine-body › span.engine-name { font-size: 29.25px; font-weight: 500; line-height: 1; color: #c3c9d2; display: block }
 aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › span.engine-body › span.engine-model { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
@@ -133,7 +99,7 @@ aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › sp
 aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › span.engine-body › span.engine-model › span.model-part:nth(3) { white-space: collapse nowrap }
 aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › span.engine-body › span.engine-model › span.model-part:nth(4) { white-space: collapse nowrap }
 aside.rail … button.engine.ui-card "Mistral Voxtral voxtral- mini- …" › span.engine-rate { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 27px; font-weight: 500; line-height: 1; white-space: collapse nowrap; font-variant-numeric: tabular-nums; color: #8b93a1; display: block; margin: 0px 0px 0px auto }
-aside.rail › section.rail-section:nth(4) › div.engines › button.engine.ui-card "Google Gemini gemini- transcrib…" { text-align: left; display: flex; align-items: center; gap: 27px; padding: 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+aside.rail › section.rail-section:nth(3) › div.engines › button.engine.ui-card "Google Gemini gemini- transcrib…" { text-align: left; display: flex; align-items: center; gap: 27px; padding: 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
 aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › span.engine-body { display: flex; flex-direction: column; gap: 9px; min-width: 0px }
 aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › span.engine-body › span.engine-name { font-size: 29.25px; font-weight: 500; line-height: 1; color: #c3c9d2; display: block }
 aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › span.engine-body › span.engine-model { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
@@ -142,7 +108,7 @@ aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › sp
 aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › span.engine-body › span.engine-model › span.model-part:nth(3) { white-space: collapse nowrap }
 aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › span.engine-body › span.hint { font-size: 27px; line-height: 1.5; color: #8b93a1; display: block }
 aside.rail … button.engine.ui-card "Google Gemini gemini- transcrib…" › span.engine-rate { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 27px; font-weight: 500; line-height: 1; white-space: collapse nowrap; font-variant-numeric: tabular-nums; color: #8b93a1; display: block; margin: 0px 0px 0px auto }
-aside.rail › section.rail-section:nth(4) › div.engines › button.engine.ui-card "OpenAI gpt- live- transcribe $1…" { text-align: left; display: flex; align-items: center; gap: 27px; padding: 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+aside.rail › section.rail-section:nth(3) › div.engines › button.engine.ui-card "OpenAI gpt- live- transcribe $1…" { text-align: left; display: flex; align-items: center; gap: 27px; padding: 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
 aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › span.engine-body { display: flex; flex-direction: column; gap: 9px; min-width: 0px }
 aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › span.engine-body › span.engine-name { font-size: 29.25px; font-weight: 500; line-height: 1; color: #c3c9d2; display: block }
 aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › span.engine-body › span.engine-model { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
@@ -150,30 +116,46 @@ aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › sp
 aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › span.engine-body › span.engine-model › span.model-part:nth(2) { white-space: collapse nowrap }
 aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › span.engine-body › span.engine-model › span.model-part:nth(3) { white-space: collapse nowrap }
 aside.rail … button.engine.ui-card "OpenAI gpt- live- transcribe $1…" › span.engine-rate { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 27px; font-weight: 500; line-height: 1; white-space: collapse nowrap; font-variant-numeric: tabular-nums; color: #8b93a1; display: block; margin: 0px 0px 0px auto }
-aside.rail › section.rail-section:nth(4) › div.engines › button.engine.ui-card "Built-in demo Bundled sample · …" { text-align: left; display: flex; align-items: center; gap: 27px; padding: 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+aside.rail › section.rail-section:nth(3) › div.engines › button.engine.ui-card "Built-in demo Bundled sample · …" { text-align: left; display: flex; align-items: center; gap: 27px; padding: 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
 aside.rail … button.engine.ui-card "Built-in demo Bundled sample · …" › span.engine-body { display: flex; flex-direction: column; gap: 9px; min-width: 0px }
 aside.rail … button.engine.ui-card "Built-in demo Bundled sample · …" › span.engine-body › span.engine-name { font-size: 29.25px; font-weight: 500; line-height: 1; color: #c3c9d2; display: block }
 aside.rail … button.engine.ui-card "Built-in demo Bundled sample · …" › span.engine-body › span.engine-model { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
 aside.rail … button.engine.ui-card "Built-in demo Bundled sample · …" › span.engine-rate { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 27px; font-weight: 500; line-height: 1; white-space: collapse nowrap; font-variant-numeric: tabular-nums; color: #8b93a1; display: block; margin: 0px 0px 0px auto }
-aside.rail › section.rail-section:nth(4) › div.models { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; margin: 27px 0px 0px }
-aside.rail › section.rail-section:nth(4) › div.models › label.ui-field { font-size: 27px; color: #c3c9d2; display: grid; align-self: stretch; gap: 18px; min-width: 0px }
-aside.rail › section.rail-section:nth(4) › div.models › label.ui-field › span { display: block }
-aside.rail › section.rail-section:nth(4) › div.models › label.ui-field › span.ui-select { display: flex; position: relative; width: 100%; min-width: 0px }
-aside.rail › section.rail-section:nth(4) › div.models › label.ui-field › span.ui-select › select "Model" { white-space: preserve nowrap; display: block; width: 100%; min-width: 0px; padding: 18px 72px 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
-aside.rail › section.rail-section:nth(4) › div.models › label.ui-field › span.ui-select › svg { color: #8b93a1; display: block; position: absolute; width: 27px; height: 27px; transform: translate(0px, -50%) }
-aside.rail › section.rail-section:nth(4) › div.models › p.hint { font-size: 27px; line-height: 1.5; color: #8b93a1; margin: 0px }
-aside.rail › section.rail-section:nth(4) › div.models › p.hint[role=status] { font-size: 27px; line-height: 1.5; color: #8b93a1; margin: 0px }
-aside.rail › section.rail-section:nth(4) › div.models › div.actions { display: flex; gap: 18px }
-aside.rail › section.rail-section:nth(4) › div.models › div.actions › button.ui-tool "Download model" { font-size: 27px; font-weight: 500; line-height: 1; text-align: center; color: #c3c9d2; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0px; max-width: 100%; padding: 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #191d23 }
-aside.rail › section.rail-section:nth(4) › div.models › label.ui-pref { font-size: 27px; line-height: 1.5; text-wrap-style: pretty; color: #c3c9d2; display: grid; align-items: start; grid-template-columns: auto 1fr; gap: 18px }
-aside.rail › section.rail-section:nth(4) › div.models › label.ui-pref › input[type=checkbox] "Use the graphics processor" { color: #ffffff; display: block; margin: 7.2px 3px 3px 4px }
-aside.rail › section.rail-section:nth(4) › div.models › label.ui-pref › span { display: block }
-aside.rail › section.rail-section:nth(4) › div.models › label.ui-pref › span › small { color: #8b93a1; display: block; margin: 9px 0px 0px }
+aside.rail › section.rail-section:nth(3) › div.models { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; margin: 27px 0px 0px }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-field { font-size: 27px; color: #c3c9d2; display: grid; align-self: stretch; gap: 18px; min-width: 0px }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-field › span { display: block }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-field › span.ui-select { display: flex; position: relative; width: 100%; min-width: 0px }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-field › span.ui-select › select "Model" { white-space: preserve nowrap; display: block; width: 100%; min-width: 0px; padding: 18px 72px 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-field › span.ui-select › svg { color: #8b93a1; display: block; position: absolute; width: 27px; height: 27px; transform: translate(0px, -50%) }
+aside.rail › section.rail-section:nth(3) › div.models › p.hint { font-size: 27px; line-height: 1.5; color: #8b93a1; margin: 0px }
+aside.rail › section.rail-section:nth(3) › div.models › p.hint[role=status] { font-size: 27px; line-height: 1.5; color: #8b93a1; margin: 0px }
+aside.rail › section.rail-section:nth(3) › div.models › div.actions { display: flex; gap: 18px }
+aside.rail › section.rail-section:nth(3) › div.models › div.actions › button.ui-tool "Download model" { font-size: 27px; font-weight: 500; line-height: 1; text-align: center; color: #c3c9d2; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0px; max-width: 100%; padding: 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #191d23 }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref { font-size: 27px; line-height: 1.5; text-wrap-style: pretty; color: #c3c9d2; display: grid; align-items: start; grid-template-columns: auto 1fr; gap: 18px }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref › input[type=checkbox] "Use the graphics processor" { color: #ffffff; display: block; margin: 7.2px 3px 3px 4px }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref › span { display: block }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref › span › small { color: #8b93a1; display: block; margin: 9px 0px 0px }
+aside.rail › div.divider:nth(3) { flex: 0 0 auto; max-width: 855px; height: 1px; background-color: #1f242b }
+aside.rail › section.rail-section:nth(4) { display: flex; flex-direction: column; flex: 0 0 auto; gap: 18px; max-width: 855px }
+aside.rail › section.rail-section:nth(4) › div.step-head { display: flex; align-items: center; gap: 18px }
+aside.rail › section.rail-section:nth(4) › div.step-head › span.step-no { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; font-weight: 500; line-height: 1; color: #5ad1a0; display: block }
+aside.rail › section.rail-section:nth(4) › div.step-head › h2.kicker "Spoken language" { font-size: 24.75px; font-weight: 600; line-height: 1; letter-spacing: 2.97px; text-transform: uppercase; color: #8b93a1; flex: 0 0 auto; margin: 0px }
+aside.rail › section.rail-section:nth(4) › label.ui-field { font-size: 27px; color: #c3c9d2; display: grid; gap: 18px; min-width: 0px }
+aside.rail › section.rail-section:nth(4) › label.ui-field › span { display: block }
+aside.rail › section.rail-section:nth(4) › label.ui-field › span.ui-select { display: flex; position: relative; width: 100%; min-width: 0px }
+aside.rail › section.rail-section:nth(4) › label.ui-field › span.ui-select › select "Spoken language" { white-space: preserve nowrap; display: block; width: 100%; min-width: 0px; padding: 18px 72px 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+aside.rail › section.rail-section:nth(4) › label.ui-field › span.ui-select › svg { color: #8b93a1; display: block; position: absolute; width: 27px; height: 27px; transform: translate(0px, -50%) }
+aside.rail › section.rail-section:nth(4) › p.hint { font-size: 27px; line-height: 1.5; color: #8b93a1; margin: 0px }
+aside.rail › section.rail-section:nth(4) › div.ui-disclosure { display: flex; flex-direction: column; gap: 18px; min-width: 0px }
+aside.rail › section.rail-section:nth(4) › div.ui-disclosure › button.ui-disclosure-toggle "Names and terms None" { font-size: 27px; line-height: 1.2; text-align: left; color: #c3c9d2; display: flex; align-items: center; gap: 18px; width: 100%; padding: 9px 18px; border: 1px solid #1f242b; border-radius: 4px; background-color: #0e1013 }
+aside.rail … button.ui-disclosure-toggle "Names and terms None" › span.ui-disclosure-title { font-weight: 500; overflow-wrap: anywhere; display: block; min-width: 0px }
+aside.rail … button.ui-disclosure-toggle "Names and terms None" › span.ui-disclosure-summary { font-size: 24.75px; text-align: right; overflow-wrap: anywhere; color: #8b93a1; display: block; margin: 0px 0px 0px auto }
+aside.rail … button.ui-disclosure-toggle "Names and terms None" › svg.ui-disclosure-chevron { color: #8b93a1; display: block; flex: 0 0 auto; width: 27px; height: 27px }
 main.stage { display: flex; flex-direction: column; padding: 72px }
 main.stage › p.sr-only[role=status] { white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
 main.stage › div.stage-panel { display: flex; flex-direction: column; flex: 1 0 auto }
 main.stage › div.stage-panel › span.kicker { font-size: 24.75px; font-weight: 600; line-height: 1; letter-spacing: 2.97px; text-transform: uppercase; color: #8b93a1; display: block; flex: 0 0 auto }
-main.stage › div.stage-panel › h2.ready "Ready when you are" { font-size: 60.75px; font-weight: 600; line-height: 1.2; letter-spacing: -1.215px; flex: 0 0 auto; margin: 36px 0px 0px }
+main.stage › div.stage-panel › h2.ready "Before you start" { font-size: 60.75px; font-weight: 600; line-height: 1.2; letter-spacing: -1.215px; flex: 0 0 auto; margin: 36px 0px 0px }
 main.stage › div.stage-panel › p.intro { font-size: 29.25px; line-height: 1.5; text-wrap-style: pretty; color: #8b93a1; flex: 0 0 auto; max-width: 804.492px; margin: 18px 0px 0px }
 main.stage › div.stage-panel › div.checklist { flex: 0 0 auto; margin: 54px 0px 0px; border-top: 1px solid #1f242b }
 main.stage › div.stage-panel › div.checklist › div.check-row:nth(1) { display: grid; align-items: center; grid-template-columns: 54px 1fr fit-content(50%); gap: 27px; padding: 36px 0px; border-bottom: 1px solid #1f242b }

@@ -2,24 +2,12 @@
 	import { t } from './i18n';
 	import { historyEnabled } from './history';
 	import { isLocalWhisper } from './providers';
-	import { options, recoveryEnabled, statusMessage } from './stores';
+	import { options, recoveryEnabled } from './stores';
 	import { recoveryFailure } from './recovery';
 
-	/** The idle stage's foot: the status line, then what a rehearsal plays and where the
-	 *  captions go — kept in memory, spooled for crash recovery, stored in history — and who
-	 *  hears the audio. */
-	let {
-		statusText
-	}: {
-		/** The status line, as the page words it for its live region. */
-		statusText: string;
-	} = $props();
+	/** The idle stage's foot: what a rehearsal plays and where the captions go — kept in memory,
+	 *  spooled for crash recovery, stored in history — and who hears the audio. */
 </script>
-
-<!-- The visible copy of the page's status region, which is what a screen reader hears. -->
-{#if $statusMessage}
-	<p class="status-msg" aria-hidden="true">{statusText}</p>
-{/if}
 
 <div class="launch">
 	<!-- Led by the button's own name, so the note reads as being about Rehearse rather than
@@ -53,15 +41,8 @@
 <style>
 	/* Direct children of the stage's scrolling column: they keep their height rather than
 	   compress, so a short window scrolls instead of clipping text. */
-	.status-msg,
 	.launch {
 		flex: 0 0 auto;
-	}
-	.status-msg {
-		margin: var(--space-4) 0 0;
-		font-size: var(--type-body);
-		line-height: var(--leading-body);
-		color: var(--warn);
 	}
 
 	/* Keep actions aligned and let supporting text use the available reading width. */
