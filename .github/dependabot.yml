@@ -60,6 +60,16 @@ updates:
       cargo-patch:
         update-types:
           - patch
+    # `windows` and `windows-sys` move with Tauri, wry and cpal, which pin their own versions.
+    # Moving ours alone adds a second copy of the crates to every Windows build (#361, #363).
+    # Raise these bounds when `cargo tree -i windows` shows Tauri on the newer version.
+    ignore:
+      - dependency-name: windows
+        versions:
+          - ">= 0.63"
+      - dependency-name: windows-sys
+        versions:
+          - ">= 0.62"
 
   # The pinned Rust toolchain (rust-toolchain.toml). Each new release comes as its own pull
   # request, which is where its Clippy's new lints show up rather than on main. Dependabot
