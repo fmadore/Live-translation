@@ -162,7 +162,7 @@ windows-sys = { version = "0.61", features = [
 # `UISettings.TextScaleFactor` for the accessibility text-size setting (`src/textscale.rs`).
 # WinRT, so it needs the projected `windows` crate rather than the raw `windows-sys` above;
 # that crate is already in the graph via tauri, and only the requested namespace is compiled.
-windows = { version = "0.62", features = ["UI_ViewManagement"] }
+windows = { version = "0.101", features = ["UI_ViewManagement"] }
 
 [dev-dependencies]
 # `test-util` adds `tokio::time::pause`, which the runner and shutdown tests run on. A feature
