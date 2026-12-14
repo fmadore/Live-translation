@@ -1,15 +1,21 @@
-# Partner Center listing text — 2.2.0
+# Partner Center listing text — 2.3.0
 
-Written for **2.2.0 / MSIX 2.2.0.0**, prepared on 11 December 2026. The Store serves 2.1.0
-(MSIX 2.1.0.0) ([handoff](store-updates.md#release-210-handoff)); 2.2.0 replaces it directly
-([handoff](store-updates.md#release-220-handoff)), carrying 2.1.1's reliability fixes alongside
-2.2.0's features. What's new, the certification notes (first paragraph and *Optional cloud
-features*) and the 10-screenshot set in all three languages change: What's new covers the
+Written for **2.3.0 / MSIX 2.3.0.0**, prepared on 14 December 2026. Target app version **2.3.0**
+([handoff](store-updates.md#release-230-handoff)) follows 2.2.0
+([handoff](store-updates.md#release-220-handoff)). What's new and the certification notes (first
+paragraph and *Optional cloud features*) change: What's new covers mid-session Bluetooth and
+default-device recovery (fixing the Windows `RPC_E_CHANGED_MODE` microphone error), resumable
+local model downloads with free-space check, session keep-awake, the 180 s idle local model cache,
+Mistral spoken-language hints, real Gemini/Mistral usage metering, Gemini detected-language badges
+with automatic RTL layout, and server `Retry-After` backoff. The descriptions, feature lines,
+short descriptions, keywords and the 10-screenshot set in all three languages stay as 2.2.0 left
+them. Every French and German sentence new in 2.3.0 needs the maintainer's review.
+
+For 2.2.0, What's new, the certification notes (first paragraph and *Optional cloud
+features*) and the 10-screenshot set in all three languages changed: What's new covered the
 redesigned operator interface, one-click saved overlay positions, Names and terms and sentence-end
 finalisation on Gemini 4 Live Translate, local Silero pause detection on Gemini subtitles, and
-2.1.1's cloud/offline reliability fixes. The descriptions, feature lines, short descriptions and
-keywords stay as 2.1.0 left them. Every French and German sentence new in 2.2.0 needs the
-maintainer's review.
+2.1.1's cloud/offline reliability fixes.
 
 For 2.1.1 (tagged on GitHub, rolled into 2.2.0 for the Store), What's new covered the cloud
 session fixes on quiet system audio and long meetings, local engines, the echo filter, Names and
@@ -126,7 +132,15 @@ Requires Windows 11 and the Microsoft Edge WebView2 Runtime, with native x64 and
 Zoom is a trademark of Zoom Communications, Inc. Live Translation & Subtitles is not affiliated with or endorsed by Zoom.
 ```
 
-### What's new in this version — 2.2.0
+### What's new in this version — 2.3.0
+
+```text
+More resilient meetings and offline downloads: connecting Bluetooth headphones or switching your default microphone or speakers mid-session now recovers cleanly in place without dropping the session, fixing the Windows microphone thread-mode error. Interrupted Whisper and Cohere model downloads now resume where they left off after checking for spare disk space, your PC stays awake during live sessions, and back-to-back local sessions restart instantly from a 3-minute model cache.
+
+Sharper cloud subtitles and cost tracking: Mistral subtitles (Voxtral Realtime 3) now accept an optional spoken-language hint across 98 languages, Gemini subtitles show the detected language on the live rail and switch automatically to right-to-left layout for Arabic, Hebrew, Persian and Urdu, Gemini and Mistral report actual provider usage to the live cost meter, and rate-limited connections honour the provider's Retry-After delay.
+```
+
+What's new in 2.2.0, kept for reference:
 
 ```text
 New: a calmer, more intuitive setup and live rail. Save up to six named overlay positions (such as Projector bottom and Laptop top) and jump between displays in one click without entering move mode. Meeting profiles now load in one click and can be updated in place with your current setup, optional setup panels fold away cleanly until needed, and the Zoom caption link gains a Show link toggle.
@@ -251,7 +265,15 @@ Nécessite Windows 11 et Microsoft Edge WebView2 Runtime, avec paquets natifs x6
 Zoom est une marque de Zoom Communications, Inc. Live Translation & Subtitles n'est ni affiliée à Zoom ni approuvée par Zoom.
 ```
 
-### Nouveautés de cette version — 2.2.0
+### Nouveautés de cette version — 2.3.0
+
+```text
+Des séances et téléchargements hors ligne plus fiables : brancher un casque Bluetooth ou changer de microphone ou de haut-parleurs par défaut en cours de réunion se rétablit désormais sur place sans couper la séance, corrigeant l'erreur Windows de mode thread du micro. Les téléchargements interrompus de modèles Whisper et Cohere reprennent là où ils s'étaient arrêtés après vérification de l'espace disque libre, le PC reste éveillé pendant une séance en direct et les séances locales consécutives redémarrent aussitôt grâce à un cache de 3 minutes.
+
+Sous-titres cloud et suivi des coûts plus précis : les sous-titres Mistral (Voxtral Realtime 3) acceptent désormais un indice de langue parlée parmi 98 langues, les sous-titres Gemini affichent la langue détectée et passent automatiquement de droite à gauche pour l'arabe, l'hébreu, le persan et l'ourdou, Gemini et Mistral remontent l'usage réel au compteur de coût, et les reconnexions respectent le délai Retry-After du fournisseur.
+```
+
+Nouveautés de la 2.2.0, pour mémoire :
 
 ```text
 Nouveau : une fenêtre de configuration et un panneau en direct plus clairs et intuitifs. Enregistrez jusqu'à six positions nommées pour la surimpression (par exemple Projecteur bas et Portable haut) et passez d'un écran à l'autre en un clic. Les profils de réunion se chargent en un clic et se mettent à jour sur place, les réglages secondaires se replient tant qu'ils ne servent pas, et le lien Zoom dispose d'un bouton Afficher le lien.
@@ -376,7 +398,15 @@ Erfordert Windows 11 und die Microsoft Edge WebView2-Runtime, mit nativen Pakete
 Zoom ist eine Marke von Zoom Communications, Inc. Live Translation & Subtitles ist nicht mit Zoom verbunden und wird nicht von Zoom unterstützt.
 ```
 
-### Neu in dieser Version — 2.2.0
+### Neu in dieser Version — 2.3.0
+
+```text
+Zuverlässigere Sitzungen und Offline-Downloads: Beim Verbinden von Bluetooth-Kopfhörern oder beim Wechsel des Standard-Mikrofons bzw. -Ausgabegeräts mitten im Meeting stellt die App die Aufnahme jetzt ohne Sitzungsabbruch wieder her und behebt den Windows-Mikrofon-Threadfehler. Unterbrochene Whisper- und Cohere-Downloads setzen nach einer Speicherplatzprüfung an der letzten Stelle fort, der PC bleibt während laufender Sitzungen wach, und aufeinanderfolgende lokale Sitzungen starten dank 3-Minuten-Modellcache sofort.
+
+Genauere Cloud-Untertitel und Kostenerfassung: Mistral-Untertitel (Voxtral Realtime 3) unterstützen jetzt einen optionalen Hinweis auf die gesprochene Sprache (98 Sprachen), Gemini-Untertitel zeigen die erkannte Sprache an und wechseln bei Arabisch, Hebräisch, Persisch und Urdu automatisch auf Rechts-nach-links, Gemini und Mistral melden die tatsächliche Nutzung an die Kostenanzeige, und bei Ratenlimits gilt die Retry-After-Wartezeit des Anbieters.
+```
+
+Neu in 2.2.0, zur Erinnerung:
 
 ```text
 Neu: eine ruhigere, klarere Einrichtung und Live-Steuerung. Speichern Sie bis zu sechs benannte Overlay-Positionen (etwa Beamer unten und Laptop oben) und wechseln Sie mit einem Klick zwischen Bildschirmen. Besprechungsprofile laden jetzt mit einem Klick und lassen sich direkt aktualisieren, optionale Bereiche klappen bei Bedarf auf, und der Zoom-Untertitellink erhält eine Schaltfläche zum Einblenden.
@@ -521,7 +551,7 @@ Zugriff auf die Audioquelle für Spracherkennung; ein Mikrofon ist nur für Mikr
 ## Notes for certification
 
 ```text
-Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 2.2.0.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 2.1.0 (the version currently in the Store), this update rolls in 2.1.1's cloud-session and local-helper reliability fixes and adds: (1) an operator UI redesign with a reordered 01–04 setup rail, collapsible secondary sections, one-click meeting profile loading and in-place updates, a Show link reveal toggle in the Zoom dialog, and up to six named locally saved overlay positions (overlay.presets in local storage) for one-click multi-monitor switching; (2) Names and terms support (first 100 entries via setup.systemInstruction) and sentence-end/idle turn finalisation on Gemini 4 Live Translate; and (3) local Silero voice-activity pause detection on Gemini subtitles (gemini-transcribe-live-1) using the already-bundled ggml-silero-v5.1.2.bin model. No new network recipient, MSIX capability or product declaration is added. The privacy policy (effective 11 December 2026) reflects Gemini translation receiving the first 100 Names and terms entries, local pause detection for Gemini subtitles and locally stored saved overlay positions. All 10 Store screenshots per language (EN/FR/DE) have been refreshed for 2.2.0. The test routes below are as in 2.1.0.
+Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 2.3.0.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 2.2.0, this update adds: (1) mid-session Bluetooth headset and default microphone/output recovery in place without ending the session, plus a fix for the Windows STA-thread RPC_E_CHANGED_MODE error when opening the default microphone; (2) resumable local model downloads via HTTP Range requests with a 256 MiB free-space check, multi-stretch local Silero speech detection, session keep-awake (PowerCreateRequest, released on stop or exit), a 180-second idle local model cache and clean helper shutdown on exit; and (3) an optional spoken-language hint for Mistral subtitles (Voxtral Realtime 3, 98 ISO 639-1 codes), real provider usage metering for Gemini and Mistral, detected-language display with automatic right-to-left rendering on Gemini subtitles, and server Retry-After backoff on rate-limited WebSocket handshakes and DeepL REST calls. No new network recipient, MSIX capability or product declaration is added. The privacy policy (effective 14 December 2026) reflects Mistral subtitles receiving the optional chosen spoken language and interrupted model downloads keeping .part files locally so downloads can resume. The 10 Store screenshots per language (EN/FR/DE) stay as refreshed in 2.2.0. The test routes below are unchanged.
 
 Optional Captions in Zoom (off until the user starts it): the Zoom captions button in the operator window's toolbar opens a dialog where the user pastes the caption link (API token) that a Zoom meeting's host copies with Show Captions > Set up manual captioner > Copy the API token, and chooses Start sharing. From then until Stop sharing or the app quits, the app posts finished caption text in one caption language over HTTPS directly to that zoom.us or zoomgov.com address, and Zoom shows it in the meeting's caption bar. This includes captions made offline with Whisper or by the built-in demo; no audio, API key or device information is sent, and nothing passes through a developer server. The dialog says that caption text is sent to Zoom above its Start sharing button, and the privacy policy describes the flow. The link is held in memory only and never saved. To exercise it, host a Zoom meeting (a free Basic account is enough) on an account whose settings have Manual captions on and the third-party caption API token allowed, copy the API token in the meeting, paste it, start sharing, choose Send test caption, then run the built-in demo or Whisper: attendees see the captions after choosing Show Captions. Without a Zoom meeting, open the dialog and paste any https address outside Zoom: it is refused locally with an explanation and nothing is sent. The rest of the app works the same whether or not Zoom is used. Zoom is named descriptively only; the app uses no Zoom logo and is not affiliated with Zoom Communications, Inc.
 
@@ -540,7 +570,7 @@ Setup-free display check if capture hardware or model downloads are unavailable:
 In Subtitles, select Built-in demo in the engine list, choose English and click Start demo subtitles. The bundled English/French script exercises status, meter animation, timer, overlay, Stop and export without devices, network or credentials. Repeat with French. It is explicitly a scripted demo and does not recognize speech; Whisper above is the first-launch local speech engine.
 
 Optional cloud features:
-Gemini/OpenAI/DeepL/Qwen translation and Gemini/Mistral/OpenAI subtitles require the user's compatible third-party account and API key and may incur provider charges. The app supplies no cloud account or credits. Keys are entered in the app and kept in Windows Credential Manager. Cloud testing requires suitable test credentials to be arranged separately before submission. Never place a personal key in public listing fields or screenshots. Choose two supported translation targets to check bilingual output; this creates a second provider session per audio source. Original speech is shown only when the provider supplies it. Mistral subtitles now use Voxtral Realtime 3 (voxtral-mini-transcribe-realtime-3-0), which Mistral lists as a public preview. DeepL translation (DeepL Voice API, by DeepL SE), which the app marks as experimental because it has not yet run in a live session, needs a key from a paid DeepL API plan: the Voice API is not on DeepL's free API. Without one, saving a free DeepL API key (one ending in :fx) for DeepL shows the app's refusal, with its reason, and no request is made. Qwen translation needs an Alibaba Cloud Model Studio API key created in the Singapore region; a key from another region is refused by the service. Before the first session or rehearsal with Gemini, OpenAI, Mistral, DeepL or Qwen, the app asks once for that provider: it names the provider, says that the captured audio goes to it under the user's own account, key and terms, and gives the privacy policy's address. Choose Send to (the provider's name) to continue; Cancel, which has the focus, starts nothing. Both Gemini engines share one answer, and so do both OpenAI engines. Entries in the optional Names and terms list, shown in the setup for Gemini translation, Gemini subtitles, Mistral, OpenAI subtitles, Qwen and Whisper, are sent to Gemini, Mistral, OpenAI or Alibaba Cloud (Qwen) with the session (the whole list of up to 1,000 entries to Gemini subtitles; the first 100 entries to Gemini translation via systemInstruction, Mistral, OpenAI subtitles and Qwen); Whisper keeps them on the PC, and OpenAI and DeepL translation are not sent them. Gemini subtitles also run the bundled local Silero voice-activity model on the PC to mark natural speech pauses.
+Gemini/OpenAI/DeepL/Qwen translation and Gemini/Mistral/OpenAI subtitles require the user's compatible third-party account and API key and may incur provider charges. The app supplies no cloud account or credits. Keys are entered in the app and kept in Windows Credential Manager. Cloud testing requires suitable test credentials to be arranged separately before submission. Never place a personal key in public listing fields or screenshots. Choose two supported translation targets to check bilingual output; this creates a second provider session per audio source. Original speech is shown only when the provider supplies it. Mistral subtitles use Voxtral Realtime 3 (voxtral-mini-transcribe-realtime-3-0), which Mistral lists as a public preview, and also send the user's optional spoken-language hint when set (as OpenAI subtitles do). DeepL translation (DeepL Voice API, by DeepL SE), which the app marks as experimental because it has not yet run in a live session, needs a key from a paid DeepL API plan: the Voice API is not on DeepL's free API. Without one, saving a free DeepL API key (one ending in :fx) for DeepL shows the app's refusal, with its reason, and no request is made. Qwen translation needs an Alibaba Cloud Model Studio API key created in the Singapore region; a key from another region is refused by the service. Before the first session or rehearsal with Gemini, OpenAI, Mistral, DeepL or Qwen, the app asks once for that provider: it names the provider, says that the captured audio goes to it under the user's own account, key and terms, and gives the privacy policy's address. Choose Send to (the provider's name) to continue; Cancel, which has the focus, starts nothing. Both Gemini engines share one answer, and so do both OpenAI engines. Entries in the optional Names and terms list, shown in the setup for Gemini translation, Gemini subtitles, Mistral, OpenAI subtitles, Qwen and Whisper, are sent to Gemini, Mistral, OpenAI or Alibaba Cloud (Qwen) with the session (the whole list of up to 1,000 entries to Gemini subtitles; the first 100 entries to Gemini translation via systemInstruction, Mistral, OpenAI subtitles and Qwen); Whisper keeps them on the PC, and OpenAI and DeepL translation are not sent them. Gemini subtitles also run the bundled local Silero voice-activity model on the PC to mark natural speech pauses.
 
 The full-trust desktop process performs WASAPI/microphone capture, Whisper transcription and translation (on the processor, or on the graphics processor through the bundled whisper-vulkan.exe helper it starts), Cohere transcription (on the processor, through the bundled transcribe-helper.exe it starts), speech detection with a bundled model, user-requested verified model downloads, Credential Manager access, window/overlay management and explicit transcript export. Whisper and Cohere buffer pending audio in an automatically deleted local temporary file. Cloud engines send audio directly to the selected provider. Captions in Zoom, when the user starts it, sends caption text directly to the Zoom address the user pasted. There is no developer relay, telemetry, driver, service, auto-start task, Windows AI component or required speech language pack.
 ```

@@ -31,19 +31,19 @@ English, French and German interface · MIT licence**
 | **macOS 15+** (Apple silicon) | [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Signed and notarised, tested on M1 and M2 Mac minis ([macOS notes](docs/macos.md)). Free Mac App Store build (1.16.0) is in Apple's review ([submission notes](docs/mac-app-store.md)). |
 | **Linux** (x64) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
-- **Next release:** **2.1.0** (prepared on 11 December 2026; not yet tagged): a names and terms
-  list of up to 1,000 entries that you can paste, import from a `.txt` or `.csv` file and export;
-  Gemini subtitles on Google's Gemini Transcribe Live 1, for less; and Rehearse in the spoken
-  language for subtitles ([release notes](docs/release-2.1.0.md),
-  [Store handoff](docs/store-updates.md#release-210-handoff)).
+- **Next release:** **2.3.0** (prepared on 14 December 2026; not yet tagged): resumable local
+  model downloads with a free-space check, multi-stretch Silero speech detection, session
+  keep-awake, a 180 s idle local model cache, mid-session Bluetooth headset and default-device
+  recovery on Windows, Mistral spoken-language hints, real Gemini/Mistral usage metering, Gemini
+  detected-language chips with RTL rendering, and server `Retry-After` backoff
+  ([release notes](docs/release-2.3.0.md),
+  [Store handoff](docs/store-updates.md#release-230-handoff)).
 - **Latest release:**
-  **[2.0.0](https://github.com/fmadore/Live-translation/releases/tag/v2.0.0)** (9 December
-  2026), on GitHub and live in the
-  [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X): Cohere Transcribe 2 on your
-  computer beside Whisper, with Cohere Nano and Cohere 2B giving more accurate and faster offline
-  captions in 14 languages; the local engine is now called *On this computer*
-  ([release notes](docs/release-2.0.0.md)). It follows 1.18.2's first Linux beta packages
-  ([release notes](docs/release-1.18.2.md)).
+  **[2.2.0](https://github.com/fmadore/Live-translation/releases/tag/v2.2.0)** (11 December
+  2026): calmer operator setup and live rail, one-click saved overlay positions and meeting
+  profiles, Names and terms and sentence-end finalisation on Gemini 4 Live Translate, and local
+  Silero pause detection on Gemini subtitles
+  ([release notes](docs/release-2.2.0.md)).
 
 ## What it does
 
