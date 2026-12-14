@@ -396,9 +396,14 @@ voice activity detection. See [usability](usability.md).
 Audio device lists carry stable endpoint IDs. `audio/devices.rs` forwards Windows
 notifications through a bounded worker queue; COM callbacks never enumerate or emit
 webview events. `audioDevices.ts` validates idle selections and migrates unambiguous
-legacy microphone names. Capture remains pinned to its opened endpoint when Windows
-changes the default. The explicit failure recovery controls stop and drain the session
-before starting again, preserving the transcript. See the
+legacy microphone names. An explicitly chosen endpoint stays pinned (retrying briefly on
+transient driver resets such as Bluetooth profile switches); when left on the system default,
+microphone capture and Windows loopback follow a new default endpoint in place and recover
+transient mid-session drops without interrupting the session or the other audio source.
+On Windows, default microphone selection resolves to its concrete `IMMDevice` rather than
+cpal's virtual default handle so `default_input_config` never collides with COM STA
+(`RPC_E_CHANGED_MODE`). If a device still cannot recover, the explicit failure recovery
+controls stop and drain the session before starting again, preserving the transcript. See the
 [hardware matrix](audio-device-testing.md) for issue #28's manual checks.
 
 ## Optional persistent history

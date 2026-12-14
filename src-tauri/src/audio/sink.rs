@@ -11,6 +11,7 @@ use crate::sync::lock;
 use crate::timing::SessionClock;
 use crate::whisper::spool::{Spool, TimedChunk};
 
+#[derive(Clone)]
 pub enum AudioSink {
     Realtime(Sender<AudioChunk>),
     Local {

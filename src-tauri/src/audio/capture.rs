@@ -12,7 +12,7 @@ use cpal::{FromSample, I24, Sample, SampleFormat, SizedSample, U24};
 use tokio::sync::mpsc::{Sender, error::TrySendError};
 use tokio_util::sync::CancellationToken;
 
-use super::devices::park_while_present;
+use super::devices::{REOPEN_DELAYS, park_while_present, reopen_with_backoff};
 use super::resample::{Resampler, downmix_to_mono, f32_to_pcm16_le, f64_to_f32};
 use super::{AudioChunk, chunk_samples};
 use crate::types::{AudioDevice, AudioLevel, Origin};
@@ -88,37 +88,75 @@ fn pick_device(name: Option<&str>) -> Result<cpal::Device> {
     // With no input at all, macOS still names a default input device, one that cannot be
     // opened ('!obj'); its error would send the operator to the privacy settings. Say what is
     // actually wrong instead.
-    let mut inputs = host
+    let inputs: Vec<cpal::Device> = host
         .input_devices()
         .context("failed to enumerate input devices")?
         .filter(|device| !device.id().is_ok_and(|id| super::hidden_input(&id)))
-        .peekable();
-    if inputs.peek().is_none() {
+        .collect();
+    if inputs.is_empty() {
         return Err(super::CaptureLost::NoMicrophone.into());
     }
     match name {
         Some(wanted) => inputs
+            .into_iter()
             .find(|device| {
                 device.id().is_ok_and(|id| id.to_string() == wanted) || device.to_string() == wanted
             })
             .ok_or_else(|| anyhow!("microphone '{}' not found", wanted)),
-        None => host
-            .default_input_device()
-            .ok_or_else(|| anyhow!("no default microphone available")),
+        None => {
+            // Resolve the default input to its concrete device from `input_devices()`. On
+            // Windows, cpal 0.18's `default_input_device()` returns a virtual default handle
+            // backed by `ActivateAudioInterfaceAsync`, which clashes with cpal's STA COM
+            // apartment (`RPC_E_CHANGED_MODE` / -2147417850) — especially when Bluetooth
+            // headphones connect mid-meeting. A concrete device activates `IMMDevice` directly.
+            let default_id = current_default_input_id(&host);
+            if let Some(target_id) = default_id
+                && let Some(device) = inputs
+                    .iter()
+                    .position(|device| device.id().ok().as_ref() == Some(&target_id))
+            {
+                return Ok(inputs.into_iter().nth(device).unwrap());
+            }
+            inputs
+                .into_iter()
+                .next()
+                .or_else(|| host.default_input_device())
+                .ok_or_else(|| anyhow!("no default microphone available"))
+        }
     }
 }
 
-/// Capture from the microphone until `cancel` fires. Blocks the calling thread.
-///
-/// Startup and runtime failures return to the owner. The session owner supplies session
-/// status, while preflight supplies test status; capture itself knows neither UI lifecycle.
-pub fn run_microphone(
+/// The current non-hidden default input device id, if the host names one.
+fn current_default_input_id(host: &cpal::Host) -> Option<cpal::DeviceId> {
+    host.default_input_device()
+        .and_then(|device| device.id().ok())
+        .filter(|id| !super::hidden_input(id))
+}
+
+/// How one active microphone stream ended before `run_microphone` decides whether to reopen.
+enum StreamEnd {
+    /// The caller cancelled the session or preflight test.
+    Cancelled,
+    /// The operator chose System default and the OS switched to another default microphone.
+    DefaultChanged,
+    /// The device vanished or its stream failed mid-session (e.g. Bluetooth HFP profile switch).
+    Lost(anyhow::Error),
+}
+
+struct OpenedMicrophone {
+    device: cpal::Device,
+    stream: cpal::Stream,
+    stream_cancel: CancellationToken,
+    error_rx: std::sync::mpsc::Receiver<anyhow::Error>,
+}
+
+fn open_microphone(
     device_name: Option<&str>,
     target_rate: u32,
     level_tx: Sender<AudioLevel>,
     chunk_tx: super::sink::AudioSink,
     cancel: &CancellationToken,
-) -> Result<()> {
+) -> Result<OpenedMicrophone> {
     let device = pick_device(device_name)?;
     let config = device
         .default_input_config()
@@ -133,22 +171,140 @@ pub fn run_microphone(
         chunk_tx,
     );
 
-    let stream_error_cancel = cancel.clone();
+    // Child token so a mid-stream device error cancels only this stream (allowing recovery
+    // below) rather than cancelling the whole session source.
+    let stream_cancel = cancel.child_token();
+    let callback_cancel = stream_cancel.clone();
     let (error_tx, error_rx) = std::sync::mpsc::sync_channel(1);
     let err_fn = move |e: cpal::Error| {
         // The owner decides whether this is a session or a preflight failure. Never
         // emit UI events from a device callback, and never block the callback on reporting.
-        handle_stream_error(e, &error_tx, &stream_error_cancel);
+        handle_stream_error(e, &error_tx, &callback_cancel);
     };
 
     let stream = open_stream(&device, config, state, err_fn)?;
     stream.play().context("failed to start microphone stream")?;
-    wait_while_present(&device, cancel)?;
+    Ok(OpenedMicrophone {
+        device,
+        stream,
+        stream_cancel,
+        error_rx,
+    })
+}
 
-    tracing::info!("microphone capture stopped");
-    match error_rx.try_recv() {
-        Ok(error) => Err(error),
-        Err(_) => Ok(()),
+/// Capture from the microphone until `cancel` fires. Blocks the calling thread.
+///
+/// Startup and runtime failures return to the owner. Once a stream has opened, a mid-session
+/// default-device switch (when using the system default) or a transient device reset (such as
+/// connecting Bluetooth headphones) rebinds in place without interrupting the session or the
+/// other audio source.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "capture entry point owns the session senders so dropping them closes the stream"
+)]
+pub fn run_microphone(
+    device_name: Option<&str>,
+    target_rate: u32,
+    level_tx: Sender<AudioLevel>,
+    chunk_tx: super::sink::AudioSink,
+    cancel: &CancellationToken,
+) -> Result<()> {
+    let follow_default = device_name.is_none();
+    let mut active = open_microphone(
+        device_name,
+        target_rate,
+        level_tx.clone(),
+        chunk_tx.clone(),
+        cancel,
+    )?;
+
+    loop {
+        let wait_result = wait_while_present(&active.device, follow_default, &active.stream_cancel);
+        // Drop the old stream before reopening so the driver releases the old handle cleanly.
+        let error_rx = active.error_rx;
+        drop(active.stream);
+        drop(active.device);
+
+        let end = match error_rx.try_recv() {
+            Ok(error) => StreamEnd::Lost(error),
+            Err(_) if cancel.is_cancelled() => StreamEnd::Cancelled,
+            Err(_) => match wait_result {
+                Ok(WaitOutcome::Stopped) => StreamEnd::Cancelled,
+                Ok(WaitOutcome::DefaultChanged) => StreamEnd::DefaultChanged,
+                Err(error) => StreamEnd::Lost(error),
+            },
+        };
+
+        let first_error = match end {
+            StreamEnd::Cancelled => {
+                tracing::info!("microphone capture stopped");
+                return Ok(());
+            }
+            StreamEnd::DefaultChanged => {
+                tracing::info!("default microphone changed; rebinding capture");
+                match open_microphone(
+                    device_name,
+                    target_rate,
+                    level_tx.clone(),
+                    chunk_tx.clone(),
+                    cancel,
+                ) {
+                    Ok(reopened) => {
+                        active = reopened;
+                        continue;
+                    }
+                    Err(error) => {
+                        tracing::warn!(
+                            "immediate rebind to new default microphone failed ({error:#}); retrying"
+                        );
+                        error
+                    }
+                }
+            }
+            StreamEnd::Lost(error) => {
+                tracing::warn!("microphone stream interrupted ({error:#}); attempting recovery");
+                error
+            }
+        };
+
+        match reopen_with_backoff(cancel, REOPEN_DELAYS, || {
+            open_microphone(
+                device_name,
+                target_rate,
+                level_tx.clone(),
+                chunk_tx.clone(),
+                cancel,
+            )
+        }) {
+            Ok(Some(reopened)) => {
+                tracing::info!("microphone capture recovered");
+                active = reopened;
+            }
+            Ok(None) => {
+                tracing::info!("microphone capture stopped during recovery");
+                return Ok(());
+            }
+            Err(reopen_error) => {
+                // If every microphone is gone, report that directly; otherwise keep a
+                // runtime error type so the UI shows the stream sentence rather than blaming
+                // Windows microphone privacy settings.
+                if reopen_error.chain().any(|e| e.is::<super::CaptureLost>()) {
+                    return Err(reopen_error);
+                }
+                if first_error
+                    .chain()
+                    .any(|e| e.is::<MicrophoneRuntimeError>())
+                {
+                    return Err(first_error);
+                }
+                return Err(anyhow::Error::new(MicrophoneRuntimeError(
+                    cpal::Error::with_message(
+                        cpal::ErrorKind::DeviceNotAvailable,
+                        format!("{reopen_error:#}"),
+                    ),
+                )));
+            }
+        }
     }
 }
 
@@ -224,15 +380,44 @@ fn pulse_fragment(rate: u32) -> u32 {
     (rate / 50).max(1)
 }
 
-/// Park while the caller's stream runs, until `cancel` fires or `device` disappears. The
-/// check runs off the realtime callback and also catches silent or suspended devices whose
-/// driver fails to deliver an error. The opened device never follows a new default.
-fn wait_while_present(device: &cpal::Device, cancel: &CancellationToken) -> Result<()> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WaitOutcome {
+    Stopped,
+    DefaultChanged,
+}
+
+/// Sentinel error used internally to wake `park_while_present` when the system default input
+/// changed and the caller wants to follow it.
+#[derive(Debug)]
+struct DefaultInputChanged;
+
+impl std::fmt::Display for DefaultInputChanged {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("default microphone changed")
+    }
+}
+
+impl std::error::Error for DefaultInputChanged {}
+
+/// Park while the caller's stream runs, until `cancel` fires, `device` disappears, or (when
+/// `follow_default` is true) the operating system switches the default input device.
+fn wait_while_present(
+    device: &cpal::Device,
+    follow_default: bool,
+    cancel: &CancellationToken,
+) -> Result<WaitOutcome> {
     let pinned_id = device
         .id()
         .context("failed to identify active microphone")?;
-    park_while_present(cancel, MIC_PRESENCE_FALLBACK, || {
-        let available = cpal::default_host()
+    let result = park_while_present(cancel, MIC_PRESENCE_FALLBACK, || {
+        let host = cpal::default_host();
+        if follow_default
+            && let Some(default_id) = current_default_input_id(&host)
+            && default_id != pinned_id
+        {
+            return Err(anyhow::Error::new(DefaultInputChanged));
+        }
+        let available = host
             .input_devices()
             .context("failed to check microphone availability")?
             .any(|device| device.id().is_ok_and(|id| id == pinned_id));
@@ -241,7 +426,12 @@ fn wait_while_present(device: &cpal::Device, cancel: &CancellationToken) -> Resu
         } else {
             Err(microphone_vanished())
         }
-    })
+    });
+    match result {
+        Ok(()) => Ok(WaitOutcome::Stopped),
+        Err(error) if error.is::<DefaultInputChanged>() => Ok(WaitOutcome::DefaultChanged),
+        Err(error) => Err(error),
+    }
 }
 
 /// What the presence check raises when the microphone it pinned has gone. The stream was
@@ -593,5 +783,34 @@ mod tests {
     fn downmix_averages_every_channel_of_a_frame() {
         let quad = [i16::MIN, 0, 0, 0, i16::MAX, i16::MAX, i16::MAX, i16::MAX];
         assert_eq!(mono_of(&quad, 4), [-0.25, 1.0 - 2f32.powi(-15)]);
+    }
+
+    /// Regression test for cpal 0.18's `RPC_E_CHANGED_MODE` (-2147417850) on Windows: resolving
+    /// the default input to its concrete `IMMDevice` lets `default_input_config()` succeed even
+    /// when the thread is already initialized in COM STA.
+    #[cfg(windows)]
+    #[test]
+    fn default_microphone_config_never_fails_with_rpc_e_changed_mode_on_sta_thread() {
+        std::thread::spawn(|| {
+            let _ = wasapi::initialize_sta();
+            match pick_device(None) {
+                Ok(device) => {
+                    if let Err(err) = device.default_input_config() {
+                        let msg = err.to_string();
+                        assert!(
+                            !msg.contains("-2147417850") && !msg.contains("0x80010106"),
+                            "concrete default input hit RPC_E_CHANGED_MODE: {msg}"
+                        );
+                    }
+                }
+                // Headless CI runners may have no microphone attached.
+                Err(err) if err.is::<crate::audio::CaptureLost>() => {}
+                Err(err) => panic!("unexpected pick_device error: {err:#}"),
+            }
+            // SAFETY: balances `initialize_sta` if it succeeded; no COM objects outlive this.
+            unsafe { wasapi::deinitialize() };
+        })
+        .join()
+        .unwrap();
     }
 }
