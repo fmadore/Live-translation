@@ -60,8 +60,9 @@ describe('the two OpenAI backends', () => {
 		expect(providerTakesGlossary('openai-transcribe')).toBe(true);
 		expect(providerTakesSpokenLanguage('openai-transcribe')).toBe(true);
 		expect(providerDetectsLanguage('openai-transcribe')).toBe(true);
-		for (const provider of ['mistral', 'openai', 'deepl'] as const)
+		for (const provider of ['openai', 'deepl'] as const)
 			expect(providerTakesSpokenLanguage(provider), provider).toBe(false);
+		expect(providerTakesSpokenLanguage('mistral')).toBe(true);
 		expect(providerTakesSpokenLanguage('whisper')).toBe(true);
 		expect(providerTakesSpokenLanguage('gemini-transcribe')).toBe(true);
 		expect(spokenLanguageFor('openai-transcribe', 'yo')).toBe('yo');
@@ -127,11 +128,14 @@ describe('the spoken languages an engine can be told', () => {
 	it('are all of Whisper’s for Whisper, part of them for Gemini Transcribe, none elsewhere', () => {
 		expect(spokenLanguagesOf('whisper')).toHaveLength(99);
 		expect(spokenLanguagesOf('whisper-translate')).toHaveLength(99);
+		const mistral = spokenLanguagesOf('mistral');
+		expect(mistral).toHaveLength(98);
+		expect(mistral).not.toContain('haw');
 		const gemini = spokenLanguagesOf('gemini-transcribe');
 		expect(gemini).toHaveLength(71);
 		const whisper = whisperLanguages.map((l) => l.code);
 		expect(gemini?.every((code) => whisper.includes(code))).toBe(true);
-		for (const provider of ['mistral', 'gemini', 'openai', 'deepl', 'qwen', 'ondevice'] as const)
+		for (const provider of ['gemini', 'openai', 'deepl', 'qwen', 'ondevice'] as const)
 			expect(spokenLanguagesOf(provider)).toBeNull();
 	});
 
@@ -140,7 +144,8 @@ describe('the spoken languages an engine can be told', () => {
 		expect(spokenLanguageFor('gemini-transcribe', 'fr')).toBe('fr');
 		expect(spokenLanguageFor('gemini-transcribe', 'yo')).toBeNull();
 		expect(spokenLanguageFor('gemini-transcribe', null)).toBeNull();
-		expect(spokenLanguageFor('mistral', 'fr')).toBeNull();
+		expect(spokenLanguageFor('mistral', 'fr')).toBe('fr');
+		expect(spokenLanguageFor('mistral', 'haw')).toBeNull();
 		expect(spokenLanguageFor('whisper', 'fake')).toBeNull();
 	});
 

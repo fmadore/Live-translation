@@ -151,10 +151,10 @@ describe('Whisper translation', () => {
 });
 
 describe('Names and terms', () => {
-	it('are offered with Voxtral, under its auto-detect note, and with Gemini Transcribe', async () => {
+	it('are offered with Voxtral, under its spoken-language hint, and with Gemini Transcribe', async () => {
 		options.set({ ...DEFAULT_START_OPTIONS, provider: 'mistral', glossary: ['UNESCO'] });
 		const view = mount(false);
-		expect(view.getByText(/Voxtral auto-detects the spoken language/)).toBeInTheDocument();
+		expect(view.getByText(/Sent to Mistral as a hint/)).toBeInTheDocument();
 		expect(view.getByRole('group', { name: 'Names and terms' })).toBeInTheDocument();
 		expect(view.getByText(/^Voxtral favours these spellings/)).toBeInTheDocument();
 		expect(view.getByRole('button', { name: 'Remove “UNESCO”' })).toBeInTheDocument();

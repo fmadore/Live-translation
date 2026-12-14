@@ -15,6 +15,14 @@ export interface BillingChange {
 	atMs: number;
 }
 
+/** Provider-reported cost accumulated for one track so far, and the elapsed session time at
+ *  which the last report arrived: `ledgerCost` uses `costUsd` up to `reportedAtMs` and adds
+ *  the time-based estimate only for time streamed after that point. */
+export interface ReportedTrackUsage {
+	costUsd: number;
+	reportedAtMs: number;
+}
+
 /** What `track` is billed at once every change so far has applied, starting from `initial`. */
 export function billedAt(
 	track: Track,
@@ -27,21 +35,27 @@ export function billedAt(
 }
 
 /** The estimate for `tracks` after `nowMs` elapsed, in US dollars: each stream's time at each
- *  engine it ran on, at that engine's hourly figure. With no change it is the setup's rate
- *  times the streams, as it always was. */
+ *  engine it ran on, at that engine's hourly figure. When a track has provider-reported usage
+ *  (`reported`), that real sum covers everything up to `reportedAtMs` and the time estimate
+ *  only accrues after it. */
 export function ledgerCost(
 	tracks: readonly Track[],
 	initial: Provider,
 	changes: readonly BillingChange[],
-	nowMs: number
+	nowMs: number,
+	reported?: Partial<Record<Track, ReportedTrackUsage>>
 ): number {
 	let usd = 0;
 	for (const track of tracks) {
+		const rep = reported?.[track];
+		const reportedUntil = rep ? rep.reportedAtMs : 0;
+		if (rep) usd += rep.costUsd;
 		let provider: Provider | null = initial;
 		let from = 0;
 		const close = (to: number) => {
-			if (provider)
-				usd += (PROVIDER_META[provider].hourlyEstimate * Math.max(0, to - from)) / 3_600_000;
+			if (!provider) return;
+			const start = Math.max(from, reportedUntil);
+			usd += (PROVIDER_META[provider].hourlyEstimate * Math.max(0, to - start)) / 3_600_000;
 		};
 		for (const change of changes) {
 			if (change.track !== track) continue;

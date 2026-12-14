@@ -71,6 +71,8 @@ impl std::fmt::Display for AppError {
 /// front-end test that reads this file.
 pub mod id {
     pub const WHISPER_MODEL: &str = "error.whisperModel";
+    /// Not enough free disk space on the models' drive for the remaining download plus reserve.
+    pub const WHISPER_NO_SPACE: &str = "error.whisperNoSpace";
     pub const WHISPER_SESSION: &str = "error.whisperSession";
     /// This processor lacks the instruction sets the Whisper engine was built for.
     pub const WHISPER_CPU: &str = "error.whisperCpu";

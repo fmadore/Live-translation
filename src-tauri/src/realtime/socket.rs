@@ -747,6 +747,29 @@ fn handle_socket_message<P: RealtimeProtocol, E: Events>(
         Message::Close(_) => MessageOutcome::control(MessageControl::Reconnect),
         _ => MessageOutcome::default(),
     };
+    if let Some(usage) = outcome.usage
+        && usage.cost_usd.is_finite()
+        && usage.cost_usd > 0.0
+    {
+        tracing::debug!(
+            origin = ?proto.origin(),
+            lane = acc.lane,
+            cost_usd = usage.cost_usd,
+            input_tokens = ?usage.input_tokens,
+            output_tokens = ?usage.output_tokens,
+            audio_seconds = ?usage.audio_seconds,
+            "{} reported usage",
+            P::NAME
+        );
+        events.usage(crate::types::UsageUpdate {
+            origin: proto.origin(),
+            lane: acc.lane,
+            cost_usd: usage.cost_usd,
+            input_tokens: usage.input_tokens,
+            output_tokens: usage.output_tokens,
+            audio_seconds: usage.audio_seconds,
+        });
+    }
     apply_caption(outcome.caption, acc, |acc, final_| {
         emit_caption(events, proto.origin(), acc, final_);
     });

@@ -90,6 +90,7 @@ pub struct OwnedCaption {
     pub lane: u8,
     pub start_ms: u64,
     pub end_ms: u64,
+    pub detected_language: Option<String>,
 }
 
 impl OwnedCaption {
@@ -103,6 +104,7 @@ impl OwnedCaption {
             lane: caption.lane,
             start_ms: caption.start_ms,
             end_ms: caption.end_ms,
+            detected_language: caption.detected_language.map(str::to_owned),
         }
     }
 
@@ -117,6 +119,7 @@ impl OwnedCaption {
             lane,
             start_ms,
             end_ms,
+            detected_language: None,
         }
     }
 
@@ -135,6 +138,7 @@ impl OwnedCaption {
             lane: self.lane,
             start_ms: self.start_ms,
             end_ms: self.end_ms,
+            detected_language: self.detected_language.as_deref(),
         }
     }
 }
@@ -800,6 +804,7 @@ mod tests {
             lane: 0,
             start_ms: at,
             end_ms: at + 1_000,
+            detected_language: None,
         }
     }
 

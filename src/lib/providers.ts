@@ -69,7 +69,8 @@ export function providerTakesSpokenLanguage(provider: Provider): boolean {
 
 /** The spoken languages an engine can be told, from Whisper's list (`whisperLanguages.json`),
  *  or null for an engine that takes none. OpenAI's transcription takes the whole list as a
- *  hint; Gemini Transcribe takes the 71 that Google's table names, which
+ *  hint; Mistral takes the two-letter ISO 639-1 codes from it (every entry except Hawaiian);
+ *  Gemini Transcribe takes the 71 that Google's table names, which
  *  `gemini::transcribe::language_codes` maps onto its locales. */
 export function spokenLanguagesOf(
 	provider: Provider,
@@ -79,6 +80,8 @@ export function spokenLanguagesOf(
 	if (isLocalWhisper(provider) && model && isCohereModel(model)) return COHERE_LANGUAGES;
 	if (isLocalWhisper(provider) || provider === 'openai-transcribe')
 		return whisperLanguages.map((l) => l.code);
+	if (provider === 'mistral')
+		return whisperLanguages.map((l) => l.code).filter((code) => code.length === 2);
 	if (provider === 'gemini-transcribe') return geminiTranscribeLanguages;
 	return null;
 }

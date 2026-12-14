@@ -64,7 +64,8 @@ describe('session coordination', () => {
 			// Whisper hears Yoruba; Google's table has no row for it.
 			['whisper', 'yo', 'yo'],
 			['gemini-transcribe', 'yo', null],
-			['mistral', 'fr', null]
+			['mistral', 'fr', 'fr'],
+			['mistral', 'haw', null]
 		] as const) {
 			expect(
 				await controller.start({

@@ -15,7 +15,9 @@ use super::protocol::{
     ACTIVITY_END, ACTIVITY_START, AUDIO_STREAM_END, RealtimeInputMessage, ServerMessage,
     TranscribeSetupMessage,
 };
-use super::{gemini_keepalive, gemini_request};
+use super::{
+    TRANSCRIBE_INPUT_PER_M, TRANSCRIBE_OUTPUT_PER_M, UsageTracker, gemini_keepalive, gemini_request,
+};
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageOutcome, RealtimeProtocol, TurnAccumulator, parse_or_log,
 };
@@ -281,6 +283,7 @@ impl GeminiTranscribeConfig {
             config: self,
             closed_without_final: false,
             hybrid_vad,
+            usage: UsageTracker::new(TRANSCRIBE_INPUT_PER_M, TRANSCRIBE_OUTPUT_PER_M),
         }
     }
 
@@ -290,6 +293,7 @@ impl GeminiTranscribeConfig {
             config: self,
             closed_without_final: false,
             hybrid_vad: Some(HybridVad::new(gate)),
+            usage: UsageTracker::new(TRANSCRIBE_INPUT_PER_M, TRANSCRIBE_OUTPUT_PER_M),
         }
     }
 }
@@ -304,6 +308,7 @@ pub struct GeminiTranscribeClient {
     closed_without_final: bool,
     /// Client-side Silero pause detector for Hybrid VAD (`audioStreamEnd: true` at real pauses).
     hybrid_vad: Option<HybridVad>,
+    usage: UsageTracker,
 }
 
 impl RealtimeProtocol for GeminiTranscribeClient {
@@ -384,11 +389,14 @@ impl RealtimeProtocol for GeminiTranscribeClient {
 
         if msg.setup_complete.is_some() {
             self.closed_without_final = false;
+            self.usage.reset();
             if let Some(vad) = &mut self.hybrid_vad {
                 vad.reset();
             }
         }
-        if let Some(outcome) = msg.control(self, "Gemini Transcribe error") {
+        let usage = self.usage.observe(msg.usage_metadata.as_ref());
+        if let Some(mut outcome) = msg.control(self, "Gemini Transcribe error") {
+            outcome.usage = usage;
             return outcome;
         }
 
@@ -405,7 +413,9 @@ impl RealtimeProtocol for GeminiTranscribeClient {
                     }
                     if !acc.is_empty() {
                         self.closed_without_final = true;
-                        return MessageOutcome::activity(CaptionUpdate::Final);
+                        let mut outcome = MessageOutcome::activity(CaptionUpdate::Final);
+                        outcome.usage = usage;
+                        return outcome;
                     }
                 }
                 _ => {}
@@ -413,12 +423,18 @@ impl RealtimeProtocol for GeminiTranscribeClient {
         }
 
         let Some(content) = msg.server_content else {
-            return MessageOutcome::default();
+            return MessageOutcome {
+                usage,
+                ..MessageOutcome::default()
+            };
         };
         if content.interim_input_transcription.is_some() {
             self.closed_without_final = false;
         } else if self.closed_without_final && content.input_transcription.is_some() {
-            return MessageOutcome::default();
+            return MessageOutcome {
+                usage,
+                ..MessageOutcome::default()
+            };
         }
         if content.input_transcription.is_some()
             && let Some(vad) = &mut self.hybrid_vad
@@ -428,16 +444,34 @@ impl RealtimeProtocol for GeminiTranscribeClient {
 
         // Empty finalized captions retract speculative text in both windows and the pending
         // transcript. Never archive an interim the server finalized as nothing.
-        match apply_transcription(&content, acc) {
+        let mut outcome = match apply_transcription(&content, acc) {
             Some(true) => MessageOutcome::activity(CaptionUpdate::Final),
             Some(false) => MessageOutcome::activity(CaptionUpdate::Interim),
             None => MessageOutcome::default(),
-        }
+        };
+        outcome.usage = usage;
+        outcome
     }
 
     fn finalize_after(&self) -> Option<Duration> {
         Some(FINALIZE_AFTER)
     }
+}
+
+/// Normalize a BCP 47 locale returned by Gemini Transcribe (`"fr-FR"`, `"cmn-Hans-CN"`,
+/// `"ar-EG"`, `"nb-NO"`) to the primary language subtag used by the interface (`"fr"`, `"zh"`,
+/// `"ar"`, `"no"`).
+pub(crate) fn normalize_detected_language(raw: &str) -> Option<String> {
+    let primary = raw.trim().split(['-', '_']).next()?.to_ascii_lowercase();
+    if primary.is_empty() || !primary.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return None;
+    }
+    Some(match primary.as_str() {
+        "cmn" | "yue" => "zh".to_string(),
+        "nb" => "no".to_string(),
+        "fil" => "tl".to_string(),
+        _ => primary,
+    })
 }
 
 /// Final text wins even when a frame also carries an interim hypothesis. Both are the segment
@@ -449,6 +483,13 @@ fn apply_transcription(
 ) -> Option<bool> {
     if let Some(final_text) = &content.input_transcription {
         acc.text = space_sentences(&keep_dropped_opening(&acc.text, &final_text.text));
+        if let Some(code) = final_text
+            .language_code
+            .as_deref()
+            .and_then(normalize_detected_language)
+        {
+            acc.detected_language = Some(code);
+        }
         return Some(true);
     }
     if content.generation_complete.unwrap_or(false) || content.turn_complete.unwrap_or(false) {
@@ -461,6 +502,13 @@ fn apply_transcription(
     }
     if let Some(interim) = &content.interim_input_transcription {
         acc.text = space_sentences(&interim.text);
+        if let Some(code) = interim
+            .language_code
+            .as_deref()
+            .and_then(normalize_detected_language)
+        {
+            acc.detected_language = Some(code);
+        }
         return Some(false);
     }
     None
@@ -620,7 +668,7 @@ mod client_tests {
         };
         assert_eq!(
             handshake(config.clone().into_client().connect_request().unwrap()),
-            handshake(translate.connect_request().unwrap())
+            handshake(translate.into_client().connect_request().unwrap())
         );
 
         // The operator reads this as the reconnecting status's detail.
@@ -818,6 +866,46 @@ mod client_tests {
         assert!(
             validate_spoken_language(Some("fr")).is_ok() && validate_spoken_language(None).is_ok()
         );
+    }
+
+    #[test]
+    fn detected_language_codes_normalize_and_usage_tracks_deltas() {
+        use crate::realtime::test_support::Harness;
+
+        assert_eq!(normalize_detected_language("fr-FR").as_deref(), Some("fr"));
+        assert_eq!(
+            normalize_detected_language("cmn-Hans-CN").as_deref(),
+            Some("zh")
+        );
+        assert_eq!(normalize_detected_language("ar-EG").as_deref(), Some("ar"));
+        assert_eq!(normalize_detected_language("nb-NO").as_deref(), Some("no"));
+        assert_eq!(normalize_detected_language("fil-PH").as_deref(), Some("tl"));
+        assert_eq!(normalize_detected_language(""), None);
+
+        let mut proto = client();
+        let mut acc = TurnAccumulator::new(
+            crate::timing::SessionClock::start(),
+            0,
+            crate::realtime::TurnCounter::default(),
+        );
+        let outcome = proto.handle_message(
+            r#"{"serverContent":{"inputTranscription":{"text":"مرحبا","languageCode":"ar-EG"}},"usageMetadata":{"promptTokenCount":2000,"responseTokenCount":100}}"#,
+            &mut acc,
+        );
+        assert_eq!(outcome.caption, CaptionUpdate::Final);
+        assert_eq!(acc.detected_language.as_deref(), Some("ar"));
+        let usage = outcome.usage.expect("usage reported");
+        // 2000 * $2.50/M + 100 * $15.00/M = $0.0065
+        assert!((usage.cost_usd - 0.0065).abs() < 1e-9, "{usage:?}");
+        acc.next_turn();
+        assert_eq!(acc.detected_language, None);
+
+        let mut h = Harness::new(client());
+        let first = h.send(r#"{"usageMetadata":{"promptTokenCount":1000,"responseTokenCount":0}}"#);
+        assert!((first.usage.unwrap().cost_usd - 0.0025).abs() < 1e-9);
+        h.send(r#"{"setupComplete":{}}"#);
+        let after = h.send(r#"{"usageMetadata":{"promptTokenCount":1000,"responseTokenCount":0}}"#);
+        assert!((after.usage.unwrap().cost_usd - 0.0025).abs() < 1e-9);
     }
 
     fn client() -> GeminiTranscribeClient {

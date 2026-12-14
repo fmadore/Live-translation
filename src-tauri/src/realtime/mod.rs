@@ -28,7 +28,8 @@ use tokio_util::sync::CancellationToken;
 use crate::audio::AudioChunk;
 use crate::errors::{AppError, id};
 use crate::timing::SessionClock;
-use crate::types::{Caption, Origin, SessionState, StatusUpdate, events};
+use crate::types::{Caption, Origin, SessionState, StatusUpdate, UsageUpdate, events};
+pub(crate) use policy::parse_retry_after;
 use policy::{After, Reconnect, RunEnd};
 use socket::{Backlog, SocketIo};
 /// For the providers' own tests of when the runner closes a held turn.
@@ -48,6 +49,7 @@ pub type PauseRx = watch::Receiver<bool>;
 pub trait Events: Send + Sync {
     fn caption(&self, caption: Caption<'_>);
     fn status(&self, update: StatusUpdate);
+    fn usage(&self, _update: UsageUpdate) {}
 }
 
 impl Events for AppHandle {
@@ -69,6 +71,10 @@ impl Events for AppHandle {
             guard.finish(self, deliver);
         }
         let _ = self.emit(events::STATUS, update);
+    }
+
+    fn usage(&self, update: UsageUpdate) {
+        let _ = self.emit(events::USAGE, update);
     }
 }
 
@@ -139,6 +145,8 @@ pub struct TurnAccumulator {
     /// The caption itself, whatever the provider makes: a translation from Live Translate and
     /// OpenAI, a same-language transcript from Transcribe Live and Mistral.
     pub text: String,
+    /// BCP 47 language code reported by the provider for this turn, when any.
+    pub detected_language: Option<String>,
     /// Shared with every other source in this session, so their captions land on one
     /// timeline. Lives here because the accumulator is the thing that outlives a reconnect.
     clock: SessionClock,
@@ -155,6 +163,7 @@ impl TurnAccumulator {
             lane,
             source: String::new(),
             text: String::new(),
+            detected_language: None,
             clock,
             started_ms: None,
         }
@@ -165,6 +174,7 @@ impl TurnAccumulator {
         self.id = self.turns.next();
         self.source.clear();
         self.text.clear();
+        self.detected_language = None;
         self.started_ms = None;
     }
 
@@ -224,11 +234,21 @@ pub enum Signal {
     EndOfTurn(Duration),
 }
 
+/// Incremental billing usage extracted from a provider frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ReportedUsage {
+    pub cost_usd: f64,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub audio_seconds: Option<f64>,
+}
+
 #[derive(Debug, Default)]
 pub struct MessageOutcome {
     pub caption: CaptionUpdate,
     pub signal: Signal,
     pub control: MessageControl,
+    pub usage: Option<ReportedUsage>,
 }
 
 impl MessageOutcome {
@@ -281,6 +301,11 @@ pub enum PrepareError {
     /// A failure a later attempt can get past — the network, a rate limit, a server error:
     /// retried with backoff, the chain shown as the Reconnecting detail.
     Failed(anyhow::Error),
+    /// Rate-limited or temporarily unavailable with an HTTP `Retry-After` delay.
+    RateLimited {
+        error: anyhow::Error,
+        retry_after: Duration,
+    },
 }
 
 /// Audio the runner sends when the source has sent none for `after`; see
@@ -526,6 +551,20 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
                     Some(AppError::with(id::PROVIDER_RECONNECTING, error)),
                 ));
             }
+            RunEnd::RateLimited { error, retry_after } => {
+                tracing::warn!(
+                    ?origin,
+                    wait_s = retry_after.as_secs(),
+                    "{} rate-limited; waiting before reconnect: {error:#}",
+                    P::NAME
+                );
+                events.status(StatusUpdate::lane(
+                    origin,
+                    lane,
+                    SessionState::Reconnecting,
+                    Some(AppError::with(id::PROVIDER_RECONNECTING, error)),
+                ));
+            }
         }
         if next == After::Stop {
             break;
@@ -660,6 +699,7 @@ pub fn emit_caption(events: &impl Events, origin: Origin, acc: &mut TurnAccumula
         lane: acc.lane,
         start_ms,
         end_ms,
+        detected_language: acc.detected_language.as_deref(),
     });
 }
 

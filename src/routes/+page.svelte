@@ -52,6 +52,7 @@
 		isRunning,
 		statusMessage,
 		applyStatus,
+		applyUsage,
 		options,
 		transcript,
 		markers,
@@ -62,6 +63,7 @@
 		pushCaption,
 		stageView,
 		billingChanges,
+		reportedUsage,
 		trackEngines
 	} from '#lib/stores.js';
 	import Tabs from '#lib/ui/Tabs.svelte';
@@ -179,7 +181,8 @@
 				runTracks(usesMic, usesSystem, $options),
 				$options.provider,
 				$billingChanges,
-				clock.elapsedMs
+				clock.elapsedMs,
+				$reportedUsage
 			),
 		pause: () => session.pause(true)
 	});
@@ -224,6 +227,7 @@
 				// A notice on the overlay waits for this after a break; free while there is none.
 				overlay.noteCaption();
 			}),
+			on.usage(applyUsage),
 			on.level((l) => {
 				preflight.noteLevel(l);
 				if (l.rms > 0.02 && $isRunning) noteActivity(l.source, 'audio');

@@ -350,6 +350,19 @@ export interface Caption {
 	/** Milliseconds from the start of the session to *this* caption. On a final caption,
 	 *  the end of the cue. */
 	endMs: number;
+	/** BCP 47 language code reported by the provider for this turn (for instance `'fr'` or
+	 *  `'ar'` from Gemini Transcribe), absent when unknown. */
+	detectedLanguage?: string;
+}
+
+/** Incremental real billing usage reported by a cloud provider (`usage` event). */
+export interface UsageUpdate {
+	origin: Origin;
+	lane?: Lane;
+	costUsd: number;
+	inputTokens?: number;
+	outputTokens?: number;
+	audioSeconds?: number;
 }
 
 /** RMS level for the meter, 0.0–1.0, per source. */
@@ -612,6 +625,7 @@ export const EVT = {
 	whisperProgress: 'whisper-progress',
 	whisperEngine: 'whisper-engine',
 	caption: 'caption',
+	usage: 'usage',
 	level: 'audio-level',
 	status: 'status',
 	audioTest: 'audio-test',

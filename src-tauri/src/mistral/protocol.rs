@@ -19,6 +19,9 @@ pub struct SessionConfig<'a> {
     pub context_bias: &'a [String],
     #[serde(skip_serializing_if = "Option::is_none")]
     pub turn_detection: Option<TurnDetection>,
+    /// Optional ISO 639-1 hint (`fr`, `en`, `de`, …) when the spoken language is known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub language: Option<&'a str>,
 }
 
 /// Empty, it turns end-of-turn detection on with Mistral's default thresholds.
@@ -44,6 +47,7 @@ impl<'a> SessionUpdate<'a> {
                 target_streaming_delay_ms,
                 context_bias: &[],
                 turn_detection: None,
+                language: None,
             },
         }
     }
@@ -53,6 +57,12 @@ impl<'a> SessionUpdate<'a> {
     pub fn with_turns_and_bias(mut self, context_bias: &'a [String]) -> Self {
         self.session.context_bias = context_bias;
         self.session.turn_detection = Some(TurnDetection {});
+        self
+    }
+
+    /// Optional ISO 639-1 spoken-language hint for Realtime 3.
+    pub fn with_language(mut self, language: Option<&'a str>) -> Self {
+        self.session.language = language;
         self
     }
 }
@@ -85,6 +95,15 @@ pub struct ServerEvent {
     /// pause simply ran long.
     #[serde(default)]
     pub end_reason: Option<String>,
+    /// On `transcription.done`: actual audio seconds billed for this session.
+    #[serde(default)]
+    pub usage: Option<Usage>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct Usage {
+    #[serde(default)]
+    pub prompt_audio_seconds: Option<f64>,
 }
 
 #[cfg(test)]
@@ -116,6 +135,15 @@ mod tests {
             serde_json::to_value(SessionUpdate::pcm16(480).with_turns_and_bias(&[])).unwrap();
         assert_eq!(value["session"]["turn_detection"], serde_json::json!({}));
         assert!(value["session"].get("context_bias").is_none());
+        assert!(value["session"].get("language").is_none());
+
+        let value = serde_json::to_value(
+            SessionUpdate::pcm16(480)
+                .with_turns_and_bias(&[])
+                .with_language(Some("fr")),
+        )
+        .unwrap();
+        assert_eq!(value["session"]["language"], "fr");
     }
 
     #[test]

@@ -62,6 +62,7 @@ whisper-rs-sys = "=0.15.0"
 # model downloads follow the Windows proxy setting that university networks often require.
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
 sha2 = "0.11"
+fs4 = "1.1.1"
 tempfile = "3"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -90,17 +91,21 @@ rfd = { version = "0.18.0", default-features = false }
 cpal = { version = "0.18", features = ["pulseaudio"] }
 rfd = "0.18.0"
 
+# Unix: child helper cleanup (`whisper/gpu.rs`), Linux parent-death signal, and macOS process
+# start times.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.189"
+
 # Public AppKit for the caption overlay's window level and Spaces (`src/overlay.rs`), opening
 # the app's fixed pages in the browser (`src/support.rs`) and listing running applications
 # (`src/audio/applications.rs`); Core Audio for the system-audio tap (`src/audio/tap.rs`) and
-# device notifications; libc for a process's start time. The versions tao, wry, rfd and cpal
-# already compile, so this adds no crate to the macOS build.
+# device notifications. The versions tao, wry, rfd and cpal already compile, so this adds no
+# crate to the macOS build.
 [target.'cfg(target_os = "macos")'.dependencies]
 # Whisper on the graphics processor through Metal, its shaders built into the app: every Apple
 # silicon Mac has one. The same pin as above, with the feature added for macOS only; `build.rs`
 # links the clang runtime library Metal's code needs.
 whisper-rs = { version = "=0.16.0", default-features = false, features = ["metal"] }
-libc = "0.2.189"
 objc2 = "0.6.4"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "std",
@@ -151,6 +156,7 @@ windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_Security",
   "Win32_System_JobObjects",
+  "Win32_System_Power",
   "Win32_UI_WindowsAndMessaging",
   "Win32_UI_Shell",
   "Win32_System_Com",

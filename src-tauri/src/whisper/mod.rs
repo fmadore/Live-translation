@@ -43,7 +43,8 @@ use models::ModelId;
 // `Engine` is the `whisper-engine` event's payload, by this path in `types.rs`.
 #[allow(unused_imports)]
 pub use backend::Engine;
-pub use backend::{LoadedModel, load};
+pub use backend::{LoadedModel, ModelCache, load};
+pub use gpu::end_all_helpers;
 pub use pipeline::{LocalSession, run};
 
 pub fn validate_language(language: Option<&str>) -> Result<()> {

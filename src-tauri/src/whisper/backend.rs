@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
@@ -13,18 +14,29 @@ use tokio_util::sync::CancellationToken;
 use whisper_rs::{WhisperContext, WhisperContextParameters, WhisperState};
 
 use super::engine::{self, RawSegment};
-use super::models::{self, ModelId, ModelLease, ModelManager};
+use super::models::{self, ModelId, ModelLease, ModelManager, Stamp};
 use super::{cpu, gpu, vad};
 use crate::sync::lock;
 
+/// How long an unused local model stays loaded between sessions before freeing its memory.
+pub const IDLE_UNLOAD: Duration = Duration::from_secs(180);
+const SWEEP_INTERVAL: Duration = Duration::from_secs(30);
+
 pub struct LoadedModel {
+    id: ModelId,
+    /// Whether this model was loaded with GPU acceleration (`Metal` or `whisper-vulkan`).
+    graphics: bool,
+    /// File length + mtime at load time, so an edited or replaced model file misses the cache.
+    stamp: Stamp,
     /// Where windows are decoded, one at a time across sources. With Both sources, two
     /// concurrent passes would each start a full set of ggml workers, which spin while they
     /// wait and leave capture and the interface fighting for what is left; taking turns
     /// finishes both sooner. The graphics processor helper takes one window at a time anyway.
     inference: Mutex<Backend>,
     pub(super) vad: Option<vad::Vad>,
-    lease: ModelLease,
+    /// Held while a session is active so Settings cannot remove or re-download the file;
+    /// released while parked in [`ModelCache`] between sessions.
+    lease: Mutex<Option<ModelLease>>,
     /// Why the graphics processor the session asked for is not the one decoding, once it is not.
     gpu_failure: Mutex<Option<String>>,
     /// Set when the model moves to the processor mid-session, until the sources have said so.
@@ -72,6 +84,103 @@ enum Backend {
         worker: Box<gpu::Worker>,
         program: PathBuf,
     },
+    #[cfg(test)]
+    Dummy,
+}
+
+/// Keeps the last loaded Whisper/Cohere model warm for [`IDLE_UNLOAD`] between sessions so
+/// Stop then Start (or a subsequent fallback) is immediate, then drops it when idle or on exit.
+#[derive(Clone, Default)]
+pub struct ModelCache(Arc<ModelCacheInner>);
+
+#[derive(Default)]
+struct ModelCacheInner {
+    slot: Mutex<Option<CachedModel>>,
+    sweeper_started: Mutex<bool>,
+}
+
+struct CachedModel {
+    model: Arc<LoadedModel>,
+    parked_at: Instant,
+}
+
+impl ModelCache {
+    /// Returns a warm matching model if one is parked and still healthy; otherwise drops any
+    /// older non-matching cached model so its memory is freed before loading the next one.
+    pub fn take_matching(
+        &self,
+        id: ModelId,
+        graphics: bool,
+        stamp: Stamp,
+    ) -> Option<Arc<LoadedModel>> {
+        let mut slot = lock(&self.0.slot);
+        let cached = slot.take()?;
+        if cached.model.can_reuse(id, graphics, stamp) {
+            Some(cached.model)
+        } else {
+            // Non-matching or degraded cached model is dropped here before the next load.
+            None
+        }
+    }
+
+    /// Parks `model` for reuse up to [`IDLE_UNLOAD`], releasing its file lease so Settings
+    /// does not report it as in use while idle. Models whose GPU helper failed are not kept.
+    pub fn park(&self, model: Arc<LoadedModel>) {
+        model.release_lease();
+        if !model.is_healthy_for_cache() {
+            return;
+        }
+        {
+            let mut slot = lock(&self.0.slot);
+            *slot = Some(CachedModel {
+                model,
+                parked_at: Instant::now(),
+            });
+        }
+        self.ensure_sweeper();
+    }
+
+    /// Drops any cached copy of `id` (for example before removing or re-downloading the file).
+    pub fn evict(&self, id: ModelId) {
+        let mut slot = lock(&self.0.slot);
+        if slot.as_ref().is_some_and(|c| c.model.id == id) {
+            *slot = None;
+        }
+    }
+
+    /// Unconditionally drops any parked model (on application exit, before Metal teardown).
+    pub fn clear(&self) {
+        *lock(&self.0.slot) = None;
+    }
+
+    fn sweep_at(&self, now: Instant) {
+        let mut slot = lock(&self.0.slot);
+        if slot
+            .as_ref()
+            .is_some_and(|c| now.saturating_duration_since(c.parked_at) >= IDLE_UNLOAD)
+        {
+            tracing::info!("releasing idle local transcription model");
+            *slot = None;
+        }
+    }
+
+    fn ensure_sweeper(&self) {
+        let mut started = lock(&self.0.sweeper_started);
+        if *started || tokio::runtime::Handle::try_current().is_err() {
+            return;
+        }
+        *started = true;
+        let weak = Arc::downgrade(&self.0);
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(SWEEP_INTERVAL).await;
+                let Some(inner) = weak.upgrade() else {
+                    return;
+                };
+                ModelCache(inner).sweep_at(Instant::now());
+            }
+        });
+    }
 }
 
 /// Where a session asks for its model to run.
@@ -98,17 +207,31 @@ pub fn load(
     let lease = app
         .state::<ModelManager>()
         .lease(&models::directory(app)?, id)?;
+    let helper = if id.is_cohere() {
+        None
+    } else {
+        graphics.then(gpu::helper_path).flatten()
+    };
+    let metal = !id.is_cohere() && graphics && cfg!(target_os = "macos");
+    let effective_graphics = metal || helper.is_some();
+    let stamp = lease.stamp()?;
+    if let Some(cache) = app.try_state::<ModelCache>()
+        && let Some(cached) = cache.take_matching(id, effective_graphics, stamp)
+    {
+        cached.attach_lease(lease);
+        tracing::info!(device = %cached.device(), "reusing cached local transcription model");
+        return Ok(cached);
+    }
     if id.is_cohere() {
         let program = gpu::cohere_helper_path()
             .context("The Cohere helper (transcribe-helper) is not installed beside the app")?;
         return load_cohere(lease, vad_path(app).as_deref(), &program, abort);
     }
-    let helper = graphics.then(gpu::helper_path).flatten();
     load_lease(
         lease,
         vad_path(app).as_deref(),
         &Placement {
-            metal: graphics && cfg!(target_os = "macos"),
+            metal,
             helper: helper.as_deref(),
             allow_software: false,
             abort,
@@ -156,10 +279,15 @@ pub(super) fn load_lease(
         Some(worker) => Backend::Helper(Box::new(worker)),
         None => in_process(&lease, placement.metal)?,
     };
+    let stamp = lease.stamp()?;
+    let id = lease.id();
     let model = LoadedModel {
+        id,
+        graphics: placement.metal || placement.helper.is_some(),
+        stamp,
         inference: Mutex::new(backend),
         vad: vad.and_then(vad::Vad::load),
-        lease,
+        lease: Mutex::new(Some(lease)),
         gpu_failure: Mutex::new(gpu_failure),
         engine_changed: AtomicBool::new(false),
     };
@@ -180,13 +308,18 @@ pub(super) fn load_cohere(
     ensure!(lease.id().is_cohere(), "Not a Cohere model");
     let worker = gpu::Worker::start_on_processor(program, &lease, abort)?;
     ensure!(!abort.is_cancelled(), "Model loading was cancelled");
+    let stamp = lease.stamp()?;
+    let id = lease.id();
     let model = LoadedModel {
+        id,
+        graphics: false,
+        stamp,
         inference: Mutex::new(Backend::Cohere {
             worker: Box::new(worker),
             program: program.to_owned(),
         }),
         vad: vad.and_then(vad::Vad::load),
-        lease,
+        lease: Mutex::new(Some(lease)),
         gpu_failure: Mutex::new(None),
         engine_changed: AtomicBool::new(false),
     };
@@ -220,12 +353,42 @@ pub(super) struct Decoded {
 }
 
 impl LoadedModel {
+    fn release_lease(&self) {
+        *lock(&self.lease) = None;
+    }
+
+    fn attach_lease(&self, lease: ModelLease) {
+        *lock(&self.lease) = Some(lease);
+        self.engine_changed.store(false, Ordering::Relaxed);
+    }
+
+    fn is_healthy_for_cache(&self) -> bool {
+        if lock(&self.gpu_failure).is_some() {
+            return false;
+        }
+        match &mut *lock(&self.inference) {
+            Backend::InProcess { .. } => true,
+            Backend::Helper(worker) | Backend::Cohere { worker, .. } => worker.is_alive(),
+            #[cfg(test)]
+            Backend::Dummy => true,
+        }
+    }
+
+    fn can_reuse(&self, id: ModelId, graphics: bool, stamp: Stamp) -> bool {
+        self.id == id
+            && self.graphics == graphics
+            && self.stamp == stamp
+            && self.is_healthy_for_cache()
+    }
+
     /// Where the model runs now: `cpu`, `metal`, or the graphics processor the helper chose.
     pub fn device(&self) -> String {
         match &*lock(&self.inference) {
             Backend::InProcess { device, .. } => (*device).to_owned(),
             Backend::Helper(worker) => format!("vulkan: {}", worker.device),
             Backend::Cohere { .. } => "cpu: cohere helper".to_owned(),
+            #[cfg(test)]
+            Backend::Dummy => "test".to_owned(),
         }
     }
 
@@ -235,6 +398,8 @@ impl LoadedModel {
             Backend::InProcess { device, .. } => (*device, None),
             Backend::Helper(worker) => ("vulkan", Some(worker.device.clone())),
             Backend::Cohere { .. } => ("cpu", None),
+            #[cfg(test)]
+            Backend::Dummy => ("cpu", None),
         };
         Engine {
             backend,
@@ -249,6 +414,8 @@ impl LoadedModel {
             Backend::Helper(worker) => worker.text_context,
             // No prompt: Cohere takes neither a context nor a vocabulary.
             Backend::Cohere { .. } => 0,
+            #[cfg(test)]
+            Backend::Dummy => 0,
         }
     }
 
@@ -260,14 +427,16 @@ impl LoadedModel {
             Backend::InProcess { context, .. } => context.tokenize(text, text.len() + 1).ok(),
             Backend::Helper(worker) => worker.tokenize(text),
             Backend::Cohere { .. } => None,
+            #[cfg(test)]
+            Backend::Dummy => None,
         }
     }
 
-    /// The part of a window that holds speech; all of it without speech detection.
-    pub(super) fn speech(&self, samples: &[f32]) -> Option<std::ops::Range<usize>> {
+    /// The speech stretches of a window, joined; all of it without speech detection.
+    pub(super) fn speech(&self, samples: &[f32]) -> Option<vad::Speech> {
         match &self.vad {
             Some(vad) => vad.speech(samples),
-            None => Some(0..samples.len()),
+            None => Some(vad::Speech::whole(samples)),
         }
     }
 
@@ -307,7 +476,13 @@ impl LoadedModel {
                                 worker.end();
                             }
                         },
-                        || in_process(&self.lease, false),
+                        || {
+                            let lease = lock(&self.lease);
+                            let lease = lease
+                                .as_ref()
+                                .context("Whisper has no active model lease")?;
+                            in_process(lease, false)
+                        },
                     )?;
                 }
             }
@@ -361,10 +536,16 @@ impl LoadedModel {
         };
         tracing::warn!("The Cohere helper failed; starting it again: {error:#}");
         worker.end();
-        let fresh = match gpu::Worker::start_on_processor(program, &self.lease, abort) {
-            Ok(fresh) => fresh,
-            Err(_) if abort.is_cancelled() => return Ok(None),
-            Err(again) => return Err(again.context(format!("{error:#}"))),
+        let fresh = {
+            let lease = lock(&self.lease);
+            let lease = lease
+                .as_ref()
+                .context("Whisper has no active model lease")?;
+            match gpu::Worker::start_on_processor(program, lease, abort) {
+                Ok(fresh) => fresh,
+                Err(_) if abort.is_cancelled() => return Ok(None),
+                Err(again) => return Err(again.context(format!("{error:#}"))),
+            }
         };
         **worker = fresh;
         match judge(worker.decode(decode, samples, abort), abort) {
@@ -524,5 +705,105 @@ mod tests {
     fn a_long_failure_is_cut_to_its_first_characters() {
         let error = anyhow::anyhow!("é".repeat(MAX_FAILURE_CHARS * 2));
         assert_eq!(failure_text(&error).chars().count(), MAX_FAILURE_CHARS);
+    }
+
+    fn dummy_model(
+        id: ModelId,
+        graphics: bool,
+        stamp: Stamp,
+        lease: Option<ModelLease>,
+        gpu_failure: Option<String>,
+    ) -> Arc<LoadedModel> {
+        Arc::new(LoadedModel {
+            id,
+            graphics,
+            stamp,
+            inference: Mutex::new(Backend::Dummy),
+            vad: None,
+            lease: Mutex::new(lease),
+            gpu_failure: Mutex::new(gpu_failure),
+            engine_changed: AtomicBool::new(false),
+        })
+    }
+
+    #[test]
+    fn model_cache_reuses_matching_model_and_releases_lease_while_parked() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(ModelId::Base.file());
+        std::fs::write(&path, b"dummy").unwrap();
+        let manager = ModelManager::default();
+        let lease = manager.lease(dir.path(), ModelId::Base).unwrap();
+        let stamp = lease.stamp().unwrap();
+        assert!(
+            manager
+                .list(dir.path())
+                .iter()
+                .any(|m| m.id == ModelId::Base && m.in_use)
+        );
+
+        let cache = ModelCache::default();
+        let model = dummy_model(ModelId::Base, true, stamp, Some(lease), None);
+        cache.park(model);
+        // Parking releases the file lease so Settings does not report it as in use.
+        assert!(manager.list(dir.path()).iter().all(|m| !m.in_use));
+
+        // Wrong model or graphics setting misses and clears the older parked entry.
+        assert!(cache.take_matching(ModelId::Small, true, stamp).is_none());
+        assert!(lock(&cache.0.slot).is_none());
+
+        // Matching id, graphics and stamp hits.
+        let lease2 = manager.lease(dir.path(), ModelId::Base).unwrap();
+        let model2 = dummy_model(ModelId::Base, true, stamp, Some(lease2), None);
+        cache.park(model2);
+        let reused = cache.take_matching(ModelId::Base, true, stamp).unwrap();
+        let lease3 = manager.lease(dir.path(), ModelId::Base).unwrap();
+        reused.attach_lease(lease3);
+        assert!(
+            manager
+                .list(dir.path())
+                .iter()
+                .any(|m| m.id == ModelId::Base && m.in_use)
+        );
+    }
+
+    #[test]
+    fn model_cache_evicts_clears_and_unloads_after_idle_timeout() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(ModelId::Tiny.file()), b"dummy").unwrap();
+        let manager = ModelManager::default();
+        let lease = manager.lease(dir.path(), ModelId::Tiny).unwrap();
+        let stamp = lease.stamp().unwrap();
+
+        let cache = ModelCache::default();
+        // A model whose GPU failed is never parked.
+        let failed = dummy_model(
+            ModelId::Tiny,
+            true,
+            stamp,
+            None,
+            Some("vulkan failed".into()),
+        );
+        cache.park(failed);
+        assert!(lock(&cache.0.slot).is_none());
+
+        // Healthy model expires once IDLE_UNLOAD has elapsed.
+        let healthy = dummy_model(ModelId::Tiny, false, stamp, Some(lease), None);
+        cache.park(healthy);
+        let parked_at = lock(&cache.0.slot).as_ref().unwrap().parked_at;
+        cache.sweep_at(parked_at + IDLE_UNLOAD - Duration::from_secs(1));
+        assert!(lock(&cache.0.slot).is_some());
+        cache.sweep_at(parked_at + IDLE_UNLOAD);
+        assert!(lock(&cache.0.slot).is_none());
+
+        // Evict drops only the matching model; clear drops any.
+        cache.park(dummy_model(ModelId::Tiny, false, stamp, None, None));
+        cache.evict(ModelId::Small);
+        assert!(lock(&cache.0.slot).is_some());
+        cache.evict(ModelId::Tiny);
+        assert!(lock(&cache.0.slot).is_none());
+
+        cache.park(dummy_model(ModelId::Tiny, false, stamp, None, None));
+        cache.clear();
+        assert!(lock(&cache.0.slot).is_none());
     }
 }

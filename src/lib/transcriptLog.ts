@@ -29,6 +29,10 @@ export const currentCaptions = writable<Partial<Record<Track, Caption>>>({});
  *  were; the others run the setup's engine. Cleared when a run begins. */
 export const trackEngines = writable<Partial<Record<Track, Provider>>>({});
 
+/** Latest spoken language reported by the provider per track (e.g. Gemini Transcribe's
+ *  `languageCode`), cleared when a new run begins or the transcript is cleared. */
+export const detectedLanguages = writable<Partial<Record<Track, string>>>({});
+
 /** The caption language of `track`, when the app knows it: the setup's for the lane, unless
  *  the track was continued by an engine that detects the spoken language, whose lines are in
  *  whatever language was spoken. */
@@ -114,7 +118,7 @@ function toLine(c: Caption, id: number, setup: StartOptions): TranscriptLine {
  * they were. Nothing is noted while a subtitle engine detects the spoken language, nor for a
  * line restored from a recovery file: those are in a language this window does not know.
  */
-const lineLanguages = new Map<number, TargetLanguage>();
+const lineLanguages = new Map<number, string>();
 
 /** The caption language of a logged line or paragraph (by the id of its first line), or
  *  undefined when it is not known. */
@@ -126,7 +130,7 @@ function commit(c: Caption) {
 	if (!c.text.trim()) return;
 	const setup = get(options);
 	const line = toLine(c, nextLineId++, setup);
-	const language = trackLanguage(setup, trackOf(c.origin, c.lane));
+	const language = trackLanguage(setup, trackOf(c.origin, c.lane)) ?? c.detectedLanguage;
 	if (language) lineLanguages.set(line.id, language);
 	transcript.update((list) => [line, ...list]);
 	sessionHistory.append({ ...line, startMs: c.startMs, endMs: c.endMs });
@@ -168,6 +172,10 @@ export function pushCaption(c: Caption) {
 	const track = trackOf(c.origin, c.lane);
 	const withdrawn = isWithdrawal(c);
 	if (!withdrawn) noteActivity(c.origin, 'caption');
+	if (!withdrawn && c.detectedLanguage) {
+		const detected = c.detectedLanguage;
+		detectedLanguages.update((m) => (m[track] === detected ? m : { ...m, [track]: detected }));
+	}
 	// Re-insert this track last so the object's key order tracks recency; a withdrawn turn
 	// leaves the stage.
 	currentCaptions.update((m) => {
@@ -229,6 +237,7 @@ export function endTranscriptSession(at?: Date): Promise<void> {
 export function beginTranscriptRun(sessionOptions: StartOptions) {
 	void endTranscriptSession();
 	trackEngines.set({});
+	detectedLanguages.set({});
 	sessionHistory.begin(sessionOptions);
 	// Retried/new sessions append to one document without resetting its cue timeline.
 	transcriptTimeOffset = Math.max(
@@ -243,6 +252,7 @@ export function beginTranscriptRun(sessionOptions: StartOptions) {
 export function clearTranscript() {
 	transcriptTimeOffset = 0;
 	lineLanguages.clear();
+	detectedLanguages.set({});
 	transcript.set([]);
 	markers.set([]);
 	currentCaptions.set({});

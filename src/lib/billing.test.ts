@@ -44,4 +44,15 @@ describe('the cost ledger', () => {
 			'system:1'
 		]);
 	});
+
+	it('uses provider-reported usage up to its timestamp and time estimates only after', () => {
+		// Real usage of $0.12 reported at 30 minutes; at 60 minutes, add 30 min of estimate.
+		const reported = { system: { costUsd: 0.12, reportedAtMs: HOUR / 2 } };
+		expect(ledgerCost(['system'], 'gemini', [], HOUR, reported)).toBeCloseTo(0.12 + 1.73 / 2);
+		// Before or at reportedAtMs, only the reported amount counts.
+		expect(ledgerCost(['system'], 'gemini', [], HOUR / 2, reported)).toBeCloseTo(0.12);
+		// Switching to offline Whisper after reported usage keeps the real cost accrued before.
+		const switched = [{ track: 'system' as const, provider: 'whisper' as const, atMs: HOUR / 2 }];
+		expect(ledgerCost(['system'], 'gemini', switched, HOUR, reported)).toBeCloseTo(0.12);
+	});
 });

@@ -8,7 +8,7 @@
 use std::time::Duration;
 
 use anyhow::Context;
-use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue, RETRY_AFTER};
 use reqwest::{Client, RequestBuilder, Url};
 
 use super::protocol::{SessionRequest, Ticket, rest_error_message};
@@ -23,7 +23,11 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Debug)]
 pub enum Refusal {
     /// DeepL answered with this status, and this message when it gave one.
-    Status { status: u16, message: String },
+    Status {
+        status: u16,
+        message: String,
+        retry_after: Option<Duration>,
+    },
     /// No usable answer: the network failed, or the body was not a session.
     Failed(anyhow::Error),
 }
@@ -35,8 +39,19 @@ impl Refusal {
     pub fn into_prepare_error(self) -> PrepareError {
         match self {
             Self::Failed(error) => PrepareError::Failed(error),
-            Self::Status { status, message } => match status {
+            Self::Status {
+                status,
+                message,
+                retry_after,
+            } => match status {
                 400 | 456 => PrepareError::Fatal(describe(status, &message)),
+                429 | 503 if retry_after.is_some() => PrepareError::RateLimited {
+                    error: anyhow::anyhow!(
+                        "session request answered {}",
+                        describe(status, &message)
+                    ),
+                    retry_after: retry_after.unwrap(),
+                },
                 408 | 429 | 500..=599 => PrepareError::Failed(anyhow::anyhow!(
                     "session request answered {}",
                     describe(status, &message)
@@ -138,10 +153,15 @@ async fn exchange(request: RequestBuilder, what: &'static str) -> Result<Ticket,
             .get("x-trace-id")
             .and_then(|value| value.to_str().ok())
             .map(str::to_owned);
+        let retry_after = response
+            .headers()
+            .get(RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(crate::realtime::parse_retry_after);
         let body = response.text().await?;
-        Ok::<_, reqwest::Error>((status, trace_id, body))
+        Ok::<_, reqwest::Error>((status, trace_id, retry_after, body))
     };
-    let (status, trace_id, body) = sent.await.map_err(|error| {
+    let (status, trace_id, retry_after, body) = sent.await.map_err(|error| {
         Refusal::Failed(
             anyhow::Error::new(error.without_url()).context(format!("DeepL {what} failed")),
         )
@@ -158,6 +178,7 @@ async fn exchange(request: RequestBuilder, what: &'static str) -> Result<Ticket,
         return Err(Refusal::Status {
             status: status.as_u16(),
             message,
+            retry_after,
         });
     }
     serde_json::from_str(&body).map_err(|error| {
@@ -179,6 +200,7 @@ mod tests {
         Refusal::Status {
             status,
             message: message.into(),
+            retry_after: None,
         }
     }
 
@@ -205,10 +227,21 @@ mod tests {
                     "fatal"
                 }
                 PrepareError::Failed(_) => "retry",
+                PrepareError::RateLimited { .. } => "rate-limited",
                 PrepareError::Malformed(_) => "malformed",
             };
             assert_eq!(got, expected, "{code}");
         }
+        let limited = Refusal::Status {
+            status: 429,
+            message: "Too many requests".into(),
+            retry_after: Some(Duration::from_secs(15)),
+        }
+        .into_prepare_error();
+        assert!(matches!(
+            limited,
+            PrepareError::RateLimited { retry_after, .. } if retry_after == Duration::from_secs(15)
+        ));
         let PrepareError::Fatal(message) = status(456, "").into_prepare_error() else {
             panic!("a spent quota is not retried");
         };

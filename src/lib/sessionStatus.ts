@@ -4,7 +4,7 @@
 // this module sits above `transcriptLog.ts` and `sourceActivity.ts`, never below them.
 
 import { derived, get, writable } from 'svelte/store';
-import { billedAt, type BillingChange } from './billing';
+import { billedAt, type BillingChange, type ReportedTrackUsage } from './billing';
 import { describeError, isAppError, type AppError } from './errors';
 import type { Messages } from './i18n/en';
 import { options } from './preferences';
@@ -17,7 +17,7 @@ import {
 	trackEngines
 } from './transcriptLog';
 import { LANES, trackOf, trackOrigin } from './types';
-import type { Origin, SessionState, StatusUpdate, Track } from './types';
+import type { Origin, SessionState, StatusUpdate, Track, UsageUpdate } from './types';
 
 // ---- Session status --------------------------------------------------------
 // Up to four backend tasks (two captures + two clients in "Both" mode) report status
@@ -112,6 +112,28 @@ export const pauseRequested = writable(false);
 /** What each stream of the run is billed at, as it changed: a stream that ended, or that
  *  another engine continued (`billing.ts`). Empty for a run whose streams all ran on. */
 export const billingChanges = writable<BillingChange[]>([]);
+
+/** Real cost reported by cloud providers so far for each track (`usage` events). Cleared when
+ *  a new run begins. */
+export const reportedUsage = writable<Partial<Record<Track, ReportedTrackUsage>>>({});
+
+/** Record one incremental usage update from the Rust core. */
+export function applyUsage(u: UsageUpdate) {
+	if (!Number.isFinite(u.costUsd) || u.costUsd <= 0) return;
+	const track = trackOf(u.origin, u.lane);
+	const startedAt = get(sessionStartedAt);
+	const atMs = startedAt === null ? 0 : Math.max(0, Date.now() - startedAt);
+	reportedUsage.update((current) => {
+		const prev = current[track];
+		return {
+			...current,
+			[track]: {
+				costUsd: (prev?.costUsd ?? 0) + u.costUsd,
+				reportedAtMs: Math.max(prev?.reportedAtMs ?? 0, atMs)
+			}
+		};
+	});
+}
 
 /** Note what `tracks` are billed at now that they report `state`. */
 function noteBilling(tracks: Track[], state: SessionState) {
@@ -284,6 +306,7 @@ export function beginSession(sessionOptions = get(options)) {
 	runningSince.set({});
 	heldSince.set(null);
 	billingChanges.set([]);
+	reportedUsage.set({});
 	pauseRequested.set(false);
 	micLevel.set({ source: 'microphone', rms: 0, peak: 0 });
 	systemLevel.set({ source: 'system', rms: 0, peak: 0 });

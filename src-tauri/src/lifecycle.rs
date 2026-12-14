@@ -265,6 +265,9 @@ pub async fn confirm_close(
     close_guard.confirm();
     manager.discard_local_pending();
     manager.stop(&app).await;
+    app.state::<crate::whisper::ModelCache>().clear();
+    crate::whisper::end_all_helpers();
+    crate::awake::release();
     app.exit(0);
     Ok(())
 }

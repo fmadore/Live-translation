@@ -97,10 +97,10 @@
 	// sources are on screen.
 	const bilingualRows = $derived(lines.some((line) => line.lane === 1));
 	const bothSources = $derived(new Set(lines.map((line) => line.origin)).size > 1);
-	function rowLanguage(line: { origin: Origin; lane: Lane }) {
+	function rowLanguage(line: { origin: Origin; lane: Lane; detectedLanguage?: string }) {
 		const override = trackLanguages?.[trackOf(line.origin, line.lane)];
 		if (override !== undefined) return isTargetLanguage(override) ? override : undefined;
-		return line.lane === 1 ? secondCaptionLanguage : captionLanguage;
+		return (line.lane === 1 ? secondCaptionLanguage : captionLanguage) ?? line.detectedLanguage;
 	}
 	function rowLabel(line: { origin: Origin; lane: Lane }): string {
 		if (!bilingualRows) return originLabel[line.origin];

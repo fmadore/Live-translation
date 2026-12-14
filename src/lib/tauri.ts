@@ -28,6 +28,7 @@ import type {
 	Lane,
 	Origin,
 	UpdateStatus,
+	UsageUpdate,
 	ZoomStatus
 } from './types';
 import type { BatchDeletion, BatchExport, ExportFile, HistoryListing } from './history';
@@ -250,6 +251,7 @@ export const on = {
 	whisperEngine: (h: (e: WhisperEngine) => void) => listen<WhisperEngine>(EVT.whisperEngine, h),
 	devicesChanged: (h: () => void) => listen<null>(EVT.devicesChanged, h),
 	caption: (h: (c: Caption) => void) => listen<Caption>(EVT.caption, h),
+	usage: (h: (u: UsageUpdate) => void) => listen<UsageUpdate>(EVT.usage, h),
 	level: (h: (l: AudioLevel) => void) => listen<AudioLevel>(EVT.level, h),
 	status: (h: (s: StatusUpdate) => void) => listen<StatusUpdate>(EVT.status, h),
 	audioTest: (h: (t: AudioTestUpdate) => void) => listen<AudioTestUpdate>(EVT.audioTest, h),
