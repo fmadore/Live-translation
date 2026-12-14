@@ -391,6 +391,10 @@ mod macos_impl {
 }
 
 #[cfg(windows)]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "shared signature across platform implementations; owns the capture senders"
+)]
 pub fn run_system_loopback(
     device_id: Option<String>,
     capture: super::applications::SystemCapture,
@@ -399,7 +403,14 @@ pub fn run_system_loopback(
     chunk_tx: crate::audio::sink::AudioSink,
     cancel: &CancellationToken,
 ) -> Result<()> {
-    windows_impl::run(device_id, capture, target_rate, level_tx, chunk_tx, cancel)
+    windows_impl::run(
+        device_id.as_deref(),
+        &capture,
+        target_rate,
+        &level_tx,
+        &chunk_tx,
+        cancel,
+    )
 }
 
 #[cfg(windows)]
@@ -415,7 +426,7 @@ mod windows_impl {
     use crate::audio::applications::{ProcessGuard, ProcessIdentity, SystemCapture};
     use crate::audio::capture::CaptureState;
     use crate::audio::com::Apartment;
-    use crate::audio::devices::PresenceCheck;
+    use crate::audio::devices::{PresenceCheck, REOPEN_DELAYS, reopen_with_backoff};
     use crate::types::{AudioLevel, Origin};
 
     /// `wasapi`'s fallible calls return `Box<dyn Error>`, which is neither `Send` nor
@@ -431,48 +442,126 @@ mod windows_impl {
         }
     }
 
+    /// Sentinel indicating the default render endpoint changed while capturing system default.
+    #[derive(Debug)]
+    struct DefaultOutputChanged;
+
+    impl std::fmt::Display for DefaultOutputChanged {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("default output device changed")
+        }
+    }
+
+    impl std::error::Error for DefaultOutputChanged {}
+
+    fn open_loopback(
+        device_id: Option<&str>,
+        capture: &SystemCapture,
+    ) -> Result<(Source, wasapi::Handle, Reader, Option<String>)> {
+        let mut source = match capture {
+            SystemCapture::Output => Source::output(device_id.map(str::to_owned))?,
+            SystemCapture::Application { process } => Source::application(process.clone())?,
+        };
+        let active_id = source.device.as_ref().and_then(|d| d.get_id().ok());
+        let (event, reader) = start(&mut source.client, &source.format)?;
+        Ok((source, event, reader, active_id))
+    }
+
     pub fn run(
-        device_id: Option<String>,
-        capture: SystemCapture,
+        device_id: Option<&str>,
+        capture: &SystemCapture,
         target_rate: u32,
-        level_tx: Sender<AudioLevel>,
-        chunk_tx: crate::audio::sink::AudioSink,
+        level_tx: &Sender<AudioLevel>,
+        chunk_tx: &crate::audio::sink::AudioSink,
         cancel: &CancellationToken,
     ) -> Result<()> {
         // COM must be initialised on the capture thread, and left only after every COM
         // object below is released.
         let _apartment = Apartment::mta().context("failed to initialise COM (MTA)")?;
 
-        let Source {
-            device,
-            process,
-            mut client,
-            format,
-        } = match capture {
-            SystemCapture::Output => Source::output(device_id)?,
-            SystemCapture::Application { process } => Source::application(process)?,
-        };
-        let (event, mut reader) = start(&mut client, &format)?;
+        let follow_default = matches!(capture, SystemCapture::Output) && device_id.is_none();
+        let (mut source, mut event, mut reader, mut active_id) = open_loopback(device_id, capture)?;
 
-        let mut state =
-            CaptureState::new(Origin::System, reader.rate, target_rate, level_tx, chunk_tx);
-        // The loop wakes on every device period (~100 Hz); the endpoint's state only needs
-        // asking when Windows reports a change, or once a second in case it did not.
-        let mut presence = PresenceCheck::new(Duration::from_secs(1));
+        loop {
+            let mut state = CaptureState::new(
+                Origin::System,
+                reader.rate,
+                target_rate,
+                level_tx.clone(),
+                chunk_tx.clone(),
+            );
+            // The loop wakes on every device period (~100 Hz); the endpoint's state only needs
+            // asking when Windows reports a change, or once a second in case it did not.
+            let mut presence = PresenceCheck::new(Duration::from_secs(1));
 
-        while !cancel.is_cancelled() {
-            ensure_present(device.as_ref(), process.as_ref(), &mut presence)?;
-            reader.drain(&mut state)?;
+            let loop_error: Option<anyhow::Error> = loop {
+                if cancel.is_cancelled() {
+                    break None;
+                }
+                if let Err(error) = ensure_present(
+                    source.device.as_ref(),
+                    active_id.as_deref(),
+                    follow_default,
+                    source.process.as_ref(),
+                    &mut presence,
+                ) {
+                    break Some(error);
+                }
+                if let Err(error) = reader.drain(&mut state) {
+                    break Some(error);
+                }
 
-            // Wake on the audio event; short timeout keeps cancellation responsive.
-            if event.wait_for_event(100).is_err() {
-                // Timeout — loop and re-check cancellation.
+                // Wake on the audio event; short timeout keeps cancellation responsive.
+                if event.wait_for_event(100).is_err() {
+                    // Timeout — loop and re-check cancellation.
+                }
+            };
+
+            let _ = source.client.stop_stream();
+            drop(state);
+
+            let Some(error) = loop_error else {
+                tracing::info!("WASAPI loopback capture stopped");
+                return Ok(());
+            };
+            if cancel.is_cancelled() {
+                tracing::info!("WASAPI loopback capture stopped");
+                return Ok(());
+            }
+            // Application exit is never widened or retried.
+            if matches!(capture, SystemCapture::Application { .. }) {
+                return Err(error);
+            }
+
+            if error.is::<DefaultOutputChanged>() {
+                tracing::info!("default audio output changed; rebinding WASAPI loopback");
+                match open_loopback(device_id, capture) {
+                    Ok(reopened) => {
+                        (source, event, reader, active_id) = reopened;
+                        continue;
+                    }
+                    Err(reopen_err) => {
+                        tracing::warn!(
+                            "immediate rebind to new default output failed ({reopen_err:#}); retrying"
+                        );
+                    }
+                }
+            } else {
+                tracing::warn!("WASAPI loopback interrupted ({error:#}); attempting recovery");
+            }
+
+            match reopen_with_backoff(cancel, REOPEN_DELAYS, || open_loopback(device_id, capture)) {
+                Ok(Some(reopened)) => {
+                    tracing::info!("WASAPI loopback recovered");
+                    (source, event, reader, active_id) = reopened;
+                }
+                Ok(None) => {
+                    tracing::info!("WASAPI loopback stopped during recovery");
+                    return Ok(());
+                }
+                Err(_) => return Err(error),
             }
         }
-
-        let _ = client.stop_stream();
-        tracing::info!("WASAPI loopback capture stopped");
-        Ok(())
     }
 
     /// How much audio the endpoint buffer holds, in 100 ns units: 200 ms. It used to be the
@@ -601,16 +690,27 @@ mod windows_impl {
         Ok((event, reader))
     }
 
-    /// Fail once what is being captured has gone. An endpoint can disappear without
-    /// producing another audio event, so its state is asked whenever `presence` is due.
-    /// Never reopen the new default silently: the stream stays pinned to its original
-    /// endpoint.
+    /// Fail once what is being captured has gone, or signal [`DefaultOutputChanged`] when
+    /// capturing the system default (`follow_default`) and Windows switched the default render
+    /// endpoint (for example when Bluetooth headphones connect mid-meeting). An explicitly
+    /// chosen output stays pinned to that endpoint.
     fn ensure_present(
         device: Option<&wasapi::Device>,
+        active_id: Option<&str>,
+        follow_default: bool,
         process: Option<&ProcessGuard>,
         presence: &mut PresenceCheck,
     ) -> Result<()> {
         if presence.due() {
+            if follow_default
+                && let Some(active) = active_id
+                && let Ok(enumerator) = DeviceEnumerator::new()
+                && let Ok(default) = enumerator.get_default_device(Direction::Render)
+                && let Ok(default_id) = default.get_id()
+                && default_id != active
+            {
+                return Err(anyhow::Error::new(DefaultOutputChanged));
+            }
             anyhow::ensure!(
                 device.is_none_or(|d| matches!(d.get_state(), Ok(wasapi::DeviceState::Active))),
                 crate::audio::CaptureLost::OutputDisconnected
