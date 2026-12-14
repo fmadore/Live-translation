@@ -15,13 +15,13 @@ heading, the section being read in the bar under the masthead and an *On this pa
 user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
-These guides describe `main`, prepared as **2.2.0** (11 December 2026, release candidate
-`v2.2.0-rc1` tagged): the operator UI overhaul with one-click saved overlay positions, Names and
-terms and sentence-end finalisation on Gemini 4 Live Translate, local Silero pause detection on
-Gemini subtitles, and refreshed 10-image Store and guide screenshots, after
-**[2.1.1](https://github.com/fmadore/Live-translation/releases/tag/v2.1.1)** and
-**[2.1.0](https://github.com/fmadore/Live-translation/releases/tag/v2.1.0)** (tagged on
-11 December 2026), which the Microsoft Store serves (MSIX 2.1.0.0). See the release sections
+These guides describe `main`, prepared as **2.3.0** (14 December 2026): resumable local model
+downloads, multi-stretch Silero speech detection, session keep-awake, a 180 s idle local model
+cache, mid-session Bluetooth and default-device recovery (fixing Windows `RPC_E_CHANGED_MODE`),
+Mistral spoken-language hints, real Gemini/Mistral usage metering, Gemini detected-language badges
+with RTL rendering, and server `Retry-After` backoff, after
+**[2.2.0](https://github.com/fmadore/Live-translation/releases/tag/v2.2.0)** (published on
+11 December 2026). See the release sections
 below for each version's notes and Store handoff, and the
 [app reviews](app-review-2026-11-16.md) and [archive](archive/) for earlier audits.
 
@@ -65,7 +65,17 @@ below for each version's notes and Store handoff, and the
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
 
-## Release 2.2.0 (11 December 2026, prepared)
+## Release 2.3.0 (14 December 2026, prepared)
+
+- [Release notes](release-2.3.0.md): resumable model downloads with 256 MiB free-space check,
+  multi-stretch Silero VAD, session keep-awake, 180 s idle local model cache and clean helper
+  shutdown; mid-session Bluetooth and default-device recovery fixing Windows `RPC_E_CHANGED_MODE`;
+  Mistral spoken-language hint, real Gemini/Mistral usage metering, Gemini detected-language chip
+  with RTL rendering, and server `Retry-After` backoff.
+- [Release handoff](store-updates.md#release-230-handoff) and
+  [the Store copy](store-listing.md).
+
+## Release 2.2.0 (11 December 2026, tagged on GitHub)
 
 - [Release notes](release-2.2.0.md): reordered setup rail with collapsible sections, one-click
   saved overlay positions across monitors, one-click meeting profile loading and in-place updates;

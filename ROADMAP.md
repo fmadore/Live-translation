@@ -5,9 +5,31 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 2.0.0 in the Store, 2.1.0 prepared
+## Current status — 2.2.0 published on GitHub, 2.3.0 prepared
 
-**2.1.0**, prepared on 11 December 2026 ([release notes](docs/release-2.1.0.md),
+**2.3.0**, prepared on 14 December 2026 ([release notes](docs/release-2.3.0.md),
+[handoff](docs/store-updates.md#release-230-handoff)): lands all nine High/Medium improvements
+from [#364](https://github.com/fmadore/Live-translation/issues/364)
+([#365](https://github.com/fmadore/Live-translation/pull/365)) — resumable HTTP `Range` model
+downloads with 256 MiB free-space check, multi-stretch Silero VAD, session keep-awake, 180 s idle
+local model cache and clean helper/Metal teardown, Mistral Voxtral Realtime 3 spoken-language
+hint, real Gemini/Mistral usage metering, Gemini Transcribe detected-language chip with automatic
+RTL layout, and server `Retry-After` backoff — alongside mid-session Bluetooth headset and
+default-device recovery fixing Windows `RPC_E_CHANGED_MODE`
+([#366](https://github.com/fmadore/Live-translation/pull/366)).
+
+[**2.2.0**](https://github.com/fmadore/Live-translation/releases/tag/v2.2.0), published on
+11 December 2026 ([release notes](docs/release-2.2.0.md),
+[handoff](docs/store-updates.md#release-220-handoff)): reordered setup rail with collapsible
+secondary panels, one-click saved overlay positions (`overlay.presets`) and meeting profiles,
+Names and terms (first 100 entries) and clean sentence-end turn finalisation on Gemini 4 Live
+Translate, local Silero Hybrid VAD pause detection on Gemini subtitles, and 10 refreshed Store and
+guide screenshots in EN/FR/DE (rolling in
+[**2.1.1**](https://github.com/fmadore/Live-translation/releases/tag/v2.1.1)'s cloud-session and
+local-engine reliability fixes).
+
+[**2.1.0**](https://github.com/fmadore/Live-translation/releases/tag/v2.1.0), published on
+11 December 2026 ([release notes](docs/release-2.1.0.md),
 [handoff](docs/store-updates.md#release-210-handoff)): the **names and terms** list holds up to
 1,000 entries, which can be pasted, imported from a `.txt` or `.csv` file and exported; Gemini is
 sent the whole list and Mistral, OpenAI and Qwen its first 100 ([guide](docs/names-and-terms.md)).

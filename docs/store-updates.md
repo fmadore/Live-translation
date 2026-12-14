@@ -9,6 +9,73 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 2.3.0 handoff
+
+**Prepared on 14 December 2026**, following [2.2.0](#release-220-handoff). Target app version:
+**2.3.0**, MSIX **2.3.0.0**, in `Live.Translation_2.3.0.msixbundle`, with
+`Live.Translation_2.3.0_aarch64.dmg` for the Mac and Linux's `Live.Translation_2.3.0_amd64.deb`,
+`_x86_64.rpm` and `_amd64.AppImage`.
+
+**Why a minor release.** Adds nine Kalamu-proven local and cloud transcription improvements
+(resumable model downloads with free-space check, multi-stretch Silero VAD, session keep-awake,
+180 s idle local model cache and clean helper shutdown, Mistral spoken-language hint, real
+Gemini/Mistral usage metering, Gemini detected-language chip with RTL rendering, and server
+`Retry-After` backoff) plus mid-session Bluetooth headset and default-device recovery fixing the
+Windows `RPC_E_CHANGED_MODE` microphone error. Saved setups, profiles and transcripts carry over
+unchanged.
+
+Since `v2.2.0`:
+
+- [#355](https://github.com/fmadore/Live-translation/pull/355),
+  [#356](https://github.com/fmadore/Live-translation/pull/356): documentation-site screenshot
+  lightbox and SVG alignment.
+- [#357](https://github.com/fmadore/Live-translation/pull/357)–[#362](https://github.com/fmadore/Live-translation/pull/362):
+  routine npm, Cargo and GitHub Actions dependency updates (`sha2`, `@fontsource/*`, dev tools,
+  `taiki-e/install-action`).
+- [#365](https://github.com/fmadore/Live-translation/pull/365): all 3 High and 6 Medium items from
+  [#364](https://github.com/fmadore/Live-translation/issues/364) — resumable HTTP `Range` model
+  downloads with 256 MiB free-space check (`fs4`), multi-stretch Silero VAD, session keep-awake
+  (`awake.rs`), 180 s idle local `ModelCache` and clean helper/Metal exit teardown, Mistral
+  Voxtral Realtime 3 spoken-language hint (98 ISO 639-1 codes), real provider usage metering
+  (`events::USAGE`) for Gemini and Mistral, Gemini Transcribe `detected_language` live chip and
+  RTL direction, server `Retry-After` backoff on handshakes and DeepL REST, plus
+  [docs/kalamu-parity.md](kalamu-parity.md) and three doc accuracy fixes.
+- [#366](https://github.com/fmadore/Live-translation/pull/366): fix `cpal` 0.18 Windows STA-thread
+  `RPC_E_CHANGED_MODE` (`os error -2147417850`) on the default microphone by resolving a concrete
+  input device, and add shared cancellable `reopen_with_backoff` recovery so mid-session Bluetooth
+  headset connections (A2DP ↔ HFP) and OS default microphone/output switches recover in place
+  without disrupting the other audio source.
+
+**Changed under the surface:** no new MSIX capability, CSP change or network recipient. The
+[14 December 2026 privacy policy](privacy.md) reflects Mistral subtitles receiving the optional
+spoken-language hint when set and interrupted local model downloads keeping `.part` files locally
+so downloads can resume. Keep-awake uses Win32 `PowerCreateRequest`/`PowerSetRequest` inside the
+existing `runFullTrust` desktop process; no new capability is needed.
+
+### Preparation
+
+- [x] Version bump in all 8 files (`2.3.0`, `CITATION.cff` 14 December 2026),
+  `docs/release-2.3.0.md`, `docs/privacy.md` (14 December 2026) and 2.3.0 Store copy.
+- [ ] PR #365, PR #366 and the 2.3.0 release PR pass CI on all platforms (Windows x64, Windows
+  ARM64, macOS, Linux) and are merged to `main`.
+- [ ] The French and German sentences added to 2.3.0's *What's new* reviewed by the maintainer.
+
+### Release and Store acceptance
+
+- [ ] Tag `v2.3.0` (annotated: `"Live Translation & Subtitles v2.3.0"`) on `main` after merging;
+  the workflow publishes the release with `docs/release-2.3.0.md` and nine assets.
+- [ ] Verify `Live.Translation_2.3.0.msixbundle` at **2.3.0.0** (both x64 and ARM64 packages with
+  `whisper-vulkan.exe`, `transcribe-helper.exe` and `models/ggml-silero-v5.1.2.bin`) and confirm
+  the Apple silicon `.dmg` is signed and stapled.
+- [ ] Sideload-test the per-architecture `.msix` on Windows (Bluetooth headset connect/disconnect
+  mid-session with Cohere and a cloud engine, resumable model download cancel + resume, Mistral
+  spoken-language hint, real Gemini/Mistral usage meter).
+- [ ] Submit `Live.Translation_2.3.0.msixbundle` in Partner Center with the 2.3.0 *What's new*
+  and certification notes ([store-listing.md](store-listing.md)); descriptions, features, short
+  descriptions, keywords, screenshots (if 2.2.0's 10-screenshot set is already live) and *Pricing
+  and properties* stay unchanged ([walkthrough](partner-center-walkthrough.md)). Rollout
+  **gradual**, starting at 10%.
+
 ## Release 2.2.0 handoff
 
 **Prepared on 11 December 2026** in PR [#354](https://github.com/fmadore/Live-translation/pull/354)

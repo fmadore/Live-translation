@@ -1,17 +1,19 @@
-# Next Store submission — 2.2.0
+# Next Store submission — 2.3.0
 
-**2.2.0 prepared on 11 December 2026 (`v2.2.0-rc1` tagged); Store submission pending.** The Store
-serves **2.1.0.0**, as the maintainer reported on 11 December 2026. The next submission is
-**2.2.0.0**, replacing 2.1.0 directly (and rolling in 2.1.1's fixes): one unsigned bundle with
-native x64 and ARM64 packages, at
-`https://github.com/fmadore/Live-translation/releases/download/v2.2.0/Live.Translation_2.2.0.msixbundle`
-once `v2.2.0` is tagged.
+**2.3.0 prepared on 14 December 2026; release pending.** The next Store submission is **2.3.0.0**,
+one unsigned bundle with native x64 and ARM64 packages, at
+`https://github.com/fmadore/Live-translation/releases/download/v2.3.0/Live.Translation_2.3.0.msixbundle`
+once `v2.3.0` is tagged.
 
-What's new (in all three languages), the certification notes (first paragraph and *Optional cloud
-features*) and the **10-screenshot set in EN, FR and DE** (`1920×1080`, Dark theme) change
-([store-listing.md](store-listing.md), [release notes](release-2.2.0.md),
-[screenshot notes](store-screenshots/README.md)). The descriptions, feature lines, short
-descriptions and keywords stay as 2.1.0 left them.
+What's new (in all three languages) and the certification notes (first paragraph and *Optional
+cloud features*) change ([store-listing.md](store-listing.md), [release notes](release-2.3.0.md)).
+The descriptions, feature lines, short descriptions, keywords and 10-screenshot set stay as 2.2.0
+left them (if the Store still serves 2.1.0 when submitting 2.3.0, also upload 2.2.0's 10 refreshed
+screenshots in EN/FR/DE).
+
+For 2.2.0, What's new (in all three languages), the certification notes (first paragraph and
+*Optional cloud features*) and the **10-screenshot set in EN, FR and DE** (`1920×1080`, Dark theme)
+changed ([release notes](release-2.2.0.md), [screenshot notes](store-screenshots/README.md)).
 
 For 2.1.1 (tagged on GitHub, rolled into 2.2.0 for the Store), What's new covered the 2.1.1
 cloud-session, offline-engine, echo-filter, CSV-import and OpenAI spoken-language fixes
@@ -45,6 +47,28 @@ overlay and optional cloud translation; the scripted demo is a secondary way to 
 controls. New installations open on Whisper / Base / automatic detection, and existing saved
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
+
+## What 2.3.0 adds
+
+- **Mid-session Bluetooth and default-device recovery ([#366](https://github.com/fmadore/Live-translation/pull/366)):**
+  Resolves the Windows STA-thread `RPC_E_CHANGED_MODE` (`os error -2147417850`) microphone error
+  and rebinds default microphone and Windows WASAPI loopback streams in place when Bluetooth
+  headphones connect/switch profiles (A2DP ↔ HFP) or the OS default device changes mid-session,
+  without interrupting the other audio source.
+- **Offline engine resilience ([#364](https://github.com/fmadore/Live-translation/issues/364), [#365](https://github.com/fmadore/Live-translation/pull/365)):**
+  Resumable Whisper/Cohere model downloads via HTTP `Range` with a 256 MiB free-space check;
+  multi-stretch local Silero speech detection; session keep-awake (`PowerCreateRequest` on
+  Windows, released on stop or exit); a 180 s idle local model cache for instant restarts; and
+  clean helper shutdown on exit.
+- **Cloud subtitles, usage metering and rate-limit handling ([#365](https://github.com/fmadore/Live-translation/pull/365)):**
+  Mistral subtitles (Voxtral Realtime 3) accept an optional spoken-language hint across 98 ISO
+  639-1 codes; Gemini and Mistral report actual provider usage to the live cost meter; Gemini
+  subtitles show the detected language on the live rail and apply automatic RTL layout for Arabic,
+  Hebrew, Persian and Urdu; and WebSocket handshakes plus DeepL REST calls honour server
+  `Retry-After` delays.
+- **Privacy policy:** effective **14 December 2026**, covering Mistral's optional spoken-language
+  hint and resumable `.part` files kept locally while a model download is incomplete. No new
+  network recipient, MSIX capability or product declaration.
 
 ## What 2.2.0 adds
 
@@ -449,21 +473,21 @@ capabilities are unchanged (`runFullTrust` and `microphone`); `AppxManifest.xml.
 
 ## The copy
 
-[store-listing.md](store-listing.md) holds the 2.2.0 copy in English, French and German: What's
-new, certification notes and all 10 screenshot captions updated for 2.2.0; the descriptions,
-features, short descriptions and keywords stay as 2.1.0 left them.
+[store-listing.md](store-listing.md) holds the 2.3.0 copy in English, French and German: What's
+new and certification notes updated for 2.3.0; the descriptions, features, short descriptions,
+keywords and 10 screenshot captions stay as 2.2.0 left them.
 
 - [EN/FR/DE descriptions, What's new, screenshot captions and certification notes](store-listing.md)
-- [Release notes](release-2.2.0.md)
-- [Build evidence and acceptance checklist](store-updates.md#release-220-handoff)
+- [Release notes](release-2.3.0.md)
+- [Build evidence and acceptance checklist](store-updates.md#release-230-handoff)
 - [Names and terms guide](names-and-terms.md)
 - [Captions in Zoom guide](zoom-captions.md), which the app's dialog opens
 - [Screenshot plan](store-screenshots/README.md)
 - [Partner Center walkthrough](partner-center-walkthrough.md)
 
-Before submission, complete the 2.2.0 checks in
-[store-updates.md](store-updates.md#release-220-handoff) (final `v2.2.0` bundle check, Windows
-sideload smoke check, and Partner Center copy/screenshots/rollout).
+Before submission, complete the 2.3.0 checks in
+[store-updates.md](store-updates.md#release-230-handoff) (final `v2.3.0` bundle check, Windows
+sideload smoke check, and Partner Center copy/rollout).
 
 Use the normal Store identity: the side-by-side Local Test installation is for feedback, not the
 Store submission package.

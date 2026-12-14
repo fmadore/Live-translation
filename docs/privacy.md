@@ -1,13 +1,13 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 11 December 2026 (Gemini subtitles now use Google's Gemini Transcribe Live 1
-model with local pause detection, and the names and terms list holds up to 1,000 entries: Gemini
+**Effective date:** 14 December 2026 (Mistral subtitles now also send your chosen spoken language
+when set, alongside OpenAI subtitles; interrupted or cancelled local model downloads keep
+`<model>.part` in the models folder so the next download can resume where it left off)
+
+Previous version: 11 December 2026 (Gemini subtitles moved to Google's Gemini Transcribe Live 1
+model with local pause detection, and the names and terms list grew to 1,000 entries: Gemini
 subtitles receive all of them, and Gemini translation, Mistral, OpenAI subtitles and Qwen the
 first 100; a list imported from or exported to a file stays on your computer)
-
-Previous version: 9 December 2026 (added Cohere Transcribe 2 as a local model: it runs on your
-computer in the bundled `transcribe-helper`, and its model files download from Hugging Face like
-Whisper's)
 
 ## What this app is
 
@@ -68,8 +68,9 @@ repository, Cohere's from `handy-computer`'s), which receive ordinary network re
 your IP address, with no captured audio, captions or API keys. If a proxy server is configured in
 Windows Settings, macOS network settings, or `HTTPS_PROXY`/`HTTP_PROXY`, downloads go through it
 and the proxy sees the same request details. While downloading, the file is saved as `<model>.part`
-in the models folder and deleted if the download fails, is cancelled, or is superseded after an
-interrupted launch. The app verifies each model's size and SHA-256 checksum before installation
+in the models folder; if the download is interrupted or cancelled, the partial file is kept locally
+so the next download can resume where it left off, and is deleted if checksum verification fails or
+once the verified model is renamed into place. The app verifies each model's size and SHA-256 checksum before installation
 and before use. Models stay in the application's local-data `whisper-models` folder until you
 remove them. Once a model is installed, local transcription and translation need no internet
 connection.
@@ -206,7 +207,7 @@ developer never receives, copies, proxies or stores your keys.
 
 The app stores ordinary interface preferences locally on your device:
 
-- **Setup and engines:** the last mode, provider, Whisper model and spoken language, audio source,
+- **Setup and engines:** the last mode, provider, local model and spoken language, audio source,
   caption languages, names and terms entered for Mistral, Gemini Transcribe, OpenAI subtitles,
   Qwen and local Whisper, and which cloud providers you have agreed to send audio to.
 - **Overlay and reading:** overlay position and size for up to eight display arrangements
@@ -305,8 +306,8 @@ entered are sent to that provider at session start alongside the audio to guide 
 whole list (up to 1,000 entries) to Gemini subtitles, and the first 100 to Gemini translation
 (via `systemInstruction`), Mistral and OpenAI subtitles. Enter only names you are comfortable
 sharing with that provider. Importing the list from a file or exporting it to one happens on your
-computer; the file is not sent anywhere. With OpenAI subtitles, your chosen spoken language (if set)
-is sent too, using the same API key as OpenAI translation. Local Whisper uses names and terms on
+computer; the file is not sent anywhere. With OpenAI and Mistral subtitles, your chosen spoken
+language (if set) is sent too; OpenAI subtitles use the same API key as OpenAI translation. Local Whisper uses names and terms on
 your computer alone; Cohere Transcribe does not use them. Qwen LiveTranslate receives the first
 100 entries too (below); OpenAI and DeepL translation do not.
 
