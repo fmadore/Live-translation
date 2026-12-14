@@ -144,10 +144,20 @@ enum StreamEnd {
 }
 
 struct OpenedMicrophone {
-    device: cpal::Device,
+    // Field order matters: `stream` drops before `device` so WASAPI releases the audio client
+    // before its device handle.
     stream: cpal::Stream,
+    device: cpal::Device,
     stream_cancel: CancellationToken,
     error_rx: std::sync::mpsc::Receiver<anyhow::Error>,
+}
+
+impl OpenedMicrophone {
+    /// Drop the active stream and device handle before reopening, keeping only the error receiver.
+    fn close(self) -> std::sync::mpsc::Receiver<anyhow::Error> {
+        drop(self.stream);
+        self.error_rx
+    }
 }
 
 fn open_microphone(
@@ -220,10 +230,8 @@ pub fn run_microphone(
 
     loop {
         let wait_result = wait_while_present(&active.device, follow_default, &active.stream_cancel);
-        // Drop the old stream before reopening so the driver releases the old handle cleanly.
-        let error_rx = active.error_rx;
-        drop(active.stream);
-        drop(active.device);
+        // Drop the old stream and device handle before reopening so the driver releases them cleanly.
+        let error_rx = active.close();
 
         let end = match error_rx.try_recv() {
             Ok(error) => StreamEnd::Lost(error),
