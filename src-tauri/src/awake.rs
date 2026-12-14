@@ -241,8 +241,12 @@ mod stub_impl {
 mod tests {
     use super::*;
 
+    /// Serialises tests that observe and mutate the process-wide `STATE`.
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
+
     #[test]
     fn nested_guards_keep_one_hold_until_the_last_drops() {
+        let _serial = lock(&TEST_LOCK);
         release();
         let g1 = hold();
         assert_eq!(lock(&STATE).count, 1);
@@ -257,6 +261,7 @@ mod tests {
 
     #[test]
     fn release_clears_active_hold() {
+        let _serial = lock(&TEST_LOCK);
         let _guard = hold();
         release();
         assert_eq!(lock(&STATE).count, 0);
