@@ -8,6 +8,7 @@
 
 mod atomic_file;
 mod audio;
+mod awake;
 // Compiled in for the tests that keep the handler, the generated permissions and the two
 // capability files in step; `build.rs` reads the same file to generate the permissions.
 pub mod command_names;
@@ -194,8 +195,10 @@ pub fn run() {
             show_operator_window(app);
         }))
     };
+    let model_cache = whisper::ModelCache::default();
     builder
-        .manage(SessionManager::default())
+        .manage(SessionManager::new(model_cache.clone()))
+        .manage(model_cache)
         .manage(whisper::models::ModelManager::default())
         .manage(CloseGuard::default())
         .manage(TrayMenu::default())
@@ -373,6 +376,17 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 hotkeys::release(app);
+                let manager = app.state::<SessionManager>();
+                manager.discard_local_pending();
+                if manager.is_active() {
+                    let _ = tauri::async_runtime::block_on(tokio::time::timeout(
+                        std::time::Duration::from_secs(2),
+                        manager.stop(app),
+                    ));
+                }
+                app.state::<whisper::ModelCache>().clear();
+                whisper::end_all_helpers();
+                awake::release();
             }
             lifecycle::on_run_event(app, &event);
         });

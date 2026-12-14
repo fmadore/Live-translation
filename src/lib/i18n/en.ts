@@ -314,7 +314,9 @@ export const en = {
 		/** In place of the second-language picker, for the engine that writes English only. */
 		englishOnly: 'Whisper translates into English only, so there is no second caption language.',
 		/** Target-language chip when the engine detects the spoken language itself. */
-		auto: 'Auto'
+		auto: 'Auto',
+		/** Target-language chip once an auto-detecting engine has reported the spoken language. */
+		detected: (name: string) => `Auto · ${name}`
 	},
 
 	provider: {
@@ -343,6 +345,9 @@ export const en = {
 		/** Under the spoken-language choice, for OpenAI's subtitles. */
 		openaiLanguageHint:
 			'Sent to OpenAI as a hint to the language spoken. Choose it when you know it; with automatic detection, OpenAI recognises the language itself.',
+		/** Under the spoken-language choice, for Mistral's subtitles. */
+		mistralLanguageHint:
+			'Sent to Mistral as a hint to the language spoken. Choose it when you know it; with automatic detection, Voxtral recognises the language itself.',
 		costNote: {
 			whisper:
 				'Audio is processed on this computer. Pending audio uses a temporary file, deleted when processing ends. No API charges.',
@@ -1195,6 +1200,7 @@ export const en = {
 	// if a failure the core can report has no sentence here.
 	error: {
 		whisperModel: 'The transcription model could not be prepared',
+		whisperNoSpace: 'There is not enough free disk space to download this model',
 		whisperSession: 'Local transcription could not finish; the transcript may be incomplete',
 		whisperCpu:
 			'Local transcription cannot run on this processor; choose another engine, such as the built-in demo',

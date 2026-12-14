@@ -1,6 +1,13 @@
 //! Pinned multilingual model downloads. No arbitrary URLs or renderer-supplied paths.
-use std::fs::{self, File};
-use std::io::Write;
+//!
+//! What was received is kept under `<file>.part` when a download stops (a stalled or dropped
+//! connection, a cancel, the app closed), and the next download of the same file asks only for
+//! the rest (`Range: bytes=N-`): the bytes kept are hashed again before the rest is added, so the
+//! whole file is checked exactly as a download in one go is. A part longer than the file, a
+//! server that answers with something else, or a whole file whose hash fails, and the part is
+//! deleted and the file downloaded once more from the start.
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -8,6 +15,8 @@ use std::time::Duration;
 use crate::sync::lock;
 
 use anyhow::{Context, Result, ensure};
+use reqwest::StatusCode;
+use reqwest::header::{CONTENT_RANGE, RANGE};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager};
@@ -39,6 +48,29 @@ const STALL: Duration = Duration::from_secs(60);
 /// pool rather than a runtime worker, so one per network chunk — a few kilobytes — would be
 /// thousands of round trips per model; a mebibyte makes it a couple of hundred.
 const WRITE_BATCH: usize = 1 << 20;
+
+/// Free space left on the models' drive once a download is done, beyond the file itself: a
+/// drive filled to its last byte breaks the system's own writes, and the app's.
+const RESERVE: u64 = 256 << 20;
+
+/// Refused before any download begins when the models' drive has less free space than the
+/// remaining bytes plus [`RESERVE`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoSpace {
+    pub needed: u64,
+    pub available: u64,
+}
+
+impl std::fmt::Display for NoSpace {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        const MIB: u64 = 1 << 20;
+        let needed = self.needed.div_ceil(MIB);
+        let available = self.available / MIB;
+        write!(f, "needs {needed} MiB free, {available} MiB available")
+    }
+}
+
+impl std::error::Error for NoSpace {}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -120,8 +152,7 @@ impl ModelId {
     }
 
     /// The fixed name a download is written under until it has been verified. Fixed rather than
-    /// random so the next download can find and delete what an interrupted one left behind:
-    /// quitting mid-download exits the process without running destructors.
+    /// random so the next download can find and resume what an interrupted one left behind.
     fn partial(self) -> String {
         format!("{}.part", self.file())
     }
@@ -167,12 +198,12 @@ struct ModelState {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelInfo {
-    id: ModelId,
-    bytes: u64,
-    installed: bool,
-    downloading: bool,
-    downloaded_bytes: u64,
-    in_use: bool,
+    pub(crate) id: ModelId,
+    pub(crate) bytes: u64,
+    pub(crate) installed: bool,
+    pub(crate) downloading: bool,
+    pub(crate) downloaded_bytes: u64,
+    pub(crate) in_use: bool,
 }
 
 pub fn directory(app: &AppHandle) -> Result<PathBuf> {
@@ -181,32 +212,59 @@ pub fn directory(app: &AppHandle) -> Result<PathBuf> {
     Ok(dir)
 }
 
-/// Delete whatever earlier downloads left in the models folder: our own `.part` files, and the
-/// random `.tmp*` names releases up to 1.6.1 used. Only one download runs at a time and only
-/// this app writes here, so nothing matching is in use. Best effort: a file that cannot be
-/// deleted now is tried again next time.
-fn remove_partials(dir: &Path) {
+/// Deletes the `.part` files no current model downloads under (left by models removed or
+/// renamed in an update) and the random `.tmp*` names releases up to 1.6.1 used. Valid
+/// `.part` files are kept so an interrupted download can resume.
+fn remove_stale_partials(dir: &Path) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
+    let ours: Vec<String> = ModelId::ALL.into_iter().map(ModelId::partial).collect();
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if (name.ends_with(".part") || name.starts_with(".tmp"))
-            && entry.file_type().is_ok_and(|t| t.is_file())
+        let stale_part = name.ends_with(".part") && !ours.iter().any(|p| p == name.as_ref());
+        if (stale_part || name.starts_with(".tmp")) && entry.file_type().is_ok_and(|t| t.is_file())
         {
             let _ = fs::remove_file(entry.path());
         }
     }
 }
 
-/// The download in progress. Removed on every way out except a verified install, including an
-/// error, a cancellation or an unwind.
+/// How one attempt at a file ended, short of an error to report.
+enum Attempt {
+    Installed,
+    /// What was kept could not be continued (too long, the server sent another file's length,
+    /// refused the range, or the whole file's hash failed after a resume): deleted, to start
+    /// over once.
+    StartOver,
+}
+
+/// Free space on the drive holding `dir`, as the system reports it.
+fn system_free_space(dir: &Path) -> std::io::Result<u64> {
+    fs4::available_space(dir)
+}
+
+/// The first byte and the whole length of a `Content-Range: bytes 100-999/1000` answer.
+fn content_range(header: Option<&str>) -> (Option<u64>, Option<u64>) {
+    let Some(range) = header.and_then(|h| h.trim().strip_prefix("bytes ")) else {
+        return (None, None);
+    };
+    let (span, total) = range.split_once('/').unwrap_or((range, "*"));
+    let start = span
+        .split_once('-')
+        .and_then(|(s, _)| s.trim().parse().ok());
+    (start, total.trim().parse().ok())
+}
+
+/// The download in progress, under the model's `.part` name: kept when the download stops (a
+/// stall, a network error, a cancel), deleted only when what it holds turns out wrong, and
+/// renamed once verified.
 ///
 /// Its file work runs on the blocking pool, not on the runtime worker the download is awaited
-/// on: creating the file, each write and the closing `sync_all` of 190 MB can each stall for
-/// seconds on a slow disk or under an antivirus scan, and that worker may be carrying a cloud
-/// session's audio meanwhile.
+/// on: creating the file, hashing, each write and the closing `sync_all` can stall for seconds
+/// on a slow disk or under an antivirus scan, and that worker may be carrying a cloud session's
+/// audio meanwhile.
 struct Partial {
     path: PathBuf,
     /// Shared with the write in flight, if any, which holds it only for that write.
@@ -216,18 +274,82 @@ struct Partial {
 }
 
 impl Partial {
-    /// Clear what earlier downloads left behind, then start this one's file.
+    /// The part an earlier download left, its end ready for what follows, or a new one.
+    fn open(dir: &Path, id: ModelId) -> Result<Self> {
+        remove_stale_partials(dir);
+        let path = dir.join(id.partial());
+        let mut file = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&path)?;
+        file.seek(SeekFrom::End(0))?;
+        Ok(Self {
+            path,
+            file: Some(Arc::new(file)),
+            pending: Vec::with_capacity(WRITE_BATCH),
+        })
+    }
+
+    /// An empty part, whatever was there.
     async fn create(dir: &Path, id: ModelId) -> Result<Self> {
         let dir = dir.to_owned();
         tokio::task::spawn_blocking(move || {
-            remove_partials(&dir);
-            let path = dir.join(id.partial());
-            let file = File::create(&path)?;
-            Ok(Self {
-                path,
-                file: Some(Arc::new(file)),
-                pending: Vec::with_capacity(WRITE_BATCH),
-            })
+            let mut partial = Self::open(&dir, id)?;
+            partial.truncate_now()?;
+            Ok(partial)
+        })
+        .await?
+    }
+
+    fn handle(&self) -> Result<Arc<File>> {
+        self.file
+            .clone()
+            .context("The partial download was already closed")
+    }
+
+    async fn len(&self) -> Result<u64> {
+        let file = self.handle()?;
+        tokio::task::spawn_blocking(move || Ok(file.metadata()?.len())).await?
+    }
+
+    /// The SHA-256 state after the bytes on disk, read from the start; a gigabyte takes a few
+    /// seconds, and a cancel ends it.
+    async fn hash(&self, token: &CancellationToken) -> Result<Sha256> {
+        let path = self.path.clone();
+        let token = token.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut hash = Sha256::new();
+            let mut file = File::open(&path)?;
+            let mut buffer = vec![0u8; WRITE_BATCH];
+            loop {
+                ensure!(!token.is_cancelled(), "Model download cancelled");
+                let n = file.read(&mut buffer)?;
+                if n == 0 {
+                    return Ok(hash);
+                }
+                hash.update(&buffer[..n]);
+            }
+        })
+        .await?
+    }
+
+    fn truncate_now(&mut self) -> Result<()> {
+        self.pending.clear();
+        let file = self.handle()?;
+        file.set_len(0)?;
+        (&*file).seek(SeekFrom::Start(0))?;
+        Ok(())
+    }
+
+    /// Empties the part, to receive the file from its start.
+    async fn truncate(&mut self) -> Result<()> {
+        self.pending.clear();
+        let file = self.handle()?;
+        tokio::task::spawn_blocking(move || {
+            file.set_len(0)?;
+            (&*file).seek(SeekFrom::Start(0))?;
+            Ok::<_, anyhow::Error>(())
         })
         .await?
     }
@@ -244,28 +366,35 @@ impl Partial {
         if self.pending.is_empty() {
             return Ok(());
         }
-        let file = self
-            .file
-            .clone()
-            .context("The partial download was already closed")?;
+        let file = self.handle()?;
         let bytes = std::mem::replace(&mut self.pending, Vec::with_capacity(WRITE_BATCH));
         tokio::task::spawn_blocking(move || (&*file).write_all(&bytes)).await??;
         Ok(())
+    }
+
+    /// Deletes the part: what it holds cannot be part of the file.
+    async fn discard(mut self) {
+        let file = self.file.take();
+        let path = self.path.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            // Close first: Windows only finishes deleting a file once its last handle is gone.
+            drop(file);
+            let _ = fs::remove_file(path);
+        })
+        .await;
     }
 
     /// Write what is left, flush, close, then rename over the final name: a reader sees either
     /// no model or a complete, verified one.
     async fn install(mut self, destination: PathBuf) -> Result<()> {
         self.flush().await?;
-        // Moved to the blocking pool whole, so a failure there removes the file there too.
+        let file = self.file.take();
+        let path = self.path.clone();
         tokio::task::spawn_blocking(move || {
-            let file = self
-                .file
-                .take()
-                .context("The partial download was already closed")?;
+            let file = file.context("The partial download was already closed")?;
             file.sync_all()?;
             drop(file);
-            fs::rename(&self.path, destination).context("Could not install the verified model")
+            fs::rename(&path, destination).context("Could not install the verified model")
         })
         .await?
     }
@@ -273,11 +402,7 @@ impl Partial {
 
 impl Drop for Partial {
     fn drop(&mut self) {
-        // Close first: Windows only finishes deleting a file once its last handle is gone. The
-        // delete itself stays here, on whichever thread drops this: it is one metadata call,
-        // and the error paths that reach it must not return before the file has gone.
         drop(self.file.take());
-        let _ = fs::remove_file(&self.path);
     }
 }
 
@@ -288,13 +413,21 @@ impl ModelManager {
             .into_iter()
             .map(|id| {
                 let download = state.download.as_ref().filter(|d| d.0 == id);
+                let installed =
+                    fs::metadata(dir.join(id.file())).is_ok_and(|m| m.len() == id.bytes());
+                let downloaded_bytes = if installed {
+                    0
+                } else if let Some(d) = download {
+                    d.2
+                } else {
+                    fs::metadata(dir.join(id.partial())).map_or(0, |m| m.len().min(id.bytes()))
+                };
                 ModelInfo {
                     id,
                     bytes: id.bytes(),
-                    installed: fs::metadata(dir.join(id.file()))
-                        .is_ok_and(|m| m.len() == id.bytes()),
+                    installed,
                     downloading: download.is_some(),
-                    downloaded_bytes: download.map_or(0, |d| d.2),
+                    downloaded_bytes,
                     in_use: state.leases.contains(&id),
                 }
             })
@@ -314,12 +447,14 @@ impl ModelManager {
             "The model is being used by a session"
         );
         ensure!(state.download.is_none(), "A model download is in progress");
-        let path = dir.join(id.file());
-        match fs::remove_file(path) {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(e.into()),
+        for file in [dir.join(id.file()), dir.join(id.partial())] {
+            match fs::remove_file(file) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e.into()),
+            }
         }
+        Ok(())
     }
 
     /// Pins the file against deletion or replacement for the lifetime of the context.
@@ -344,10 +479,23 @@ impl ModelManager {
     }
 
     pub async fn download(&self, dir: &Path, id: ModelId) -> Result<()> {
-        self.download_from(dir, id, &Transfer::pinned(id)).await
+        self.download_from_with(dir, id, &Transfer::pinned(id), system_free_space)
+            .await
     }
 
+    #[cfg(test)]
     async fn download_from(&self, dir: &Path, id: ModelId, transfer: &Transfer) -> Result<()> {
+        self.download_from_with(dir, id, transfer, |_| Ok(u64::MAX))
+            .await
+    }
+
+    async fn download_from_with(
+        &self,
+        dir: &Path,
+        id: ModelId,
+        transfer: &Transfer,
+        free_space: fn(&Path) -> std::io::Result<u64>,
+    ) -> Result<()> {
         let token = CancellationToken::new();
         {
             let mut state = lock(&self.0);
@@ -361,9 +509,20 @@ impl ModelManager {
             );
             state.download = Some((id, token.clone(), 0));
         }
-        // RAII clears the operation even on error/unwind; `Partial` does the same for the file.
         let _operation = DownloadGuard(self.clone());
-        let mut partial = Partial::create(dir, id).await?;
+        fs::create_dir_all(dir)?;
+        let kept = fs::metadata(dir.join(id.partial())).map_or(0, |m| m.len());
+        let kept = if kept > transfer.bytes { 0 } else { kept };
+        let needed = (transfer.bytes - kept).saturating_add(RESERVE);
+        match free_space(dir) {
+            Ok(available) if available < needed => {
+                return Err(anyhow::Error::new(NoSpace { needed, available }));
+            }
+            Ok(_) => {}
+            // A drive the system cannot measure (some network shares) is not refused: a full
+            // drive still fails the download, with the system's own error, and keeps the part.
+            Err(e) => tracing::warn!(error = %e, "free space on the models' drive unknown"),
+        }
         let client = reqwest::Client::builder()
             // Plain HTTP exists only for the local test server.
             .https_only(cfg!(not(test)))
@@ -372,46 +531,166 @@ impl ModelManager {
         #[cfg(test)]
         let client = client.no_proxy();
         let client = client.build()?;
-        let mut response = tokio::select! {
-            _ = token.cancelled() => anyhow::bail!("Model download cancelled"),
-            response = tokio::time::timeout(transfer.stall, client.get(&transfer.url).send()) =>
-                response.context("The model download stopped responding")??.error_for_status()?,
-        };
-        if let Some(length) = response.content_length() {
-            ensure!(
-                length <= transfer.bytes,
-                "The model exceeds its expected size"
-            );
-        }
-        let mut hash = Sha256::new();
-        let mut total = 0u64;
-        loop {
-            // Cancellation also interrupts a stalled connection, not only a successful read.
-            let chunk = tokio::select! {
-                _ = token.cancelled() => anyhow::bail!("Model download cancelled"),
-                chunk = tokio::time::timeout(transfer.stall, response.chunk()) =>
-                    chunk.context("The model download stopped responding")??,
-            };
-            let Some(chunk) = chunk else {
-                break;
-            };
-            total += chunk.len() as u64;
-            ensure!(
-                total <= transfer.bytes,
-                "The model exceeds its expected size"
-            );
-            hash.update(&chunk);
-            partial.write(&chunk).await?;
-            if let Some(download) = &mut lock(&self.0).download {
-                download.2 = total;
+        let open_dir = dir.to_owned();
+        let partial = tokio::task::spawn_blocking(move || Partial::open(&open_dir, id)).await??;
+        match self
+            .attempt(dir, id, &client, partial, transfer, &token)
+            .await?
+        {
+            Attempt::Installed => Ok(()),
+            // Once only: a fresh download that fails is reported.
+            Attempt::StartOver => {
+                let partial = Partial::create(dir, id).await?;
+                match self
+                    .attempt(dir, id, &client, partial, transfer, &token)
+                    .await?
+                {
+                    Attempt::Installed => Ok(()),
+                    Attempt::StartOver => anyhow::bail!(
+                        "Whisper model integrity check failed; remove and download it again"
+                    ),
+                }
             }
         }
-        ensure!(!token.is_cancelled(), "Model download cancelled");
-        ensure!(
-            total == transfer.bytes && hex(&hash.finalize()) == transfer.sha256,
-            "Whisper model integrity check failed; remove and download it again"
-        );
-        partial.install(dir.join(id.file())).await
+    }
+
+    /// One attempt at the file, from what `partial` holds. An error keeps the part (a stall, a
+    /// network error, a cancel) unless it is the file's own (too long, the wrong hash).
+    async fn attempt(
+        &self,
+        dir: &Path,
+        id: ModelId,
+        client: &reqwest::Client,
+        mut partial: Partial,
+        transfer: &Transfer,
+        token: &CancellationToken,
+    ) -> Result<Attempt> {
+        let mut kept = partial.len().await?;
+        if kept > transfer.bytes {
+            partial.discard().await;
+            return Ok(Attempt::StartOver);
+        }
+        self.progress(kept);
+        // The bytes kept, hashed again so the whole file is checked in one pass.
+        let mut hash = partial.hash(token).await?;
+        if kept == transfer.bytes {
+            // Whole already (the app closed between the last byte and the install): checked
+            // and installed without asking for anything.
+            if hex(&hash.finalize()) == transfer.sha256 {
+                partial.install(dir.join(id.file())).await?;
+                return Ok(Attempt::Installed);
+            }
+            partial.discard().await;
+            return Ok(Attempt::StartOver);
+        }
+        let mut request = client.get(&transfer.url);
+        if kept > 0 {
+            request = request.header(RANGE, format!("bytes={kept}-"));
+        }
+        let response = tokio::select! {
+            () = token.cancelled() => anyhow::bail!("Model download cancelled"),
+            response = tokio::time::timeout(transfer.stall, request.send()) =>
+                response.context("The model download stopped responding")??,
+        };
+        let status = response.status();
+        if kept > 0 && status == StatusCode::RANGE_NOT_SATISFIABLE {
+            // The file is shorter than what was kept: not the file that was being received.
+            partial.discard().await;
+            return Ok(Attempt::StartOver);
+        }
+        let mut response = response.error_for_status()?;
+        if kept > 0 {
+            if status == StatusCode::PARTIAL_CONTENT {
+                let (start, total) = content_range(
+                    response
+                        .headers()
+                        .get(CONTENT_RANGE)
+                        .and_then(|v| v.to_str().ok()),
+                );
+                if start != Some(kept) || total.is_some_and(|t| t != transfer.bytes) {
+                    partial.discard().await;
+                    return Ok(Attempt::StartOver);
+                }
+            } else {
+                // A server that ignores ranges sends the whole file: from the start.
+                partial.truncate().await?;
+                hash = Sha256::new();
+                kept = 0;
+                self.progress(0);
+            }
+        }
+        if response
+            .content_length()
+            .is_some_and(|length| kept + length > transfer.bytes)
+        {
+            partial.discard().await;
+            if kept > 0 {
+                return Ok(Attempt::StartOver);
+            }
+            anyhow::bail!("The model exceeds its expected size");
+        }
+        let resumed = kept > 0;
+        let mut total = kept;
+        let received = loop {
+            // Cancellation also interrupts a stalled connection, not only a successful read.
+            let chunk = tokio::select! {
+                () = token.cancelled() => break Err(anyhow::anyhow!("Model download cancelled")),
+                chunk = tokio::time::timeout(transfer.stall, response.chunk()) => chunk,
+            };
+            let chunk = match chunk {
+                Err(_) => break Err(anyhow::anyhow!("The model download stopped responding")),
+                Ok(Err(e)) => break Err(e.into()),
+                Ok(Ok(None)) => break Ok(()),
+                Ok(Ok(Some(chunk))) => chunk,
+            };
+            total += chunk.len() as u64;
+            if total > transfer.bytes {
+                partial.discard().await;
+                if resumed {
+                    return Ok(Attempt::StartOver);
+                }
+                anyhow::bail!("The model exceeds its expected size");
+            }
+            hash.update(&chunk);
+            if let Err(e) = partial.write(&chunk).await {
+                break Err(e);
+            }
+            self.progress(total);
+        };
+        if let Err(e) = received {
+            // What arrived is kept for the next download, written out first.
+            let _ = partial.flush().await;
+            return Err(e);
+        }
+        if token.is_cancelled() {
+            let _ = partial.flush().await;
+            anyhow::bail!("Model download cancelled");
+        }
+        if total < transfer.bytes {
+            // The connection closed early without an error: the rest next time.
+            let _ = partial.flush().await;
+            anyhow::bail!(
+                "The model download closed after {total} of {} bytes",
+                transfer.bytes
+            );
+        }
+        if hex(&hash.finalize()) != transfer.sha256 {
+            partial.discard().await;
+            if resumed {
+                return Ok(Attempt::StartOver);
+            }
+            anyhow::bail!("Whisper model integrity check failed; remove and download it again");
+        }
+        partial.install(dir.join(id.file())).await?;
+        Ok(Attempt::Installed)
+    }
+
+    /// The bytes of the file being downloaded that are on disk: on a resumed download it starts
+    /// at what was kept, not at zero.
+    fn progress(&self, bytes: u64) {
+        if let Some(download) = &mut lock(&self.0).download {
+            download.2 = bytes;
+        }
     }
 }
 
@@ -803,11 +1082,16 @@ mod tests {
             error.to_string().contains("stopped responding"),
             "{error:#}"
         );
-        assert!(files(dir.path()).is_empty());
+        // The bytes received before the stall are kept on disk so the next run can resume.
+        assert_eq!(files(dir.path()), [ModelId::Tiny.partial()]);
+        assert_eq!(
+            fs::read(dir.path().join(ModelId::Tiny.partial())).unwrap(),
+            &PAYLOAD[..5]
+        );
     }
 
     #[tokio::test]
-    async fn cancelling_a_download_removes_its_partial_file() {
+    async fn cancelling_a_download_keeps_its_partial_file_for_resume() {
         let dir = tempfile::tempdir().unwrap();
         let url = serve(ok(
             vec![(Duration::ZERO, PAYLOAD[..5].to_vec())],
@@ -836,22 +1120,27 @@ mod tests {
         manager.cancel_download();
         let error = download.await.unwrap().unwrap_err();
         assert!(error.to_string().contains("cancelled"), "{error:#}");
-        assert!(files(dir.path()).is_empty());
+        assert_eq!(files(dir.path()), [ModelId::Tiny.partial()]);
+        assert_eq!(
+            fs::read(dir.path().join(ModelId::Tiny.partial())).unwrap(),
+            &PAYLOAD[..5]
+        );
         assert!(manager.list(dir.path()).iter().all(|m| !m.downloading));
     }
 
     #[tokio::test]
-    async fn a_new_download_clears_what_interrupted_ones_left_behind() {
+    async fn stale_partials_are_removed_while_known_model_partials_are_kept() {
         let dir = tempfile::tempdir().unwrap();
-        for stale in [
+        for existing in [
             ModelId::Small.partial().as_str(),
+            "ggml-medium.bin.part",
             ".tmpA1b2C3",
             ModelId::Base.file(),
             "notes.txt",
         ] {
-            fs::write(dir.path().join(stale), b"left over").unwrap();
+            fs::write(dir.path().join(existing), b"left over").unwrap();
         }
-        // The download itself fails; the clean-up happens regardless.
+        // The download itself fails; stale clean-up happens regardless, while known partials stay.
         let url = serve(Script {
             head: "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                 .to_owned(),
@@ -864,6 +1153,266 @@ mod tests {
                 .await
                 .is_err()
         );
-        assert_eq!(files(dir.path()), [ModelId::Base.file(), "notes.txt"]);
+        let mut expected = vec![
+            ModelId::Base.file().to_owned(),
+            ModelId::Small.partial(),
+            ModelId::Tiny.partial(),
+            "notes.txt".to_owned(),
+        ];
+        expected.sort();
+        assert_eq!(files(dir.path()), expected);
+    }
+
+    #[derive(Clone, Copy)]
+    enum RangeServer {
+        CutFirstAfter(usize),
+        Ranges,
+        NoRanges,
+        BadContentRange,
+        RangeNotSatisfiable,
+    }
+
+    fn range_server(server: RangeServer) -> (String, Arc<Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let record = asked.clone();
+        std::thread::spawn(move || {
+            let mut request_n = 0usize;
+            while let Ok((mut stream, _)) = listener.accept() {
+                request_n += 1;
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut range = None;
+                let mut line = String::new();
+                while reader.read_line(&mut line).is_ok_and(|n| n > 0) && line != "\r\n" {
+                    if let Some((name, value)) = line.split_once(':')
+                        && name.trim().eq_ignore_ascii_case("range")
+                    {
+                        range = Some(value.trim().to_owned());
+                    }
+                    line.clear();
+                }
+                lock(&record).push(range.clone().unwrap_or_default());
+                let from = range
+                    .as_deref()
+                    .and_then(|r| r.strip_prefix("bytes="))
+                    .and_then(|r| r.strip_suffix('-'))
+                    .and_then(|r| r.parse::<usize>().ok());
+                let (head, body): (String, &[u8]) = match (server, from) {
+                    (RangeServer::BadContentRange, Some(_)) => (
+                        "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-9/100\r\nContent-Length: 10\r\nConnection: close\r\n\r\n".to_owned(),
+                        &PAYLOAD[..10],
+                    ),
+                    (RangeServer::RangeNotSatisfiable, Some(_)) => (
+                        "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_owned(),
+                        &[],
+                    ),
+                    (RangeServer::Ranges | RangeServer::CutFirstAfter(_), Some(n))
+                        if n < PAYLOAD.len() =>
+                    {
+                        let body = &PAYLOAD[n..];
+                        let body = match server {
+                            RangeServer::CutFirstAfter(cut) if request_n == 1 => {
+                                &body[..cut.min(body.len())]
+                            }
+                            _ => body,
+                        };
+                        (
+                            format!(
+                                "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {n}-{}/{}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                                PAYLOAD.len() - 1,
+                                PAYLOAD.len(),
+                                PAYLOAD.len() - n,
+                            ),
+                            body,
+                        )
+                    }
+                    _ => {
+                        let body = match server {
+                            RangeServer::CutFirstAfter(cut) if request_n == 1 => {
+                                &PAYLOAD[..cut.min(PAYLOAD.len())]
+                            }
+                            _ => PAYLOAD,
+                        };
+                        (
+                            format!(
+                                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                                PAYLOAD.len()
+                            ),
+                            body,
+                        )
+                    }
+                };
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(body);
+                let _ = stream.flush();
+            }
+        });
+        (format!("http://{address}/model.bin"), asked)
+    }
+
+    #[tokio::test]
+    async fn an_interrupted_download_resumes_from_what_was_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let (url, asked) = range_server(RangeServer::CutFirstAfter(10));
+        let manager = ModelManager::default();
+        let err = manager
+            .download_from(dir.path(), ModelId::Tiny, &transfer(url.clone()))
+            .await
+            .unwrap_err();
+        let message = format!("{err:#}");
+        assert!(
+            message.contains("closed after 10") || message.contains("end of file"),
+            "{message}"
+        );
+        assert_eq!(files(dir.path()), [ModelId::Tiny.partial()]);
+        assert_eq!(
+            fs::read(dir.path().join(ModelId::Tiny.partial())).unwrap(),
+            &PAYLOAD[..10]
+        );
+        let listed = manager
+            .list(dir.path())
+            .into_iter()
+            .find(|m| m.id == ModelId::Tiny)
+            .unwrap();
+        assert_eq!(listed.downloaded_bytes, 10);
+
+        manager
+            .download_from(dir.path(), ModelId::Tiny, &transfer(url))
+            .await
+            .unwrap();
+        assert_eq!(files(dir.path()), [ModelId::Tiny.file()]);
+        assert_eq!(
+            fs::read(dir.path().join(ModelId::Tiny.file())).unwrap(),
+            PAYLOAD
+        );
+        assert_eq!(*lock(&asked), ["", "bytes=10-"]);
+    }
+
+    #[tokio::test]
+    async fn a_server_that_ignores_ranges_restarts_cleanly_from_zero() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(ModelId::Tiny.partial()), &PAYLOAD[..10]).unwrap();
+        let (url, asked) = range_server(RangeServer::NoRanges);
+        ModelManager::default()
+            .download_from(dir.path(), ModelId::Tiny, &transfer(url))
+            .await
+            .unwrap();
+        assert_eq!(
+            fs::read(dir.path().join(ModelId::Tiny.file())).unwrap(),
+            PAYLOAD
+        );
+        assert_eq!(*lock(&asked), ["bytes=10-"]);
+    }
+
+    #[tokio::test]
+    async fn a_damaged_or_oversized_part_is_dropped_and_redownloaded_once() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(ModelId::Tiny.partial()), b"0123456789").unwrap();
+        let (url, asked) = range_server(RangeServer::Ranges);
+        ModelManager::default()
+            .download_from(dir.path(), ModelId::Tiny, &transfer(url))
+            .await
+            .unwrap();
+        assert_eq!(files(dir.path()), [ModelId::Tiny.file()]);
+        assert_eq!(
+            fs::read(dir.path().join(ModelId::Tiny.file())).unwrap(),
+            PAYLOAD
+        );
+        assert_eq!(*lock(&asked), ["bytes=10-", ""]);
+
+        // Longer than the file: dropped before any request is sent.
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(ModelId::Tiny.partial()), vec![0u8; 100]).unwrap();
+        let (url, asked) = range_server(RangeServer::Ranges);
+        ModelManager::default()
+            .download_from(dir.path(), ModelId::Tiny, &transfer(url))
+            .await
+            .unwrap();
+        assert_eq!(
+            fs::read(dir.path().join(ModelId::Tiny.file())).unwrap(),
+            PAYLOAD
+        );
+        assert_eq!(*lock(&asked), [""]);
+    }
+
+    #[tokio::test]
+    async fn a_bad_content_range_or_416_discards_and_restarts_from_zero() {
+        for server in [
+            RangeServer::BadContentRange,
+            RangeServer::RangeNotSatisfiable,
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            fs::write(dir.path().join(ModelId::Tiny.partial()), &PAYLOAD[..10]).unwrap();
+            let (url, asked) = range_server(server);
+            ModelManager::default()
+                .download_from(dir.path(), ModelId::Tiny, &transfer(url))
+                .await
+                .unwrap();
+            assert_eq!(
+                fs::read(dir.path().join(ModelId::Tiny.file())).unwrap(),
+                PAYLOAD
+            );
+            assert_eq!(*lock(&asked), ["bytes=10-", ""]);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_whole_verified_part_is_installed_without_making_a_request() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(ModelId::Tiny.partial()), PAYLOAD).unwrap();
+        let (url, asked) = range_server(RangeServer::Ranges);
+        ModelManager::default()
+            .download_from(dir.path(), ModelId::Tiny, &transfer(url))
+            .await
+            .unwrap();
+        assert_eq!(files(dir.path()), [ModelId::Tiny.file()]);
+        assert!(lock(&asked).is_empty());
+    }
+
+    #[tokio::test]
+    async fn insufficient_free_space_refuses_download_before_network_and_keeps_part() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(ModelId::Tiny.partial()), &PAYLOAD[..10]).unwrap();
+        let (url, asked) = range_server(RangeServer::Ranges);
+        let manager = ModelManager::default();
+        let error = manager
+            .download_from_with(dir.path(), ModelId::Tiny, &transfer(url.clone()), |_| {
+                Ok(1000)
+            })
+            .await
+            .unwrap_err();
+        let needed = (PAYLOAD.len() - 10) as u64 + RESERVE;
+        let no_space = error.downcast_ref::<NoSpace>().unwrap();
+        assert_eq!(
+            *no_space,
+            NoSpace {
+                needed,
+                available: 1000
+            }
+        );
+        assert!(lock(&asked).is_empty());
+        assert_eq!(files(dir.path()), [ModelId::Tiny.partial()]);
+
+        // With room, it continues from the kept partial.
+        manager
+            .download_from_with(dir.path(), ModelId::Tiny, &transfer(url), |_| Ok(u64::MAX))
+            .await
+            .unwrap();
+        assert_eq!(
+            fs::read(dir.path().join(ModelId::Tiny.file())).unwrap(),
+            PAYLOAD
+        );
+    }
+
+    #[test]
+    fn content_range_header_is_parsed() {
+        assert_eq!(
+            content_range(Some("bytes 100-999/1000")),
+            (Some(100), Some(1000))
+        );
+        assert_eq!(content_range(Some("bytes 100-999/*")), (Some(100), None));
+        assert_eq!(content_range(None), (None, None));
+        assert_eq!(content_range(Some("items 1-2/3")), (None, None));
     }
 }

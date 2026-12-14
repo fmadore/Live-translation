@@ -1,0 +1,272 @@
+//! Prevents the computer from sleeping while a caption session is active.
+//!
+//! Held by [`ActiveSession`](crate::session) from Start to Stop (and released automatically on
+//! Stop, on a failed Start, and on exit). Windows uses a kernel power request, macOS an IOKit
+//! power assertion, and Linux a `systemd-inhibit` lock tied to this process's PID. A refusal
+//! by the system is logged and never stops a session from running.
+
+use std::sync::Mutex;
+
+use crate::sync::lock;
+
+static STATE: Mutex<State> = Mutex::new(State {
+    count: 0,
+    held: None,
+});
+
+struct State {
+    count: usize,
+    held: Option<PlatformHold>,
+}
+
+/// Keeps the system awake until dropped. Multiple active guards share one OS-level hold.
+pub struct Guard {
+    _private: (),
+}
+
+/// Acquire an awake guard for an active session.
+pub fn hold() -> Guard {
+    let mut state = lock(&STATE);
+    state.count += 1;
+    if state.count == 1 && state.held.is_none() {
+        state.held = PlatformHold::acquire();
+    }
+    Guard { _private: () }
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        let mut state = lock(&STATE);
+        state.count = state.count.saturating_sub(1);
+        if state.count == 0 {
+            state.held = None;
+        }
+    }
+}
+
+/// Release any held sleep inhibition immediately (on quit).
+pub fn release() {
+    let mut state = lock(&STATE);
+    state.count = 0;
+    state.held = None;
+}
+
+#[cfg(target_os = "linux")]
+use linux_impl::Hold as PlatformHold;
+#[cfg(target_os = "macos")]
+use macos_impl::Hold as PlatformHold;
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+use stub_impl::Hold as PlatformHold;
+#[cfg(windows)]
+use windows_impl::Hold as PlatformHold;
+
+#[cfg(windows)]
+mod windows_impl {
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Power::{
+        PowerClearRequest, PowerCreateRequest, PowerRequestDisplayRequired,
+        PowerRequestSystemRequired, PowerSetRequest,
+    };
+    use windows_sys::Win32::System::Threading::{
+        POWER_REQUEST_CONTEXT_SIMPLE_STRING, REASON_CONTEXT, REASON_CONTEXT_0,
+    };
+
+    pub(super) struct Hold {
+        handle: HANDLE,
+        display: bool,
+    }
+
+    // SAFETY: a Win32 power-request handle may be used and closed from any thread.
+    unsafe impl Send for Hold {}
+
+    impl Hold {
+        pub(super) fn acquire() -> Option<Self> {
+            let mut reason: Vec<u16> = "Live Translation is captioning a session"
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
+            let context = REASON_CONTEXT {
+                // POWER_REQUEST_CONTEXT_VERSION
+                Version: 0,
+                Flags: POWER_REQUEST_CONTEXT_SIMPLE_STRING,
+                Reason: REASON_CONTEXT_0 {
+                    SimpleReasonString: reason.as_mut_ptr(),
+                },
+            };
+            // SAFETY: `context` and `reason` stay alive for the call, which copies the string.
+            let handle = unsafe { PowerCreateRequest(&context) };
+            if handle.is_null() || handle == INVALID_HANDLE_VALUE {
+                tracing::warn!(
+                    error = %std::io::Error::last_os_error(),
+                    "the computer may sleep while a session runs"
+                );
+                return None;
+            }
+            // SAFETY: `handle` is open and owned exclusively by this struct.
+            if unsafe { PowerSetRequest(handle, PowerRequestSystemRequired) } == 0 {
+                tracing::warn!(
+                    error = %std::io::Error::last_os_error(),
+                    "the computer may sleep while a session runs"
+                );
+                // SAFETY: `handle` is open and no longer referenced after closing.
+                unsafe { CloseHandle(handle) };
+                return None;
+            }
+            // SAFETY: `handle` is valid; display-required is best-effort on top of system.
+            let display = unsafe { PowerSetRequest(handle, PowerRequestDisplayRequired) } != 0;
+            Some(Self { handle, display })
+        }
+    }
+
+    impl Drop for Hold {
+        fn drop(&mut self) {
+            // SAFETY: `handle` is open and owned by this value alone.
+            unsafe {
+                if self.display {
+                    PowerClearRequest(self.handle, PowerRequestDisplayRequired);
+                }
+                PowerClearRequest(self.handle, PowerRequestSystemRequired);
+                CloseHandle(self.handle);
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod macos_impl {
+    use objc2_foundation::NSString;
+
+    /// `kIOPMAssertionLevelOn`.
+    const ASSERTION_LEVEL_ON: u32 = 255;
+
+    #[link(name = "IOKit", kind = "framework")]
+    unsafe extern "C" {
+        fn IOPMAssertionCreateWithName(
+            assertion_type: *const std::ffi::c_void,
+            level: u32,
+            name: *const std::ffi::c_void,
+            id: *mut u32,
+        ) -> i32;
+        fn IOPMAssertionRelease(id: u32) -> i32;
+    }
+
+    pub(super) struct Hold(u32);
+
+    impl Hold {
+        pub(super) fn acquire() -> Option<Self> {
+            let kind = NSString::from_str("PreventUserIdleDisplaySleep");
+            let name = NSString::from_str("Live Translation is captioning a session");
+            let mut id = 0u32;
+            // SAFETY: both strings live for the whole call, which retains what it keeps, and
+            // `id` points to a valid local u32.
+            let result = unsafe {
+                IOPMAssertionCreateWithName(
+                    objc2::rc::Retained::as_ptr(&kind).cast(),
+                    ASSERTION_LEVEL_ON,
+                    objc2::rc::Retained::as_ptr(&name).cast(),
+                    &mut id,
+                )
+            };
+            if result == 0 {
+                Some(Self(id))
+            } else {
+                tracing::warn!(result, "the computer may sleep while a session runs");
+                None
+            }
+        }
+    }
+
+    impl Drop for Hold {
+        fn drop(&mut self) {
+            // SAFETY: `self.0` is an assertion id created by this process and not yet released.
+            unsafe { IOPMAssertionRelease(self.0) };
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+mod linux_impl {
+    use std::process::{Child, Command, Stdio};
+
+    pub(super) struct Hold(Child);
+
+    impl Hold {
+        /// Holds an inhibitor via `systemd-inhibit` wrapping `tail --pid`, so even a crash or
+        /// `SIGKILL` ends the inhibitor automatically.
+        pub(super) fn acquire() -> Option<Self> {
+            match Command::new("systemd-inhibit")
+                .args([
+                    "--what=idle:sleep",
+                    "--who=Live Translation",
+                    "--why=Live Translation is captioning a session",
+                    "--mode=block",
+                    "tail",
+                    &format!("--pid={}", std::process::id()),
+                    "-f",
+                    "/dev/null",
+                ])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+            {
+                Ok(child) => Some(Self(child)),
+                Err(error) => {
+                    tracing::warn!(%error, "the computer may sleep while a session runs");
+                    None
+                }
+            }
+        }
+    }
+
+    impl Drop for Hold {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+mod stub_impl {
+    pub(super) struct Hold;
+    impl Hold {
+        pub(super) fn acquire() -> Option<Self> {
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nested_guards_keep_one_hold_until_the_last_drops() {
+        release();
+        let g1 = hold();
+        assert_eq!(lock(&STATE).count, 1);
+        let g2 = hold();
+        assert_eq!(lock(&STATE).count, 2);
+        drop(g1);
+        assert_eq!(lock(&STATE).count, 1);
+        drop(g2);
+        assert_eq!(lock(&STATE).count, 0);
+        assert!(lock(&STATE).held.is_none());
+    }
+
+    #[test]
+    fn release_clears_active_hold() {
+        let _guard = hold();
+        release();
+        assert_eq!(lock(&STATE).count, 0);
+        assert!(lock(&STATE).held.is_none());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_power_request_acquires_and_drops() {
+        let hold = PlatformHold::acquire().expect("PowerCreateRequest succeeds on Windows");
+        drop(hold);
+    }
+}

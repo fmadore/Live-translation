@@ -37,6 +37,8 @@ export interface CaptionLine {
 	/** The turn's original speech, shown smaller under a translation. Empty when the option
 	 *  is off, in Stable reading, and for subtitles, which have no separate original. */
 	original: string;
+	/** BCP 47 language code reported by the provider for this turn, when any. */
+	detectedLanguage?: string;
 }
 
 export interface ReadingSettings {
@@ -181,7 +183,8 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 				lead: layout === 'compact' ? clean(lead) : lead,
 				text: clean(text, caption.final),
 				interim: !caption.final,
-				original: clean(source, caption.final)
+				original: clean(source, caption.final),
+				detectedLanguage: caption.detectedLanguage
 			};
 		});
 		return () => line;

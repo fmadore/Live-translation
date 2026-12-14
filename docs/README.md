@@ -45,7 +45,7 @@ below for each version's notes and Store handoff, and the
 
 ## Development
 
-- [Architecture](architecture.md) and [native Whisper build requirements](local-whisper.md#building).
+- [Architecture](architecture.md), [Kalamu parity checklist](kalamu-parity.md) and [native Whisper build requirements](local-whisper.md#building).
 - [macOS port](macos.md): what is implemented, the test build and the checklist for a first run
   on a Mac ([#195](https://github.com/fmadore/Live-translation/issues/195)), and the
   [Mac App Store submission](mac-app-store.md), with its

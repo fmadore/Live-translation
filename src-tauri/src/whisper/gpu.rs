@@ -179,16 +179,40 @@ impl Worker {
             // CREATE_NO_WINDOW: the helper is a console program; no console may flash up.
             command.creation_flags(0x0800_0000);
         }
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::process::CommandExt;
+            // SAFETY: `getpid()` has no preconditions and reads only the calling process id.
+            let parent_pid = unsafe { libc::getpid() };
+            // SAFETY: runs only async-signal-safe syscalls between fork and exec so the helper
+            // dies immediately if the parent process crashes or receives SIGKILL.
+            unsafe {
+                command.pre_exec(move || {
+                    let _ = libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
+                    if libc::getppid() != parent_pid {
+                        libc::_exit(1);
+                    }
+                    Ok(())
+                });
+            }
+        }
         let mut child = command
             .spawn()
             .with_context(|| format!("Could not start {}", program.display()))?;
         #[cfg(windows)]
         end_with_the_app(&child, helper.label);
+        #[cfg(unix)]
+        register_helper(child.id());
         let (stdin, stdout, stderr) =
             match (child.stdin.take(), child.stdout.take(), child.stderr.take()) {
                 (Some(stdin), Some(stdout), Some(stderr)) => (stdin, stdout, stderr),
                 _ => {
+                    #[cfg(unix)]
+                    let id = child.id();
                     let _ = child.kill();
+                    let _ = child.wait();
+                    #[cfg(unix)]
+                    unregister_helper(id);
                     bail!("The {} started without its pipes", helper.label);
                 }
             };
@@ -320,10 +344,14 @@ impl Worker {
     /// Why the helper failed, in the words of the line on its standard error that says so,
     /// when one does: what the app sees of a crash is only an exit code.
     pub fn reason(&mut self) -> String {
-        let ended = self
-            .child
-            .as_mut()
-            .is_some_and(|child| child.try_wait().is_ok_and(|status| status.is_some()));
+        let ended = self.child.as_mut().is_some_and(|child| {
+            let exited = child.try_wait().is_ok_and(|status| status.is_some());
+            #[cfg(unix)]
+            if exited {
+                unregister_helper(child.id());
+            }
+            exited
+        });
         if ended && let Some(log) = self.log.take() {
             // The pipe is closed: its last lines are on their way to the reading thread.
             let deadline = Instant::now() + LAST_WORDS;
@@ -433,6 +461,10 @@ impl Worker {
         while matches!(child.try_wait(), Ok(None)) && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(10));
         }
+        #[cfg(unix)]
+        if matches!(child.try_wait(), Ok(Some(_))) {
+            unregister_helper(child.id());
+        }
     }
 
     /// `text` as the model's tokens; `None` when the tokenizer refuses it or the helper fails.
@@ -494,19 +526,45 @@ impl Worker {
         }
     }
 
+    /// Whether the helper process is still alive (or has no OS child, as in unit tests).
+    pub fn is_alive(&mut self) -> bool {
+        let Some(child) = self.child.as_mut() else {
+            return true;
+        };
+        match child.try_wait() {
+            Ok(None) => true,
+            Ok(Some(_)) => {
+                #[cfg(unix)]
+                unregister_helper(child.id());
+                false
+            }
+            Err(_) => false,
+        }
+    }
+
     /// Stop the helper now, freeing the graphics processor and the memory it holds. Ending the
     /// process also fails a write to its input that was blocked, which frees the writing thread.
     pub fn end(&mut self) {
         if let Some(child) = self.child.as_mut() {
+            #[cfg(unix)]
+            let id = child.id();
             let _ = child.kill();
             let _ = child.wait();
+            #[cfg(unix)]
+            unregister_helper(id);
         }
     }
 
     /// How the helper ended, for the log, once it has.
     fn status(&mut self) -> String {
         match self.child.as_mut().map(Child::try_wait) {
-            Some(Ok(Some(status))) => status.to_string(),
+            Some(Ok(Some(status))) => {
+                #[cfg(unix)]
+                if let Some(child) = &self.child {
+                    unregister_helper(child.id());
+                }
+                status.to_string()
+            }
             Some(_) => "still running".into(),
             None => "ended".into(),
         }
@@ -571,6 +629,35 @@ fn end_with_the_app(child: &Child, label: &str) {
     let assigned = unsafe { AssignProcessToJobObject(job as _, child.as_raw_handle() as _) };
     if assigned == 0 {
         tracing::debug!("the {label} could not join its job object");
+    }
+}
+
+/// Process ids of helper children started on Unix and not yet reaped, so exit cleanup can end
+/// them if the session did not finish shutting down normally.
+#[cfg(unix)]
+static RUNNING_HELPERS: Mutex<std::collections::BTreeSet<u32>> =
+    Mutex::new(std::collections::BTreeSet::new());
+
+#[cfg(unix)]
+fn register_helper(pid: u32) {
+    lock(&RUNNING_HELPERS).insert(pid);
+}
+
+#[cfg(unix)]
+fn unregister_helper(pid: u32) {
+    lock(&RUNNING_HELPERS).remove(&pid);
+}
+
+/// Ends every helper process still tracked on Unix; Windows uses its Job Object.
+pub fn end_all_helpers() {
+    #[cfg(unix)]
+    {
+        for id in std::mem::take(&mut *lock(&RUNNING_HELPERS)) {
+            if let Ok(pid) = libc::pid_t::try_from(id) {
+                // SAFETY: `pid` is a child started by this process that has not been reaped yet.
+                unsafe { libc::kill(pid, libc::SIGKILL) };
+            }
+        }
     }
 }
 

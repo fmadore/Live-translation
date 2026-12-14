@@ -115,10 +115,15 @@ describe('Gemini Transcribe', () => {
 		}
 	});
 
-	it('leaves Voxtral with its auto-detect note and no picker', () => {
+	it('offers Voxtral its two-letter spoken-language hints with automatic detection first', () => {
 		const view = mount({ ...gemini, provider: 'mistral' });
-		expect(view.getByText(/Voxtral auto-detects the spoken language/)).toBeInTheDocument();
-		expect(view.queryByRole('combobox', { name: 'Spoken language' })).toBeNull();
+		expect(view.getByText(/Sent to Mistral as a hint/)).toBeInTheDocument();
+		const spoken = view.getByRole('combobox', { name: 'Spoken language' });
+		const offered = choices(spoken);
+		expect(offered[0]).toBe('');
+		expect(offered).toHaveLength(99);
+		expect(offered).toContain('fr');
+		expect(offered).not.toContain('haw');
 	});
 });
 

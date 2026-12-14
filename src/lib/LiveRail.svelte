@@ -8,7 +8,15 @@
 	import LiveActivity from './LiveActivity.svelte';
 	import { displayNames, languageName } from './languages';
 	import { locale, localeTag, t } from './i18n';
-	import { billingChanges, micLevel, options, pauseRequested, systemLevel } from './stores';
+	import {
+		billingChanges,
+		detectedLanguages,
+		micLevel,
+		options,
+		pauseRequested,
+		reportedUsage,
+		systemLevel
+	} from './stores';
 	import { ledgerCost, runTracks } from './billing';
 	import { engineName, formatUsd, providerDetectsLanguage, spokenLanguageFor } from './providers';
 	import { secondCaptionLanguageOf, streamCount } from './types';
@@ -40,11 +48,19 @@
 			? spokenLanguageFor($options.provider, $options.spokenLanguage, $options.whisperModel)
 			: null
 	);
+	const detectedLabel = $derived.by(() => {
+		const codes = [...new Set(Object.values($detectedLanguages).filter((c): c is string => !!c))];
+		if (codes.length === 0) return null;
+		const names = displayNames($locale);
+		return codes.map((code) => names?.of(code) ?? code).join(' + ');
+	});
 	const roomReadsLabel = $derived(
 		spoken
 			? (displayNames($locale)?.of(spoken) ?? spoken)
 			: providerDetectsLanguage($options.provider)
-				? $t.language.auto
+				? detectedLabel
+					? $t.language.detected(detectedLabel)
+					: $t.language.auto
 				: [$options.targetLanguage, ...(second ? [second] : [])]
 						.map((code) => languageName(code, $locale))
 						.join(' + ')
@@ -140,7 +156,8 @@
 							runTracks(usesMic, usesSystem, $options),
 							$options.provider,
 							$billingChanges,
-							clock.elapsedMs
+							clock.elapsedMs,
+							$reportedUsage
 						),
 						$localeTag
 					)}

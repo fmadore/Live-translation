@@ -61,21 +61,27 @@ impl Reconciler {
 
     /// `window_start_ms` is the window's capture time and `duration_ms` its real length; Whisper
     /// sees short windows padded, and timestamps in the padding are clamped back to the audio.
+    #[cfg(test)]
     pub fn accept(
         &mut self,
         window_start_ms: u64,
         duration_ms: u64,
         segment: &RawSegment,
     ) -> Option<Line> {
-        if is_silence(segment) {
-            return None;
-        }
         // A negative timestamp counts as the window's start.
         let at = |cs: i64| {
             let ms = u64::try_from(cs).unwrap_or(0).saturating_mul(10);
             window_start_ms + ms.min(duration_ms)
         };
-        let (start, end) = (at(segment.start_cs), at(segment.end_cs));
+        self.accept_timed(at(segment.start_cs), at(segment.end_cs), segment)
+    }
+
+    /// Reconcile a segment whose start and end times have already been mapped onto the
+    /// session timeline (for example, through [`super::vad::Speech::original_ms`]).
+    pub fn accept_timed(&mut self, start: u64, end: u64, segment: &RawSegment) -> Option<Line> {
+        if is_silence(segment) {
+            return None;
+        }
         if end <= self.previous_end {
             return None;
         }

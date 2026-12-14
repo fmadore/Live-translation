@@ -15,6 +15,12 @@ pub(super) const STABLE_CONNECTION: Duration = Duration::from_secs(30);
 /// Consecutive setup failures before the source gives up: with the backoff between them about
 /// half a minute of retries, longer when each one waits out the setup timeout.
 pub(super) const MAX_SETUP_FAILURES: u32 = 5;
+/// Upper bound on an HTTP `Retry-After` wait, so a misbehaving server cannot park a session
+/// for hours.
+const MAX_RETRY_AFTER: Duration = Duration::from_secs(300);
+/// Small safety margin added to `Retry-After` so the next attempt lands cleanly past the
+/// server's reset boundary.
+const RETRY_AFTER_MARGIN: Duration = Duration::from_secs(1);
 
 /// How one connection ended.
 #[derive(Debug)]
@@ -46,14 +52,23 @@ pub(super) enum RunEnd {
     Malformed(anyhow::Error),
     /// A connect, read or send failed. Retried with backoff, and shown to the operator.
     Failed(anyhow::Error),
+    /// A handshake or REST session request answered 429 or 503 with a `Retry-After` header.
+    /// Waits at least `retry_after` (plus per-source jitter) before reconnecting.
+    RateLimited {
+        error: anyhow::Error,
+        retry_after: Duration,
+    },
 }
 
 impl From<anyhow::Error> for RunEnd {
     fn from(error: anyhow::Error) -> Self {
-        match fatal_handshake_rejection(&error) {
-            Some(status) => Self::Rejected(status),
-            None => Self::Failed(error),
+        if let Some(status) = fatal_handshake_rejection(&error) {
+            return Self::Rejected(status);
         }
+        if let Some(retry_after) = handshake_retry_after(&error) {
+            return Self::RateLimited { error, retry_after };
+        }
+        Self::Failed(error)
     }
 }
 
@@ -64,8 +79,41 @@ impl From<super::PrepareError> for RunEnd {
             super::PrepareError::Fatal(message) => Self::Fatal(message),
             super::PrepareError::Malformed(error) => Self::Malformed(error),
             super::PrepareError::Failed(error) => Self::Failed(error),
+            super::PrepareError::RateLimited { error, retry_after } => {
+                Self::RateLimited { error, retry_after }
+            }
         }
     }
+}
+
+/// Parse an HTTP `Retry-After` delta-seconds value (`"10"` -> 11 s with safety margin),
+/// clamped to [`MAX_RETRY_AFTER`]. Non-numeric values return `None`, falling back to
+/// exponential backoff.
+pub(crate) fn parse_retry_after(value: &str) -> Option<Duration> {
+    let seconds: u64 = value.trim().parse().ok()?;
+    Some(
+        Duration::from_secs(seconds)
+            .saturating_add(RETRY_AFTER_MARGIN)
+            .min(MAX_RETRY_AFTER),
+    )
+}
+
+/// Extract a `Retry-After` delay from a 429 or 503 WebSocket handshake response, if present.
+fn handshake_retry_after(error: &anyhow::Error) -> Option<Duration> {
+    error.chain().find_map(|cause| {
+        let tungstenite::Error::Http(response) = cause.downcast_ref::<tungstenite::Error>()? else {
+            return None;
+        };
+        if !matches!(response.status().as_u16(), 429 | 503) {
+            return None;
+        }
+        response
+            .headers()
+            .get(tungstenite::http::header::RETRY_AFTER)?
+            .to_str()
+            .ok()
+            .and_then(parse_retry_after)
+    })
 }
 
 /// Permanent client errors will not improve on retry. Rate limits and timeouts remain
@@ -193,6 +241,11 @@ impl Reconnect {
                 } else {
                     self.back_off()
                 }
+            }
+            RunEnd::RateLimited { retry_after, .. } => {
+                let wait = (*retry_after).max(self.backoff) + self.jitter;
+                self.backoff = (self.backoff * 2).min(MAX_BACKOFF);
+                After::Backoff(wait)
             }
             RunEnd::Handover | RunEnd::Reconnect | RunEnd::Failed(_) => self.back_off(),
         }
@@ -512,5 +565,35 @@ mod tests {
                 other => panic!("unexpected {other:?}"),
             }
         }
+    }
+
+    #[test]
+    fn handshake_retry_after_header_is_parsed_capped_and_honoured() {
+        assert_eq!(parse_retry_after("10"), Some(Duration::from_secs(11)));
+        assert_eq!(parse_retry_after(" 0 "), Some(Duration::from_secs(1)));
+        assert_eq!(parse_retry_after("99999"), Some(MAX_RETRY_AFTER));
+        assert_eq!(parse_retry_after("not-a-number"), None);
+
+        let response = tungstenite::http::Response::builder()
+            .status(429)
+            .header("retry-after", "12")
+            .body(None)
+            .unwrap();
+        let error = anyhow::Error::from(tungstenite::Error::Http(Box::new(response)))
+            .context("WebSocket connect failed");
+        let end = RunEnd::from(error);
+        assert!(matches!(
+            end,
+            RunEnd::RateLimited {
+                retry_after,
+                ..
+            } if retry_after == Duration::from_secs(13)
+        ));
+
+        let mut policy = Reconnect::new(Origin::System);
+        assert_eq!(
+            policy.after(&end, SHORT),
+            After::Backoff(Duration::from_secs(13) + Duration::from_millis(173))
+        );
     }
 }

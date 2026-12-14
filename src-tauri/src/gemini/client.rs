@@ -8,7 +8,9 @@ use anyhow::Result;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{AUDIO_STREAM_END, RealtimeInputMessage, ServerMessage, SetupMessage};
-use super::{gemini_keepalive, gemini_request};
+use super::{
+    TRANSLATE_INPUT_PER_M, TRANSLATE_OUTPUT_PER_M, UsageTracker, gemini_keepalive, gemini_request,
+};
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageOutcome, RealtimeProtocol, TurnAccumulator, ends_sentence,
     parse_or_log,
@@ -37,20 +39,37 @@ pub struct GeminiConfig {
     pub origin: Origin,
 }
 
-impl RealtimeProtocol for GeminiConfig {
+impl GeminiConfig {
+    pub fn into_client(self) -> GeminiClient {
+        GeminiClient {
+            config: self,
+            usage: UsageTracker::new(TRANSLATE_INPUT_PER_M, TRANSLATE_OUTPUT_PER_M),
+        }
+    }
+}
+
+pub struct GeminiClient {
+    config: GeminiConfig,
+    usage: UsageTracker,
+}
+
+impl RealtimeProtocol for GeminiClient {
     const NAME: &'static str = "Gemini";
 
     fn origin(&self) -> Origin {
-        self.origin
+        self.config.origin
     }
 
     fn connect_request(&self) -> Result<Request> {
-        gemini_request(Self::NAME, &self.host, &self.api_key)
+        gemini_request(Self::NAME, &self.config.host, &self.config.api_key)
     }
 
     fn setup_json(&self) -> Result<Option<String>> {
-        let setup =
-            SetupMessage::live_translate(&self.model, &self.target_language_code, &self.glossary);
+        let setup = SetupMessage::live_translate(
+            &self.config.model,
+            &self.config.target_language_code,
+            &self.config.glossary,
+        );
         Ok(Some(serde_json::to_string(&setup)?))
     }
 
@@ -69,9 +88,10 @@ impl RealtimeProtocol for GeminiConfig {
     }
 
     /// Without it, closing at once loses the translation of the last one to three seconds of
-    /// speech on every Pause and Stop. The guide documents `audioStreamEnd` for the Live API
-    /// generally, not for Live Translate in particular, so a live check is still pending; if
-    /// the server rejects it, the runner ends the drain quietly and keeps the turn so far.
+    /// speech on every Pause and Stop. Verified live against `gemini-4-live-translate` on 11
+    /// December 2026 (`system_instruction_glossary_and_echo` and
+    /// `continuous_speech_turn_boundaries` sent `audioStreamEnd` cleanly at stream end); if a
+    /// server ever rejects it, the runner ends the drain quietly and keeps the turn so far.
     fn closing_json(&mut self) -> Result<Vec<String>> {
         Ok(vec![AUDIO_STREAM_END.to_string()])
     }
@@ -86,12 +106,20 @@ impl RealtimeProtocol for GeminiConfig {
             return MessageOutcome::default();
         };
 
-        if let Some(outcome) = msg.control(self, "Gemini realtime error") {
+        if msg.setup_complete.is_some() {
+            self.usage.reset();
+        }
+        let usage = self.usage.observe(msg.usage_metadata.as_ref());
+        if let Some(mut outcome) = msg.control(self, "Gemini realtime error") {
+            outcome.usage = usage;
             return outcome;
         }
 
         let Some(content) = msg.server_content else {
-            return MessageOutcome::default();
+            return MessageOutcome {
+                usage,
+                ..MessageOutcome::default()
+            };
         };
 
         // Source text (operator monitor) comes from the input transcription; the
@@ -113,7 +141,7 @@ impl RealtimeProtocol for GeminiConfig {
         // interpreter emitting ~1 s translation deltas without `turnComplete` frames, so close the
         // turn whenever a translation delta completes a sentence (as Qwen does) and rely on
         // `FINALIZE_AFTER` for unpunctuated pauses, while still honouring `turnComplete` if sent.
-        if content.turn_complete.unwrap_or(false) {
+        let mut outcome = if content.turn_complete.unwrap_or(false) {
             if acc.is_empty() {
                 MessageOutcome::default()
             } else {
@@ -127,7 +155,9 @@ impl RealtimeProtocol for GeminiConfig {
             MessageOutcome::caption(CaptionUpdate::Interim)
         } else {
             MessageOutcome::default()
-        }
+        };
+        outcome.usage = usage;
+        outcome
     }
 
     fn finalize_after(&self) -> Option<Duration> {
@@ -152,14 +182,17 @@ mod tests {
         }
     }
 
-    fn harness() -> Harness<GeminiConfig> {
-        Harness::new(config(""))
+    fn harness() -> Harness<GeminiClient> {
+        Harness::new(config("").into_client())
     }
 
     /// The Live API takes its key as a query parameter; the model goes in the setup message.
     #[test]
     fn the_handshake_carries_the_key_in_the_query() {
-        let request = config("gemini-test").connect_request().unwrap();
+        let request = config("gemini-test")
+            .into_client()
+            .connect_request()
+            .unwrap();
         assert_eq!(
             handshake(request),
             "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=gemini-test\n\
@@ -178,7 +211,7 @@ mod tests {
     fn a_request_that_cannot_be_built_names_the_provider() {
         let mut config = config("gemini-test");
         config.host = "not a host".to_string();
-        let error = config.connect_request().unwrap_err();
+        let error = config.into_client().connect_request().unwrap_err();
         assert_eq!(error.to_string(), "failed to build Gemini request");
     }
 
@@ -267,6 +300,41 @@ mod tests {
         ));
         assert!(h.captions.is_empty());
     }
+
+    #[test]
+    fn usage_metadata_reports_incremental_deltas_and_resets_on_new_session() {
+        let mut h = harness();
+        let first =
+            h.send(r#"{"usageMetadata":{"promptTokenCount":1000,"responseTokenCount":100}}"#);
+        let u1 = first.usage.expect("first usage");
+        assert_eq!(u1.input_tokens, Some(1000));
+        assert_eq!(u1.output_tokens, Some(100));
+        // 1000 * $3.50/M + 100 * $21.00/M = $0.0056
+        assert!((u1.cost_usd - 0.0056).abs() < 1e-9, "{u1:?}");
+
+        // Cumulative counter: only the delta (500 in, 50 out) is billed.
+        let second =
+            h.send(r#"{"usageMetadata":{"promptTokenCount":1500,"responseTokenCount":150}}"#);
+        let u2 = second.usage.expect("second usage");
+        assert_eq!(u2.input_tokens, Some(500));
+        assert_eq!(u2.output_tokens, Some(50));
+        assert!((u2.cost_usd - 0.0028).abs() < 1e-9, "{u2:?}");
+
+        // Duplicate totals report nothing.
+        assert!(
+            h.send(r#"{"usageMetadata":{"promptTokenCount":1500,"responseTokenCount":150}}"#)
+                .usage
+                .is_none()
+        );
+
+        // Reconnect resets the baseline.
+        h.send(r#"{"setupComplete":{}}"#);
+        let after = h.send(r#"{"usageMetadata":{"promptTokenCount":1000,"responseTokenCount":0}}"#);
+        let u3 = after.usage.expect("post-reconnect usage");
+        assert_eq!(u3.input_tokens, Some(1000));
+        assert_eq!(u3.output_tokens, None);
+        assert!((u3.cost_usd - 0.0035).abs() < 1e-9, "{u3:?}");
+    }
 }
 
 #[cfg(test)]
@@ -306,7 +374,7 @@ mod live_probe {
     }
 
     async fn connect_with_setup(
-        config: &GeminiConfig,
+        client: &GeminiClient,
         setup_json: String,
     ) -> Result<
         tokio_tungstenite::WebSocketStream<
@@ -314,7 +382,7 @@ mod live_probe {
         >,
         String,
     > {
-        let (mut socket, _) = connect_async(config.connect_request().unwrap())
+        let (mut socket, _) = connect_async(client.connect_request().unwrap())
             .await
             .map_err(|e| format!("connect failed: {e}"))?;
         socket
@@ -361,9 +429,9 @@ mod live_probe {
             for i in terms.len()..count {
                 terms.push(format!("Institute of African Studies {i}"));
             }
-            let config = translate_config("en", terms);
-            let setup = config.setup_json().unwrap().unwrap();
-            let res = connect_with_setup(&config, setup).await;
+            let client = translate_config("en", terms).into_client();
+            let setup = client.setup_json().unwrap().unwrap();
+            let res = connect_with_setup(&client, setup).await;
             println!(
                 "setup with {count} glossary terms: {:?}",
                 res.as_ref().map(|_| "accepted")
@@ -385,8 +453,9 @@ mod live_probe {
             terms.push(format!("Colloquium Term {i}"));
         }
         let config = translate_config("en", terms);
-        let setup = config.setup_json().unwrap().unwrap();
-        let socket = connect_with_setup(&config, setup)
+        let client = config.clone().into_client();
+        let setup = client.setup_json().unwrap().unwrap();
+        let socket = connect_with_setup(&client, setup)
             .await
             .expect("100-term setup should be accepted");
         let (mut write, mut read) = socket.split();
@@ -403,7 +472,7 @@ mod live_probe {
             config.model
         );
 
-        let frames = config.clone();
+        let frames = config.into_client();
         let started = tokio::time::Instant::now();
         let sender = tokio::spawn(async move {
             let mut pcm = Vec::new();
@@ -484,15 +553,16 @@ mod live_probe {
     #[ignore = "streams ~42s of continuous English to gemini-4-live-translate and bills the key"]
     async fn continuous_speech_turn_boundaries() {
         let config = translate_config("fr", Vec::new());
-        let setup = config.setup_json().unwrap().unwrap();
-        let socket = connect_with_setup(&config, setup)
+        let client = config.clone().into_client();
+        let setup = client.setup_json().unwrap().unwrap();
+        let socket = connect_with_setup(&client, setup)
             .await
             .expect("setup accepted");
         let (mut write, mut read) = socket.split();
 
         let en = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-en.wav")).unwrap();
         let stream = [&en[..], &en[..]].concat();
-        let frames = config.clone();
+        let frames = config.into_client();
         let started = tokio::time::Instant::now();
         let sender = tokio::spawn(async move {
             let mut pcm = Vec::new();
@@ -587,7 +657,7 @@ mod live_probe {
 
         let english = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-en.wav"))
             .expect("the bundled rehearsal fixture should load");
-        let client = translate_config("fr", Vec::new());
+        let client = translate_config("fr", Vec::new()).into_client();
 
         let (events, recorded) = std::sync::mpsc::channel();
         let (audio, audio_rx) = tokio::sync::mpsc::channel(5);

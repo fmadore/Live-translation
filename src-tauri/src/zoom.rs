@@ -457,6 +457,7 @@ mod tests {
             lane,
             start_ms: 0,
             end_ms: 0,
+            detected_language: None,
         }
     }
 

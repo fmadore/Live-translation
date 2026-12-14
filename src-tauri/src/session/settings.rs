@@ -62,6 +62,8 @@ pub(super) enum ProviderSettings {
         delay_ms: u32,
         /// The session's glossary; see `with_glossary`.
         context_bias: Vec<String>,
+        /// Optional ISO 639-1 spoken-language hint; see `with_spoken_language`.
+        language: Option<String>,
     },
     DeepL {
         host: String,
@@ -128,6 +130,7 @@ impl ProviderSettings {
                     .context("MISTRAL_TARGET_STREAMING_DELAY_MS must be an integer")?
                     .unwrap_or(DEFAULT_TARGET_STREAMING_DELAY_MS),
                 context_bias: Vec::new(),
+                language: None,
             },
             // Always the paid host: `api-free.deepl.com` has no Voice API, and a Free key is
             // refused before a session starts (`secrets::check_plan`).
@@ -190,6 +193,11 @@ impl ProviderSettings {
             Self::OpenAiTranscribe { language, .. } => {
                 *language = spoken.map(str::to_string);
             }
+            Self::Mistral { language, .. } => {
+                *language = spoken
+                    .and_then(crate::mistral::language_code)
+                    .map(str::to_string);
+            }
             _ => {}
         }
         self
@@ -210,14 +218,17 @@ impl ProviderSettings {
                 host,
                 model,
                 glossary,
-            } => io.spawn_realtime(GeminiConfig {
-                api_key,
-                model: model.clone(),
-                host: host.clone(),
-                target_language_code,
-                glossary: glossary.clone(),
-                origin,
-            }),
+            } => io.spawn_realtime(
+                GeminiConfig {
+                    api_key,
+                    model: model.clone(),
+                    host: host.clone(),
+                    target_language_code,
+                    glossary: glossary.clone(),
+                    origin,
+                }
+                .into_client(),
+            ),
             Self::GeminiTranscribe {
                 host,
                 model,
@@ -268,6 +279,7 @@ impl ProviderSettings {
                 model,
                 delay_ms,
                 context_bias,
+                language,
             } => io.spawn_realtime(
                 MistralConfig {
                     api_key,
@@ -275,6 +287,7 @@ impl ProviderSettings {
                     host: host.clone(),
                     target_streaming_delay_ms: *delay_ms,
                     context_bias: context_bias.clone(),
+                    language: language.clone(),
                     origin,
                 }
                 .into_client(),
@@ -422,13 +435,17 @@ mod tests {
         };
         assert_eq!(keywords, glossary);
         assert_eq!(language.as_deref(), Some("fr"));
-        // Only OpenAI's transcription takes the spoken language as a hint.
-        assert_eq!(
-            ProviderSettings::resolve_with(Provider::Mistral, none)
-                .unwrap()
-                .with_spoken_language(Some("fr")),
-            ProviderSettings::resolve_with(Provider::Mistral, none).unwrap()
-        );
+        // Mistral takes the spoken language as an ISO 639-1 hint (`jw` maps to `jv`).
+        let ProviderSettings::Mistral {
+            language: mistral_lang,
+            ..
+        } = ProviderSettings::resolve_with(Provider::Mistral, none)
+            .unwrap()
+            .with_spoken_language(Some("jw"))
+        else {
+            panic!("wrong provider settings")
+        };
+        assert_eq!(mistral_lang.as_deref(), Some("jv"));
         // Gemini Live Translate takes it in `setup.systemInstruction`.
         let ProviderSettings::Gemini {
             glossary: gemini_terms,
@@ -513,7 +530,7 @@ mod tests {
         assert_eq!(codes(Some("fr")), ["fr-FR"]);
         assert_eq!(codes(Some("pt")), ["pt-BR", "pt-PT"]);
         // The other realtime clients detect the spoken language themselves.
-        for provider in [Provider::Mistral, Provider::OpenAi, Provider::Gemini] {
+        for provider in [Provider::OpenAi, Provider::Gemini] {
             assert_eq!(
                 ProviderSettings::resolve_with(provider, none)
                     .unwrap()

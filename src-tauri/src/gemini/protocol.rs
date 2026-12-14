@@ -223,6 +223,18 @@ pub struct ServerMessage {
     /// segment, beside an empty `serverContent`. Observed on the wire, not in the guide.
     #[serde(default)]
     pub voice_activity: Option<VoiceActivity>,
+    /// Cumulative token counts for the current WebSocket session, reset on a new connection.
+    #[serde(default)]
+    pub usage_metadata: Option<UsageMetadata>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageMetadata {
+    #[serde(default)]
+    pub prompt_token_count: Option<u64>,
+    #[serde(default)]
+    pub response_token_count: Option<u64>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -258,9 +270,13 @@ pub struct ServerContent {
 }
 
 #[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Transcription {
     #[serde(default)]
     pub text: String,
+    /// BCP 47 locale identified by Transcribe Live (`fr-FR`, `ar-EG`, `cmn-Hans-CN`, …).
+    #[serde(default)]
+    pub language_code: Option<String>,
 }
 
 #[cfg(test)]

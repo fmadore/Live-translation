@@ -9,8 +9,9 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{InputAudioAppend, ServerEvent, SessionUpdate};
 use crate::realtime::{
-    CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, Signal,
-    TurnAccumulator, bearer_request, ends_sentence, idle_keepalive, parse_or_log, provider_error,
+    CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, ReportedUsage,
+    Signal, TurnAccumulator, bearer_request, ends_sentence, idle_keepalive, parse_or_log,
+    provider_error,
 };
 use crate::types::Origin;
 
@@ -19,6 +20,35 @@ pub const DEFAULT_MISTRAL_HOST: &str = "api.mistral.ai";
 /// A small context window keeps subtitles responsive while improving recognition quality.
 pub const DEFAULT_TARGET_STREAMING_DELAY_MS: u32 = 480;
 const FINALIZE_AFTER: Duration = Duration::from_millis(900);
+/// Published hourly list rates in USD: Realtime 3 ($0.48/hr) and Realtime 2602 ($0.36/hr).
+const RATE_REALTIME_3: f64 = 0.48;
+const RATE_REALTIME_2602: f64 = 0.36;
+
+/// Map a Whisper language code from the setup picker to the two-letter ISO 639-1 code
+/// Mistral accepts, or `None` when Whisper's code has no two-letter ISO 639-1 form (such as
+/// three-letter `"haw"` for Hawaiian). Whisper names Javanese `"jw"`, whereas ISO 639-1 is
+/// `"jv"`.
+pub fn language_code(spoken: &str) -> Option<&str> {
+    if spoken == "jw" {
+        return Some("jv");
+    }
+    if spoken.len() == 2 && spoken.bytes().all(|b| b.is_ascii_lowercase()) {
+        Some(spoken)
+    } else {
+        None
+    }
+}
+
+/// Refuse a spoken language Mistral cannot be told. `None` keeps automatic detection.
+pub fn validate_spoken_language(spoken: Option<&str>) -> Result<()> {
+    if let Some(code) = spoken {
+        anyhow::ensure!(
+            language_code(code).is_some(),
+            "Mistral does not accept spoken language '{code}' (expected a two-letter ISO 639-1 code)"
+        );
+    }
+    Ok(())
+}
 
 #[derive(Clone)]
 pub struct MistralConfig {
@@ -28,6 +58,8 @@ pub struct MistralConfig {
     pub target_streaming_delay_ms: u32,
     /// The session's glossary, sent as `context_bias`.
     pub context_bias: Vec<String>,
+    /// Optional ISO 639-1 language hint, sent on Realtime 3 when known.
+    pub language: Option<String>,
     pub origin: Origin,
 }
 
@@ -94,10 +126,18 @@ impl RealtimeProtocol for MistralClient {
                     "this Mistral model takes no glossary; sending none"
                 );
             }
+            if self.config.language.is_some() {
+                tracing::warn!(
+                    model = %self.config.model,
+                    "this Mistral model takes no spoken-language hint; sending none"
+                );
+            }
             return Ok(Some(serde_json::to_string(&update)?));
         }
         Ok(Some(serde_json::to_string(
-            &update.with_turns_and_bias(&self.config.context_bias),
+            &update
+                .with_turns_and_bias(&self.config.context_bias)
+                .with_language(self.config.language.as_deref()),
         )?))
     }
 
@@ -180,9 +220,27 @@ impl RealtimeProtocol for MistralClient {
                 } else {
                     CaptionUpdate::Final
                 };
+                let usage = event
+                    .usage
+                    .and_then(|u| u.prompt_audio_seconds)
+                    .filter(|seconds| seconds.is_finite() && *seconds > 0.0)
+                    .map(|seconds| {
+                        let hourly = if self.config.is_realtime_2602() {
+                            RATE_REALTIME_2602
+                        } else {
+                            RATE_REALTIME_3
+                        };
+                        ReportedUsage {
+                            cost_usd: seconds * hourly / 3_600.0,
+                            input_tokens: None,
+                            output_tokens: None,
+                            audio_seconds: Some(seconds),
+                        }
+                    });
                 return MessageOutcome {
                     caption,
                     control: MessageControl::Closed,
+                    usage,
                     ..MessageOutcome::default()
                 };
             }
@@ -276,6 +334,7 @@ mod tests {
             host: DEFAULT_MISTRAL_HOST.to_string(),
             target_streaming_delay_ms: DEFAULT_TARGET_STREAMING_DELAY_MS,
             context_bias: Vec::new(),
+            language: None,
             origin: Origin::Microphone,
         }
     }
@@ -292,12 +351,14 @@ mod tests {
     fn realtime_3_detects_turns_and_takes_the_glossary() {
         let mut config = config("");
         config.context_bias = vec!["Voxtral".into(), "Université Joseph Ki-Zerbo".into()];
+        config.language = Some("fr".into());
         let session = &setup(config.clone())["session"];
         assert_eq!(session["turn_detection"], serde_json::json!({}));
         assert_eq!(
             session["context_bias"],
             serde_json::json!(["Voxtral", "Université Joseph Ki-Zerbo"])
         );
+        assert_eq!(session["language"], "fr");
 
         // As Mistral answered on 21 October 2026: "Model '…-2602' does not support turn
         // detection." (and the same for context biasing), code 3051.
@@ -305,6 +366,39 @@ mod tests {
         let session = &setup(config)["session"];
         assert!(session.get("turn_detection").is_none());
         assert!(session.get("context_bias").is_none());
+        assert!(session.get("language").is_none());
+    }
+
+    #[test]
+    fn spoken_language_codes_map_to_iso_639_1() {
+        assert_eq!(language_code("fr"), Some("fr"));
+        assert_eq!(language_code("jw"), Some("jv"));
+        assert_eq!(language_code("haw"), None);
+        assert_eq!(language_code("FR"), None);
+        assert!(validate_spoken_language(None).is_ok());
+        assert!(validate_spoken_language(Some("fr")).is_ok());
+        assert!(validate_spoken_language(Some("jw")).is_ok());
+        assert!(validate_spoken_language(Some("haw")).is_err());
+    }
+
+    #[test]
+    fn transcription_done_reports_actual_audio_usage_cost() {
+        let mut h = harness();
+        let outcome = h.send(
+            r#"{"type":"transcription.done","text":"Done.","usage":{"prompt_audio_seconds":30.0}}"#,
+        );
+        let usage = outcome.usage.expect("usage reported");
+        assert_eq!(usage.audio_seconds, Some(30.0));
+        assert!((usage.cost_usd - 0.004).abs() < 1e-9, "{usage:?}");
+
+        let mut old = config("");
+        old.model = "voxtral-mini-transcribe-realtime-2602".into();
+        let mut h2 = Harness::new(old.into_client());
+        let outcome2 = h2.send(
+            r#"{"type":"transcription.done","text":"Done.","usage":{"prompt_audio_seconds":30.0}}"#,
+        );
+        let usage2 = outcome2.usage.expect("usage reported");
+        assert!((usage2.cost_usd - 0.003).abs() < 1e-9, "{usage2:?}");
     }
 
     #[test]

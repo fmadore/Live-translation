@@ -22,9 +22,12 @@ use crate::sync::lock;
 pub const RESOURCE: &str = "models/ggml-silero-v5.1.2.bin";
 const BYTES: u64 = 885_098;
 
+const SAMPLE_RATE: usize = 16_000;
 const SAMPLES_PER_CENTISECOND: f32 = 160.0;
-/// Kept on each side of the speech found, so a soft first or last syllable is not cut.
-const MARGIN: usize = 16_000 / 5;
+/// Kept on each side of a stretch of speech, so a soft first or last syllable is not cut.
+const MARGIN: usize = SAMPLE_RATE / 5;
+/// Silence placed between joined speech stretches: enough for the decoder to hear a pause.
+const GAP: usize = SAMPLE_RATE / 10;
 
 pub struct Vad(Mutex<WhisperVadContext>);
 
@@ -82,29 +85,108 @@ impl Vad {
         }
     }
 
-    /// The part of `samples` that holds speech, with a margin; `None` when there is none. On a
-    /// failure, all of it: speech detection saves work, it must never lose words.
-    pub fn speech(&self, samples: &[f32]) -> Option<Range<usize>> {
+    /// Each stretch of speech in `samples`, widened by [`MARGIN`], merged when touching, and
+    /// joined with [`GAP`] of silence; `None` when there is none. On a failure, all of it:
+    /// speech detection saves work, it must never lose words.
+    pub fn speech(&self, samples: &[f32]) -> Option<Speech> {
         let found = lock(&self.0).segments_from_samples(WhisperVadParams::new(), samples);
         match found {
-            Ok(segments) => span(segments.map(|s| (s.start, s.end)), samples.len()),
+            Ok(segments) => {
+                let ranges: Vec<Range<usize>> = segments
+                    .map(|s| to_samples(s.start)..to_samples(s.end))
+                    .collect();
+                Speech::join(samples, &ranges)
+            }
             Err(error) => {
                 tracing::warn!("speech detection failed on a window: {error}");
-                Some(0..samples.len())
+                Some(Speech::whole(samples))
             }
         }
     }
 }
 
-/// From the start of the first speech segment to the end of the last, in samples, widened by
-/// [`MARGIN`] and kept within `len`. Segments are in centiseconds, as whisper.cpp gives them.
-fn span(segments: impl Iterator<Item = (f32, f32)>, len: usize) -> Option<Range<usize>> {
-    let (first, last) = segments.fold(None, |span: Option<(f32, f32)>, (start, end)| {
-        Some(span.map_or((start, end), |(a, b)| (a.min(start), b.max(end))))
-    })?;
-    let start = to_samples(first).saturating_sub(MARGIN).min(len);
-    let end = (to_samples(last) + MARGIN).min(len);
-    (start < end).then_some(start..end)
+/// A window's speech, joined, and where each part of it came from.
+#[derive(Debug, PartialEq)]
+pub struct Speech {
+    pub samples: Vec<f32>,
+    /// Each stretch: where it starts in `samples`, where in the window, and its length.
+    stretches: Vec<(usize, usize, usize)>,
+}
+
+impl Speech {
+    /// All of `samples`, as one stretch: for a window decoded without speech detection.
+    pub fn whole(samples: &[f32]) -> Self {
+        Self {
+            samples: samples.to_vec(),
+            stretches: vec![(0, 0, samples.len())],
+        }
+    }
+
+    /// The stretches of `samples` in `ranges`, each widened by [`MARGIN`], those that then
+    /// touch merged, joined with [`GAP`] of silence between them. `None` when there is no speech.
+    pub fn join(samples: &[f32], ranges: &[Range<usize>]) -> Option<Self> {
+        let mut merged: Vec<Range<usize>> = Vec::new();
+        let mut sorted = ranges.to_vec();
+        sorted.sort_by_key(|r| r.start);
+        for range in sorted {
+            let start = range.start.saturating_sub(MARGIN).min(samples.len());
+            let end = (range.end + MARGIN).min(samples.len());
+            if start >= end {
+                continue;
+            }
+            match merged.last_mut() {
+                Some(last) if start <= last.end => last.end = last.end.max(end),
+                _ => merged.push(start..end),
+            }
+        }
+        if merged.is_empty() {
+            return None;
+        }
+        let mut speech = Self {
+            samples: Vec::new(),
+            stretches: Vec::new(),
+        };
+        for range in merged {
+            if !speech.samples.is_empty() {
+                speech.samples.resize(speech.samples.len() + GAP, 0.0);
+            }
+            speech
+                .stretches
+                .push((speech.samples.len(), range.start, range.len()));
+            speech.samples.extend_from_slice(&samples[range]);
+        }
+        Some(speech)
+    }
+
+    /// Where the sample at `joined` in the joined speech was in the window. A time in a gap
+    /// between stretches counts as the start of the next one; one past the end, as the end of
+    /// the last.
+    pub fn original(&self, joined: usize) -> usize {
+        for &(at, from, len) in &self.stretches {
+            if joined < at {
+                return from;
+            }
+            if joined <= at + len {
+                return from + (joined - at);
+            }
+        }
+        self.stretches
+            .last()
+            .map_or(joined, |&(_, from, len)| from + len)
+    }
+
+    /// [`Self::original`] for whisper.cpp's centiseconds, in milliseconds from the window start.
+    pub fn original_ms(&self, centiseconds: i64) -> u64 {
+        let joined = usize::try_from(centiseconds)
+            .unwrap_or(0)
+            .saturating_mul(SAMPLE_RATE / 100);
+        u64::try_from(self.original(joined) * 1000 / SAMPLE_RATE).unwrap_or(u64::MAX)
+    }
+
+    /// Length of the joined audio in milliseconds.
+    pub fn duration_ms(&self) -> u64 {
+        u64::try_from(self.samples.len() * 1000 / SAMPLE_RATE).unwrap_or(u64::MAX)
+    }
 }
 
 #[expect(
@@ -120,22 +202,54 @@ fn to_samples(centiseconds: f32) -> usize {
 mod tests {
     use super::*;
 
+    const SECOND: usize = SAMPLE_RATE;
+
     #[test]
-    fn the_span_runs_from_the_first_words_to_the_last_with_a_margin() {
-        // Speech from 2.00 to 3.00 s and from 5.00 to 6.50 s in a 10 s window.
-        let span = span([(200.0, 300.0), (500.0, 650.0)].into_iter(), 160_000).unwrap();
-        assert_eq!(span, 32_000 - MARGIN..104_000 + MARGIN);
+    fn speech_is_joined_with_short_pauses_and_times_map_back() {
+        // Ten seconds; speech from 1 to 2 s and from 6 to 7 s.
+        let samples: Vec<f32> = (0..10 * SECOND).map(|i| i as f32).collect();
+        let speech = Speech::join(&samples, &[6 * SECOND..7 * SECOND, SECOND..2 * SECOND]).unwrap();
+        let first = SECOND - MARGIN..2 * SECOND + MARGIN;
+        let second = 6 * SECOND - MARGIN..7 * SECOND + MARGIN;
+        assert_eq!(speech.samples.len(), first.len() + GAP + second.len());
+        assert_eq!(speech.samples[0], first.start as f32);
+        // The first sample of the second stretch, after the pause, is 6 s less the margin.
+        let at = first.len() + GAP;
+        assert_eq!(speech.samples[at], second.start as f32);
+        assert_eq!(speech.original(0), first.start);
+        assert_eq!(speech.original(at + 10), second.start + 10);
+        // In the pause: the start of what follows. Past the end: the end of the last.
+        assert_eq!(speech.original(first.len() + 1), second.start);
+        assert_eq!(speech.original(usize::MAX / 2), second.end);
+        // whisper.cpp's centiseconds: one second into the joined speech.
+        assert_eq!(speech.original_ms(100), 1_800);
     }
 
     #[test]
-    fn the_margin_stays_inside_the_window_and_silence_has_no_span() {
-        assert_eq!(span([(0.0, 50.0)].into_iter(), 10_000), Some(0..10_000));
-        assert_eq!(span(std::iter::empty(), 160_000), None);
-        // A segment reported past the end of the window cannot reach beyond it.
-        assert_eq!(
-            span([(990.0, 1_200.0)].into_iter(), 160_000),
-            Some(155_200..160_000)
-        );
+    #[expect(
+        clippy::single_range_in_vec_init,
+        reason = "testing edge clamping with a single out-of-bounds range"
+    )]
+    fn stretches_that_touch_are_merged_and_silence_has_no_speech() {
+        let samples = vec![0.0; 10 * SECOND];
+        let close = Speech::join(
+            &samples,
+            &[SECOND..2 * SECOND, 2 * SECOND + 100..3 * SECOND],
+        )
+        .unwrap();
+        assert_eq!(close.stretches.len(), 1);
+        assert_eq!(Speech::join(&samples, &[]), None);
+        // Within the window whatever whisper.cpp reports.
+        let edge = Speech::join(&samples, &[9 * SECOND..12 * SECOND]).unwrap();
+        assert_eq!(edge.samples.len(), SECOND + MARGIN);
+    }
+
+    #[test]
+    fn a_window_decoded_whole_maps_to_itself() {
+        let speech = Speech::whole(&[0.0; 32_000]);
+        assert_eq!(speech.original(16_000), 16_000);
+        assert_eq!(speech.original_ms(150), 1_500);
+        assert_eq!(speech.duration_ms(), 2_000);
     }
 
     #[test]
@@ -154,7 +268,7 @@ mod tests {
         let samples =
             crate::audio::fixture::load_fixture(&root.join("fixtures/rehearsal-en.wav")).unwrap();
         let found = vad.speech(&samples).expect("the rehearsal is speech");
-        assert!(found.end - found.start > samples.len() / 2, "{found:?}");
+        assert!(found.samples.len() > samples.len() / 2, "{found:?}");
         assert_eq!(vad.speech(&vec![0.0; 160_000]), None);
     }
 }

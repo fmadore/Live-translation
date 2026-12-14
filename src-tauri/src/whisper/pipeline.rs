@@ -299,6 +299,7 @@ pub(super) async fn drive<E: LocalEvents>(
                     lane: 0,
                     start_ms: start,
                     end_ms: end,
+                    detected_language: None,
                 });
             },
             &mut || progress(&worker_app, origin, &worker_spool),
@@ -369,14 +370,13 @@ pub(super) fn transcribe(
             return Ok(());
         }
         // Silence by the segmenter's measure, or no speech by Silero's: nothing to decode.
-        if let Some(speech) = window
+        if let Some(mut speech) = window
             .speech
             .then(|| model.speech(&window.samples))
             .flatten()
         {
-            let start_ms = window.start_ms + speech.start as u64 / 16;
-            let mut samples = window.samples[speech].to_vec();
-            let duration_ms = samples.len() as u64 / 16;
+            let duration_ms = speech.duration_ms();
+            let mut samples = std::mem::take(&mut speech.samples);
             let spoken = languages.for_window(duration_ms);
             let decode = engine::Decode {
                 language: spoken.map(str::to_owned),
@@ -395,7 +395,9 @@ pub(super) fn transcribe(
                 if prompt.is_echo(&segment.text) {
                     continue;
                 }
-                if let Some(line) = reconciler.accept(start_ms, duration_ms, segment) {
+                let start_ms = window.start_ms + speech.original_ms(segment.start_cs);
+                let end_ms = window.start_ms + speech.original_ms(segment.end_cs);
+                if let Some(line) = reconciler.accept_timed(start_ms, end_ms, segment) {
                     emit(&line.text, line.start_ms, line.end_ms, line.turn);
                     captioned = true;
                 }

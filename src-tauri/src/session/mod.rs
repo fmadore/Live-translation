@@ -100,6 +100,17 @@ pub struct SessionManager {
     /// Shared by every source switch in flight. Stop and Start cancel it before they wait for
     /// the lifecycle lock, so neither waits out a switch's model load.
     switching: Mutex<CancellationToken>,
+    /// Parks an idle local model across sessions for 180 s so Stop then Start is immediate.
+    model_cache: Option<whisper::ModelCache>,
+}
+
+impl SessionManager {
+    pub fn new(model_cache: whisper::ModelCache) -> Self {
+        Self {
+            model_cache: Some(model_cache),
+            ..Self::default()
+        }
+    }
 }
 
 struct ActiveSession {
@@ -119,6 +130,8 @@ struct ActiveSession {
     level_tx: Sender<AudioLevel>,
     /// The Whisper model a local source decodes with, loaded once for the session.
     model: Option<Arc<LoadedModel>>,
+    /// Prevents system sleep while the session is active.
+    _awake: Option<crate::awake::Guard>,
 }
 
 /// Everything one source of a session runs: what feeds its audio channel and the clients that
@@ -310,6 +323,7 @@ impl SessionManager {
             clock: SessionClock::start(),
             level_tx: spawn_level_forwarder(app),
             model: local_model,
+            _awake: Some(crate::awake::hold()),
         };
         let builder = SessionBuilder {
             app,
@@ -580,6 +594,12 @@ impl SessionManager {
         session.cancel.cancel();
         let local = session.slots.iter().any(SourceSlot::is_local);
         drain_slots(session.slots).await;
+        if let Some(cache) = &self.model_cache
+            && let Some(model) = session.model
+            && !session.abort.is_cancelled()
+        {
+            cache.park(model);
+        }
         if local {
             *lock(&self.local_abort) = None;
         }
@@ -707,6 +727,7 @@ mod tests {
             clock: SessionClock::start(),
             level_tx: tokio::sync::mpsc::channel(1).0,
             model: None,
+            _awake: None,
         }
     }
 

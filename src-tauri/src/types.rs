@@ -191,12 +191,12 @@ impl Provider {
     }
 
     /// Whether the engine takes the spoken language the operator chooses (`spoken_language`):
-    /// Whisper, which needs it to translate, and Gemini Transcribe and OpenAI's transcription,
-    /// as a language hint.
+    /// Whisper, which needs it to translate, and Mistral, Gemini Transcribe and OpenAI's
+    /// transcription, as a language hint.
     pub fn takes_spoken_language(self) -> bool {
         matches!(
             self,
-            Provider::OpenAiTranscribe | Provider::GeminiTranscribe
+            Provider::Mistral | Provider::OpenAiTranscribe | Provider::GeminiTranscribe
         ) || self.is_local_whisper()
     }
 }
@@ -259,7 +259,8 @@ mod provider_tests {
         assert!(provider.takes_spoken_language());
         assert!(Provider::Whisper.takes_spoken_language());
         assert!(Provider::GeminiTranscribe.takes_spoken_language());
-        for provider in [Provider::Mistral, Provider::OpenAi] {
+        assert!(Provider::Mistral.takes_spoken_language());
+        for provider in [Provider::OpenAi, Provider::Gemini, Provider::DeepL] {
             assert!(!provider.takes_spoken_language(), "{provider:?}");
         }
     }
@@ -391,6 +392,28 @@ pub struct Caption<'a> {
     /// When *this* caption was emitted, same scale. On a final caption it is the end of the
     /// cue. See `timing::SessionClock` for why the core stamps these and the window does not.
     pub end_ms: u64,
+    /// BCP 47 language code reported by the provider for this turn (for instance `"fr"` or
+    /// `"ar"` from Gemini Transcribe's `languageCode`), omitted when unknown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detected_language: Option<&'a str>,
+}
+
+/// Incremental real billing usage reported by a cloud provider (`usageMetadata` from Gemini
+/// Live, `usage.prompt_audio_seconds` from Mistral `transcription.done`). The frontend adds
+/// `cost_usd` to the track's reported total and switches that track from time estimates up to
+/// this point.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageUpdate {
+    pub origin: Origin,
+    pub lane: u8,
+    pub cost_usd: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_tokens: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output_tokens: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio_seconds: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -548,6 +571,7 @@ pub mod events {
     /// fails. Payload is `whisper::Engine`.
     pub const WHISPER_ENGINE: &str = "whisper-engine";
     pub const CAPTION: &str = "caption";
+    pub const USAGE: &str = "usage";
     pub const LEVEL: &str = "audio-level";
     pub const STATUS: &str = "status";
     /// Windows endpoint and macOS Core Audio notifications, and the Linux device poll; other

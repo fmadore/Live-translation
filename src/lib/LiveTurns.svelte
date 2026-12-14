@@ -9,7 +9,6 @@
 		trackOrigin,
 		type Caption,
 		type Origin,
-		type TargetLanguage,
 		type Track
 	} from './types';
 
@@ -20,7 +19,7 @@
 		text: string;
 		source: string;
 		/** The caption language, or undefined while a subtitle engine detects it. */
-		language: TargetLanguage | undefined;
+		language: string | undefined;
 	};
 
 	// The speakers currently on screen, least-recently-updated first (newest at the bottom).
@@ -38,7 +37,7 @@
 					caption,
 					text: tail(caption.text, CAPTION_TAIL_CHARS),
 					source: tail(caption.sourceText, CAPTION_TAIL_CHARS),
-					language: trackLanguage($options, track, $trackEngines)
+					language: trackLanguage($options, track, $trackEngines) ?? caption.detectedLanguage
 				}
 			];
 		})

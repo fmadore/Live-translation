@@ -186,16 +186,22 @@ pub async fn download_whisper_model(
     app: AppHandle,
     model: crate::whisper::models::ModelId,
 ) -> Result<(), AppError> {
+    app.state::<crate::whisper::ModelCache>().evict(model);
     let dir = crate::whisper::models::directory(&app)
         .map_err(|e| AppError::with(id::WHISPER_MODEL, e))?;
     let manager = app
         .state::<crate::whisper::models::ModelManager>()
         .inner()
         .clone();
-    manager
-        .download(&dir, model)
-        .await
-        .map_err(|e| AppError::with(id::WHISPER_MODEL, e))
+    manager.download(&dir, model).await.map_err(|e| {
+        if e.downcast_ref::<crate::whisper::models::NoSpace>()
+            .is_some()
+        {
+            AppError::with(id::WHISPER_NO_SPACE, e)
+        } else {
+            AppError::with(id::WHISPER_MODEL, e)
+        }
+    })
 }
 
 #[tauri::command]
@@ -213,6 +219,7 @@ pub async fn remove_whisper_model(
     model: crate::whisper::models::ModelId,
 ) -> Result<(), AppError> {
     tauri::async_runtime::spawn_blocking(move || {
+        app.state::<crate::whisper::ModelCache>().evict(model);
         let dir = crate::whisper::models::directory(&app)?;
         app.state::<crate::whisper::models::ModelManager>()
             .remove(&dir, model)

@@ -26,6 +26,9 @@ pub(super) fn validate_start(options: &StartOptions) -> Result<()> {
     if options.provider == Provider::GeminiTranscribe {
         crate::gemini::transcribe::validate_spoken_language(options.spoken_language.as_deref())?;
     }
+    if options.provider == Provider::Mistral {
+        crate::mistral::validate_spoken_language(options.spoken_language.as_deref())?;
+    }
     anyhow::ensure!(
         options.provider != Provider::WhisperTranslate || options.whisper_model.translates(),
         "The selected model cannot translate; choose Small for translation into English"
@@ -223,8 +226,14 @@ mod tests {
         options.spoken_language = Some("yo".into());
         let error = validate_start(&options).unwrap_err().to_string();
         assert!(error.contains("yo"), "{error}");
-        // The engines that detect the language themselves never read it.
-        assert!(validate_start(&local("mistral", "transcribe", "en")).is_ok());
+        // Mistral accepts any two-letter ISO 639-1 code (and maps Whisper's `jw` to `jv`),
+        // but rejects three-letter Whisper codes such as Hawaiian (`haw`).
+        let mut mistral = local("mistral", "transcribe", "en");
+        assert!(validate_start(&mistral).is_ok());
+        mistral.spoken_language = None;
+        assert!(validate_start(&mistral).is_ok());
+        mistral.spoken_language = Some("haw".into());
+        assert!(validate_start(&mistral).is_err());
     }
 
     #[test]

@@ -292,7 +292,9 @@ export const de: Messages = {
 		englishOnly:
 			'Whisper übersetzt nur ins Englische, daher gibt es keine zweite Untertitelsprache.',
 		/** Target-language chip when the engine detects the spoken language itself. */
-		auto: 'Auto'
+		auto: 'Auto',
+		/** Target-language chip once an auto-detecting engine has reported the spoken language. */
+		detected: (name: string) => `Auto · ${name}`
 	},
 
 	provider: {
@@ -321,6 +323,9 @@ export const de: Messages = {
 		/** Under the spoken-language choice, for OpenAI's subtitles. */
 		openaiLanguageHint:
 			'Wird OpenAI als Hinweis auf die gesprochene Sprache übermittelt. Wählen Sie die Sprache, wenn sie bekannt ist; bei automatischer Erkennung bestimmt OpenAI die Sprache selbst.',
+		/** Under the spoken-language choice, for Mistral's subtitles. */
+		mistralLanguageHint:
+			'Wird Mistral als Hinweis auf die gesprochene Sprache übermittelt. Wählen Sie die Sprache, wenn sie bekannt ist; bei automatischer Erkennung bestimmt Voxtral die Sprache selbst.',
 		costNote: {
 			whisper:
 				'Audio wird auf diesem Computer verarbeitet. Ausstehendes Audio wird vorübergehend in einer Datei gespeichert, die nach der Verarbeitung gelöscht wird. Keine API-Kosten.',
@@ -1146,6 +1151,7 @@ export const de: Messages = {
 	// if a failure the core can report has no sentence here.
 	error: {
 		whisperModel: 'Das Transkriptionsmodell konnte nicht vorbereitet werden',
+		whisperNoSpace: 'Nicht genügend freier Speicherplatz zum Herunterladen dieses Modells',
 		whisperCpu:
 			'Die lokale Transkription kann auf diesem Prozessor nicht laufen; wählen Sie eine andere Engine, etwa die integrierte Demo',
 		whisperSession:

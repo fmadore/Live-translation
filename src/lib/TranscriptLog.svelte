@@ -2,7 +2,13 @@
 	import { tick, untrack } from 'svelte';
 	import { t } from './i18n';
 	import { captionDirection } from './languages';
-	import { loggedLanguage, options, trackEngines, trackLanguage } from './stores';
+	import {
+		detectedLanguages,
+		loggedLanguage,
+		options,
+		trackEngines,
+		trackLanguage
+	} from './stores';
 	import { groupTranscript, markerTime, markerTitle, withMarkers } from './transcript';
 	import {
 		createFindIndex,
@@ -345,7 +351,8 @@
 						{@render caption(
 							line.text,
 							line.language ??
-								trackLanguage($options, trackOf(line.origin, line.lane), $trackEngines),
+								trackLanguage($options, trackOf(line.origin, line.lane), $trackEngines) ??
+								$detectedLanguages[trackOf(line.origin, line.lane)],
 							true,
 							showOriginal && (line.lane ?? 0) === 0 ? line.sourceText : '',
 							undefined

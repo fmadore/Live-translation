@@ -12,13 +12,79 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use crate::realtime::{
-    Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, idle_keepalive_after,
-    provider_error,
+    Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, ReportedUsage,
+    idle_keepalive_after, provider_error,
 };
-use protocol::ServerMessage;
+use protocol::{ServerMessage, UsageMetadata};
 
 pub use client::{DEFAULT_HOST, DEFAULT_TRANSLATE_MODEL, GeminiConfig};
 pub use transcribe::{DEFAULT_TRANSCRIBE_MODEL, GeminiTranscribeConfig};
+
+/// Published list prices (USD per million tokens, checked 2026-12-10):
+/// - `gemini-4-live-translate`: $3.50/M input, $21.00/M output.
+/// - `gemini-transcribe-live-1`: $2.50/M input, $15.00/M output.
+pub(super) const TRANSLATE_INPUT_PER_M: f64 = 3.50;
+pub(super) const TRANSLATE_OUTPUT_PER_M: f64 = 21.00;
+pub(super) const TRANSCRIBE_INPUT_PER_M: f64 = 2.50;
+pub(super) const TRANSCRIBE_OUTPUT_PER_M: f64 = 15.00;
+
+/// Tracks cumulative `usageMetadata` across one Gemini Live WebSocket connection and turns each
+/// increase into an incremental USD delta. Reset when a new connection completes setup.
+#[derive(Debug, Clone)]
+pub(super) struct UsageTracker {
+    seen_input: u64,
+    seen_output: u64,
+    input_per_million: f64,
+    output_per_million: f64,
+}
+
+impl UsageTracker {
+    pub(super) fn new(input_per_million: f64, output_per_million: f64) -> Self {
+        Self {
+            seen_input: 0,
+            seen_output: 0,
+            input_per_million,
+            output_per_million,
+        }
+    }
+
+    pub(super) fn reset(&mut self) {
+        self.seen_input = 0;
+        self.seen_output = 0;
+    }
+
+    pub(super) fn observe(&mut self, meta: Option<&UsageMetadata>) -> Option<ReportedUsage> {
+        let meta = meta?;
+        let delta_in = match meta.prompt_token_count {
+            Some(total) => {
+                let delta = total.saturating_sub(self.seen_input);
+                self.seen_input = total;
+                delta
+            }
+            None => 0,
+        };
+        let delta_out = match meta.response_token_count {
+            Some(total) => {
+                let delta = total.saturating_sub(self.seen_output);
+                self.seen_output = total;
+                delta
+            }
+            None => 0,
+        };
+        if delta_in == 0 && delta_out == 0 {
+            return None;
+        }
+        let cost_usd = (delta_in as f64 * self.input_per_million
+            + delta_out as f64 * self.output_per_million)
+            / 1_000_000.0;
+        Some(ReportedUsage {
+            cost_usd,
+            input_tokens: (delta_in > 0).then_some(delta_in),
+            output_tokens: (delta_out > 0).then_some(delta_out),
+            audio_seconds: None,
+        })
+    }
+}
 
 /// Google's Live API closes the socket with 1008 after 120 seconds without client audio or
 /// content (WebSocket pings do not reset it). Sending 100 ms of silence after 60 quiet seconds
@@ -130,14 +196,17 @@ mod tests {
     #[test]
     fn a_provider_error_is_fatal_in_each_clients_words() {
         let frame = r#"{"error":{"code":400,"message":"bad"}}"#;
-        let mut translate = Harness::new(GeminiConfig {
-            api_key: String::new(),
-            model: DEFAULT_TRANSLATE_MODEL.to_string(),
-            host: DEFAULT_HOST.to_string(),
-            target_language_code: "fr".to_string(),
-            glossary: Vec::new(),
-            origin: Origin::Microphone,
-        });
+        let mut translate = Harness::new(
+            GeminiConfig {
+                api_key: String::new(),
+                model: DEFAULT_TRANSLATE_MODEL.to_string(),
+                host: DEFAULT_HOST.to_string(),
+                target_language_code: "fr".to_string(),
+                glossary: Vec::new(),
+                origin: Origin::Microphone,
+            }
+            .into_client(),
+        );
         assert_eq!(
             fatal(translate.send(frame)),
             r#"Gemini realtime error: {"code":400,"message":"bad"}"#
@@ -201,7 +270,8 @@ mod tests {
             target_language_code: "fr".to_string(),
             glossary: Vec::new(),
             origin: Origin::Microphone,
-        };
+        }
+        .into_client();
         let transcribe = GeminiTranscribeConfig {
             api_key: String::new(),
             model: DEFAULT_TRANSCRIBE_MODEL.to_string(),
