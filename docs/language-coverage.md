@@ -14,7 +14,7 @@ verification notes below record the latest live checks rather than fresh endpoin
 | On this computer — Whisper (translation) | English only, translated from 99 spoken languages or automatic detection |
 | Built-in demo | English/French script buttons only |
 | Gemini Transcribe | 71 of Whisper's spoken languages or automatic detection; same-language subtitles |
-| Mistral | Auto-detection hint, no language selector |
+| Mistral | Optional two-letter ISO 639-1 spoken-language hint (98 of Whisper's 99 languages, excluding Hawaiian), or automatic detection; same-language subtitles |
 | OpenAI transcription | Optional spoken-language hint from the 99 Whisper languages, or automatic detection; same-language subtitles |
 
 Choosing a caption language never changes the English, French or German interface; see
@@ -25,9 +25,10 @@ turns up languages the current engine does not offer, listed below supported mat
 with the same explanation—so typing "zul" under DeepL explains why rather than showing "No
 matching languages". Switching engines preserves your chosen target: Start and Rehearse stay
 blocked until you pick a supported language, and the Rust core rejects unsupported targets as
-well. Cloud subtitle auto-detection ignores the saved translation target, while Whisper and Gemini
-Transcribe use the spoken-language selector; switching back to translation restores your earlier
-target. Gemini Transcribe offers the 71 Whisper languages listed in Google's table (see
+well. Cloud subtitle auto-detection ignores the saved translation target, while Whisper, Gemini
+Transcribe, Mistral and OpenAI transcription use the spoken-language selector; switching back to
+translation restores your earlier target. Gemini Transcribe also reports its detected
+`languageCode` per turn, which populates the live rail chip and drives automatic RTL layout. Gemini Transcribe offers the 71 Whisper languages listed in Google's table (see
 [the spoken-language hint](gemini-live-api.md#the-spoken-language-hint)); a Whisper language
 outside that set stays saved for Whisper and falls back to automatic detection under Gemini.
 
@@ -85,10 +86,10 @@ contrast/theme checks. Automated DOM assertions cannot establish what Narrator s
 - 2026-10-04: local ARM64 Whisper fixture inference passed in English with detection and in
   French with an explicit language. That does not establish accuracy in all 99 languages;
   see the [Whisper acceptance plan](local-whisper.md#validation).
-- 2026-10-21: Mistral subtitles moved from Voxtral Realtime 2602 (13 languages) to Realtime 3,
-  which Mistral counts at 45 languages and dialects without publishing the list. Realtime 3
-  accepts a two-letter `language` pin that the app does not send yet; see the
-  [Mistral API notes](mistral-realtime-api.md#session-features-not-used-yet).
+- 2026-10-21 (updated 2026-12-14): Mistral subtitles moved from Voxtral Realtime 2602 (13 languages) to Realtime 3,
+  which Mistral counts at 45 languages and dialects without publishing the list. Realtime 3 now
+  receives the operator's optional two-letter ISO 639-1 `language` hint (mapping Whisper's `jw`
+  to `jv`, omitted on 2602); see the [Mistral API notes](mistral-realtime-api.md#connection-and-setup).
 - 2026-11-11: DeepL Voice added for translation with 42 of DeepL's 48 Voice targets, from
   [DeepL's supported-languages page](https://developers.deepl.com/docs/voice/supported-voice-languages)
   (`sources.deepl` in the catalogue). Not in the catalogue yet: Irish, Maltese, Tagalog, and the

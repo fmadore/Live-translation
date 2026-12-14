@@ -201,7 +201,13 @@ it comes under; a backend failure (gRPC UNAVAILABLE), HTTP 408, 429 or 5xx, clos
 (OpenAI's or Mistral's cap) is a planned handover; anything unrecognized stays fatal, 1007 and
 1008 included, so a persistent failure reports itself instead of looping. A setup that times
 out, hits EOF or is closed with a retryable code is retried the same way, as Reconnecting, and
-the fifth such failure in a row ends the source; an accepted setup resets the count. A provider
+the fifth such failure in a row ends the source; an accepted setup resets the count. When a
+WebSocket handshake or DeepL REST session request answers HTTP 429 or 503 with a numeric
+`Retry-After` header, the reconnect policy waits at least that many seconds (plus a 1 s margin
+and per-source jitter, capped at 300 s) instead of retrying early. When a cloud provider reports
+actual billing usage (`usageMetadata` on Gemini Live or `usage.prompt_audio_seconds` on Mistral
+`transcription.done`), the runner emits incremental `usage` events so the cost meter and spending
+guard use real figures up to the latest report and time-based estimates only after. A provider
 that sends no setup acknowledgement (OpenAI, Mistral, DeepL) has accepted a connection once it
 is open, so one that it ends within five seconds (`UNCONFIRMED_OPEN`) without having sent a
 message counts as a failed setup too (`policy::unconfirmed_end`); a connection that stays open,
@@ -212,8 +218,11 @@ source either: its last caption is emitted and the runner hands over to a new se
 ## Concurrency and shutdown
 
 `SessionManager` serializes start and stop operations with a lifecycle mutex. A parent
-`CancellationToken` owns the run and each live source gets a child token. A capture failure
-cancels that source. Stop cancels producers, lets live providers flush and drain briefly, joins
+`CancellationToken` owns the run and each live source gets a child token. While a session is
+active, an RAII sleep-inhibition guard (`awake.rs`) keeps the system and display awake — using
+Windows power requests (`PowerCreateRequest` / `PowerSetRequest`), macOS IOKit assertions
+(`IOPMAssertionCreateWithName`), or `systemd-inhibit` on Linux — and releases automatically when
+the session stops or the app quits. A capture failure cancels that source. Stop cancels producers, lets live providers flush and drain briefly, joins
 capture threads, clears meters and current captions, and retains completed transcript lines.
 The join gives up after three seconds and leaves a thread wedged in a driver call behind, so an
 unplugged device cannot make the app impossible to quit. A start that fails part-way shuts down

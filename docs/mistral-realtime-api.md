@@ -33,8 +33,9 @@ source.
 
 The previous model, `voxtral-mini-transcribe-realtime-2602`, is still generally available
 at $0.006 per minute ($0.36 an hour). It covers 13 languages, and its weights are open under
-Apache 2.0. It speaks the same protocol: set `MISTRAL_TRANSCRIBE_MODEL` in a debug build to
-compare the two. Mistral's migration page has a deprecation-timeline heading but no dates yet.
+Apache 2.0. It speaks the same protocol: set `MISTRAL_TRANSCRIBE_MODEL` in the environment to
+compare the two (model overrides work in any build; only `.env` loading and `*_WS_HOST` /
+`*_API_HOST` overrides are restricted to debug builds). Mistral's migration page has a deprecation-timeline heading but no dates yet.
 Realtime 3 has no open weights: its card lists no licence and no weights.
 
 ## Connection and setup
@@ -56,7 +57,8 @@ being served: `voxtral-mini-transcribe-realtime-3-0-4` on 21 October.
     "audio_format": { "encoding": "pcm_s16le", "sample_rate": 16000 },
     "target_streaming_delay_ms": 480,
     "context_bias": ["Université Joseph Ki-Zerbo", "IWAC"],
-    "turn_detection": {}
+    "turn_detection": {},
+    "language": "fr"
   }
 }
 ```
@@ -64,10 +66,13 @@ being served: `voxtral-mini-transcribe-realtime-3-0-4` on 21 October.
 `turn_detection: {}` turns on end-of-turn detection with Mistral's default thresholds:
 `start_threshold` 0.5, `eager_end_threshold` 0.5, `end_threshold` 0.33, `min_silence_ms`
 500 and `end_timeout_ms` 3000. `context_bias` carries the operator's
-[glossary](#glossary) and is left out when the glossary is empty. Realtime 2602 refuses both
-fields with code 3051 and the messages `Model 'voxtral-mini-transcribe-realtime-2602' does not
-support turn detection.` and `… does not support context biasing.`, so the client sends neither
-field to a 2602 model (`MistralConfig::is_realtime_2602`).
+[glossary](#glossary) and is left out when the glossary is empty. `language` carries an optional
+two-letter ISO 639-1 spoken-language hint when the operator picks a language (mapping Whisper's
+`jw` to `jv`, and omitted under automatic detection). Realtime 2602 refuses turn detection,
+context bias and language hints with code 3051, so the client omits all three on a 2602 model
+(`MistralConfig::is_realtime_2602`). On `transcription.done`, any `usage.prompt_audio_seconds`
+reported by Mistral is converted at the model's list rate ($0.48/hr for Realtime 3, $0.36/hr for
+2602) and sent to the running cost meter.
 
 Realtime 3 fixes a session's settings when the first audio chunk arrives. A later
 `session.update` gets the error `Session fields cannot be changed after audio has started.` The

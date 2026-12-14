@@ -390,7 +390,7 @@ subtitle engines: a room session reconnects several times an hour.
 `MessageControl::Handover`: a planned move, not a failure. After a connection that lasted at
 least 30 seconds the runner finalizes the in-flight turn, keeps the source Running and
 reconnects at once with no backoff. While the new socket's TLS handshake and setup round trip
-run it keeps reading the capture into a backlog of up to about three seconds, and sends it in
+run it keeps reading the capture into a backlog of up to about seven seconds (70 chunks), and sends it in
 order once setup completes, so the gap shows up as a moment of extra latency rather than lost
 words. A `goAway` straight after connecting still backs off, so a server refusing the session
 is never hammered. Opening the new socket before closing the old one would remove even the
@@ -399,8 +399,11 @@ latency; the runner holds one socket per client today.
 Speaker diarization and word-level timestamps are not available over the Live API (setting
 `diarization` returns `400 INVALID_ARGUMENT`); they belong to the non-streaming
 `gemini-transcribe-1` model (previously `gemini-3.5-transcribe`), which takes recordings of up
-to eight hours and cannot serve this app. Finals may also carry the detected BCP-47
-`languageCode` "when available"; the client does not read it.
+to eight hours and cannot serve this app. Finals (and interims, when present) carry the detected
+BCP-47 `languageCode`, which the client normalises (e.g. `fr-FR` → `fr`, `cmn-Hans-CN` → `zh`,
+`ar-EG` → `ar`) to show the detected language in the live rail and set caption `lang` and RTL
+text direction. Both Gemini Live clients also track cumulative `usageMetadata` token counts per
+connection and emit incremental USD deltas to the running cost meter.
 
 ## Re-verifying against the live endpoint
 

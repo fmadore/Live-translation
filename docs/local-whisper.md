@@ -70,11 +70,14 @@ Models are pinned to Hugging Face `ggerganov/whisper.cpp` revision
 There is no overall timeout — so a slow connection can still finish Small or Turbo — but a stalled
 connection that sends no bytes for 60 seconds fails cleanly. Downloads respect manual proxy
 settings in Windows Settings → Network & internet → Proxy (including its bypass list) and
-`HTTPS_PROXY`/`HTTP_PROXY`; automatic proxy scripts (PAC/WPAD) are not read. Each download writes
-to `<model>.part` in the models folder and moves into place only after size and SHA-256 match.
-Failed or cancelled downloads delete the partial file, and a new download cleans up any leftover
-`.part` file from an interrupted quit. Installed files are verified again before loading, and a
-model currently in use cannot be deleted or replaced.
+`HTTPS_PROXY`/`HTTP_PROXY`; automatic proxy scripts (PAC/WPAD) are not read. Each download checks that the target drive has enough free space for the remaining bytes plus a
+256 MiB reserve before connecting, writes to `<model>.part` in the models folder, and moves into
+place only after size and SHA-256 match. Interrupted or cancelled downloads keep their `.part`
+file and resume from the kept offset with an HTTP `Range` request (falling back cleanly to a
+full download once if the server ignores ranges or the partial bytes fail verification). Stale
+`.part` files from retired models and old `.tmp*` files are cleaned up automatically, while
+removing a model also deletes any partial download for it. Installed files are verified again
+before loading, and a model currently in use cannot be deleted or replaced.
 
 ## Cohere Transcribe
 
@@ -236,8 +239,9 @@ Before a window is decoded, Silero's voice-activity model (v5.1.2, MIT, 864 KiB)
 speech in it (`whisper/vad.rs`, from
 [#187](https://github.com/fmadore/Live-translation/issues/187)). A window with none is not
 decoded at all: no processor time is spent on a quiet room, a paused call or music, and Whisper
-gets no chance to invent text over it. A window with speech is decoded from 0.2 s before its
-first words to 0.2 s after its last, and its captions keep their real times.
+gets no chance to invent text over it. A window with speech has every detected speech stretch extracted with a 0.2 s margin, joined
+together with 0.1 s silence gaps (`Speech::join` in `whisper/vad.rs`) so long pauses inside a
+window are never decoded, and its captions map back to their real session times.
 
 - **Bundled, not downloaded.** The model ships with the app under `resources/models/`, so it
   works for an operator who downloaded a Whisper model before this version and is offline at
@@ -298,7 +302,12 @@ starts, and again if the graphics processor fails mid-session. The log names the
   `whisper-vulkan.exe` (`src-tauri/whisper-vulkan/`), installed beside the app; on Linux, where
   the loader is `libvulkan.so.1`, `whisper-vulkan` in `/usr/bin`. A session
   starts it, sends it the model to load and each window to decode over standard input and
-  output, and stops it when it ends. The decoding parameters and the messages are one file,
+  output, and parks the loaded model in an idle cache for 180 seconds after Stop so a quick
+  restart avoids reloading weights or respawning the helper (releasing the file lease while
+  parked and evicting immediately before re-download, removal or quit). On Windows a job object
+  terminates the helper if the app dies; on Linux `PR_SET_PDEATHSIG` does the same, and on Unix
+  the app also tracks active helper PIDs and stops them on exit. On macOS, quitting cleanly
+  drops any cached or active Metal context before exit. The decoding parameters and the messages are one file,
   `whisper-vulkan/src/engine.rs`, compiled into both, so a window is decoded the same way
   wherever it runs.
 - **Which device.** The helper takes the rules Kalamu measured for its OCR models: a graphics
