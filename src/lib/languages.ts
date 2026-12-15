@@ -89,9 +89,23 @@ export function languageName(code: TargetLanguage, locale: string): string {
 	}
 }
 
+/** The name of a language a provider reported, or its code when it has none. `Intl.DisplayNames`
+ *  throws on a tag that is not well formed, and what a provider sends is not ours to trust. */
+export function displayLanguageName(code: string, locale: string): string {
+	try {
+		return displayNames(locale)?.of(code) ?? code;
+	} catch {
+		return code;
+	}
+}
+
+/** The languages written right to left among those an engine can report or translate into.
+ *  `iw` is Hebrew's former code. */
+const RTL_LANGUAGES = ['ar', 'he', 'iw', 'fa', 'ur', 'sd', 'ps', 'yi'];
+
 export function captionDirection(code?: string): 'rtl' | 'ltr' | 'auto' {
 	if (!code) return 'auto';
-	return ['ar', 'he', 'fa', 'ur', 'sd'].includes(code.split('-')[0]) ? 'rtl' : 'ltr';
+	return RTL_LANGUAGES.includes(code.split(/[-_]/)[0].toLowerCase()) ? 'rtl' : 'ltr';
 }
 
 function normalizeLanguageSearch(text: string): string {

@@ -6,7 +6,7 @@
 	import ToolButton from './ui/ToolButton.svelte';
 	import LevelMeter from './LevelMeter.svelte';
 	import LiveActivity from './LiveActivity.svelte';
-	import { displayNames, languageName } from './languages';
+	import { displayLanguageName, languageName } from './languages';
 	import { locale, localeTag, t } from './i18n';
 	import {
 		billingChanges,
@@ -51,12 +51,11 @@
 	const detectedLabel = $derived.by(() => {
 		const codes = [...new Set(Object.values($detectedLanguages).filter((c): c is string => !!c))];
 		if (codes.length === 0) return null;
-		const names = displayNames($locale);
-		return codes.map((code) => names?.of(code) ?? code).join(' + ');
+		return codes.map((code) => displayLanguageName(code, $locale)).join(' + ');
 	});
 	const roomReadsLabel = $derived(
 		spoken
-			? (displayNames($locale)?.of(spoken) ?? spoken)
+			? displayLanguageName(spoken, $locale)
 			: providerDetectsLanguage($options.provider)
 				? detectedLabel
 					? $t.language.detected(detectedLabel)
