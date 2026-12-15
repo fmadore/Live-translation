@@ -56,7 +56,6 @@ export const de: Messages = {
 		steady: 'Ruhiger',
 		paceHint:
 			'Ruhiger bündelt vorläufige Ergebnisse alle 450 ms. Fertiger Text erscheint sofort. Korrekturen des Anbieters bleiben möglich.',
-		preview: 'Vorschau',
 		bright: 'Helle Folie',
 		dark: 'Dunkle Folie',
 		sample: 'Gut lesbare Untertitel helfen allen, dem Gespräch zu folgen.',
@@ -387,7 +386,6 @@ export const de: Messages = {
 		output: 'Gesamtes Audio der ausgewählten Ausgabe',
 		application: 'Eine Anwendung',
 		choose: 'Anwendung auswählen',
-		refresh: 'Anwendungen aktualisieren',
 		unsupported:
 			'Die Anwendungsaufnahme erfordert Windows-Build 20348 oder neuer. Wählen Sie ausdrücklich das gesamte Ausgabeaudio, um diesen Modus zu verwenden.',
 		hint: 'Nimmt die ausgewählte Anwendung und ihre Unterprozesse auf, einschließlich ihrer Benachrichtigungen. Bei einem Browser können mehrere Tabs enthalten sein.',
@@ -481,8 +479,6 @@ export const de: Messages = {
 		/** Appended to the name of the device Windows would pick on its own. */
 		isDefault: (name: string) => `${name} (Standard)`,
 
-		autoDetectHint: (engine: string) =>
-			`${engine} erkennt die gesprochene Sprache selbst und schreibt Untertitel in derselben Sprache. Eine Zielsprache ist nicht nötig.`,
 		geminiLanguageHint:
 			'Gemini schreibt Untertitel in der gesprochenen Sprache. Wählen Sie sie, wenn Sie sie kennen: Kurze Sätze werden dann sicherer erkannt. Die automatische Erkennung folgt Sprechenden, die die Sprache wechseln.',
 		flipHint: 'Vor dem Start die ersten beiden Favoriten tauschen mit',

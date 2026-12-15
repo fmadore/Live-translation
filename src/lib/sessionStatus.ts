@@ -4,7 +4,7 @@
 // this module sits above `transcriptLog.ts` and `sourceActivity.ts`, never below them.
 
 import { derived, get, writable } from 'svelte/store';
-import { billedAt, type BillingChange, type ReportedTrackUsage } from './billing';
+import { addReport, billedAt, type BillingChange, type ReportedTrackUsage } from './billing';
 import { describeError, isAppError, type AppError } from './errors';
 import type { Messages } from './i18n/en';
 import { options } from './preferences';
@@ -117,31 +117,43 @@ export const billingChanges = writable<BillingChange[]>([]);
  *  a new run begins. */
 export const reportedUsage = writable<Partial<Record<Track, ReportedTrackUsage>>>({});
 
-/** Record one incremental usage update from the Rust core. */
+/** When each track's current connection opened, in elapsed milliseconds: what a usage report can
+ *  account for starts there. Absent for the run's first connection, which started with it. */
+let connectedAt: Partial<Record<Track, number>> = {};
+
+/** How far into the run it is now. */
+function elapsedMs(): number {
+	const startedAt = get(sessionStartedAt);
+	return startedAt === null ? 0 : Math.max(0, Date.now() - startedAt);
+}
+
+/** Note that `track` is on a new connection: back from a pause or an end, or reconnected. */
+function noteConnection(track: Track, before: SessionState | undefined, now: SessionState) {
+	const wasStopped = before === 'paused' || before === 'error' || before === 'idle';
+	const isStopped = now === 'paused' || now === 'error' || now === 'idle';
+	const resumed = wasStopped && !isStopped;
+	const reconnected = before === 'reconnecting' && now === 'running';
+	if (resumed || reconnected) connectedAt[track] = elapsedMs();
+}
+
+/** Record one incremental usage update from the Rust core. One that arrives with no run on, or
+ *  before this run's first active status, is the previous run's, still draining: not counted. */
 export function applyUsage(u: UsageUpdate) {
 	if (!Number.isFinite(u.costUsd) || u.costUsd <= 0) return;
+	if (get(sessionStartedAt) === null || staleIdleDue) return;
 	const track = trackOf(u.origin, u.lane);
-	const startedAt = get(sessionStartedAt);
-	const atMs = startedAt === null ? 0 : Math.max(0, Date.now() - startedAt);
-	reportedUsage.update((current) => {
-		const prev = current[track];
-		return {
-			...current,
-			[track]: {
-				costUsd: (prev?.costUsd ?? 0) + u.costUsd,
-				reportedAtMs: Math.max(prev?.reportedAtMs ?? 0, atMs)
-			}
-		};
-	});
+	const atMs = elapsedMs();
+	reportedUsage.update((current) => ({
+		...current,
+		[track]: addReport(current[track], u.costUsd, connectedAt[track] ?? 0, atMs)
+	}));
 }
 
 /** Note what `tracks` are billed at now that they report `state`. */
 function noteBilling(tracks: Track[], state: SessionState) {
 	const setup = get(options).provider;
 	const engines = get(trackEngines);
-	const startedAt = get(sessionStartedAt);
-	const now = Date.now();
-	const atMs = startedAt === null ? 0 : Math.max(0, now - startedAt);
+	const atMs = elapsedMs();
 	const inactive = state === 'error' || state === 'idle' || state === 'paused';
 	billingChanges.update((changes) => {
 		let next = changes;
@@ -221,6 +233,7 @@ export function applyStatus(u: StatusUpdate, { local = false }: { local?: boolea
 			for (const track of tracks) next[track] = u.state;
 			return next;
 		});
+		for (const track of tracks) noteConnection(track, known[track], u.state);
 		noteBilling(tracks, u.state);
 		// Per source, as the activity row reads it: a second caption language back from a
 		// reconnect brings the source back to running, though the first never left.
@@ -307,6 +320,7 @@ export function beginSession(sessionOptions = get(options)) {
 	heldSince.set(null);
 	billingChanges.set([]);
 	reportedUsage.set({});
+	connectedAt = {};
 	pauseRequested.set(false);
 	micLevel.set({ source: 'microphone', rms: 0, peak: 0 });
 	systemLevel.set({ source: 'system', rms: 0, peak: 0 });

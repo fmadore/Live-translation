@@ -1,6 +1,7 @@
 # Partner Center listing text — 2.3.0
 
-Written for **2.3.0 / MSIX 2.3.0.0**, prepared on 14 December 2026. Target app version **2.3.0**
+Written for **2.3.0 / MSIX 2.3.0.0**, prepared on 14 December 2026 and live in the Store by
+15 December 2026, as the maintainer reported. Target app version **2.3.0**
 ([handoff](store-updates.md#release-230-handoff)) follows 2.2.0
 ([handoff](store-updates.md#release-220-handoff)). What's new and the certification notes (first
 paragraph and *Optional cloud features*) change: What's new covers mid-session Bluetooth and

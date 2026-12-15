@@ -534,7 +534,7 @@
 		width: 3px;
 		height: 0.9em;
 		background: var(--accent);
-		margin-left: var(--space-2);
+		margin-inline-start: var(--space-2);
 		vertical-align: -2px;
 		animation: blink 1.1s steps(1) infinite;
 	}

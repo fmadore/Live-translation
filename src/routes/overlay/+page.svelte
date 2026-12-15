@@ -99,7 +99,9 @@
 	const bothSources = $derived(new Set(lines.map((line) => line.origin)).size > 1);
 	function rowLanguage(line: { origin: Origin; lane: Lane; detectedLanguage?: string }) {
 		const override = trackLanguages?.[trackOf(line.origin, line.lane)];
-		if (override !== undefined) return isTargetLanguage(override) ? override : undefined;
+		// `null`: the engine writes the language it hears, which only the line can say.
+		if (override !== undefined)
+			return (isTargetLanguage(override) ? override : undefined) ?? line.detectedLanguage;
 		return (line.lane === 1 ? secondCaptionLanguage : captionLanguage) ?? line.detectedLanguage;
 	}
 	function rowLabel(line: { origin: Origin; lane: Lane }): string {

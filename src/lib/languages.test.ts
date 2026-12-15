@@ -4,6 +4,7 @@ import { LANGUAGE_FAVOURITES_KEY } from './languages';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import {
 	captionDirection,
+	displayLanguageName,
 	displayNames,
 	captionLanguageError,
 	languageRows,
@@ -186,8 +187,16 @@ it('falls back to the catalog when Intl is unavailable or returns the code', () 
 	expect(languageName('pt-BR', 'fr-CH')).toBe('Portuguese (Brazil)');
 });
 
+it('names a reported language, and shows the code of one it cannot name', () => {
+	expect(displayLanguageName('de', 'en')).toBe('German');
+	// Not well formed: `Intl.DisplayNames` throws on each.
+	for (const code of ['', 'a', 'not a tag', 'en_'])
+		expect(displayLanguageName(code, 'en')).toBe(code);
+});
+
 it('uses RTL for Arabic-script and Hebrew captions, and auto for detected languages', () => {
-	for (const code of ['ar', 'he', 'fa', 'ur', 'sd']) expect(captionDirection(code)).toBe('rtl');
+	for (const code of ['ar', 'he', 'iw', 'fa', 'ur', 'sd', 'ps', 'yi', 'AR', 'ar-EG', 'he_IL'])
+		expect(captionDirection(code)).toBe('rtl');
 	expect(captionDirection('ja')).toBe('ltr');
 	expect(captionDirection()).toBe('auto');
 });

@@ -395,8 +395,8 @@ pub(super) fn transcribe(
                 if prompt.is_echo(&segment.text) {
                     continue;
                 }
-                let start_ms = window.start_ms + speech.original_ms(segment.start_cs);
-                let end_ms = window.start_ms + speech.original_ms(segment.end_cs);
+                let start_ms = window.start_ms + speech.original_start_ms(segment.start_cs);
+                let end_ms = window.start_ms + speech.original_end_ms(segment.end_cs);
                 if let Some(line) = reconciler.accept_timed(start_ms, end_ms, segment) {
                     emit(&line.text, line.start_ms, line.end_ms, line.turn);
                     captioned = true;

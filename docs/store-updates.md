@@ -11,7 +11,10 @@ packages are built.
 
 ## Release 2.3.0 handoff
 
-**Prepared on 14 December 2026**, following [2.2.0](#release-220-handoff). Target app version:
+**Live in the Store as 2.3.0.0**, as the maintainer reported on 15 December 2026; tagged `v2.3.0`
+on `777224a` and published on GitHub on 14 December with all nine assets
+([run 49279970513](https://github.com/fmadore/Live-translation/actions/runs/49279970513)).
+Prepared on 14 December 2026, following [2.2.0](#release-220-handoff). Target app version:
 **2.3.0**, MSIX **2.3.0.0**, in `Live.Translation_2.3.0.msixbundle`, with
 `Live.Translation_2.3.0_aarch64.dmg` for the Mac and Linux's `Live.Translation_2.3.0_amd64.deb`,
 `_x86_64.rpm` and `_amd64.AppImage`.
@@ -56,13 +59,13 @@ existing `runFullTrust` desktop process; no new capability is needed.
 
 - [x] Version bump in all 8 files (`2.3.0`, `CITATION.cff` 14 December 2026),
   `docs/release-2.3.0.md`, `docs/privacy.md` (14 December 2026) and 2.3.0 Store copy.
-- [ ] PR #365, PR #366 and the 2.3.0 release PR pass CI on all platforms (Windows x64, Windows
+- [x] PR #365, PR #366 and the 2.3.0 release PR (#367) pass CI on all platforms (Windows x64, Windows
   ARM64, macOS, Linux) and are merged to `main`.
 - [ ] The French and German sentences added to 2.3.0's *What's new* reviewed by the maintainer.
 
 ### Release and Store acceptance
 
-- [ ] Tag `v2.3.0` (annotated: `"Live Translation & Subtitles v2.3.0"`) on `main` after merging;
+- [x] Tag `v2.3.0` (annotated: `"Live Translation & Subtitles v2.3.0"`) on `main` after merging;
   the workflow publishes the release with `docs/release-2.3.0.md` and nine assets.
 - [ ] Verify `Live.Translation_2.3.0.msixbundle` at **2.3.0.0** (both x64 and ARM64 packages with
   `whisper-vulkan.exe`, `transcribe-helper.exe` and `models/ggml-silero-v5.1.2.bin`) and confirm
@@ -70,11 +73,13 @@ existing `runFullTrust` desktop process; no new capability is needed.
 - [ ] Sideload-test the per-architecture `.msix` on Windows (Bluetooth headset connect/disconnect
   mid-session with Cohere and a cloud engine, resumable model download cancel + resume, Mistral
   spoken-language hint, real Gemini/Mistral usage meter).
-- [ ] Submit `Live.Translation_2.3.0.msixbundle` in Partner Center with the 2.3.0 *What's new*
+- [x] Submit `Live.Translation_2.3.0.msixbundle` in Partner Center with the 2.3.0 *What's new*
   and certification notes ([store-listing.md](store-listing.md)); descriptions, features, short
   descriptions, keywords, screenshots (if 2.2.0's 10-screenshot set is already live) and *Pricing
   and properties* stay unchanged ([walkthrough](partner-center-walkthrough.md)). Rollout
-  **gradual**, starting at 10%.
+  **gradual**, starting at 10%. Live as 2.3.0.0, as the maintainer reported on 15 December 2026;
+  the submission and certification dates and the rollout percentage were not recorded, nor
+  whether the open checks above were done first.
 
 ## Release 2.2.0 handoff
 

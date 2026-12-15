@@ -31,26 +31,21 @@ English, French and German interface · MIT licence**
 | **macOS 15+** (Apple silicon) | [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Signed and notarised, tested on M1 and M2 Mac minis ([macOS notes](docs/macos.md)). Free Mac App Store build (1.16.0) is in Apple's review ([submission notes](docs/mac-app-store.md)). |
 | **Linux** (x64) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
-- **Next release:** **2.3.0** (prepared on 14 December 2026; not yet tagged): resumable local
-  model downloads with a free-space check, multi-stretch Silero speech detection, session
-  keep-awake, a 180 s idle local model cache, mid-session Bluetooth headset and default-device
-  recovery on Windows, Mistral spoken-language hints, real Gemini/Mistral usage metering, Gemini
-  detected-language chips with RTL rendering, and server `Retry-After` backoff
-  ([release notes](docs/release-2.3.0.md),
-  [Store handoff](docs/store-updates.md#release-230-handoff)).
 - **Latest release:**
-  **[2.2.0](https://github.com/fmadore/Live-translation/releases/tag/v2.2.0)** (11 December
-  2026): calmer operator setup and live rail, one-click saved overlay positions and meeting
-  profiles, Names and terms and sentence-end finalisation on Gemini 4 Live Translate, and local
-  Silero pause detection on Gemini subtitles
-  ([release notes](docs/release-2.2.0.md)).
+  **[2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0)** (14 December
+  2026, live in the Microsoft Store): resumable local model downloads with a free-space check,
+  multi-stretch Silero speech detection, session keep-awake, a 180 s idle local model cache,
+  mid-session Bluetooth headset and default-device recovery on Windows, Mistral spoken-language
+  hints, real Gemini/Mistral usage metering, Gemini detected-language chips with RTL rendering,
+  and server `Retry-After` backoff ([release notes](docs/release-2.3.0.md),
+  [earlier releases](docs/release-notes.md)).
 
 ## What it does
 
 - **Offline subtitles.** Run locally on your computer with **Whisper** (99 spoken languages or
   automatic detection; Tiny 31 MiB, Base 57 MiB, Small 182 MiB or Large v3 Turbo 547 MiB, using
   your graphics processor when available via Metal on macOS or Vulkan on Windows and Linux) or
-  **Cohere Transcribe 2** (14 languages; Nano 427 MiB or 2B 1.31 GiB on the CPU). Download a model
+  **Cohere Transcribe 2** (14 languages; Nano 503 MiB or 2B 1.31 GiB on the CPU). Download a model
   once, then caption completely offline with no account or API key. Built-in speech detection skips
   silence and music before decoding. Speed and accuracy depend on your hardware, model and
   language; on x64, local models require AVX2.
@@ -170,7 +165,8 @@ npm run verify:rust
 `npm run verify` runs `format:check`, `check`, `lint`, `knip`, `check:languages`, `test`, `build`
 and `test:style` in sequence, stopping on the first failure. `npm run verify:rust` runs
 `cargo fmt --all --check`, `cargo clippy --locked --all-targets --all-features -- -D warnings` and
-`cargo test --locked --all-features` on `src-tauri/Cargo.toml`, matching CI.
+`cargo test --locked --all-features` on `src-tauri/Cargo.toml`, then `verify:cohere`, the same two
+for the Cohere helper, matching CI.
 `npm run verify:vulkan` lints and tests the Whisper Vulkan helper; it requires the Vulkan SDK and,
 on Windows, a short `CARGO_TARGET_DIR` such as `C:\wv` (see
 [local Whisper](docs/local-whisper.md#graphics-processor)).

@@ -454,17 +454,47 @@ mod windows_impl {
 
     impl std::error::Error for DefaultOutputChanged {}
 
-    fn open_loopback(
-        device_id: Option<&str>,
-        capture: &SystemCapture,
-    ) -> Result<(Source, wasapi::Handle, Reader, Option<String>)> {
+    /// A running loopback stream. One value, so that closing it releases every COM object it
+    /// holds at once: a driver switching Bluetooth profiles may not open the device again while
+    /// an old client is alive.
+    struct Loopback {
+        source: Source,
+        event: wasapi::Handle,
+        reader: Reader,
+        active_id: Option<String>,
+    }
+
+    impl Loopback {
+        /// Stop the stream and release the device, before anything opens it again.
+        fn close(self) {
+            let _ = self.source.client.stop_stream();
+        }
+    }
+
+    /// The failure to report when a lost stream could not be opened again. A default that
+    /// changed is why it was reopened, not what went wrong; any other interruption is the cause,
+    /// and may have a sentence of its own (a disconnected output).
+    fn recovery_failure(interruption: anyhow::Error, reopening: anyhow::Error) -> anyhow::Error {
+        if interruption.is::<DefaultOutputChanged>() {
+            reopening
+        } else {
+            interruption
+        }
+    }
+
+    fn open_loopback(device_id: Option<&str>, capture: &SystemCapture) -> Result<Loopback> {
         let mut source = match capture {
             SystemCapture::Output => Source::output(device_id.map(str::to_owned))?,
             SystemCapture::Application { process } => Source::application(process.clone())?,
         };
         let active_id = source.device.as_ref().and_then(|d| d.get_id().ok());
         let (event, reader) = start(&mut source.client, &source.format)?;
-        Ok((source, event, reader, active_id))
+        Ok(Loopback {
+            source,
+            event,
+            reader,
+            active_id,
+        })
     }
 
     pub fn run(
@@ -480,12 +510,12 @@ mod windows_impl {
         let _apartment = Apartment::mta().context("failed to initialise COM (MTA)")?;
 
         let follow_default = matches!(capture, SystemCapture::Output) && device_id.is_none();
-        let (mut source, mut event, mut reader, mut active_id) = open_loopback(device_id, capture)?;
+        let mut active = open_loopback(device_id, capture)?;
 
         loop {
             let mut state = CaptureState::new(
                 Origin::System,
-                reader.rate,
+                active.reader.rate,
                 target_rate,
                 level_tx.clone(),
                 chunk_tx.clone(),
@@ -499,25 +529,25 @@ mod windows_impl {
                     break None;
                 }
                 if let Err(error) = ensure_present(
-                    source.device.as_ref(),
-                    active_id.as_deref(),
+                    active.source.device.as_ref(),
+                    active.active_id.as_deref(),
                     follow_default,
-                    source.process.as_ref(),
+                    active.source.process.as_ref(),
                     &mut presence,
                 ) {
                     break Some(error);
                 }
-                if let Err(error) = reader.drain(&mut state) {
+                if let Err(error) = active.reader.drain(&mut state) {
                     break Some(error);
                 }
 
                 // Wake on the audio event; short timeout keeps cancellation responsive.
-                if event.wait_for_event(100).is_err() {
+                if active.event.wait_for_event(100).is_err() {
                     // Timeout — loop and re-check cancellation.
                 }
             };
 
-            let _ = source.client.stop_stream();
+            active.close();
             drop(state);
 
             let Some(error) = loop_error else {
@@ -537,7 +567,7 @@ mod windows_impl {
                 tracing::info!("default audio output changed; rebinding WASAPI loopback");
                 match open_loopback(device_id, capture) {
                     Ok(reopened) => {
-                        (source, event, reader, active_id) = reopened;
+                        active = reopened;
                         continue;
                     }
                     Err(reopen_err) => {
@@ -553,13 +583,13 @@ mod windows_impl {
             match reopen_with_backoff(cancel, REOPEN_DELAYS, || open_loopback(device_id, capture)) {
                 Ok(Some(reopened)) => {
                     tracing::info!("WASAPI loopback recovered");
-                    (source, event, reader, active_id) = reopened;
+                    active = reopened;
                 }
                 Ok(None) => {
                     tracing::info!("WASAPI loopback stopped during recovery");
                     return Ok(());
                 }
-                Err(_) => return Err(error),
+                Err(reopening) => return Err(recovery_failure(error, reopening)),
             }
         }
     }
@@ -865,6 +895,18 @@ mod windows_impl {
 
         fn bytes<const N: usize>(samples: impl IntoIterator<Item = [u8; N]>) -> Vec<u8> {
             samples.into_iter().flatten().collect()
+        }
+
+        /// #372: after a default switch, the error to show is why the new output would not open;
+        /// a disconnected output keeps its own sentence.
+        #[test]
+        fn a_failed_recovery_reports_what_went_wrong() {
+            let reopening = || anyhow::anyhow!("failed to initialise loopback client");
+            let failure = recovery_failure(anyhow::Error::new(DefaultOutputChanged), reopening());
+            assert_eq!(failure.to_string(), reopening().to_string());
+            let lost = anyhow::Error::new(crate::audio::CaptureLost::OutputDisconnected);
+            let failure = recovery_failure(lost, reopening());
+            assert!(failure.is::<crate::audio::CaptureLost>());
         }
 
         #[test]

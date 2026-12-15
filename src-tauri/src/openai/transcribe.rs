@@ -273,7 +273,7 @@ pub struct OpenAiTranscribeClient {
     turn: Turn,
     /// Commits sent on this connection whose completion has not arrived.
     pending: usize,
-    /// Whether the close drain has committed the last of the audio.
+    /// Whether the close has begun: every commit there will be on this connection has been sent.
     closing: bool,
     /// Items whose deltas have been shown, until their completion. A completion for an item
     /// that streamed none carries text no delta did.
@@ -340,18 +340,16 @@ impl RealtimeProtocol for OpenAiTranscribeClient {
     }
 
     /// Commit what is still buffered, so its last words come back before the socket closes.
-    /// Nothing buffered, nothing to send: committing an empty buffer is an error. Any commit
-    /// already in flight still marks the close as draining so the runner waits for its completion.
+    /// Nothing buffered, nothing to send: committing an empty buffer is an error. The close has
+    /// begun all the same: the runner waits for any commit in flight, and, with none, does not
+    /// wait for the end of an unfinished sentence that no audio is left to bring.
     fn closing_json(&mut self) -> Result<Vec<String>> {
+        self.closing = true;
         if self.turn.buffered.is_zero() {
-            if self.pending > 0 {
-                self.closing = true;
-            }
             return Ok(Vec::new());
         }
         self.turn = Turn::default();
         self.pending += 1;
-        self.closing = true;
         Ok(vec![COMMIT.to_string()])
     }
 
@@ -773,6 +771,19 @@ mod tests {
         let done = h.send(r#"{"type":"conversation.item.input_audio_transcription.completed","item_id":"i3","transcript":"Just committed."}"#);
         assert!(h.proto.drain_complete(&done));
         assert_eq!(h.captions, [Emitted::final_(0, "Just committed.", "")]);
+    }
+
+    /// #376: a Pause in the middle of a sentence, with every turn committed and completed, has
+    /// nothing to wait for, though the unfinished line still holds the turn open.
+    #[test]
+    fn closing_mid_sentence_with_nothing_in_flight_is_complete_at_once() {
+        let mut h = harness();
+        h.send(r#"{"type":"session.created","session":{"type":"transcription"}}"#);
+        h.send(r#"{"type":"conversation.item.input_audio_transcription.delta","item_id":"i4","delta":"and then we"}"#);
+        h.send(r#"{"type":"conversation.item.input_audio_transcription.completed","item_id":"i4","transcript":"and then we"}"#);
+        assert!(h.proto.keeps_turn_open(&h.acc), "an unfinished sentence");
+        assert!(h.proto.closing_json().unwrap().is_empty());
+        assert!(h.proto.drain_complete(&MessageOutcome::default()));
     }
 
     /// On Windows WASAPI loopback, remote silence stops delivering chunks altogether:

@@ -154,7 +154,6 @@ fn restart_without_webkit_compositing() {
     eprintln!("could not restart with {WEBKIT_COMPOSITING_VAR}=1: {error}");
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(target_os = "linux")]
     restart_without_webkit_compositing();

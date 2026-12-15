@@ -1,15 +1,14 @@
-# Next Store submission — 2.3.0
+# Latest Store submission — 2.3.0
 
-**2.3.0 prepared on 14 December 2026; release pending.** The next Store submission is **2.3.0.0**,
-one unsigned bundle with native x64 and ARM64 packages, at
-`https://github.com/fmadore/Live-translation/releases/download/v2.3.0/Live.Translation_2.3.0.msixbundle`
-once `v2.3.0` is tagged.
+**2.3.0 is live in the Store as 2.3.0.0**, as the maintainer reported on 15 December 2026. It was
+submitted as one unsigned bundle with native x64 and ARM64 packages,
+`https://github.com/fmadore/Live-translation/releases/download/v2.3.0/Live.Translation_2.3.0.msixbundle`.
+No later submission is prepared yet; the next one starts from this page.
 
 What's new (in all three languages) and the certification notes (first paragraph and *Optional
-cloud features*) change ([store-listing.md](store-listing.md), [release notes](release-2.3.0.md)).
-The descriptions, feature lines, short descriptions, keywords and 10-screenshot set stay as 2.2.0
-left them (if the Store still serves 2.1.0 when submitting 2.3.0, also upload 2.2.0's 10 refreshed
-screenshots in EN/FR/DE).
+cloud features*) changed ([store-listing.md](store-listing.md), [release notes](release-2.3.0.md)).
+The descriptions, feature lines, short descriptions, keywords and 10-screenshot set stayed as 2.2.0
+left them.
 
 For 2.2.0, What's new (in all three languages), the certification notes (first paragraph and
 *Optional cloud features*) and the **10-screenshot set in EN, FR and DE** (`1920×1080`, Dark theme)
@@ -485,9 +484,8 @@ keywords and 10 screenshot captions stay as 2.2.0 left them.
 - [Screenshot plan](store-screenshots/README.md)
 - [Partner Center walkthrough](partner-center-walkthrough.md)
 
-Before submission, complete the 2.3.0 checks in
-[store-updates.md](store-updates.md#release-230-handoff) (final `v2.3.0` bundle check, Windows
-sideload smoke check, and Partner Center copy/rollout).
+The 2.3.0 checks not recorded as done (final bundle check, Windows sideload smoke check and the
+French and German review) stay open in [store-updates.md](store-updates.md#release-230-handoff).
 
 Use the normal Store identity: the side-by-side Local Test installation is for feedback, not the
 Store submission package.

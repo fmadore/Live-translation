@@ -304,6 +304,7 @@ mod tests {
             Provider::OpenAi,
             Provider::Mistral,
             Provider::DeepL,
+            Provider::Qwen,
         ] {
             for service in [SERVICE, LEGACY_SERVICE] {
                 let _ = entry_in(service, provider).unwrap().delete_credential();

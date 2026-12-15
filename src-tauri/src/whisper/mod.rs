@@ -2,8 +2,8 @@
 //! Capture, disk ingestion and inference run independently; normal Stop closes input then
 //! drains every accepted frame.
 //!
-//! Where the windows are decoded: on Windows, on the graphics processor through the Vulkan
-//! helper (`gpu.rs`) when one is installed and finds a usable device; on a Mac, on the graphics
+//! Where the windows are decoded: on Windows and Linux, on the graphics processor through the
+//! Vulkan helper (`gpu.rs`) when one is installed and finds a usable device; on a Mac, on the graphics
 //! processor through Metal, in the app; otherwise on the processor. Only the Vulkan helper falls
 //! back to the processor: a helper that cannot start, or that fails during the session, is
 //! replaced by the model on the processor for the rest of it (`backend.rs`). Metal has no such

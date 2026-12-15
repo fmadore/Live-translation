@@ -15,13 +15,12 @@ heading, the section being read in the bar under the masthead and an *On this pa
 user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
-These guides describe `main`, prepared as **2.3.0** (14 December 2026): resumable local model
+These guides describe `main`, after **[2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0)**
+(published on 14 December 2026 and live in the Microsoft Store): resumable local model
 downloads, multi-stretch Silero speech detection, session keep-awake, a 180 s idle local model
 cache, mid-session Bluetooth and default-device recovery (fixing Windows `RPC_E_CHANGED_MODE`),
 Mistral spoken-language hints, real Gemini/Mistral usage metering, Gemini detected-language badges
-with RTL rendering, and server `Retry-After` backoff, after
-**[2.2.0](https://github.com/fmadore/Live-translation/releases/tag/v2.2.0)** (published on
-11 December 2026). See the release sections
+with RTL rendering, and server `Retry-After` backoff. See the release sections
 below for each version's notes and Store handoff, and the
 [app reviews](app-review-2026-11-16.md) and [archive](archive/) for earlier audits.
 
@@ -65,7 +64,7 @@ below for each version's notes and Store handoff, and the
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
 
-## Release 2.3.0 (14 December 2026, prepared)
+## Release 2.3.0 (14 December 2026, live in the Microsoft Store)
 
 - [Release notes](release-2.3.0.md): resumable model downloads with 256 MiB free-space check,
   multi-stretch Silero VAD, session keep-awake, 180 s idle local model cache and clean helper

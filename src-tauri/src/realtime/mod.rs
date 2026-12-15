@@ -402,6 +402,13 @@ pub trait RealtimeProtocol {
         false
     }
 
+    /// Whether the provider says what the session used only as it ends (Mistral's
+    /// `transcription.done`). A Pause or Stop in a quiet room then waits for that, for up to
+    /// `USAGE_DRAIN_TIMEOUT`, rather than closing at once.
+    fn wait_for_usage_on_close(&self) -> bool {
+        false
+    }
+
     /// Parse one server message into `acc`. Pure: the runner emits whatever caption the
     /// returned outcome asks for, and advances the turn after a final one.
     fn handle_message(&mut self, text: &str, acc: &mut TurnAccumulator) -> MessageOutcome;
@@ -454,9 +461,10 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
     let mut backlog = Backlog::default();
     let mut terminal_error = None;
 
-    while !cancel.is_cancelled() {
+    'connections: while !cancel.is_cancelled() {
         // Paused before connecting: at the start, or after a connection closed for it.
-        if *pause.borrow() {
+        // Marked as seen, so that only a later change can end a backoff below.
+        if *pause.borrow_and_update() {
             events.status(StatusUpdate::lane(origin, lane, SessionState::Paused, None));
             if !wait_for_resume(&mut pause, &cancel).await {
                 break;
@@ -578,11 +586,21 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
         // into a caption gap: every second of it was speech dropped before the next connect.
         if let After::Backoff(wait) = next {
             // A pause during the backoff ends the wait; the top of the loop then holds the
-            // source until it resumes, rather than reconnecting only to close again.
-            tokio::select! {
-                _ = cancel.cancelled() => break,
-                _ = tokio::time::sleep(wait) => {}
-                Ok(()) = pause.changed() => {}
+            // source until it resumes, rather than reconnecting only to close again. A resume
+            // does not: one still unseen from the last connection's close would otherwise skip
+            // the wait a rate limit asked for.
+            let backoff = tokio::time::sleep(wait);
+            tokio::pin!(backoff);
+            loop {
+                tokio::select! {
+                    _ = cancel.cancelled() => break 'connections,
+                    _ = &mut backoff => break,
+                    Ok(()) = pause.changed() => {
+                        if *pause.borrow_and_update() {
+                            break;
+                        }
+                    }
+                }
             }
         }
     }

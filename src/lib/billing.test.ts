@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { billedAt, ledgerCost, runTracks } from './billing';
+import { addReport, billedAt, ledgerCost, runTracks } from './billing';
 import { DEFAULT_START_OPTIONS } from './startOptions';
 import type { StartOptions } from './types';
 
@@ -45,14 +45,39 @@ describe('the cost ledger', () => {
 		]);
 	});
 
-	it('uses provider-reported usage up to its timestamp and time estimates only after', () => {
+	it('uses provider-reported usage for the time it covers and estimates the rest', () => {
 		// Real usage of $0.12 reported at 30 minutes; at 60 minutes, add 30 min of estimate.
-		const reported = { system: { costUsd: 0.12, reportedAtMs: HOUR / 2 } };
+		const reported = { system: addReport(undefined, 0.12, 0, HOUR / 2) };
 		expect(ledgerCost(['system'], 'gemini', [], HOUR, reported)).toBeCloseTo(0.12 + 1.73 / 2);
-		// Before or at reportedAtMs, only the reported amount counts.
+		// Until then, only the reported amount counts.
 		expect(ledgerCost(['system'], 'gemini', [], HOUR / 2, reported)).toBeCloseTo(0.12);
 		// Switching to offline Whisper after reported usage keeps the real cost accrued before.
 		const switched = [{ track: 'system' as const, provider: 'whisper' as const, atMs: HOUR / 2 }];
 		expect(ledgerCost(['system'], 'gemini', switched, HOUR, reported)).toBeCloseTo(0.12);
+	});
+
+	it('keeps the estimate of a stretch that ended without a report (#370)', () => {
+		// Half an hour with no report, a pause of half an hour, then half an hour reported.
+		const changes = [
+			{ track: 'system' as const, provider: null, atMs: HOUR / 2 },
+			{ track: 'system' as const, provider: 'gemini' as const, atMs: HOUR }
+		];
+		const before = ledgerCost(['system'], 'gemini', changes, 1.5 * HOUR);
+		expect(before).toBeCloseTo(1.73);
+		const reported = { system: addReport(undefined, 0.12, HOUR, 1.5 * HOUR) };
+		expect(ledgerCost(['system'], 'gemini', changes, 1.5 * HOUR, reported)).toBeCloseTo(
+			0.12 + 1.73 / 2
+		);
+	});
+
+	it('joins the reports of one connection and keeps two connections apart', () => {
+		const first = addReport(undefined, 0.1, 0, 1_000);
+		const same = addReport(first, 0.1, 0, 3_000);
+		expect(same).toEqual({ costUsd: 0.2, covered: [{ from: 0, to: 3_000 }] });
+		const next = addReport(same, 0.1, 5_000, 6_000);
+		expect(next.covered).toEqual([
+			{ from: 0, to: 3_000 },
+			{ from: 5_000, to: 6_000 }
+		]);
 	});
 });

@@ -208,8 +208,8 @@ developer never receives, copies, proxies or stores your keys.
 The app stores ordinary interface preferences locally on your device:
 
 - **Setup and engines:** the last mode, provider, local model and spoken language, audio source,
-  caption languages, names and terms entered for Mistral, Gemini Transcribe, OpenAI subtitles,
-  Qwen and local Whisper, and which cloud providers you have agreed to send audio to.
+  caption languages, names and terms entered for Mistral, Gemini subtitles and translation,
+  OpenAI subtitles, Qwen and local Whisper, and which cloud providers you have agreed to send audio to.
 - **Overlay and reading:** overlay position and size for up to eight display arrangements
   (recorded as display positions, resolutions and scaling so it reopens in the same spot), up to
   six named saved overlay positions, caption size, layout (Fit window, Compact or Stable reading), compact line width, caption hold time and

@@ -626,8 +626,8 @@ jobs:
         with:
           args: -color
 
-  # RustSec advisories against src-tauri/Cargo.lock, with the Linux-only ones that cannot reach
-  # the Windows or Mac app ignored, each with its reason, in src-tauri/.cargo/audit.toml. A prebuilt,
+  # RustSec advisories against src-tauri/Cargo.lock, with the ones that reach only the
+  # Linux app and have no fix to move to ignored, each with its reason, in src-tauri/.cargo/audit.toml. A prebuilt,
   # checksum-verified cargo-audit rather than rustsec/audit-check, which compiled it on every
   # run (about 3 minutes) and targets Node 20.
   rust-security:
@@ -641,10 +641,9 @@ jobs:
       - name: Install cargo-audit
         uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
-          # 0.22.2, not 0.23.0 (published 10 November 2026): install-action checks a download
-          # against its own manifest, and v2.90.3's stops at 0.22.2; a version it does not list
-          # would leave that check. Move with the first install-action release that lists 0.23.
-          tool: cargo-audit@0.22.2
+          # install-action checks a download against its own manifest, so pin a version that the
+          # pinned release lists. audit.yml pins the same one.
+          tool: cargo-audit@0.23.0
 
       # `cargo-audit audit` is what `cargo audit` runs. Called directly because `cargo` is a
       # rustup proxy that would first install the whole pinned toolchain, which reading a

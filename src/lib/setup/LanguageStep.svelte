@@ -12,7 +12,6 @@
 	import { languageFavourites, options } from '../stores';
 	import {
 		isLocalWhisper,
-		providerDetectsLanguage,
 		providerTakesGlossary,
 		spokenLanguageFor,
 		spokenLanguagesOf
@@ -108,8 +107,6 @@
 		{@render spokenLanguage($t.provider.openaiLanguageHint)}
 	{:else if $options.provider === 'mistral'}
 		{@render spokenLanguage($t.provider.mistralLanguageHint)}
-	{:else if $options.mode === 'transcribe' && providerDetectsLanguage($options.provider)}
-		<p class="hint">{$t.rail.autoDetectHint($t.engine[$options.provider])}</p>
 	{:else if $options.mode === 'translate'}
 		<LanguagePicker
 			value={$options.targetLanguage}

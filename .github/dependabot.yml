@@ -6,9 +6,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Five days before a new version is proposed rather than Dependabot's default three: the
-    # broken knip releases ignored below turned up days after publication. Security updates are
-    # not held back.
+    # Five days before a new version is proposed rather than Dependabot's default three: broken
+    # releases (knip 6.45.0 and 6.45.1) have turned up days after publication. Security updates
+    # are not held back.
     cooldown:
       default-days: 5
     open-pull-requests-limit: 5
@@ -36,13 +36,6 @@ updates:
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
-      # knip 6.45.0 cannot resolve `"extends": "$app/tsconfig"` and reports `$app` as an
-      # unlisted dependency; 6.45.1 then fails to load the Playwright configs. Drop these once a
-      # later knip reads the SvelteKit tsconfig again.
-      - dependency-name: knip
-        versions:
-          - "6.45.0"
-          - "6.45.1"
 
   - package-ecosystem: cargo
     directory: /src-tauri

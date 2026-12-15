@@ -33,6 +33,10 @@ pub(super) const CLOSE_DRAIN_TIMEOUT: Duration = Duration::from_secs(4);
 /// one-to-three-second latency, so after three quiet seconds there is nothing to wait for — and
 /// a Pause in a silent room should not hold the operator for the whole drain.
 pub(super) const QUIET_BEFORE_CLOSE: Duration = Duration::from_secs(3);
+/// How long a close with nothing left to caption waits for a provider that reports its usage only
+/// as the session ends; see `RealtimeProtocol::wait_for_usage_on_close`. One round trip, with
+/// room for a slow network, and short enough that Pause still feels immediate.
+pub(super) const USAGE_DRAIN_TIMEOUT: Duration = Duration::from_millis(1_500);
 /// One frame is at most a few kilobytes, so a send that has made no progress for this long is
 /// a path that has stopped carrying data, not a slow one.
 pub(super) const SEND_TIMEOUT: Duration = Duration::from_secs(3);
@@ -824,8 +828,10 @@ async fn graceful_close<P: RealtimeProtocol, E: Events>(
 /// Flush what the provider still holds, then close. Ends on the provider's own signal that it
 /// has finished (`drain_complete`, or `Closed`), on its close or error, or after `limit` —
 /// or does not wait at all when the turn is empty, the provider holds nothing still to come
-/// (`keeps_turn_open`), and nothing has been captioned for `QUIET_BEFORE_CLOSE`. Whatever happens here is reported as the Pause, Stop or handover that
-/// started it: a provider that rejects a closing frame must not turn a clean stop into an
+/// (`keeps_turn_open`), and nothing has been captioned for `QUIET_BEFORE_CLOSE`. A provider that
+/// reports its usage only at the end is then still waited for, for `USAGE_DRAIN_TIMEOUT`.
+/// Whatever happens here is reported as the Pause, Stop or handover that started it: a provider
+/// that rejects a closing frame must not turn a clean stop into an
 /// error, and the accumulated turn is finalized by the runner either way. A handover passes a
 /// `queue`, so the speech that goes on meanwhile waits for the next socket rather than being
 /// sent to one that has stopped listening; a Stop then ends the drain at once.
@@ -868,12 +874,17 @@ async fn drain<P: RealtimeProtocol, E: Events>(
     // Still sent, best effort, so the provider ends its session cleanly; just not waited on.
     // Also stop immediately if the protocol already considers the drain complete (e.g. an
     // unfinished sentence with nothing buffered or in flight on the server).
-    if quiet || proto.drain_complete(&MessageOutcome::default()) {
+    let usage_only = quiet && proto.wait_for_usage_on_close();
+    if (quiet && !usage_only) || proto.drain_complete(&MessageOutcome::default()) {
         conn.close().await;
         return;
     }
 
-    let deadline = sleep(limit);
+    let deadline = sleep(if usage_only {
+        limit.min(USAGE_DRAIN_TIMEOUT)
+    } else {
+        limit
+    });
     tokio::pin!(deadline);
     let cancel = queue.as_ref().map(|queue| queue.cancel);
     loop {

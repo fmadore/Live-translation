@@ -77,12 +77,17 @@ impl Reconciler {
     }
 
     /// Reconcile a segment whose start and end times have already been mapped onto the
-    /// session timeline (for example, through [`super::vad::Speech::original_ms`]).
+    /// session timeline (for example, through [`super::vad::Speech::original_start_ms`]). One
+    /// that ends before it starts is taken to end where it starts.
     pub fn accept_timed(&mut self, start: u64, end: u64, segment: &RawSegment) -> Option<Line> {
         if is_silence(segment) {
             return None;
         }
-        if end <= self.previous_end {
+        let end = end.max(start);
+        // The last words of a window can have no length left: clamped to the audio, they start
+        // and end where the line before them ended. They are still words nobody has read yet.
+        let trailing = start == end && end == self.previous_end;
+        if end <= self.previous_end && !trailing {
             return None;
         }
         // U+FFFD is what lossy decoding leaves of a broken byte sequence: nothing to read.
@@ -91,7 +96,8 @@ impl Reconciler {
             return None;
         }
         let collapsed = collapse_repeats(cleaned.trim());
-        let text = trim_overlap(&self.previous_text, &collapsed, start < self.previous_end);
+        let overlaps = start < self.previous_end || trailing;
+        let text = trim_overlap(&self.previous_text, &collapsed, overlaps);
         if text.is_empty() {
             return None;
         }
@@ -117,7 +123,7 @@ impl Reconciler {
             turn,
         };
         self.previous_text = line.text.clone();
-        self.previous_end = end;
+        self.previous_end = line.end_ms;
         Some(line)
     }
 }
@@ -496,6 +502,48 @@ mod tests {
             .accept(7_000, 10_000, &segment("later", 50, 300))
             .unwrap();
         assert_eq!((line.start_ms, line.end_ms), (8_000, 10_000));
+    }
+
+    /// #371: the Cohere helper's own shape, two sentences whose ends are both held to the
+    /// window's. The second has no length left, and used to be dropped for it.
+    #[test]
+    fn a_trailing_segment_clamped_to_the_same_end_keeps_its_words() {
+        let mut reconciler = Reconciler::default();
+        reconciler
+            .accept(0, 2_000, &segment("Ça va ?", 150, 200))
+            .unwrap();
+        let line = reconciler
+            .accept(0, 2_000, &segment("Oui", 200, 200))
+            .unwrap();
+        assert_eq!(
+            (line.text.as_str(), line.start_ms, line.end_ms, line.turn),
+            ("Oui", 2_000, 2_000, 2)
+        );
+        // The same words heard again there are the overlap, not new ones.
+        assert!(
+            reconciler
+                .accept(0, 2_000, &segment("Oui.", 200, 200))
+                .is_none()
+        );
+        // The next window's lines carry on from there.
+        let line = reconciler
+            .accept(1_000, 10_000, &segment("On commence.", 50, 300))
+            .unwrap();
+        assert_eq!((line.start_ms, line.end_ms), (2_000, 4_000));
+    }
+
+    /// A segment whose end comes before its start cannot pull the next line's start back.
+    #[test]
+    fn an_inverted_segment_does_not_move_time_backwards() {
+        let mut reconciler = Reconciler::default();
+        let line = reconciler
+            .accept_timed(5_000, 4_000, &segment("inverted", 0, 0))
+            .unwrap();
+        assert_eq!((line.start_ms, line.end_ms), (5_000, 5_000));
+        let line = reconciler
+            .accept_timed(4_500, 6_000, &segment("next", 0, 0))
+            .unwrap();
+        assert_eq!((line.start_ms, line.end_ms), (5_000, 6_000));
     }
 
     #[test]

@@ -159,7 +159,6 @@ glossary and echoes it.
 
 | Field | Shape and default | What it adds |
 | --- | --- | --- |
-| `language` | Two-letter ISO 639-1 code; unset | Pins the spoken language. Unset, the model detects it. The app has no spoken-language selector for Mistral ([language coverage](language-coverage.md)). |
 | `diarize` | Boolean; `false` | Replaces `transcription.text.delta` with `transcription.segment` events: `{ text, speaker_id, start: null, end: null }`, labels `speaker_1`, `speaker_2`… The client must read these events before diarization is switched on, or every caption goes blank. Labels hold within one session only, so a reconnect renumbers speakers. Cannot share a session with `turn_detection`, so it would cost the end-of-turn line closing above. |
 | `speaker_references` | `{ name: base64 clip }`; unset | Names known speakers: up to 8 clips of 3 to 15 seconds. Requires `diarize`. |
 
@@ -168,7 +167,9 @@ glossary and echoes it.
 ## Graceful stop
 
 Like the official SDK, the client sends `input_audio.flush`, then `input_audio.end`, and drains
-through `transcription.done` (or a four-second safety timeout) before closing. Remaining
+through `transcription.done` (or a four-second safety timeout) before closing. In a quiet room,
+with no turn open, it waits at most 1.5 seconds: no text is still to come, but the billed seconds
+arrive only with `transcription.done`. Remaining
 accumulated text is finalized and included in exports. Mistral's Voxtral 3 guide shows only
 `input_audio.end`, but Realtime 3 still accepts the flush: the live check sent both. A
 `transcription.done` carries `text`, `segments`, `language` (null in every run so far, whatever
