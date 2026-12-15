@@ -14,8 +14,8 @@
 //!
 //! A key press does what the tray menu does: it emits a `tray-command`, and the operator
 //! window carries it out through the same function its own shortcut and button call. So the
-//! pause goes through `pause_session` and the session's lifecycle lock like any other, and the
-//! button labels and the tray menu follow, because they read the state that function changes.
+//! pause goes through `pause_session` like any other, a signal to the clients that waits for no
+//! start or stop (`SessionManager::set_paused`), and the button labels and the tray menu follow, because they read the state that function changes.
 //!
 //! Registered from Rust only, through `tauri-plugin-global-shortcut` (`RegisterHotKey` on
 //! Windows, Carbon's `RegisterEventHotKey` on macOS). Neither window is granted the plugin's

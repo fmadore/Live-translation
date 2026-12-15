@@ -46,7 +46,7 @@ detected-language badges with right-to-left rendering on Gemini subtitles.
   Persian and Urdu captions in both the operator window and overlay
   ([#365](https://github.com/fmadore/Live-translation/pull/365)).
 - **Respect server `Retry-After` on rate limits:** WebSocket handshakes and DeepL REST requests
-  honour `Retry-After` delays (seconds or HTTP-date, capped at 300 s plus jitter) before
+  honour a `Retry-After` delay given in seconds (capped at 300 s, plus jitter) before
   reconnecting ([#365](https://github.com/fmadore/Live-translation/pull/365)).
 
 ## Under the surface

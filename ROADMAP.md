@@ -5,9 +5,20 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 2.2.0 published on GitHub, 2.3.0 prepared
+## Current status — 2.3.0 published on GitHub and live in the Microsoft Store
 
-**2.3.0**, prepared on 14 December 2026 ([release notes](docs/release-2.3.0.md),
+**On `main`, for the next release:** the fixes from the audit of 2.3.0
+([#369](https://github.com/fmadore/Live-translation/issues/369)–[#379](https://github.com/fmadore/Live-translation/issues/379)).
+The Linux helpers no longer end with the thread that started them; subtitles keep zero-length
+segments and correct times across joined speech; a source changed or stopped while its model loads
+keeps the right engine and model; the running cost keeps its estimate for time no provider
+reported; and the keep-awake hold, device recovery and model removal no longer race with each
+other or leave a process behind. Still to try: a live Mistral session paused in a quiet room, a
+default-device change on real hardware, and all of it on a Mac.
+
+[**2.3.0**](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0), published on
+14 December 2026 and live in the Store by 15 December 2026 as the maintainer reported
+([release notes](docs/release-2.3.0.md),
 [handoff](docs/store-updates.md#release-230-handoff)): lands all nine High/Medium improvements
 from [#364](https://github.com/fmadore/Live-translation/issues/364)
 ([#365](https://github.com/fmadore/Live-translation/pull/365)) — resumable HTTP `Range` model

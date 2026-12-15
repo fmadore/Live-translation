@@ -32,7 +32,7 @@ const ID_QUIT: &str = "tray-quit";
 
 /// Each system's click convention. On Windows a left click opens the window, as users expect
 /// of a tray icon, and the menu is the right-click gesture. On macOS a menu-bar item shows its
-/// menu on a click, whichever button; *Open window* is in it. Not yet tried on a Mac (#195).
+/// menu on a click, whichever button; *Open window* is in it.
 const MENU_ON_LEFT_CLICK: bool = cfg!(target_os = "macos");
 
 /// What the front-end is being asked to do. `Open` is absent on purpose: showing a window

@@ -305,7 +305,9 @@ starts, and again if the graphics processor fails mid-session. The log names the
   output, and parks the loaded model in an idle cache for 180 seconds after Stop so a quick
   restart avoids reloading weights or respawning the helper (releasing the file lease while
   parked and evicting immediately before re-download, removal or quit). On Windows a job object
-  terminates the helper if the app dies; on Linux `PR_SET_PDEATHSIG` does the same, and on Unix
+  terminates the helper if the app dies; on Linux `PR_SET_PDEATHSIG` does the same (the signal
+  follows the thread that started the helper, so one thread that lives as long as the app starts
+  them all), and on Unix
   the app also tracks active helper PIDs and stops them on exit. On macOS, quitting cleanly
   drops any cached or active Metal context before exit. The decoding parameters and the messages are one file,
   `whisper-vulkan/src/engine.rs`, compiled into both, so a window is decoded the same way
@@ -398,8 +400,8 @@ so they do not compete for the same cores with capture and the interface.
 `whisper-rs` 0.16.0 vendors whisper.cpp 1.8.3 through `whisper-rs-sys` 0.15.0, both pinned
 exactly in `Cargo.toml`. The CPU backend is statically linked, with Metal added on macOS. No
 Python, CUDA or Whisper model is bundled in the installer; the speech-detection model and, on
-Windows and in the Linux test build, the Vulkan helper are. Model loading uses Rust’s filesystem API so non-ASCII Windows
-usernames work.
+Windows and Linux, the Vulkan helper are. Model loading uses Rust’s filesystem API so non-ASCII
+Windows usernames work.
 
 Install LLVM/Clang with libclang, CMake and Ninja alongside the normal Rust/Tauri Windows
 prerequisites. Run in a Visual Studio Developer PowerShell for the target architecture:
@@ -482,7 +484,8 @@ under `resources/licenses` and bundled with the app.
 
 ## Validation
 
-CI builds, lints and tests the application on Linux, Windows x64 and Windows ARM64. The opt-in
+CI builds, lints and tests the application on Linux, Windows x64, Windows ARM64 and macOS
+(`macos-26`, Apple silicon). The opt-in
 `local_whisper_smoke` test downloads the pinned Tiny model and runs the production buffering,
 segmentation and inference path over bundled English (auto-detect) and French
 (explicit-language) recordings, then translates the French one into English with its language

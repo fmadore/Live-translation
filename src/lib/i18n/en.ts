@@ -52,7 +52,6 @@ export const en = {
 		steady: 'Steadier',
 		paceHint:
 			'Steadier groups partial updates every 450 ms. Completed text appears immediately. It reduces changes but cannot prevent provider corrections.',
-		preview: 'Appearance preview',
 		bright: 'Bright slide',
 		dark: 'Dark slide',
 		sample: 'Clear captions help everyone follow the conversation.',
@@ -412,7 +411,6 @@ export const en = {
 		output: 'All audio on the selected output',
 		application: 'One application',
 		choose: 'Select an application',
-		refresh: 'Refresh applications',
 		unsupported:
 			'Application capture requires Windows build 20348 or later. Choose all output audio explicitly to use that mode.',
 		hint: 'Captures the selected application and its child processes, including its notifications. A browser selection may include multiple tabs.',
@@ -510,8 +508,6 @@ export const en = {
 		/** Appended to the name of the device Windows would pick on its own. */
 		isDefault: (name: string) => `${name} (default)`,
 
-		autoDetectHint: (engine: string) =>
-			`${engine} auto-detects the spoken language and writes same-language subtitles. No translation target is needed.`,
 		/** Step 04 with Gemini Transcribe, under its spoken-language picker. */
 		geminiLanguageHint:
 			'Gemini writes subtitles in the language being spoken. Choose it when you know it, to steady short sentences. Automatic detection follows a speaker who changes language.',

@@ -68,7 +68,8 @@ Run `npm run verify` and `npm run verify:rust`, as the README lists. The first r
 and `npm run test:style`; the second runs `cargo fmt --all --check`,
 `cargo clippy --locked --all-targets --all-features -- -D warnings` and
 `cargo test --locked --all-features`, each with `--manifest-path src-tauri/Cargo.toml`, as CI
-does. A change to the Whisper Vulkan helper also runs `npm run verify:vulkan` where the Vulkan
+does, then `npm run verify:cohere`: Clippy and the tests of the Cohere helper, a crate of its own
+that the first three do not reach. A change to the Whisper Vulkan helper also runs `npm run verify:vulkan` where the Vulkan
 SDK is installed.
 
 ## Worktrees and local branches

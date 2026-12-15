@@ -186,7 +186,9 @@ A drain ends on the provider's own signal (`RealtimeProtocol::drain_complete`, o
 the provider holds nothing still to come (`keeps_turn_open`: DeepL's tentative start of a
 sentence that is not on screen yet) and the connection has produced no caption for three
 seconds (`QUIET_BEFORE_CLOSE`), the closing frames are still sent but not waited on, so a Pause
-in a quiet room takes effect at once. Whatever ends a drain, the source reports the Pause or
+in a quiet room takes effect at once. Mistral is the exception (`wait_for_usage_on_close`): it
+reports what it bills only in its last message, so its quiet close waits up to 1.5 seconds
+(`USAGE_DRAIN_TIMEOUT`). Whatever ends a drain, the source reports the Pause or
 Stop that started it, and the runner finalizes the turn so far, so a provider that rejects a
 closing frame costs at most the drain.
 
@@ -207,7 +209,9 @@ WebSocket handshake or DeepL REST session request answers HTTP 429 or 503 with a
 and per-source jitter, capped at 300 s) instead of retrying early. When a cloud provider reports
 actual billing usage (`usageMetadata` on Gemini Live or `usage.prompt_audio_seconds` on Mistral
 `transcription.done`), the runner emits incremental `usage` events so the cost meter and spending
-guard use real figures up to the latest report and time-based estimates only after. A provider
+guard use real figures for the time a report covers, from the start of the connection that sent it,
+and time-based estimates for the rest: a connection that ended without a report keeps its estimate
+(`billing.ts`). A provider
 that sends no setup acknowledgement (OpenAI, Mistral, DeepL) has accepted a connection once it
 is open, so one that it ends within five seconds (`UNCONFIRMED_OPEN`) without having sent a
 message counts as a failed setup too (`policy::unconfirmed_end`); a connection that stays open,
@@ -222,8 +226,10 @@ source either: its last caption is emitted and the runner hands over to a new se
 active, an RAII sleep-inhibition guard (`awake.rs`) keeps the system and display awake — using
 Windows power requests (`PowerCreateRequest` / `PowerSetRequest`), macOS IOKit assertions
 (`IOPMAssertionCreateWithName`), or `systemd-inhibit` on Linux — and releases automatically when
-the session stops or the app quits. A capture failure cancels that source. Stop cancels producers, lets live providers flush and drain briefly, joins
-capture threads, clears meters and current captions, and retains completed transcript lines.
+the session stops or the app quits. On Linux the hold is a `systemd-inhibit … cat` whose input the
+app keeps open, so it ends with the app however that ends. A capture failure cancels that source.
+Stop cancels producers, lets live providers flush and drain briefly, joins capture threads, clears
+meters and current captions, and retains completed transcript lines.
 The join gives up after three seconds and leaves a thread wedged in a driver call behind, so an
 unplugged device cannot make the app impossible to quit. A start that fails part-way shuts down
 what it had already started the same way (`SessionManager::shutdown`), without the Idle that
@@ -245,7 +251,8 @@ offline Whisper inside the running session: same clock, pause channel and turn c
 the lifecycle lock, and refuses (`error.sessionFallback`) unless the source is still on the
 engine the banner saw and has ended, or, when the banner saw it reconnecting for 30 seconds, is
 a cloud source whose reconnection it stops first. The old capture and clients are drained
-outside the session mutex, the model loads only if the session holds none, and Stop or Start
+outside the session mutex. Each slot holds its own model, so the source keeps the model it has only
+if that is the one chosen; otherwise the old one is freed and the chosen one loaded. Stop or Start
 cancel the shared `switching` token before they wait for the lock, so neither waits out a
 model load. The interface holds the run open while the banner offers the switch after the last
 source ended (`heldSince` in `sessionStatus.ts`), and a declined run's history record ends at

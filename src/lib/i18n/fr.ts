@@ -57,7 +57,6 @@ export const fr: Messages = {
 		steady: 'Plus stable',
 		paceHint:
 			'Le mode plus stable regroupe les résultats partiels toutes les 450 ms. Le texte final apparaît immédiatement. Les corrections du fournisseur restent possibles.',
-		preview: 'Aperçu de l’apparence',
 		bright: 'Diapositive claire',
 		dark: 'Diapositive sombre',
 		sample: 'Des sous-titres lisibles aident chacun à suivre la conversation.',
@@ -391,7 +390,6 @@ export const fr: Messages = {
 		output: 'Tout le son de la sortie sélectionnée',
 		application: 'Une application',
 		choose: 'Sélectionner une application',
-		refresh: 'Actualiser les applications',
 		unsupported:
 			'La capture par application nécessite Windows build 20348 ou ultérieur. Choisissez explicitement tout le son de la sortie pour utiliser ce mode.',
 		hint: 'Capture l’application sélectionnée et ses processus enfants, y compris ses notifications. Pour un navigateur, plusieurs onglets peuvent être inclus.',
@@ -484,8 +482,6 @@ export const fr: Messages = {
 		/** Appended to the name of the device Windows would pick on its own. */
 		isDefault: (name: string) => `${name} (par défaut)`,
 
-		autoDetectHint: (engine: string) =>
-			`${engine} détecte lui-même la langue parlée et écrit les sous-titres dans cette même langue. Aucune langue cible n’est nécessaire.`,
 		geminiLanguageHint:
 			'Gemini écrit les sous-titres dans la langue parlée. Choisissez-la si vous la connaissez, pour fiabiliser les phrases courtes. La détection automatique suit un orateur qui change de langue.',
 		flipHint: 'Permuter les deux premiers favoris avant de démarrer avec',
