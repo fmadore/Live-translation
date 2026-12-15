@@ -158,35 +158,73 @@ impl Speech {
         Some(speech)
     }
 
-    /// Where the sample at `joined` in the joined speech was in the window. A time in a gap
-    /// between stretches counts as the start of the next one; one past the end, as the end of
-    /// the last.
-    pub fn original(&self, joined: usize) -> usize {
+    /// Where a segment starting at `joined` in the joined speech starts in the window. From the
+    /// end of one stretch to the start of the next, it belongs to the next; past the end, it
+    /// counts as the end of the last.
+    fn original_start(&self, joined: usize) -> usize {
         for &(at, from, len) in &self.stretches {
             if joined < at {
                 return from;
             }
-            if joined <= at + len {
+            if joined < at + len {
                 return from + (joined - at);
             }
         }
-        self.stretches
-            .last()
-            .map_or(joined, |&(_, from, len)| from + len)
+        self.window_end().unwrap_or(joined)
     }
 
-    /// [`Self::original`] for whisper.cpp's centiseconds, in milliseconds from the window start.
-    pub fn original_ms(&self, centiseconds: i64) -> u64 {
-        let joined = usize::try_from(centiseconds)
-            .unwrap_or(0)
-            .saturating_mul(SAMPLE_RATE / 100);
-        u64::try_from(self.original(joined) * 1000 / SAMPLE_RATE).unwrap_or(u64::MAX)
+    /// Where a segment ending at `joined` ends in the window. From the end of one stretch to the
+    /// start of the next, it ended with the first: whisper.cpp often runs a segment a little
+    /// past its words, and reading that as the next stretch stretched its caption across all
+    /// the silence cut out between the two.
+    fn original_end(&self, joined: usize) -> usize {
+        let mut previous = None;
+        for &(at, from, len) in &self.stretches {
+            if joined <= at
+                && let Some(end) = previous
+            {
+                return end;
+            }
+            if joined <= at + len {
+                return from + joined.saturating_sub(at);
+            }
+            previous = Some(from + len);
+        }
+        previous.unwrap_or(joined)
+    }
+
+    /// Where the last stretch ends in the window.
+    fn window_end(&self) -> Option<usize> {
+        self.stretches.last().map(|&(_, from, len)| from + len)
+    }
+
+    /// [`Self::original_start`] for whisper.cpp's centiseconds, in milliseconds from the window
+    /// start.
+    pub fn original_start_ms(&self, centiseconds: i64) -> u64 {
+        to_ms(self.original_start(joined_sample(centiseconds)))
+    }
+
+    /// [`Self::original_end`] for whisper.cpp's centiseconds, in milliseconds from the window
+    /// start.
+    pub fn original_end_ms(&self, centiseconds: i64) -> u64 {
+        to_ms(self.original_end(joined_sample(centiseconds)))
     }
 
     /// Length of the joined audio in milliseconds.
     pub fn duration_ms(&self) -> u64 {
-        u64::try_from(self.samples.len() * 1000 / SAMPLE_RATE).unwrap_or(u64::MAX)
+        to_ms(self.samples.len())
     }
+}
+
+/// The sample a whisper.cpp timestamp points at; a negative one counts as the start.
+fn joined_sample(centiseconds: i64) -> usize {
+    usize::try_from(centiseconds)
+        .unwrap_or(0)
+        .saturating_mul(SAMPLE_RATE / 100)
+}
+
+fn to_ms(samples: usize) -> u64 {
+    u64::try_from(samples * 1000 / SAMPLE_RATE).unwrap_or(u64::MAX)
 }
 
 #[expect(
@@ -216,13 +254,23 @@ mod tests {
         // The first sample of the second stretch, after the pause, is 6 s less the margin.
         let at = first.len() + GAP;
         assert_eq!(speech.samples[at], second.start as f32);
-        assert_eq!(speech.original(0), first.start);
-        assert_eq!(speech.original(at + 10), second.start + 10);
-        // In the pause: the start of what follows. Past the end: the end of the last.
-        assert_eq!(speech.original(first.len() + 1), second.start);
-        assert_eq!(speech.original(usize::MAX / 2), second.end);
+        for original in [Speech::original_start, Speech::original_end] {
+            assert_eq!(original(&speech, 0), first.start);
+            assert_eq!(original(&speech, at + 10), second.start + 10);
+            // Past the end: the end of the last.
+            assert_eq!(original(&speech, usize::MAX / 2), second.end);
+        }
+        // From the first stretch's end to the second's start, both included: a segment that
+        // starts there starts with the second, and one that ends there ended with the first.
+        for joined in [first.len(), first.len() + 1, at - 1] {
+            assert_eq!(speech.original_start(joined), second.start, "{joined}");
+            assert_eq!(speech.original_end(joined), first.end, "{joined}");
+        }
+        assert_eq!(speech.original_start(at), second.start);
+        assert_eq!(speech.original_end(at), first.end);
         // whisper.cpp's centiseconds: one second into the joined speech.
-        assert_eq!(speech.original_ms(100), 1_800);
+        assert_eq!(speech.original_start_ms(100), 1_800);
+        assert_eq!(speech.original_end_ms(100), 1_800);
     }
 
     #[test]
@@ -247,8 +295,10 @@ mod tests {
     #[test]
     fn a_window_decoded_whole_maps_to_itself() {
         let speech = Speech::whole(&[0.0; 32_000]);
-        assert_eq!(speech.original(16_000), 16_000);
-        assert_eq!(speech.original_ms(150), 1_500);
+        assert_eq!(speech.original_start(16_000), 16_000);
+        assert_eq!(speech.original_end(16_000), 16_000);
+        assert_eq!(speech.original_start_ms(150), 1_500);
+        assert_eq!(speech.original_end_ms(200), 2_000);
         assert_eq!(speech.duration_ms(), 2_000);
     }
 

@@ -249,7 +249,8 @@ fn sentences(transcript: &Transcript, end_cs: i64) -> Vec<RawSegment> {
         let (from, _, t0_ms, _) = placed[first];
         // The last sentence keeps whatever the text holds after its last word.
         let to = if last { text.len() } else { end };
-        let start_cs = t0_ms / 10;
+        // A word timed past the window, as the model sometimes does, is held to its end.
+        let start_cs = (t0_ms / 10).min(end_cs);
         sentences.push(RawSegment {
             text: text[from..to].trim().to_owned(),
             start_cs,
@@ -370,6 +371,21 @@ mod tests {
                 ("Oui", 200, 200)
             ]
         );
+        // A sentence timed wholly past the window is held to its end too.
+        let mut late = transcript.clone();
+        for (word, t0_ms) in late
+            .words
+            .iter_mut()
+            .skip(3)
+            .zip([2_100, 2_200, 2_300, 2_400])
+        {
+            (word.t0_ms, word.t1_ms) = (t0_ms, t0_ms + 100);
+        }
+        let held: Vec<(i64, i64)> = segments(&late, 32_000)
+            .iter()
+            .map(|s| (s.start_cs, s.end_cs))
+            .collect();
+        assert_eq!(held, [(10, 100), (200, 200), (200, 200)]);
         // Words the text does not hold, in order: the whole text over the window.
         let mut shuffled = transcript.clone();
         shuffled.words.swap(0, 2);
