@@ -83,12 +83,16 @@ pub fn list_input_devices() -> Result<Vec<AudioDevice>> {
     Ok(out)
 }
 
-fn pick_device(name: Option<&str>) -> Result<cpal::Device> {
+/// The microphone to open: the one called `name`, or the system's default. With the default comes
+/// its id as the host gave it, to tell later whether it has changed. That can differ from the
+/// device opened: a default the host names but does not list (ALSA's virtual `default`) is
+/// replaced by the first microphone it does.
+fn pick_device(name: Option<&str>) -> Result<(cpal::Device, Option<cpal::DeviceId>)> {
     let host = cpal::default_host();
     // With no input at all, macOS still names a default input device, one that cannot be
     // opened ('!obj'); its error would send the operator to the privacy settings. Say what is
     // actually wrong instead.
-    let inputs: Vec<cpal::Device> = host
+    let mut inputs: Vec<cpal::Device> = host
         .input_devices()
         .context("failed to enumerate input devices")?
         .filter(|device| !device.id().is_ok_and(|id| super::hidden_input(&id)))
@@ -102,6 +106,7 @@ fn pick_device(name: Option<&str>) -> Result<cpal::Device> {
             .find(|device| {
                 device.id().is_ok_and(|id| id.to_string() == wanted) || device.to_string() == wanted
             })
+            .map(|device| (device, None))
             .ok_or_else(|| anyhow!("microphone '{}' not found", wanted)),
         None => {
             // Resolve the default input to its concrete device from `input_devices()`. On
@@ -110,18 +115,16 @@ fn pick_device(name: Option<&str>) -> Result<cpal::Device> {
             // apartment (`RPC_E_CHANGED_MODE` / -2147417850) — especially when Bluetooth
             // headphones connect mid-meeting. A concrete device activates `IMMDevice` directly.
             let default_id = current_default_input_id(&host);
-            if let Some(target_id) = default_id
-                && let Some(device) = inputs
-                    .iter()
-                    .position(|device| device.id().ok().as_ref() == Some(&target_id))
-            {
-                return Ok(inputs.into_iter().nth(device).unwrap());
-            }
-            inputs
-                .into_iter()
-                .next()
-                .or_else(|| host.default_input_device())
-                .ok_or_else(|| anyhow!("no default microphone available"))
+            let index = default_id
+                .as_ref()
+                .and_then(|id| {
+                    inputs
+                        .iter()
+                        .position(|device| device.id().ok().as_ref() == Some(id))
+                })
+                // There is at least one: an empty list was refused above.
+                .unwrap_or(0);
+            Ok((inputs.swap_remove(index), default_id))
         }
     }
 }
@@ -148,6 +151,8 @@ struct OpenedMicrophone {
     // before its device handle.
     stream: cpal::Stream,
     device: cpal::Device,
+    /// The system's default as it was when this stream opened; see [`pick_device`].
+    default_id: Option<cpal::DeviceId>,
     stream_cancel: CancellationToken,
     error_rx: std::sync::mpsc::Receiver<anyhow::Error>,
 }
@@ -167,7 +172,7 @@ fn open_microphone(
     chunk_tx: super::sink::AudioSink,
     cancel: &CancellationToken,
 ) -> Result<OpenedMicrophone> {
-    let device = pick_device(device_name)?;
+    let (device, default_id) = pick_device(device_name)?;
     let config = device
         .default_input_config()
         .context("failed to read default input config")?;
@@ -196,6 +201,7 @@ fn open_microphone(
     stream.play().context("failed to start microphone stream")?;
     Ok(OpenedMicrophone {
         device,
+        default_id,
         stream,
         stream_cancel,
         error_rx,
@@ -229,7 +235,8 @@ pub fn run_microphone(
     )?;
 
     loop {
-        let wait_result = wait_while_present(&active.device, follow_default, &active.stream_cancel);
+        let followed = follow_default.then_some(active.default_id.as_ref());
+        let wait_result = wait_while_present(&active.device, followed, &active.stream_cancel);
         // Drop the old stream and device handle before reopening so the driver releases them cleanly.
         let error_rx = active.close();
 
@@ -407,11 +414,18 @@ impl std::fmt::Display for DefaultInputChanged {
 
 impl std::error::Error for DefaultInputChanged {}
 
+/// Whether the system now names another default than the one a stream was opened with. Compared
+/// with that, not with the device opened: where the two differ (see [`pick_device`]), the
+/// microphone was reopened every few seconds, for ever. No default named is no change.
+fn default_changed<Id: PartialEq>(opened_with: Option<&Id>, now: Option<&Id>) -> bool {
+    now.is_some() && now != opened_with
+}
+
 /// Park while the caller's stream runs, until `cancel` fires, `device` disappears, or (when
-/// `follow_default` is true) the operating system switches the default input device.
+/// following the default, from `followed`) the operating system switches to another one.
 fn wait_while_present(
     device: &cpal::Device,
-    follow_default: bool,
+    followed: Option<Option<&cpal::DeviceId>>,
     cancel: &CancellationToken,
 ) -> Result<WaitOutcome> {
     let pinned_id = device
@@ -419,9 +433,8 @@ fn wait_while_present(
         .context("failed to identify active microphone")?;
     let result = park_while_present(cancel, MIC_PRESENCE_FALLBACK, || {
         let host = cpal::default_host();
-        if follow_default
-            && let Some(default_id) = current_default_input_id(&host)
-            && default_id != pinned_id
+        if let Some(opened_with) = followed
+            && default_changed(opened_with, current_default_input_id(&host).as_ref())
         {
             return Err(anyhow::Error::new(DefaultInputChanged));
         }
@@ -631,6 +644,19 @@ impl Drop for CaptureState {
 mod tests {
     use super::*;
 
+    /// #372: a default the host names but does not list is compared with itself, not with the
+    /// microphone opened in its place, so it is not a change on every look.
+    #[test]
+    fn only_another_default_counts_as_a_change() {
+        assert!(!default_changed(Some(&"default"), Some(&"default")));
+        assert!(default_changed(Some(&"default"), Some(&"headset")));
+        // None when the stream opened, one now: the operator asked for the default.
+        assert!(default_changed(None, Some(&"headset")));
+        // None now: the device's own presence says whether the stream can go on.
+        assert!(!default_changed(Some(&"headset"), None));
+        assert!(!default_changed::<&str>(None, None));
+    }
+
     #[test]
     fn quality_notifications_keep_capture_alive_but_device_failures_stop_it() {
         let cancel = CancellationToken::new();
@@ -802,7 +828,7 @@ mod tests {
         std::thread::spawn(|| {
             let _ = wasapi::initialize_sta();
             match pick_device(None) {
-                Ok(device) => {
+                Ok((device, _)) => {
                     if let Err(err) = device.default_input_config() {
                         let msg = err.to_string();
                         assert!(
