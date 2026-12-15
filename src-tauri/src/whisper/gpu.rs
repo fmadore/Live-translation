@@ -6,7 +6,7 @@
 use std::collections::VecDeque;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -180,39 +180,20 @@ impl Worker {
             command.creation_flags(0x0800_0000);
         }
         #[cfg(target_os = "linux")]
-        {
-            use std::os::unix::process::CommandExt;
-            // SAFETY: `getpid()` has no preconditions and reads only the calling process id.
-            let parent_pid = unsafe { libc::getpid() };
-            // SAFETY: runs only async-signal-safe syscalls between fork and exec so the helper
-            // dies immediately if the parent process crashes or receives SIGKILL.
-            unsafe {
-                command.pre_exec(move || {
-                    let _ = libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
-                    if libc::getppid() != parent_pid {
-                        libc::_exit(1);
-                    }
-                    Ok(())
-                });
-            }
-        }
-        let mut child = command
-            .spawn()
-            .with_context(|| format!("Could not start {}", program.display()))?;
+        let spawned = linux_spawner::spawn(command);
+        #[cfg(not(target_os = "linux"))]
+        let spawned = command.spawn();
+        let mut child =
+            spawned.with_context(|| format!("Could not start {}", program.display()))?;
         #[cfg(windows)]
         end_with_the_app(&child, helper.label);
         #[cfg(unix)]
-        register_helper(child.id());
+        lock(&RUNNING_HELPERS).insert(child.id());
         let (stdin, stdout, stderr) =
             match (child.stdin.take(), child.stdout.take(), child.stderr.take()) {
                 (Some(stdin), Some(stdout), Some(stderr)) => (stdin, stdout, stderr),
                 _ => {
-                    #[cfg(unix)]
-                    let id = child.id();
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    #[cfg(unix)]
-                    unregister_helper(id);
+                    end_child(&mut child);
                     bail!("The {} started without its pipes", helper.label);
                 }
             };
@@ -344,14 +325,10 @@ impl Worker {
     /// Why the helper failed, in the words of the line on its standard error that says so,
     /// when one does: what the app sees of a crash is only an exit code.
     pub fn reason(&mut self) -> String {
-        let ended = self.child.as_mut().is_some_and(|child| {
-            let exited = child.try_wait().is_ok_and(|status| status.is_some());
-            #[cfg(unix)]
-            if exited {
-                unregister_helper(child.id());
-            }
-            exited
-        });
+        let ended = self
+            .child
+            .as_mut()
+            .is_some_and(|child| poll_exit(child).is_ok_and(|status| status.is_some()));
         if ended && let Some(log) = self.log.take() {
             // The pipe is closed: its last lines are on their way to the reading thread.
             let deadline = Instant::now() + LAST_WORDS;
@@ -363,7 +340,7 @@ impl Worker {
         let exit = self
             .child
             .as_mut()
-            .and_then(|child| child.try_wait().ok().flatten());
+            .and_then(|child| poll_exit(child).ok().flatten());
         cause(&recent)
             .map(str::to_owned)
             .or_else(|| {
@@ -458,12 +435,8 @@ impl Worker {
             return;
         };
         let deadline = Instant::now() + LAST_WORDS;
-        while matches!(child.try_wait(), Ok(None)) && Instant::now() < deadline {
+        while matches!(poll_exit(child), Ok(None)) && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(10));
-        }
-        #[cfg(unix)]
-        if matches!(child.try_wait(), Ok(Some(_))) {
-            unregister_helper(child.id());
         }
     }
 
@@ -528,43 +501,23 @@ impl Worker {
 
     /// Whether the helper process is still alive (or has no OS child, as in unit tests).
     pub fn is_alive(&mut self) -> bool {
-        let Some(child) = self.child.as_mut() else {
-            return true;
-        };
-        match child.try_wait() {
-            Ok(None) => true,
-            Ok(Some(_)) => {
-                #[cfg(unix)]
-                unregister_helper(child.id());
-                false
-            }
-            Err(_) => false,
-        }
+        self.child
+            .as_mut()
+            .is_none_or(|child| matches!(poll_exit(child), Ok(None)))
     }
 
     /// Stop the helper now, freeing the graphics processor and the memory it holds. Ending the
     /// process also fails a write to its input that was blocked, which frees the writing thread.
     pub fn end(&mut self) {
         if let Some(child) = self.child.as_mut() {
-            #[cfg(unix)]
-            let id = child.id();
-            let _ = child.kill();
-            let _ = child.wait();
-            #[cfg(unix)]
-            unregister_helper(id);
+            end_child(child);
         }
     }
 
     /// How the helper ended, for the log, once it has.
     fn status(&mut self) -> String {
-        match self.child.as_mut().map(Child::try_wait) {
-            Some(Ok(Some(status))) => {
-                #[cfg(unix)]
-                if let Some(child) = &self.child {
-                    unregister_helper(child.id());
-                }
-                status.to_string()
-            }
+        match self.child.as_mut().map(poll_exit) {
+            Some(Ok(Some(status))) => status.to_string(),
             Some(_) => "still running".into(),
             None => "ended".into(),
         }
@@ -633,31 +586,107 @@ fn end_with_the_app(child: &Child, label: &str) {
 }
 
 /// Process ids of helper children started on Unix and not yet reaped, so exit cleanup can end
-/// them if the session did not finish shutting down normally.
+/// them if the session did not finish shutting down normally. An id is only signalled, and a
+/// child only reaped, under this lock: once reaped, its id may be another program's.
 #[cfg(unix)]
 static RUNNING_HELPERS: Mutex<std::collections::BTreeSet<u32>> =
     Mutex::new(std::collections::BTreeSet::new());
 
-#[cfg(unix)]
-fn register_helper(pid: u32) {
-    lock(&RUNNING_HELPERS).insert(pid);
+/// `child.try_wait()`, which reaps a child that has ended; on Unix its id is forgotten under the
+/// same lock, so [`end_all_helpers`] never signals it afterwards.
+fn poll_exit(child: &mut Child) -> io::Result<Option<ExitStatus>> {
+    #[cfg(unix)]
+    let mut running = lock(&RUNNING_HELPERS);
+    let status = child.try_wait();
+    #[cfg(unix)]
+    if matches!(status, Ok(Some(_))) {
+        running.remove(&child.id());
+    }
+    status
 }
 
-#[cfg(unix)]
-fn unregister_helper(pid: u32) {
-    lock(&RUNNING_HELPERS).remove(&pid);
+/// Kill `child` and reap it. On Unix its id is forgotten before it is reaped, and the wait is
+/// outside the lock.
+fn end_child(child: &mut Child) {
+    {
+        #[cfg(unix)]
+        let mut running = lock(&RUNNING_HELPERS);
+        let _ = child.kill();
+        #[cfg(unix)]
+        running.remove(&child.id());
+    }
+    let _ = child.wait();
 }
 
 /// Ends every helper process still tracked on Unix; Windows uses its Job Object.
 pub fn end_all_helpers() {
     #[cfg(unix)]
     {
-        for id in std::mem::take(&mut *lock(&RUNNING_HELPERS)) {
+        // Held throughout: no helper can be reaped between reading its id and signalling it.
+        let mut running = lock(&RUNNING_HELPERS);
+        for id in std::mem::take(&mut *running) {
             if let Ok(pid) = libc::pid_t::try_from(id) {
                 // SAFETY: `pid` is a child started by this process that has not been reaped yet.
                 unsafe { libc::kill(pid, libc::SIGKILL) };
             }
         }
+    }
+}
+
+/// Starts the helpers on Linux, from one thread that lives as long as the app.
+///
+/// `PR_SET_PDEATHSIG` ends a helper when the app dies however it dies, a hung driver call
+/// included, which closing the helper's input cannot. But the "parent" it watches is the thread
+/// that forked: set from Tokio's blocking pool, whose idle threads end after ten seconds, it
+/// killed a healthy helper in the middle of a session.
+#[cfg(target_os = "linux")]
+mod linux_spawner {
+    use std::io;
+    use std::os::unix::process::CommandExt;
+    use std::process::{Child, Command};
+    use std::sync::{OnceLock, mpsc};
+
+    type Job = (Command, mpsc::Sender<io::Result<Child>>);
+
+    /// The thread's queue; never closed, so the thread ends only with the process.
+    static JOBS: OnceLock<Option<mpsc::Sender<Job>>> = OnceLock::new();
+
+    /// Start `command`, to be killed if the app ends without ending it.
+    pub(super) fn spawn(mut command: Command) -> io::Result<Child> {
+        let jobs = JOBS.get_or_init(|| {
+            let (sender, jobs) = mpsc::channel::<Job>();
+            std::thread::Builder::new()
+                .name("helper-spawner".into())
+                .spawn(move || {
+                    for (mut command, answer) in jobs {
+                        let _ = answer.send(command.spawn());
+                    }
+                })
+                .inspect_err(|error| tracing::warn!("no helper spawner thread: {error}"))
+                .ok()
+                .map(|_| sender)
+        });
+        // Without the thread the helper still ends with its input, or by `end_all_helpers`.
+        let Some(jobs) = jobs else {
+            return command.spawn();
+        };
+        // SAFETY: `getpid()` has no preconditions and reads only the calling process id.
+        let parent_pid = unsafe { libc::getpid() };
+        // SAFETY: runs only async-signal-safe syscalls between fork and exec.
+        unsafe {
+            command.pre_exec(move || {
+                let _ = libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
+                // The app died before the signal was asked for.
+                if libc::getppid() != parent_pid {
+                    libc::_exit(1);
+                }
+                Ok(())
+            });
+        }
+        let (answer, spawned) = mpsc::channel();
+        let gone = || io::Error::other("the helper spawner thread has ended");
+        jobs.send((command, answer)).map_err(|_| gone())?;
+        spawned.recv().map_err(|_| gone())?
     }
 }
 
@@ -796,6 +825,53 @@ mod tests {
 
     fn lines(text: &str) -> Vec<String> {
         text.lines().map(str::to_owned).collect()
+    }
+
+    /// #369: the parent-death signal follows the thread that forked, so a helper started from a
+    /// thread that then ends (Tokio's idle blocking threads do) must not die with it.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_helper_outlives_the_thread_that_asked_for_it() {
+        let mut child = std::thread::spawn(|| {
+            let mut command = Command::new("cat");
+            command.stdin(Stdio::piped()).stdout(Stdio::null());
+            linux_spawner::spawn(command).unwrap()
+        })
+        .join()
+        .unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            matches!(poll_exit(&mut child), Ok(None)),
+            "killed with its thread"
+        );
+        end_child(&mut child);
+    }
+
+    /// A helper's id is forgotten as it is reaped, whichever way that happens, so exit cleanup
+    /// cannot signal an id the system has given to another program.
+    #[cfg(unix)]
+    #[test]
+    fn a_reaped_helper_is_no_longer_tracked() {
+        let start = |program: &str| {
+            let child = Command::new(program)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap();
+            lock(&RUNNING_HELPERS).insert(child.id());
+            child
+        };
+        let mut ended = start("true");
+        while matches!(poll_exit(&mut ended), Ok(None)) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!lock(&RUNNING_HELPERS).contains(&ended.id()));
+
+        let mut running = start("cat");
+        assert!(matches!(poll_exit(&mut running), Ok(None)));
+        assert!(lock(&RUNNING_HELPERS).contains(&running.id()));
+        end_child(&mut running);
+        assert!(!lock(&RUNNING_HELPERS).contains(&running.id()));
     }
 
     #[test]

@@ -90,9 +90,10 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   `vulkan-loader`): without it the helper cannot start and Whisper runs on the processor, as on
   a Windows PC without one. The device rules are the same; Mesa's names (`AMD Radeon RX 6600
   (RADV NAVI23)`) rank as Windows' do, and its software renderer, llvmpipe, is never chosen.
-  The helper ends when its input closes, so with the app; Linux has no job object for one stuck
-  in a hung driver call, and `PR_SET_PDEATHSIG` is not used because it fires when the thread
-  that started the helper ends, not the app.
+  The helper ends when its input closes, so with the app. Linux has no job object for one stuck
+  in a hung driver call, so the helper also asks for `PR_SET_PDEATHSIG`. That signal fires when
+  the thread that started the helper ends, not the app, so every helper is started by one thread
+  that lives as long as the app (`linux_spawner` in `whisper/gpu.rs`).
 - **PulseAudio's disconnect line is not logged.** The PulseAudio client logs every connection
   it closes as an error, and cpal opens one for each device list, so the presence checks would
   print it every few seconds of a session. The default log filter leaves that target out; a
