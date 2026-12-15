@@ -1,11 +1,16 @@
-# Latest Store submission — 2.3.0
+# Next Store submission — 2.3.1
+
+**2.3.1 is prepared, not submitted.** Once its release is published, upload
+`https://github.com/fmadore/Live-translation/releases/download/v2.3.1/Live.Translation_2.3.1.msixbundle`
+(MSIX 2.3.1.0, native x64 and ARM64). Only What's new (in all three languages) and the certification
+notes' first paragraph change ([store-listing.md](store-listing.md),
+[release notes](release-2.3.1.md)).
 
 **2.3.0 is live in the Store as 2.3.0.0**, as the maintainer reported on 15 December 2026. It was
 submitted as one unsigned bundle with native x64 and ARM64 packages,
 `https://github.com/fmadore/Live-translation/releases/download/v2.3.0/Live.Translation_2.3.0.msixbundle`.
-No later submission is prepared yet; the next one starts from this page.
 
-What's new (in all three languages) and the certification notes (first paragraph and *Optional
+For 2.3.0, What's new (in all three languages) and the certification notes (first paragraph and *Optional
 cloud features*) changed ([store-listing.md](store-listing.md), [release notes](release-2.3.0.md)).
 The descriptions, feature lines, short descriptions, keywords and 10-screenshot set stayed as 2.2.0
 left them.
@@ -46,6 +51,18 @@ overlay and optional cloud translation; the scripted demo is a secondary way to 
 controls. New installations open on Whisper / Base / automatic detection, and existing saved
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
+
+## What 2.3.1 changes
+
+- **Fixes only**, from the audit of 2.3.0
+  ([#380](https://github.com/fmadore/Live-translation/pull/380)). On Windows: the last words of a
+  passage and true caption times with Whisper and Cohere, a microphone that no longer reopens every
+  few seconds, the real reason when a playback device is lost, the chosen model after an engine
+  switch, an overlay that stays click-through, quicker Pause and Stop with OpenAI subtitles, the
+  running cost, and right-to-left Pashto and Yiddish.
+- The Linux fixes (helpers, keep-awake) do not concern the Store.
+- **Privacy policy:** unchanged, effective 14 December 2026. No new network recipient, MSIX
+  capability or product declaration.
 
 ## What 2.3.0 adds
 

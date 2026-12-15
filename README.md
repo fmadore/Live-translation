@@ -32,8 +32,12 @@ English, French and German interface · MIT licence**
 | **Linux** (x64) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
 - **Latest release:**
+  **[2.3.1](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1)** (15 December
+  2026): reliability fixes for local captions (on Linux above all), device recovery, switching
+  engines mid-session and the running cost ([release notes](docs/release-2.3.1.md)).
+- **In the Microsoft Store:**
   **[2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0)** (14 December
-  2026, live in the Microsoft Store): resumable local model downloads with a free-space check,
+  2026): resumable local model downloads with a free-space check,
   multi-stretch Silero speech detection, session keep-awake, a 180 s idle local model cache,
   mid-session Bluetooth headset and default-device recovery on Windows, Mistral spoken-language
   hints, real Gemini/Mistral usage metering, Gemini detected-language chips with RTL rendering,
