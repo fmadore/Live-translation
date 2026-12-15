@@ -15,7 +15,9 @@ heading, the section being read in the bar under the masthead and an *On this pa
 user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
-These guides describe `main`, after **[2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0)**
+These guides describe `main` at **[2.3.1](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1)**
+(15 December 2026), which fixes what an audit found in
+**[2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0)**
 (published on 14 December 2026 and live in the Microsoft Store): resumable local model
 downloads, multi-stretch Silero speech detection, session keep-awake, a 180 s idle local model
 cache, mid-session Bluetooth and default-device recovery (fixing Windows `RPC_E_CHANGED_MODE`),
@@ -63,6 +65,15 @@ below for each version's notes and Store handoff, and the
   [release history](release-notes.md).
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
+
+## Release 2.3.1 (15 December 2026)
+
+- [Release notes](release-2.3.1.md): the fixes from the audit of 2.3.0
+  ([#369](https://github.com/fmadore/Live-translation/issues/369)–[#379](https://github.com/fmadore/Live-translation/issues/379)),
+  for local helpers on Linux, caption times, device recovery, engine switches, the overlay and the
+  running cost.
+- [Release handoff](store-updates.md#release-231-handoff) and
+  [the Store copy](store-listing.md).
 
 ## Release 2.3.0 (14 December 2026, live in the Microsoft Store)
 

@@ -9,6 +9,58 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 2.3.1 handoff
+
+**Prepared on 15 December 2026**, when the Store served **2.3.0.0**, as the maintainer reported
+that day ([2.3.0's handoff](#release-230-handoff)). Target app version: **2.3.1**, MSIX
+**2.3.1.0**, in `Live.Translation_2.3.1.msixbundle`, with `Live.Translation_2.3.1_aarch64.dmg` for
+the Mac and Linux's `Live.Translation_2.3.1_amd64.deb`, `_x86_64.rpm` and `_amd64.AppImage`.
+
+**Why a patch release.** Everything since `v2.3.0` (`777224a`) fixes a fault; nothing is added.
+Saved setups, profiles and transcripts carry over unchanged.
+
+- [#368](https://github.com/fmadore/Live-translation/pull/368): tests only.
+- [#380](https://github.com/fmadore/Live-translation/pull/380): the audit of 2.3.0
+  ([#369](https://github.com/fmadore/Live-translation/issues/369)–[#379](https://github.com/fmadore/Live-translation/issues/379)),
+  as the [release notes](release-2.3.1.md) describe.
+
+**Changed under the surface:** no MSIX capability, CSP or network change. The
+[14 December 2026 privacy policy](privacy.md) stands, so the Store's privacy answers are unchanged.
+
+### Tried before release, on 15 December 2026
+
+- [x] Windows x64, the branch's debug build on an isolated profile: the five native end-to-end
+  tests; overlay styles through 12 rounds of 15 concurrent changes (#377); Pashto, Hebrew, Yiddish
+  and a malformed code, from synthetic events (#378); removing a model in use, parked and while a
+  session starts (#373); a Cohere load discarded, then a full French rehearsal, a warm restart and
+  a removal that ended the helper (#371, #373, #375).
+- [x] Linux x64, the pull request's `.deb` on Ubuntu 24.04 with virtual devices: a Cohere session
+  on both sources whose helper outlived the ten-second limit (#369); the keep-awake hold present
+  while captioning, gone after Stop and after the app was killed, with no process left (#374); a
+  new default microphone followed once, in place (#372).
+- [ ] A live Mistral session paused in a quiet room (#370): the project's test key was refused
+  (HTTP 401).
+- [ ] A Bluetooth headset connected mid-session on real hardware, on Windows (#372).
+- [ ] Any of it on a Mac, beyond CI's build, tests and launch.
+
+### Preparation
+
+- [ ] The version bump in the files of [the route](#the-route), `CITATION.cff` (15 December 2026)
+  and `docs/release-2.3.1.md` merged in the release PR; `npm run verify` and `npm run verify:rust` pass;
+  CI passes on all platforms.
+- [ ] The French and German *What's new* for 2.3.1 reviewed by the maintainer.
+
+### Release and Store acceptance
+
+- [ ] Tag `v2.3.1` (annotated: "Live Translation & Subtitles v2.3.1") on the release PR's merge;
+  the workflow publishes the release with `docs/release-2.3.1.md` and nine assets.
+- [ ] Verify the bundle at **2.3.1.0**, with `whisper-vulkan.exe`, `transcribe-helper.exe` and
+  `models/ggml-silero-v5.1.2.bin` in both packages, and the disk image signed and stapled.
+- [ ] Submit `Live.Translation_2.3.1.msixbundle` in Partner Center with the 2.3.1 What's new and
+  certification notes ([store-listing.md](store-listing.md)); everything else stays as in 2.3.0
+  ([walkthrough](partner-center-walkthrough.md)). Rollout **gradual**, starting at 10%.
+- [ ] Open checks from the [2.3.0](#release-230-handoff) and earlier handoffs carry over.
+
 ## Release 2.3.0 handoff
 
 **Live in the Store as 2.3.0.0**, as the maintainer reported on 15 December 2026; tagged `v2.3.0`

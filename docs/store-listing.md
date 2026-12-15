@@ -1,16 +1,19 @@
-# Partner Center listing text — 2.3.0
+# Partner Center listing text — 2.3.1
 
-Written for **2.3.0 / MSIX 2.3.0.0**, prepared on 14 December 2026 and live in the Store by
-15 December 2026, as the maintainer reported. Target app version **2.3.0**
-([handoff](store-updates.md#release-230-handoff)) follows 2.2.0
-([handoff](store-updates.md#release-220-handoff)). What's new and the certification notes (first
-paragraph and *Optional cloud features*) change: What's new covers mid-session Bluetooth and
+Written for **2.3.1 / MSIX 2.3.1.0**, prepared on 15 December 2026
+([handoff](store-updates.md#release-231-handoff)), after 2.3.0, which is live in the Store
+([handoff](store-updates.md#release-230-handoff)). Only What's new and the certification notes'
+first paragraph change: What's new is replaced with the fixes Windows users can see (731, 878 and
+863 characters of 1,500 in English, French and German). The descriptions, feature lines, short
+descriptions, keywords and the 10-screenshot set stay as 2.2.0 left them. The French and German
+text new in 2.3.1 needs the maintainer's review.
+
+For 2.3.0, prepared on 14 December 2026, What's new and the certification notes (first
+paragraph and *Optional cloud features*) changed: What's new covered mid-session Bluetooth and
 default-device recovery (fixing the Windows `RPC_E_CHANGED_MODE` microphone error), resumable
 local model downloads with free-space check, session keep-awake, the 180 s idle local model cache,
 Mistral spoken-language hints, real Gemini/Mistral usage metering, Gemini detected-language badges
-with automatic RTL layout, and server `Retry-After` backoff. The descriptions, feature lines,
-short descriptions, keywords and the 10-screenshot set in all three languages stay as 2.2.0 left
-them. Every French and German sentence new in 2.3.0 needs the maintainer's review.
+with automatic RTL layout, and server `Retry-After` backoff. Every French and German sentence new in 2.3.0 needs the maintainer's review.
 
 For 2.2.0, What's new, the certification notes (first paragraph and *Optional cloud
 features*) and the 10-screenshot set in all three languages changed: What's new covered the
@@ -133,7 +136,15 @@ Requires Windows 11 and the Microsoft Edge WebView2 Runtime, with native x64 and
 Zoom is a trademark of Zoom Communications, Inc. Live Translation & Subtitles is not affiliated with or endorsed by Zoom.
 ```
 
-### What's new in this version — 2.3.0
+### What's new in this version — 2.3.1
+
+```text
+Fixes for steadier sessions. Offline captions with Whisper and Cohere keep the last words before a pause, and exported subtitles follow the speech instead of stretching across silences. Your microphone no longer reopens every few seconds on some PCs, and if a playback device is lost you see the real reason. Switching engine during a session loads the model you chose, and removing a model can no longer collide with a session that is starting.
+
+The overlay stays click-through when you change several display settings quickly. OpenAI subtitles pause and stop without a wait when nobody is speaking. The running cost keeps its estimate for time the provider did not report. Pashto and Yiddish captions now read from right to left.
+```
+
+What's new in 2.3.0, kept for reference:
 
 ```text
 More resilient meetings and offline downloads: connecting Bluetooth headphones or switching your default microphone or speakers mid-session now recovers cleanly in place without dropping the session, fixing the Windows microphone thread-mode error. Interrupted Whisper and Cohere model downloads now resume where they left off after checking for spare disk space, your PC stays awake during live sessions, and back-to-back local sessions restart instantly from a 3-minute model cache.
@@ -266,7 +277,15 @@ Nécessite Windows 11 et Microsoft Edge WebView2 Runtime, avec paquets natifs x6
 Zoom est une marque de Zoom Communications, Inc. Live Translation & Subtitles n'est ni affiliée à Zoom ni approuvée par Zoom.
 ```
 
-### Nouveautés de cette version — 2.3.0
+### Nouveautés de cette version — 2.3.1
+
+```text
+Des correctifs pour des séances plus stables. Les sous-titres hors ligne avec Whisper et Cohere conservent les derniers mots avant une pause, et les sous-titres exportés suivent la parole au lieu de s'étirer sur les silences. Sur certains PC, le microphone n'est plus rouvert toutes les quelques secondes et, si un périphérique de lecture est perdu, la vraie raison s'affiche. Changer de moteur pendant une séance charge le modèle choisi, et supprimer un modèle ne peut plus gêner une séance qui démarre.
+
+La surimpression continue de laisser passer les clics quand vous changez vite plusieurs réglages d'affichage. Les sous-titres OpenAI se mettent en pause et s'arrêtent sans attente quand personne ne parle. Le coût en cours garde son estimation pour le temps que le fournisseur n'a pas déclaré. Les sous-titres en pachto et en yiddish se lisent désormais de droite à gauche.
+```
+
+Nouveautés de la 2.3.0, pour mémoire :
 
 ```text
 Des séances et téléchargements hors ligne plus fiables : brancher un casque Bluetooth ou changer de microphone ou de haut-parleurs par défaut en cours de réunion se rétablit désormais sur place sans couper la séance, corrigeant l'erreur Windows de mode thread du micro. Les téléchargements interrompus de modèles Whisper et Cohere reprennent là où ils s'étaient arrêtés après vérification de l'espace disque libre, le PC reste éveillé pendant une séance en direct et les séances locales consécutives redémarrent aussitôt grâce à un cache de 3 minutes.
@@ -399,7 +418,15 @@ Erfordert Windows 11 und die Microsoft Edge WebView2-Runtime, mit nativen Pakete
 Zoom ist eine Marke von Zoom Communications, Inc. Live Translation & Subtitles ist nicht mit Zoom verbunden und wird nicht von Zoom unterstützt.
 ```
 
-### Neu in dieser Version — 2.3.0
+### Neu in dieser Version — 2.3.1
+
+```text
+Korrekturen für stabilere Sitzungen. Offline-Untertitel mit Whisper und Cohere behalten die letzten Wörter vor einer Pause, und exportierte Untertitel folgen der Sprache, statt sich über Stille zu erstrecken. Auf manchen PCs wird das Mikrofon nicht mehr alle paar Sekunden neu geöffnet, und wenn ein Wiedergabegerät verloren geht, sehen Sie den wirklichen Grund. Ein Engine-Wechsel während der Sitzung lädt das gewählte Modell, und das Entfernen eines Modells kann eine startende Sitzung nicht mehr stören.
+
+Das Overlay bleibt für Klicks durchlässig, auch wenn Sie mehrere Anzeigeeinstellungen schnell ändern. OpenAI-Untertitel pausieren und stoppen ohne Wartezeit, wenn niemand spricht. Die laufenden Kosten behalten ihre Schätzung für Zeiten, die der Anbieter nicht gemeldet hat. Untertitel auf Paschtu und Jiddisch werden jetzt von rechts nach links angezeigt.
+```
+
+Neu in 2.3.0, zur Erinnerung:
 
 ```text
 Zuverlässigere Sitzungen und Offline-Downloads: Beim Verbinden von Bluetooth-Kopfhörern oder beim Wechsel des Standard-Mikrofons bzw. -Ausgabegeräts mitten im Meeting stellt die App die Aufnahme jetzt ohne Sitzungsabbruch wieder her und behebt den Windows-Mikrofon-Threadfehler. Unterbrochene Whisper- und Cohere-Downloads setzen nach einer Speicherplatzprüfung an der letzten Stelle fort, der PC bleibt während laufender Sitzungen wach, und aufeinanderfolgende lokale Sitzungen starten dank 3-Minuten-Modellcache sofort.
@@ -552,7 +579,7 @@ Zugriff auf die Audioquelle für Spracherkennung; ein Mikrofon ist nur für Mikr
 ## Notes for certification
 
 ```text
-Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 2.3.0.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 2.2.0, this update adds: (1) mid-session Bluetooth headset and default microphone/output recovery in place without ending the session, plus a fix for the Windows STA-thread RPC_E_CHANGED_MODE error when opening the default microphone; (2) resumable local model downloads via HTTP Range requests with a 256 MiB free-space check, multi-stretch local Silero speech detection, session keep-awake (PowerCreateRequest, released on stop or exit), a 180-second idle local model cache and clean helper shutdown on exit; and (3) an optional spoken-language hint for Mistral subtitles (Voxtral Realtime 3, 98 ISO 639-1 codes), real provider usage metering for Gemini and Mistral, detected-language display with automatic right-to-left rendering on Gemini subtitles, and server Retry-After backoff on rate-limited WebSocket handshakes and DeepL REST calls. No new network recipient, MSIX capability or product declaration is added. The privacy policy (effective 14 December 2026) reflects Mistral subtitles receiving the optional chosen spoken language and interrupted model downloads keeping .part files locally so downloads can resume. The 10 Store screenshots per language (EN/FR/DE) stay as refreshed in 2.2.0. The test routes below are unchanged.
+Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 2.3.1.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 2.3.0, this update only fixes faults: local transcription keeps a short final sentence and maps caption times correctly across skipped silence; the default microphone is no longer reopened repeatedly when Windows names a default it does not list; a lost playback device is released before it is reopened and its real error is shown; an engine switch during a session loads the chosen model and leaves none behind on failure; model removal cannot race a starting session; overlay window styles are changed only on the main thread; OpenAI subtitles close at once when idle; the cost meter keeps its estimate for time a provider did not report; and Pashto and Yiddish captions are laid out right to left. No new feature, network recipient, MSIX capability or product declaration is added, and the privacy policy (effective 14 December 2026) is unchanged. The 10 Store screenshots per language (EN/FR/DE) stay as refreshed in 2.2.0. The test routes below are unchanged.
 
 Optional Captions in Zoom (off until the user starts it): the Zoom captions button in the operator window's toolbar opens a dialog where the user pastes the caption link (API token) that a Zoom meeting's host copies with Show Captions > Set up manual captioner > Copy the API token, and chooses Start sharing. From then until Stop sharing or the app quits, the app posts finished caption text in one caption language over HTTPS directly to that zoom.us or zoomgov.com address, and Zoom shows it in the meeting's caption bar. This includes captions made offline with Whisper or by the built-in demo; no audio, API key or device information is sent, and nothing passes through a developer server. The dialog says that caption text is sent to Zoom above its Start sharing button, and the privacy policy describes the flow. The link is held in memory only and never saved. To exercise it, host a Zoom meeting (a free Basic account is enough) on an account whose settings have Manual captions on and the third-party caption API token allowed, copy the API token in the meeting, paste it, start sharing, choose Send test caption, then run the built-in demo or Whisper: attendees see the captions after choosing Show Captions. Without a Zoom meeting, open the dialog and paste any https address outside Zoom: it is refused locally with an explanation and nothing is sent. The rest of the app works the same whether or not Zoom is used. Zoom is named descriptively only; the app uses no Zoom logo and is not affiliated with Zoom Communications, Inc.
 
