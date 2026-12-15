@@ -105,52 +105,80 @@ impl OverlayState {
 /// enough to run for the whole session (a z-order-only `SetWindowPos`).
 const RAISE_INTERVAL: Duration = Duration::from_millis(500);
 
-/// Raise the overlay to the top of the always-on-top band without activating it.
+/// Raise the overlay to the top of the always-on-top band without activating it. On the main
+/// thread, which owns the window: the commands that call this run off it.
 pub fn raise(window: &WebviewWindow) {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        // AppKit only on the main thread; the commands that call this run off it.
         let target = window.clone();
-        if window
-            .run_on_main_thread(move || macos::float(&target))
-            .is_ok()
-        {
+        #[cfg(windows)]
+        let raise = move || raise_window(&target);
+        #[cfg(target_os = "macos")]
+        let raise = move || macos::float(&target);
+        if window.run_on_main_thread(raise).is_ok() {
             return;
         }
     }
 
-    #[cfg(windows)]
-    {
-        use windows_sys::Win32::UI::WindowsAndMessaging::{
-            HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSENDCHANGING,
-            SWP_NOSIZE, SetWindowPos,
-        };
-
-        if let Ok(hwnd) = window.hwnd() {
-            // SAFETY: `hwnd` is a live handle to a window owned by this process. The call
-            // only reorders it (NOMOVE | NOSIZE) and never activates it (NOACTIVATE), so it
-            // cannot steal focus from the slides.
-            unsafe {
-                SetWindowPos(
-                    hwnd.0 as _,
-                    HWND_TOPMOST,
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOMOVE
-                        | SWP_NOSIZE
-                        | SWP_NOACTIVATE
-                        | SWP_NOOWNERZORDER
-                        | SWP_NOSENDCHANGING,
-                );
-            }
-            return;
-        }
-    }
-
-    // Other platforms — and Windows if the handle is unavailable: re-assert the Tauri flag.
+    // Linux, or a main thread that is gone: re-assert the Tauri flag.
     let _ = window.set_always_on_top(true);
+}
+
+#[cfg(windows)]
+fn raise_window(window: &WebviewWindow) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSENDCHANGING,
+        SWP_NOSIZE, SetWindowPos,
+    };
+
+    let Ok(hwnd) = window.hwnd() else {
+        let _ = window.set_always_on_top(true);
+        return;
+    };
+    // SAFETY: `hwnd` is a live handle to a window owned by this process. The call only reorders
+    // it (NOMOVE | NOSIZE) and never activates it (NOACTIVATE), so it cannot steal focus from
+    // the slides.
+    unsafe {
+        SetWindowPos(
+            hwnd.0 as _,
+            HWND_TOPMOST,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING,
+        );
+    }
+}
+
+#[cfg(windows)]
+fn set_no_activate_style(window: &WebviewWindow, enabled: bool) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GWL_EXSTYLE, GetWindowLongPtrW, SetWindowLongPtrW, WS_EX_NOACTIVATE,
+    };
+
+    let Ok(hwnd) = window.hwnd() else {
+        return;
+    };
+    // SAFETY: `hwnd` is a live handle to a window owned by this process; only the
+    // extended-style bit for activation is flipped, everything else is preserved.
+    unsafe {
+        let hwnd = hwnd.0 as _;
+        let current = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        #[expect(
+            clippy::cast_possible_wrap,
+            reason = "0x0800_0000 is clear of the sign bit"
+        )]
+        let bit = WS_EX_NOACTIVATE as isize;
+        let next = if enabled {
+            current | bit
+        } else {
+            current & !bit
+        };
+        if next != current {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
+        }
+    }
 }
 
 /// Keep the overlay out of the activation chain (Windows `WS_EX_NOACTIVATE`).
@@ -158,32 +186,16 @@ pub fn raise(window: &WebviewWindow) {
 /// Enabled together with click-through so the repeated raises stay invisible to the user;
 /// disabled in move mode so the window can take focus to be dragged.
 pub fn set_no_activate(window: &WebviewWindow, enabled: bool) {
+    // On the main thread, after the click-through change the caller has just queued there: both
+    // rewrite the window's one set of extended styles, and from another thread this could put
+    // back the click-through bit that change had just cleared, or the reverse.
     #[cfg(windows)]
     {
-        use windows_sys::Win32::UI::WindowsAndMessaging::{
-            GWL_EXSTYLE, GetWindowLongPtrW, SetWindowLongPtrW, WS_EX_NOACTIVATE,
-        };
-
-        if let Ok(hwnd) = window.hwnd() {
-            // SAFETY: `hwnd` is a live handle to a window owned by this process; only the
-            // extended-style bit for activation is flipped, everything else is preserved.
-            unsafe {
-                let hwnd = hwnd.0 as _;
-                let current = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-                #[expect(
-                    clippy::cast_possible_wrap,
-                    reason = "0x0800_0000 is clear of the sign bit"
-                )]
-                let bit = WS_EX_NOACTIVATE as isize;
-                let next = if enabled {
-                    current | bit
-                } else {
-                    current & !bit
-                };
-                if next != current {
-                    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
-                }
-            }
+        let target = window.clone();
+        if let Err(error) =
+            window.run_on_main_thread(move || set_no_activate_style(&target, enabled))
+        {
+            tracing::warn!("could not change whether the overlay takes focus: {error}");
         }
     }
 
