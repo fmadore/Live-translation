@@ -31,8 +31,8 @@ where they fit continuous live captioning.
 - **Real provider usage in the cost meter** (`src-tauri/src/types.rs`, `realtime/`, `gemini/`,
   `mistral/`, `src/lib/billing.ts`, `sessionStatus.ts`): parse incremental Gemini
   `usageMetadata` token deltas and Mistral `transcription.done` `usage.prompt_audio_seconds`,
-  emit `usage` events, and feed `ledgerCost` (and the spending guard) with real cost up to the
-  latest report plus time estimates only after.
+  emit `usage` events, and feed `ledgerCost` (and the spending guard) with real cost for the time
+  each report covers plus time estimates for the rest.
 - **180 s idle local model cache** (`src-tauri/src/whisper/backend.rs`, `session/mod.rs`,
   `commands.rs`): park healthy loaded Whisper/Cohere models (and their helper processes) for up
   to 180 seconds after Stop while releasing the file lease, reusing them on quick restarts and

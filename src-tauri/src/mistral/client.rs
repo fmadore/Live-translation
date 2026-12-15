@@ -162,6 +162,11 @@ impl RealtimeProtocol for MistralClient {
         ])
     }
 
+    /// `transcription.done`, the answer to `input_audio.end`, is the only event with usage.
+    fn wait_for_usage_on_close(&self) -> bool {
+        true
+    }
+
     fn handle_message(&mut self, text: &str, acc: &mut TurnAccumulator) -> MessageOutcome {
         let Some(event) = parse_or_log::<ServerEvent>(Self::NAME, text) else {
             return MessageOutcome::default();

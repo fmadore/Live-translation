@@ -26,7 +26,9 @@ use tokio_tungstenite::{WebSocketStream, accept_async};
 use tokio_util::sync::CancellationToken;
 
 use super::policy::{INITIAL_BACKOFF, MAX_SETUP_FAILURES, STABLE_CONNECTION, UNCONFIRMED_OPEN};
-use super::socket::{CLOSE_DRAIN_TIMEOUT, INBOUND_TIMEOUT, QUIET_BEFORE_CLOSE, SETUP_TIMEOUT};
+use super::socket::{
+    CLOSE_DRAIN_TIMEOUT, INBOUND_TIMEOUT, QUIET_BEFORE_CLOSE, SETUP_TIMEOUT, USAGE_DRAIN_TIMEOUT,
+};
 use super::turn_timer::MAX_HOLD;
 use super::*;
 
@@ -44,7 +46,12 @@ fn tick_clock() {
 #[derive(Debug, PartialEq, Eq)]
 enum Event {
     Status(SessionState, Option<&'static str>),
-    Caption { text: String, final_: bool },
+    Caption {
+        text: String,
+        final_: bool,
+    },
+    /// Seconds of audio, all the fake's server reports.
+    Usage(u64),
 }
 
 fn status(state: SessionState) -> Event {
@@ -89,6 +96,16 @@ impl Events for Recorder {
         let event = Event::Status(update.state, update.message.map(|message| message.id));
         let _ = self.0.send((Instant::now(), event));
     }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the tests report whole seconds"
+    )]
+    fn usage(&self, update: crate::types::UsageUpdate) {
+        let seconds = update.audio_seconds.unwrap() as u64;
+        let _ = self.0.send((Instant::now(), Event::Usage(seconds)));
+    }
 }
 
 /// A provider reduced to its control flow. The server speaks in bare words: `ready` confirms
@@ -96,7 +113,7 @@ impl Events for Recorder {
 /// idle timer), `turnend` marks the end of the speaker's turn (`turnend:<ms>` with a grace of
 /// its own), `hold`/`release` say whether they are mid-sentence, `final` completes the turn,
 /// `goaway` (`goaway:<ms>` with the time it has left)/`closed`/`retry`/`fatal` steer the
-/// connection. The client sends `setup`, `audio:<base64>`,
+/// connection, and `done:<seconds>` reports usage and closes, as Mistral's last event does. The client sends `setup`, `audio:<base64>`,
 /// and `end` to start a close drain, which completes on the next final.
 struct Fake {
     url: String,
@@ -115,6 +132,8 @@ struct Fake {
     unshown: String,
     /// `closing_json` emits no frame, as OpenAI subtitles does when its buffer was just committed.
     no_close_frame: bool,
+    /// Usage comes only with the session's end, as Mistral's does.
+    usage_on_close: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -138,6 +157,7 @@ impl Fake {
             setup_ack: true,
             unshown: String::new(),
             no_close_frame: false,
+            usage_on_close: false,
         }
     }
 }
@@ -205,6 +225,10 @@ impl RealtimeProtocol for Fake {
         }
     }
 
+    fn wait_for_usage_on_close(&self) -> bool {
+        self.usage_on_close
+    }
+
     fn drain_complete(&self, outcome: &MessageOutcome) -> bool {
         outcome.caption == CaptionUpdate::Final
     }
@@ -237,6 +261,16 @@ impl RealtimeProtocol for Fake {
                     MessageOutcome::default()
                 } else if let Some(ms) = text.strip_prefix("turnend:") {
                     end_of_turn(Duration::from_millis(ms.parse().unwrap()))
+                } else if let Some(seconds) = text.strip_prefix("done:") {
+                    MessageOutcome {
+                        usage: Some(ReportedUsage {
+                            cost_usd: 0.01,
+                            input_tokens: None,
+                            output_tokens: None,
+                            audio_seconds: Some(seconds.parse().unwrap()),
+                        }),
+                        ..MessageOutcome::control(MessageControl::Closed)
+                    }
                 } else if let Some(ms) = text.strip_prefix("goaway:") {
                     MessageOutcome::control(MessageControl::Handover {
                         time_left: Some(Duration::from_millis(ms.parse().unwrap())),
@@ -522,6 +556,92 @@ async fn pause_after_a_quiet_spell_closes_without_waiting() {
         at - paused_at < Duration::from_millis(500),
         "waited {:?}",
         at - paused_at
+    );
+
+    client.cancel.cancel();
+    client.finished().await;
+}
+
+/// #370: Mistral says what a session used only in its last event. A Pause in a quiet room waits
+/// for it, and no longer than it takes; one that never comes holds Pause for
+/// `USAGE_DRAIN_TIMEOUT`, not the whole drain.
+#[tokio::test(start_paused = true)]
+async fn a_quiet_close_still_collects_the_usage_a_provider_reports_last() {
+    tick_clock();
+    let server = Server::bind().await;
+    let mut fake = Fake::new(&server.url);
+    fake.usage_on_close = true;
+    let mut client = Client::start_with(fake);
+    client.expect(status(SessionState::Connecting)).await;
+    let mut peer = server.accept().await;
+    peer.ready().await;
+    client.expect(status(SessionState::Running)).await;
+    peer.listen_for(QUIET_BEFORE_CLOSE).await;
+
+    let paused_at = Instant::now();
+    client.pause.send_replace(true);
+    assert_eq!(peer.recv().await, Frame::Text("end".into()));
+    peer.send("done:30").await;
+    client.expect(Event::Usage(30)).await;
+    let at = client.expect(status(SessionState::Paused)).await;
+    assert!(
+        at - paused_at < Duration::from_millis(500),
+        "waited {:?} after the usage",
+        at - paused_at
+    );
+
+    // Resumed, quiet again, and this time the provider never answers.
+    client.pause.send_replace(false);
+    client.expect(status(SessionState::Connecting)).await;
+    let mut peer = server.accept().await;
+    peer.ready().await;
+    client.expect(status(SessionState::Running)).await;
+    peer.listen_for(QUIET_BEFORE_CLOSE).await;
+    let stopped_at = Instant::now();
+    client.cancel.cancel();
+    assert_eq!(peer.recv().await, Frame::Text("end".into()));
+    assert_eq!(peer.recv().await, Frame::Close);
+    let waited = Instant::now() - stopped_at;
+    assert!(
+        waited >= USAGE_DRAIN_TIMEOUT && waited < CLOSE_DRAIN_TIMEOUT,
+        "waited {waited:?}"
+    );
+    client.finished().await;
+}
+
+/// #376: a Resume that comes while a Pause is still closing the socket is never looked at by
+/// that connection. It must not then end the backoff of the next one, which fails at once.
+#[tokio::test(start_paused = true)]
+async fn a_resume_during_the_close_does_not_skip_the_next_backoff() {
+    tick_clock();
+    let server = Server::bind().await;
+    let (mut client, mut peer, _) = running(&server).await;
+    peer.send("text:hello").await;
+    client.expect(interim("hello")).await;
+
+    client.pause.send_replace(true);
+    assert_eq!(peer.recv().await, Frame::Text("end".into()));
+    client.pause.send_replace(false);
+    peer.send("final").await;
+    client.expect(final_("hello")).await;
+
+    client.expect(status(SessionState::Connecting)).await;
+    let mut refused = server.accept().await;
+    let failed_at = Instant::now();
+    refused.send("retry").await;
+    client
+        .expect(Event::Status(
+            SessionState::Reconnecting,
+            Some(id::PROVIDER_RECONNECTING),
+        ))
+        .await;
+    // Nor does one sent while it waits.
+    client.pause.send_modify(|_| {});
+    let at = client.expect(status(SessionState::Reconnecting)).await;
+    assert!(
+        at - failed_at >= INITIAL_BACKOFF,
+        "reconnected after {:?}",
+        at - failed_at
     );
 
     client.cancel.cancel();

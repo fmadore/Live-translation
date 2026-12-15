@@ -15,12 +15,37 @@ export interface BillingChange {
 	atMs: number;
 }
 
-/** Provider-reported cost accumulated for one track so far, and the elapsed session time at
- *  which the last report arrived: `ledgerCost` uses `costUsd` up to `reportedAtMs` and adds
- *  the time-based estimate only for time streamed after that point. */
+/** Elapsed session milliseconds. */
+interface Interval {
+	from: number;
+	to: number;
+}
+
+/** Provider-reported cost accumulated for one track so far, and the time it accounts for:
+ *  `ledgerCost` uses `costUsd` for `covered`, and the time-based estimate for everything else
+ *  the track streamed. A connection that ended without a report stays estimated. */
 export interface ReportedTrackUsage {
 	costUsd: number;
-	reportedAtMs: number;
+	/** In order, none touching the next. */
+	covered: Interval[];
+}
+
+/** `previous` with a report of `costUsd` that arrived at `atMs`, on a connection open since
+ *  `connectedMs`. It accounts for that connection's time since its last report, never for an
+ *  earlier connection's. */
+export function addReport(
+	previous: ReportedTrackUsage | undefined,
+	costUsd: number,
+	connectedMs: number,
+	atMs: number
+): ReportedTrackUsage {
+	const covered = previous?.covered ?? [];
+	const last = covered.at(-1);
+	const joined =
+		last && connectedMs <= last.to
+			? [...covered.slice(0, -1), { from: last.from, to: Math.max(last.to, atMs) }]
+			: [...covered, { from: connectedMs, to: Math.max(connectedMs, atMs) }];
+	return { costUsd: (previous?.costUsd ?? 0) + costUsd, covered: joined };
 }
 
 /** What `track` is billed at once every change so far has applied, starting from `initial`. */
@@ -36,8 +61,7 @@ export function billedAt(
 
 /** The estimate for `tracks` after `nowMs` elapsed, in US dollars: each stream's time at each
  *  engine it ran on, at that engine's hourly figure. When a track has provider-reported usage
- *  (`reported`), that real sum covers everything up to `reportedAtMs` and the time estimate
- *  only accrues after it. */
+ *  (`reported`), that real sum stands for the time it covers, and the estimate for the rest. */
 export function ledgerCost(
 	tracks: readonly Track[],
 	initial: Provider,
@@ -48,14 +72,17 @@ export function ledgerCost(
 	let usd = 0;
 	for (const track of tracks) {
 		const rep = reported?.[track];
-		const reportedUntil = rep ? rep.reportedAtMs : 0;
+		const covered = rep?.covered ?? [];
 		if (rep) usd += rep.costUsd;
 		let provider: Provider | null = initial;
 		let from = 0;
 		const close = (to: number) => {
 			if (!provider) return;
-			const start = Math.max(from, reportedUntil);
-			usd += (PROVIDER_META[provider].hourlyEstimate * Math.max(0, to - start)) / 3_600_000;
+			const metered = covered.reduce(
+				(sum, span) => sum + Math.max(0, Math.min(to, span.to) - Math.max(from, span.from)),
+				0
+			);
+			usd += (PROVIDER_META[provider].hourlyEstimate * (to - from - metered)) / 3_600_000;
 		};
 		for (const change of changes) {
 			if (change.track !== track) continue;
