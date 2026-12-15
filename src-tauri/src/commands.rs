@@ -104,13 +104,9 @@ pub async fn start_session(
         .map_err(|error| start_error(&error))
 }
 
-/// A DeepL Free key. The one error with no detail: the catalogue's sentence says all there
-/// is to say, and an English detail would follow it in every interface language.
+/// A DeepL Free key: the catalogue's sentence says all there is to say.
 fn paid_plan_required() -> AppError {
-    AppError {
-        id: id::DEEPL_PAID_PLAN,
-        detail: None,
-    }
+    AppError::complete(id::DEEPL_PAID_PLAN)
 }
 
 /// The failures at Start that no retry fixes get a sentence of their own: "the session could
@@ -186,14 +182,17 @@ pub async fn download_whisper_model(
     app: AppHandle,
     model: crate::whisper::models::ModelId,
 ) -> Result<(), AppError> {
-    app.state::<crate::whisper::ModelCache>().evict(model);
-    let dir = crate::whisper::models::directory(&app)
-        .map_err(|e| AppError::with(id::WHISPER_MODEL, e))?;
     let manager = app
         .state::<crate::whisper::models::ModelManager>()
         .inner()
         .clone();
-    manager.download(&dir, model).await.map_err(|e| {
+    let cache = app.state::<crate::whisper::ModelCache>().inner().clone();
+    let dir = tauri::async_runtime::spawn_blocking(move || crate::whisper::models::directory(&app))
+        .await
+        .map_err(|e| AppError::with(id::WHISPER_MODEL, e))?
+        .map_err(|e| AppError::with(id::WHISPER_MODEL, e))?;
+    let evict = move || cache.evict(model);
+    manager.download(&dir, model, evict).await.map_err(|e| {
         if e.downcast_ref::<crate::whisper::models::NoSpace>()
             .is_some()
         {
@@ -219,10 +218,11 @@ pub async fn remove_whisper_model(
     model: crate::whisper::models::ModelId,
 ) -> Result<(), AppError> {
     tauri::async_runtime::spawn_blocking(move || {
-        app.state::<crate::whisper::ModelCache>().evict(model);
         let dir = crate::whisper::models::directory(&app)?;
         app.state::<crate::whisper::models::ModelManager>()
-            .remove(&dir, model)
+            .remove(&dir, model, || {
+                app.state::<crate::whisper::ModelCache>().evict(model);
+            })
     })
     .await
     .map_err(|e| AppError::with(id::WHISPER_MODEL, e))?

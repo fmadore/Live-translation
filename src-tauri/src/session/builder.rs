@@ -182,10 +182,7 @@ impl SessionBuilder<'_> {
             cancel: cancel.clone(),
         };
         spawn_producer(self.app, session, slot, sink)?;
-        let model = session
-            .model
-            .clone()
-            .context("Whisper model was not loaded")?;
+        let model = slot.model.clone().context("Whisper model was not loaded")?;
         slot.clients
             .push(tauri::async_runtime::spawn(whisper::run(LocalSession {
                 app: self.app.clone(),

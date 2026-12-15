@@ -193,6 +193,8 @@ pub struct ModelManager(Arc<Mutex<ModelState>>);
 struct ModelState {
     download: Option<(ModelId, CancellationToken, u64)>,
     leases: Vec<ModelId>,
+    /// Being deleted: no session may take it, and no download may start, until that is done.
+    removing: Option<ModelId>,
 }
 
 #[derive(Serialize)]
@@ -440,13 +442,21 @@ impl ModelManager {
         }
     }
 
-    pub fn remove(&self, dir: &Path, id: ModelId) -> Result<()> {
-        let state = lock(&self.0);
-        ensure!(
-            !state.leases.contains(&id),
-            "The model is being used by a session"
-        );
-        ensure!(state.download.is_none(), "A model download is in progress");
+    /// Delete `id`'s files. `evict` drops the copy parked between sessions, once no session can
+    /// take or park one any more: before that, a model parked in between would stay loaded.
+    pub fn remove(&self, dir: &Path, id: ModelId, evict: impl FnOnce()) -> Result<()> {
+        {
+            let mut state = lock(&self.0);
+            ensure!(
+                !state.leases.contains(&id),
+                "The model is being used by a session"
+            );
+            ensure!(state.download.is_none(), "A model download is in progress");
+            ensure!(state.removing.is_none(), "A model is being removed");
+            state.removing = Some(id);
+        }
+        let _operation = RemoveGuard(self);
+        evict();
         for file in [dir.join(id.file()), dir.join(id.partial())] {
             match fs::remove_file(file) {
                 Ok(()) => {}
@@ -464,6 +474,7 @@ impl ModelManager {
             state.download.as_ref().is_none_or(|d| d.0 != id),
             "The model is still downloading"
         );
+        ensure!(state.removing != Some(id), "The model is being removed");
         let path = dir.join(id.file());
         ensure!(
             path.is_file(),
@@ -478,14 +489,20 @@ impl ModelManager {
         })
     }
 
-    pub async fn download(&self, dir: &Path, id: ModelId) -> Result<()> {
-        self.download_from_with(dir, id, &Transfer::pinned(id), system_free_space)
+    /// Download `id`. `evict` drops the copy parked between sessions, as for [`Self::remove`].
+    pub async fn download(
+        &self,
+        dir: &Path,
+        id: ModelId,
+        evict: impl FnOnce() + Send + 'static,
+    ) -> Result<()> {
+        self.download_from_with(dir, id, &Transfer::pinned(id), system_free_space, evict)
             .await
     }
 
     #[cfg(test)]
     async fn download_from(&self, dir: &Path, id: ModelId, transfer: &Transfer) -> Result<()> {
-        self.download_from_with(dir, id, transfer, |_| Ok(u64::MAX))
+        self.download_from_with(dir, id, transfer, |_| Ok(u64::MAX), || {})
             .await
     }
 
@@ -495,6 +512,7 @@ impl ModelManager {
         id: ModelId,
         transfer: &Transfer,
         free_space: fn(&Path) -> std::io::Result<u64>,
+        evict: impl FnOnce() + Send + 'static,
     ) -> Result<()> {
         let token = CancellationToken::new();
         {
@@ -507,14 +525,22 @@ impl ModelManager {
                 !state.leases.contains(&id),
                 "The model is being used by a session"
             );
+            ensure!(state.removing.is_none(), "A model is being removed");
             state.download = Some((id, token.clone(), 0));
         }
         let _operation = DownloadGuard(self.clone());
-        fs::create_dir_all(dir)?;
-        let kept = fs::metadata(dir.join(id.partial())).map_or(0, |m| m.len());
+        // Ending a parked helper and asking a slow or network drive can both block.
+        let parent = dir.to_owned();
+        let (kept, free) = tokio::task::spawn_blocking(move || {
+            evict();
+            fs::create_dir_all(&parent)?;
+            let kept = fs::metadata(parent.join(id.partial())).map_or(0, |m| m.len());
+            Ok::<_, anyhow::Error>((kept, free_space(&parent)))
+        })
+        .await??;
         let kept = if kept > transfer.bytes { 0 } else { kept };
         let needed = (transfer.bytes - kept).saturating_add(RESERVE);
-        match free_space(dir) {
+        match free {
             Ok(available) if available < needed => {
                 return Err(anyhow::Error::new(NoSpace { needed, available }));
             }
@@ -701,6 +727,13 @@ impl Drop for DownloadGuard {
     }
 }
 
+struct RemoveGuard<'a>(&'a ModelManager);
+impl Drop for RemoveGuard<'_> {
+    fn drop(&mut self) {
+        lock(&self.0.0).removing = None;
+    }
+}
+
 pub struct ModelLease {
     manager: ModelManager,
     id: ModelId,
@@ -712,7 +745,7 @@ pub struct ModelLease {
 }
 
 /// What can be told of a file without reading it: its length and when it was last written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Stamp {
     bytes: u64,
     modified: Option<std::time::SystemTime>,
@@ -818,10 +851,11 @@ mod tests {
         let manager = ModelManager::default();
         let lease = manager.lease(dir.path(), ModelId::Tiny).unwrap();
         assert!(lease.read_verified().is_err());
-        assert!(manager.remove(dir.path(), ModelId::Tiny).is_err());
-        assert!(manager.download(dir.path(), ModelId::Tiny).await.is_err());
+        assert!(manager.remove(dir.path(), ModelId::Tiny, || {}).is_err());
+        let refused = manager.download(dir.path(), ModelId::Tiny, || panic!("evicted in use"));
+        assert!(refused.await.is_err());
         drop(lease);
-        manager.remove(dir.path(), ModelId::Tiny).unwrap();
+        manager.remove(dir.path(), ModelId::Tiny, || {}).unwrap();
     }
 
     /// E2: a file this session already checked is not hashed again, but one that changed since
@@ -1377,9 +1411,13 @@ mod tests {
         let (url, asked) = range_server(RangeServer::Ranges);
         let manager = ModelManager::default();
         let error = manager
-            .download_from_with(dir.path(), ModelId::Tiny, &transfer(url.clone()), |_| {
-                Ok(1000)
-            })
+            .download_from_with(
+                dir.path(),
+                ModelId::Tiny,
+                &transfer(url.clone()),
+                |_| Ok(1000),
+                || {},
+            )
             .await
             .unwrap_err();
         let needed = (PAYLOAD.len() - 10) as u64 + RESERVE;
@@ -1396,7 +1434,7 @@ mod tests {
 
         // With room, it continues from the kept partial.
         manager
-            .download_from_with(dir.path(), ModelId::Tiny, &transfer(url), |_| Ok(u64::MAX))
+            .download_from(dir.path(), ModelId::Tiny, &transfer(url))
             .await
             .unwrap();
         assert_eq!(

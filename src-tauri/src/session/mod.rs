@@ -128,8 +128,6 @@ struct ActiveSession {
     clock: SessionClock,
     capture: CaptureTarget,
     level_tx: Sender<AudioLevel>,
-    /// The Whisper model a local source decodes with, loaded once for the session.
-    model: Option<Arc<LoadedModel>>,
     /// Prevents system sleep while the session is active.
     _awake: Option<crate::awake::Guard>,
 }
@@ -151,6 +149,8 @@ struct SourceSlot {
     /// With a second caption language, the relay that copies the audio to both clients.
     relay: Option<AsyncJoinHandle<()>>,
     clients: Vec<AsyncJoinHandle<()>>,
+    /// The model a local source decodes with: shared by every source on the same one.
+    model: Option<Arc<LoadedModel>>,
     /// One per caption language, kept when the source is continued by another engine, so its
     /// turn ids keep increasing.
     turns: [TurnCounter; 2],
@@ -187,11 +187,13 @@ impl SourceSlot {
             fixture: None,
             relay: None,
             clients: Vec::new(),
+            model: None,
             turns,
         }
     }
 
     /// What the slot runs, moved into a slot of its own to be drained, leaving this one empty.
+    /// The model stays: the source may be continued on it.
     fn take_running(&mut self) -> Self {
         Self {
             capture: self.capture.take(),
@@ -224,6 +226,37 @@ impl SourceSlot {
 
     fn is_running(&self) -> bool {
         !self.cancel.is_cancelled()
+    }
+}
+
+/// The token Discard and Quit cancel, put in place for the length of a model load. Dropped
+/// before [`Self::keep`] — the load failed, or what followed it did — it puts back what was
+/// there, so nothing is left to cancel a session that never came of it.
+struct LocalAbort<'a> {
+    place: &'a Mutex<Option<CancellationToken>>,
+    previous: Option<Option<CancellationToken>>,
+}
+
+impl<'a> LocalAbort<'a> {
+    fn set(place: &'a Mutex<Option<CancellationToken>>, abort: &CancellationToken) -> Self {
+        let previous = lock(place).replace(abort.clone());
+        Self {
+            place,
+            previous: Some(previous),
+        }
+    }
+
+    /// The session runs on the model: its token stays until the session ends.
+    fn keep(mut self) {
+        self.previous = None;
+    }
+}
+
+impl Drop for LocalAbort<'_> {
+    fn drop(&mut self) {
+        if let Some(previous) = self.previous.take() {
+            *lock(self.place) = previous;
+        }
     }
 }
 
@@ -282,17 +315,11 @@ impl SessionManager {
             .with_spoken_language(options.spoken_language.as_deref());
         // Made before the model loads, so discarding (and quitting) also ends a load that hangs.
         let abort = CancellationToken::new();
+        let mut local_abort = None;
         let local_model = if provider.is_local_whisper() {
-            *lock(&self.local_abort) = Some(abort.clone());
-            let (app, abort) = (app.clone(), abort.clone());
+            local_abort = Some(LocalAbort::set(&self.local_abort, &abort));
             let (model, graphics) = (options.whisper_model, options.whisper_gpu);
-            Some(
-                tauri::async_runtime::spawn_blocking(move || {
-                    whisper::load(&app, model, graphics, &abort)
-                })
-                .await
-                .context("Whisper model loading stopped unexpectedly")??,
-            )
+            Some(load_model(app.clone(), model, graphics, abort.clone()).await?)
         } else {
             None
         };
@@ -322,8 +349,10 @@ impl SessionManager {
             options,
             clock: SessionClock::start(),
             level_tx: spawn_level_forwarder(app),
-            model: local_model,
-            _awake: Some(crate::awake::hold()),
+            // Starts a process on Linux.
+            _awake: tauri::async_runtime::spawn_blocking(crate::awake::hold)
+                .await
+                .ok(),
         };
         let builder = SessionBuilder {
             app,
@@ -333,19 +362,40 @@ impl SessionManager {
         };
         for origin in origins {
             let mut slot = SourceSlot::new(origin, provider, session.cancel.child_token());
+            slot.model.clone_from(&local_model);
             let built = builder.build_source(&session, &mut slot);
             session.slots.push(slot);
             if let Err(error) = built {
                 // The sources before this one are already capturing and connecting. Release
                 // them as Stop would, so a failed start leaves no thread, task or token behind.
                 // No Idle: the start reports its own failure, and a late Idle would clear it.
+                drop(local_model);
                 self.shutdown(session).await;
                 return Err(error);
             }
         }
+        // The sources hold it now, and `shutdown` drops it through them.
+        drop(local_model);
 
+        // Discard and Quit cancel the token first and the active session after: looked at
+        // under the same lock, one that came before this session was there to cancel is seen.
+        let discarded = {
+            let mut active = lock(&self.active);
+            if local_abort.is_some() && session.abort.is_cancelled() {
+                Some(session)
+            } else {
+                *active = Some(session);
+                None
+            }
+        };
+        if let Some(session) = discarded {
+            self.shutdown(session).await;
+            anyhow::bail!("The session was discarded while it started");
+        }
+        if let Some(local_abort) = local_abort {
+            local_abort.keep();
+        }
         cancel_guard.disarm();
-        *lock(&self.active) = Some(session);
         Ok(())
     }
 
@@ -418,13 +468,7 @@ impl SessionManager {
         self.switch_with(
             app,
             &request,
-            move |model, graphics, abort| async move {
-                tauri::async_runtime::spawn_blocking(move || {
-                    whisper::load(&model_app, model, graphics, &abort)
-                })
-                .await
-                .context("Whisper model loading stopped unexpectedly")?
-            },
+            move |model, graphics, abort| load_model(model_app, model, graphics, abort),
             |session, slot| {
                 SessionBuilder {
                     app,
@@ -464,20 +508,17 @@ impl SessionManager {
         };
 
         // Take what the source still runs, under the compare-and-swap.
-        let (draining, model, abort, choice) = {
+        let (draining, loaded, unused, abort, choice) = {
             let mut active = lock(&self.active);
             let session = active.as_mut().ok_or(Refused("no session is running"))?;
             anyhow::ensure!(
                 is_live(&session.options) && caption_languages(&session.options).len() == 1,
                 Refused("only a live session in one caption language can be continued")
             );
+            // As at Start: Whisper's translate task writes English only.
             anyhow::ensure!(
-                request.to != Provider::WhisperTranslate
-                    || request
-                        .whisper_model
-                        .unwrap_or(session.options.whisper_model)
-                        .translates(),
-                Refused("the selected model cannot translate")
+                session.options.target_language.supported_by(request.to),
+                Refused("the engine does not write the session's caption language")
             );
             let choice = (
                 request
@@ -485,8 +526,20 @@ impl SessionManager {
                     .unwrap_or(session.options.whisper_model),
                 request.whisper_gpu.unwrap_or(session.options.whisper_gpu),
             );
+            anyhow::ensure!(
+                request.to != Provider::WhisperTranslate || choice.0.translates(),
+                Refused("the selected model cannot translate")
+            );
             whisper::validate_language_for(choice.0, session.options.spoken_language.as_deref())
                 .map_err(|_| Refused("the model does not know the spoken language"))?;
+            // The other source may already run on the model asked for; one on another model
+            // keeps its own, and this source loads the one the operator chose.
+            let loaded = session
+                .slots
+                .iter()
+                .filter_map(|slot| slot.model.as_ref())
+                .find(|model| model.id() == choice.0)
+                .cloned();
             let slot = session
                 .slots
                 .iter_mut()
@@ -503,17 +556,21 @@ impl SessionManager {
                 );
             }
             slot.cancel.cancel();
-            let model = session.model.clone();
-            if model.is_none() {
-                *lock(&self.local_abort) = Some(session.abort.clone());
-            }
-            (slot.take_running(), model, session.abort.clone(), choice)
+            // A model this source no longer needs makes room for the next one before it loads.
+            let unused = if loaded.is_none() {
+                slot.model.take()
+            } else {
+                None
+            };
+            let abort = session.abort.clone();
+            (slot.take_running(), loaded, unused, abort, choice)
         };
 
         // The old engine's capture and clients, outside the mutex: the device is free before it
         // is opened again at the new engine's rate. Bounded: three seconds for the capture,
         // `CLIENT_DRAIN_TIMEOUT` for a client still reconnecting.
         drain_slots(vec![draining]).await;
+        self.retire(unused, false).await;
 
         // A reconnecting client was cancelled above and will emit no terminal status. If its
         // replacement fails, retire that source in the window before releasing the lifecycle lock.
@@ -526,19 +583,26 @@ impl SessionManager {
                 ));
             }
         };
-        let model = match model {
-            Some(model) => model,
+        let mut local_abort = None;
+        let (model, reused) = match loaded {
+            Some(model) => (model, true),
             None => {
                 // Discard and Quit cut the load short through the session's abort, a Stop or
                 // Start through `switching`.
+                local_abort = Some(LocalAbort::set(&self.local_abort, &abort));
                 let loading = abort.child_token();
                 let _stop_loading = loading.clone().drop_guard();
-                tokio::select! {
+                let model = tokio::select! {
                     model = load(choice.0, choice.1, loading.clone()) => model.inspect_err(report_failure)?,
                     () = switching.cancelled() => anyhow::bail!(Refused("stopped while loading")),
-                }
+                };
+                (model, false)
             }
         };
+        if abort.is_cancelled() {
+            self.retire((!reused).then_some(model), false).await;
+            anyhow::bail!(Refused("discarded while loading"));
+        }
 
         // Built under the mutex, which no await may hold: what a build that failed part-way
         // started is drained after it.
@@ -550,13 +614,13 @@ impl SessionManager {
                 .iter()
                 .position(|slot| slot.origin == request.origin)
                 .ok_or(Refused("the session has no such source"))?;
-            session.model.get_or_insert(model);
             let mut slot = SourceSlot::continuing(
                 request.origin,
                 request.to,
                 session.cancel.child_token(),
                 session.slots[index].turns.clone(),
             );
+            slot.model = Some(model);
             match build(session, &mut slot) {
                 Ok(()) => {
                     session.slots[index] = slot;
@@ -565,14 +629,39 @@ impl SessionManager {
                 Err(error) => Some((error, slot)),
             }
         };
-        if let Some((error, slot)) = failed {
+        if let Some((error, mut slot)) = failed {
             slot.cancel.cancel();
+            // The session keeps no model no source runs on: parked, it frees its file for
+            // Settings now and its memory once idle, and a second try finds it loaded.
+            let model = slot.model.take().filter(|_| !reused);
             drain_slots(vec![slot]).await;
+            self.retire(model, !abort.is_cancelled()).await;
             let error = error.context(RestartFailed);
             report_failure(&error);
             return Err(error);
         }
+        if let Some(local_abort) = local_abort {
+            local_abort.keep();
+        }
         Ok(())
+    }
+
+    /// Let go of models no source decodes with any more: parked for the next start when `keep`,
+    /// dropped otherwise. On the blocking pool, since either can end a helper process and wait
+    /// for it, or tear down Metal.
+    async fn retire(&self, models: impl IntoIterator<Item = Arc<LoadedModel>>, keep: bool) {
+        let models: Vec<_> = models.into_iter().collect();
+        if models.is_empty() {
+            return;
+        }
+        let cache = self.model_cache.clone().filter(|_| keep);
+        let retired = tauri::async_runtime::spawn_blocking(move || match cache {
+            Some(cache) => models.into_iter().for_each(|model| cache.park(model)),
+            None => drop(models),
+        });
+        if let Err(error) = retired.await {
+            tracing::warn!("releasing a local model failed: {error}");
+        }
     }
 
     async fn stop_active(&self, events: &impl Events) {
@@ -590,20 +679,36 @@ impl SessionManager {
 
     /// Cancel a session and wait for everything it started: capture, playback, relays and
     /// clients. Shared by Stop and by a start that failed part-way.
-    async fn shutdown(&self, session: ActiveSession) {
+    async fn shutdown(&self, mut session: ActiveSession) {
         session.cancel.cancel();
         let local = session.slots.iter().any(SourceSlot::is_local);
-        drain_slots(session.slots).await;
-        if let Some(cache) = &self.model_cache
-            && let Some(model) = session.model
-            && !session.abort.is_cancelled()
-        {
-            cache.park(model);
-        }
+        let slots = std::mem::take(&mut session.slots);
+        // Two sources on one model share it; it is let go of once.
+        let mut models: Vec<_> = slots.iter().filter_map(|slot| slot.model.clone()).collect();
+        models.dedup_by(|a, b| Arc::ptr_eq(a, b));
+        drain_slots(slots).await;
+        self.retire(models, !session.abort.is_cancelled()).await;
         if local {
             *lock(&self.local_abort) = None;
         }
     }
+}
+
+/// Load a local model on the blocking pool. One that finished although `abort` had fired — a
+/// load in this process does not look at it — is dropped there too, and is an error.
+async fn load_model(
+    app: AppHandle,
+    model: ModelId,
+    graphics: bool,
+    abort: CancellationToken,
+) -> Result<Arc<LoadedModel>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let model = whisper::load(&app, model, graphics, &abort)?;
+        anyhow::ensure!(!abort.is_cancelled(), "Model loading was cancelled");
+        Ok(model)
+    })
+    .await
+    .context("Whisper model loading stopped unexpectedly")?
 }
 
 /// Wait for everything some cancelled sources started, each source by its own engine and all
@@ -626,12 +731,14 @@ async fn drain_slot(mut slot: SourceSlot) {
     // capture thread is joined.
     // A relay ends once its producer has: the capture thread is joined and the rehearsal task
     // is next, so this cannot wait on anything still running.
-    for task in [slot.fixture.take(), slot.relay.take()]
-        .into_iter()
-        .flatten()
-    {
-        if let Err(error) = task.await {
-            tracing::warn!("rehearsal playback task failed: {error}");
+    for (task, name) in [
+        (slot.fixture.take(), "rehearsal playback"),
+        (slot.relay.take(), "second caption language's audio relay"),
+    ] {
+        if let Some(task) = task
+            && let Err(error) = task.await
+        {
+            tracing::warn!("{name} task failed: {error}");
         }
     }
 
@@ -726,7 +833,6 @@ mod tests {
             options,
             clock: SessionClock::start(),
             level_tx: tokio::sync::mpsc::channel(1).0,
-            model: None,
             _awake: None,
         }
     }
@@ -1098,6 +1204,128 @@ mod tests {
         let slot = &active.as_ref().unwrap().slots[0];
         assert!(!slot.is_live(), "its reconnection was stopped");
         assert_eq!(slot.engine, Provider::Gemini);
+        assert!(
+            lock(&manager.local_abort).is_none(),
+            "nothing local is left to discard"
+        );
+    }
+
+    /// #375: Whisper's translate task writes English only, as Start checks; a switch to it in a
+    /// session captioning in French is refused before the source is touched.
+    #[tokio::test]
+    async fn a_switch_to_an_engine_without_the_caption_language_is_refused() {
+        let manager = ended_on_gemini().await;
+        let request = SourceSwitch {
+            to: Provider::WhisperTranslate,
+            whisper_model: Some(ModelId::Small),
+            ..to_whisper(Origin::Microphone, Provider::Gemini, false)
+        };
+        let reason = refused(
+            manager
+                .switch_with(&Statuses::default(), &request, no_model, no_build)
+                .await,
+        );
+        assert!(reason.contains("caption language"), "{reason}");
+        let active = lock(&manager.active);
+        assert_eq!(active.as_ref().unwrap().slots[0].clients.len(), 1);
+    }
+
+    /// #375: a model that loaded for a source that then could not be built is not left to the
+    /// session, which would keep its file in use, and its memory, until Stop.
+    #[tokio::test]
+    async fn a_switch_whose_build_fails_keeps_no_model() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(ModelId::Base.file()), b"dummy").unwrap();
+        let models = whisper::models::ModelManager::default();
+        let lease = models.lease(dir.path(), ModelId::Base).unwrap();
+        let in_use = || models.list(dir.path()).iter().any(|model| model.in_use);
+        assert!(in_use());
+
+        let mut manager = ended_on_gemini().await;
+        manager.model_cache = Some(whisper::ModelCache::default());
+        let request = to_whisper(Origin::Microphone, Provider::Gemini, false);
+        let result = manager
+            .switch_with(
+                &Statuses::default(),
+                &request,
+                |id, _, _| async move { Ok(LoadedModel::dummy(id, Some(lease))) },
+                |_, slot| {
+                    assert!(slot.model.is_some());
+                    Err(anyhow::anyhow!("no spool"))
+                },
+            )
+            .await;
+        assert!(result.unwrap_err().is::<RestartFailed>());
+        assert!(!in_use(), "Settings may remove the model again");
+        assert!(lock(&manager.local_abort).is_none());
+        let active = lock(&manager.active);
+        assert!(active.as_ref().unwrap().slots[0].model.is_none());
+    }
+
+    /// #375: a load in this process finishes whatever Discard says. The source is then not
+    /// started on a token already cancelled.
+    #[tokio::test]
+    async fn a_discard_while_the_model_loads_refuses_the_switch() {
+        let manager = ended_on_gemini().await;
+        let request = to_whisper(Origin::Microphone, Provider::Gemini, false);
+        let load = |id, _, _| {
+            manager.discard_local_pending();
+            async move { Ok(LoadedModel::dummy(id, None)) }
+        };
+        let reason = refused(
+            manager
+                .switch_with(&Statuses::default(), &request, load, no_build)
+                .await,
+        );
+        assert!(reason.contains("discarded"), "{reason}");
+        assert!(lock(&manager.local_abort).is_none());
+    }
+
+    /// #375: with one source already on offline Whisper, the other shares its model when it is
+    /// the one asked for, and otherwise loads the operator's choice, leaving the first alone.
+    #[tokio::test]
+    async fn a_second_source_runs_on_the_model_the_operator_chose() {
+        for (chosen, shared) in [(ModelId::Base, true), (ModelId::Small, false)] {
+            let mut active = session(true, &[Origin::Microphone], ends_with_its_source);
+            let first = LoadedModel::dummy(ModelId::Base, None);
+            active.slots[0].model = Some(first.clone());
+            let mut ended = SourceSlot::new(
+                Origin::System,
+                Provider::Gemini,
+                active.cancel.child_token(),
+            );
+            ended.cancel.cancel();
+            ended.clients.clear();
+            active.slots.push(ended);
+            let manager = manager_with(active);
+
+            let request = SourceSwitch {
+                whisper_model: Some(chosen),
+                ..to_whisper(Origin::System, Provider::Gemini, false)
+            };
+            manager
+                .switch_with(
+                    &Statuses::default(),
+                    &request,
+                    |id, _, _| async move {
+                        assert!(!shared, "loaded a model the session already has");
+                        Ok(LoadedModel::dummy(id, None))
+                    },
+                    |_, slot| {
+                        assert_eq!(slot.model.as_ref().unwrap().id(), chosen);
+                        Ok(())
+                    },
+                )
+                .await
+                .unwrap();
+            let active = lock(&manager.active);
+            let slots = &active.as_ref().unwrap().slots;
+            assert!(Arc::ptr_eq(slots[0].model.as_ref().unwrap(), &first));
+            assert_eq!(
+                Arc::ptr_eq(slots[1].model.as_ref().unwrap(), &first),
+                shared
+            );
+        }
     }
 
     /// A model that does not load is the model's failure; a source that could not be restarted

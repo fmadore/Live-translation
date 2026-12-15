@@ -490,7 +490,7 @@ async fn smoke_model(manager: &ModelManager, dir: &std::path::Path) {
     let id = ModelId::Tiny;
     let Some(cache) = std::env::var_os("WHISPER_SMOKE_MODEL_CACHE").filter(|path| !path.is_empty())
     else {
-        manager.download(dir, id).await.unwrap();
+        manager.download(dir, id, || {}).await.unwrap();
         return;
     };
     let cache = std::path::PathBuf::from(cache);
@@ -505,7 +505,7 @@ async fn smoke_model(manager: &ModelManager, dir: &std::path::Path) {
         }
         Err(error) => eprintln!("{}: {error:#}; downloading", cached.display()),
     }
-    manager.download(dir, id).await.unwrap();
+    manager.download(dir, id, || {}).await.unwrap();
     eprintln!("{} downloaded ({:.2?})", id.file(), started.elapsed());
     std::fs::create_dir_all(&cache).expect("WHISPER_SMOKE_MODEL_CACHE must be writable");
     std::fs::copy(dir.join(id.file()), &cached)

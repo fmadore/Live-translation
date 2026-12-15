@@ -113,55 +113,71 @@ impl ModelCache {
         graphics: bool,
         stamp: Stamp,
     ) -> Option<Arc<LoadedModel>> {
-        let mut slot = lock(&self.0.slot);
-        let cached = slot.take()?;
-        if cached.model.can_reuse(id, graphics, stamp) {
-            Some(cached.model)
-        } else {
-            // Non-matching or degraded cached model is dropped here before the next load.
-            None
-        }
+        let cached = self.take()?;
+        // A non-matching or degraded model is dropped here, before the next load.
+        cached
+            .model
+            .can_reuse(id, graphics, stamp)
+            .then_some(cached.model)
     }
 
     /// Parks `model` for reuse up to [`IDLE_UNLOAD`], releasing its file lease so Settings
     /// does not report it as in use while idle. Models whose GPU helper failed are not kept.
+    ///
+    /// The lease goes only once the model is in the slot: `ModelManager` evicts after it has
+    /// found no lease, so a file is never removed or replaced under a model about to be parked.
+    /// May end a helper process, so not for an async worker.
     pub fn park(&self, model: Arc<LoadedModel>) {
-        model.release_lease();
         if !model.is_healthy_for_cache() {
             return;
         }
-        {
+        let displaced = {
             let mut slot = lock(&self.0.slot);
-            *slot = Some(CachedModel {
+            let displaced = slot.take();
+            let parked = slot.insert(CachedModel {
                 model,
                 parked_at: Instant::now(),
             });
-        }
+            parked.model.release_lease();
+            displaced
+        };
+        drop(displaced);
         self.ensure_sweeper();
     }
 
-    /// Drops any cached copy of `id` (for example before removing or re-downloading the file).
+    /// Drops any cached copy of `id`, before its file is removed or replaced; the caller is
+    /// `ModelManager`, once no new copy can be parked. Not for an async worker, as [`Self::park`].
     pub fn evict(&self, id: ModelId) {
-        let mut slot = lock(&self.0.slot);
-        if slot.as_ref().is_some_and(|c| c.model.id == id) {
-            *slot = None;
-        }
+        self.drop_if(|cached| cached.model.id == id);
     }
 
     /// Unconditionally drops any parked model (on application exit, before Metal teardown).
     pub fn clear(&self) {
-        *lock(&self.0.slot) = None;
+        self.drop_if(|_| true);
     }
 
     fn sweep_at(&self, now: Instant) {
-        let mut slot = lock(&self.0.slot);
-        if slot
-            .as_ref()
-            .is_some_and(|c| now.saturating_duration_since(c.parked_at) >= IDLE_UNLOAD)
-        {
-            tracing::info!("releasing idle local transcription model");
-            *slot = None;
+        if self.drop_if(|c| now.saturating_duration_since(c.parked_at) >= IDLE_UNLOAD) {
+            tracing::info!("released idle local transcription model");
         }
+    }
+
+    fn take(&self) -> Option<CachedModel> {
+        lock(&self.0.slot).take()
+    }
+
+    /// Drop the parked model when `test` says so; whether it was. Dropped outside the lock:
+    /// ending a helper, or Metal's teardown, can take a while.
+    fn drop_if(&self, test: impl FnOnce(&CachedModel) -> bool) -> bool {
+        let dropped = {
+            let mut slot = lock(&self.0.slot);
+            if slot.as_ref().is_some_and(test) {
+                slot.take()
+            } else {
+                None
+            }
+        };
+        dropped.is_some()
     }
 
     fn ensure_sweeper(&self) {
@@ -177,7 +193,8 @@ impl ModelCache {
                 let Some(inner) = weak.upgrade() else {
                     return;
                 };
-                ModelCache(inner).sweep_at(Instant::now());
+                let sweep = move || ModelCache(inner).sweep_at(Instant::now());
+                let _ = tokio::task::spawn_blocking(sweep).await;
             }
         });
     }
@@ -187,7 +204,7 @@ impl ModelCache {
 pub(super) struct Placement<'a> {
     /// Metal, in this process (macOS).
     pub(super) metal: bool,
-    /// The Vulkan helper to try first (Windows).
+    /// The Vulkan helper to try first (Windows and Linux).
     pub(super) helper: Option<&'a Path>,
     /// Let the helper choose a software renderer: the tests' only graphics processor.
     pub(super) allow_software: bool,
@@ -353,6 +370,25 @@ pub(super) struct Decoded {
 }
 
 impl LoadedModel {
+    /// A model that decodes nothing, for the session's tests.
+    #[cfg(test)]
+    pub fn dummy(id: ModelId, lease: Option<ModelLease>) -> Arc<Self> {
+        Arc::new(Self {
+            id,
+            graphics: false,
+            stamp: Stamp::default(),
+            inference: Mutex::new(Backend::Dummy),
+            vad: None,
+            lease: Mutex::new(lease),
+            gpu_failure: Mutex::new(None),
+            engine_changed: AtomicBool::new(false),
+        })
+    }
+
+    pub fn id(&self) -> ModelId {
+        self.id
+    }
+
     fn release_lease(&self) {
         *lock(&self.lease) = None;
     }
@@ -764,6 +800,38 @@ mod tests {
                 .iter()
                 .any(|m| m.id == ModelId::Base && m.in_use)
         );
+    }
+
+    /// #373: removing a model as a session ends. Whatever the order, a copy that is parked is
+    /// evicted before the file goes, and none can be parked or leased after.
+    #[test]
+    fn removing_a_model_evicts_a_copy_parked_just_before() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(ModelId::Tiny.file());
+        std::fs::write(&path, b"dummy").unwrap();
+        let manager = ModelManager::default();
+        let lease = manager.lease(dir.path(), ModelId::Tiny).unwrap();
+        let cache = ModelCache::default();
+        let model = LoadedModel::dummy(ModelId::Tiny, Some(lease));
+
+        // Still the session's: refused before anything is evicted or deleted.
+        let refused = manager.remove(dir.path(), ModelId::Tiny, || panic!("evicted in use"));
+        assert!(refused.is_err());
+        assert!(path.is_file());
+
+        cache.park(model);
+        manager
+            .remove(dir.path(), ModelId::Tiny, || {
+                assert!(path.is_file(), "evicted before the file goes");
+                assert!(manager.lease(dir.path(), ModelId::Tiny).is_err());
+                cache.evict(ModelId::Tiny);
+            })
+            .unwrap();
+        assert!(lock(&cache.0.slot).is_none());
+        assert!(!path.exists());
+        // The removal is over: a new download may start.
+        std::fs::write(&path, b"dummy").unwrap();
+        assert!(manager.lease(dir.path(), ModelId::Tiny).is_ok());
     }
 
     #[test]
