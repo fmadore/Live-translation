@@ -436,6 +436,8 @@ glossaries, live corrections and offline text translation are not planned.
   caption languages already serve the bilingual room: both directions run side by side, at
   twice the cost, with no switching to get wrong. Leads for one stream: Soniox's two-way mode
   ([#250](https://github.com/fmadore/Live-translation/issues/250)) and one DeepL session for both languages ([#247](https://github.com/fmadore/Live-translation/issues/247)).
+  The need itself, each utterance captioned once in the other language without switching
+  direction, is tracked as a dialogue mode in [#390](https://github.com/fmadore/Live-translation/issues/390).
 - Multi-monitor overlay presets: named placements to switch between in a running session, such
   as "bottom of the projector" and "top of the laptop". The overlay already reopens where it was
   last placed on each display arrangement, clamped to a connected display, and a meeting
@@ -448,12 +450,12 @@ glossaries, live corrections and offline text translation are not planned.
   ([6 October review](docs/app-review-2026-10-06.md#5-dependencies-and-provider-drift)).
 - The other feature candidates of the
   [6 October review](docs/app-review-2026-10-06.md#6-feature-candidates), beyond #12 (its F3):
-  an OBS mode (F4), only if livestreaming needs it; small provider adoptions (F6; [#249](https://github.com/fmadore/Live-translation/issues/249)); and an opt-in
+  an OBS mode (F4; [#393](https://github.com/fmadore/Live-translation/issues/393)), only if livestreaming needs it; small provider adoptions (F6; [#249](https://github.com/fmadore/Live-translation/issues/249)); and an opt-in
   transcript polish after the session (F7). Per-origin labels (F5) already show on the overlay
   whenever both sources are on screen; captions on attendees' phones over the LAN (F4) and local
   text translation (F8) were set aside in the
   [#187](https://github.com/fmadore/Live-translation/issues/187) triage.
-- Streaming local recognition: NVIDIA's cache-aware streaming models (Nemotron Speech
+- Streaming local recognition ([#391](https://github.com/fmadore/Live-translation/issues/391)): NVIDIA's cache-aware streaming models (Nemotron Speech
   Streaming, English; Nemotron 3.5 ASR Streaming, 15 languages with detection) and Parakeet TDT
   v3 (25 languages) through sherpa-onnx, as OpenWhispr runs them, would give interim captions
   offline, which Whisper's ten-second windows cannot. Lessons from their Windows packaging:

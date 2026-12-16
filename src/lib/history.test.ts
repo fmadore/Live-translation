@@ -352,6 +352,20 @@ describe('session history', () => {
 		await s.history.finish(new Date(+start + 3600000));
 		expect(decodeSession(s.disk.get(id)!, id)?.durationMs).toBe(60000);
 	});
+	it('keeps a line that comes after the end without moving the end', async () => {
+		const s = setup();
+		s.history.begin(options, start, id);
+		s.history.append(line, start);
+		await s.history.finish(new Date(+start + 180000));
+		// A caption still in flight when the session stopped, committed by the next Start.
+		s.history.append({ ...line, id: 2, text: 'Late' }, new Date(+start + 1028000));
+		await s.history.flush();
+		expect(decodeSession(s.disk.get(id)!, id)).toMatchObject({
+			endedAt: '2026-09-19T10:03:00.000Z',
+			durationMs: 180000,
+			lines: [{ id: 2, text: 'Late' }, { id: 1 }]
+		});
+	});
 	it('can retry an earlier failed session after a new session has begun', async () => {
 		const s = setup();
 		s.port.writeHistory.mockRejectedValueOnce(new Error('disk full'));

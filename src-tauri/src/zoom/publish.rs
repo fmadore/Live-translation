@@ -6,6 +6,11 @@
 //! always settled. An interim one is settled up to its last complete sentence, but only from an
 //! engine that builds a turn by appending (see `Publisher::interims_grow`); waiting for the end
 //! of a long Gemini Live Translate turn would hold a whole paragraph back.
+//!
+//! Nor may Zoom be sent what the echo guard (`echo.rs`) may yet take back. While it drops the
+//! room microphone's copy of the system audio, it lets a microphone turn's interims through and
+//! withdraws the turn later if it proves an echo; Zoom cannot take a caption back, so the
+//! microphone's lines then wait for their final (see `Publisher::mic_finals_only`).
 
 use crate::realtime::{CLOSING_MARKS, SENTENCE_ENDERS};
 use crate::types::{Caption, Origin};
@@ -58,13 +63,19 @@ pub(super) struct Publisher {
     /// Whether this session's engine only ever appends to an interim caption, so the start of
     /// one can be trusted before its turn ends. False by default: finals only is always safe.
     interims_grow: bool,
+    /// Whether the echo guard is dropping microphone lines that repeat the system audio this
+    /// session. It shows a microphone turn as an interim while it may still be an echo, and
+    /// withdraws it with an empty final if it is; what survives arrives as a final carrying the
+    /// whole line. So the microphone shares finals only then, whatever the engine.
+    mic_finals_only: bool,
     streams: Vec<Stream>,
 }
 
 impl Publisher {
-    pub(super) fn new(interims_grow: bool) -> Self {
+    pub(super) fn new(interims_grow: bool, mic_finals_only: bool) -> Self {
         Self {
             interims_grow,
+            mic_finals_only,
             streams: Vec::new(),
         }
     }
@@ -72,7 +83,19 @@ impl Publisher {
     /// The text `caption` settles that has not been published yet, trimmed, or `None`.
     pub(super) fn take<'t>(&mut self, caption: &Caption<'t>) -> Option<&'t str> {
         let text = caption.text;
-        if text.trim().is_empty() || !(caption.final_ || self.interims_grow) {
+        if text.trim().is_empty() {
+            // A final with no text ends its turn with nothing to commit: the echo guard's
+            // withdrawal, or an engine that heard nothing. Forget the turn's progress with it.
+            if caption.final_ {
+                self.streams.retain(|s| {
+                    !(s.origin == caption.origin
+                        && s.lane == caption.lane
+                        && s.turn_id == caption.turn_id)
+                });
+            }
+            return None;
+        }
+        if !(caption.final_ || self.shares_interims(caption.origin)) {
             return None;
         }
         let at = self.stream(caption);
@@ -106,6 +129,11 @@ impl Publisher {
         }
         self.streams[at].published += cut;
         Some(piece)
+    }
+
+    /// Whether settled interim text from `origin` may go before its turn ends.
+    fn shares_interims(&self, origin: Origin) -> bool {
+        self.interims_grow && !(self.mic_finals_only && origin == Origin::Microphone)
     }
 
     /// The index of `caption`'s stream, started over at the beginning of its turn when the turn
@@ -244,7 +272,7 @@ mod tests {
 
     /// Feed captions through a publisher and collect what it would send.
     fn published(interims_grow: bool, captions: &[Caption<'_>]) -> Vec<String> {
-        let mut publisher = Publisher::new(interims_grow);
+        let mut publisher = Publisher::new(interims_grow, false);
         captions
             .iter()
             .filter_map(|caption| publisher.take(caption).map(str::to_owned))
@@ -397,7 +425,7 @@ mod tests {
     fn a_long_run_with_no_sentence_end_is_shared_up_to_its_last_whole_word() {
         let run = "and so we went on talking ".repeat(7); // 182 characters
         let growing = format!("{run}abo");
-        let mut publisher = Publisher::new(true);
+        let mut publisher = Publisher::new(true, false);
         let first = publisher.take(&interim(1, &growing)).unwrap();
         assert_eq!(first, run.trim_end());
         // The half-word stays behind and goes out complete.
@@ -436,7 +464,7 @@ mod tests {
     #[test]
     fn each_source_and_lane_keeps_its_own_progress() {
         let first = "The microphone speaks first here. ";
-        let mut publisher = Publisher::new(true);
+        let mut publisher = Publisher::new(true, false);
         let mic = caption(Origin::Microphone, 0, 1, first, false);
         assert_eq!(publisher.take(&mic), Some(first.trim()));
         let system = caption(Origin::System, 0, 1, first, true);
@@ -445,6 +473,71 @@ mod tests {
         assert_eq!(publisher.take(&other_lane), Some(first.trim()));
         let mic_final = caption(Origin::Microphone, 0, 1, first, true);
         assert_eq!(publisher.take(&mic_final), None);
+    }
+
+    /// While the echo guard drops the microphone's copy of the system audio, a microphone turn
+    /// shown as an interim may still be withdrawn, and Zoom cannot take a caption back: it waits
+    /// for its final, which carries the whole line, and goes once.
+    #[test]
+    fn with_echo_dropping_the_microphone_shares_its_final_only() {
+        let mut publisher = Publisher::new(true, true);
+        let first = "The room microphone says this first. And";
+        assert_eq!(publisher.take(&interim(1, first)), None);
+        // The guard shows a held final as an interim while it waits for a match.
+        let whole = "The room microphone says this first. And then the rest.";
+        assert_eq!(publisher.take(&interim(1, whole)), None);
+        assert!(publisher.streams.is_empty(), "{:?}", publisher.streams);
+        assert_eq!(publisher.take(&final_(1, whole)), Some(whole));
+        assert!(publisher.streams.is_empty(), "{:?}", publisher.streams);
+    }
+
+    /// The system source is never withdrawn, so its settled sentences still go early.
+    #[test]
+    fn with_echo_dropping_the_system_audio_still_shares_settled_interims() {
+        let mut publisher = Publisher::new(true, true);
+        let first = "The loudspeaker says this sentence. And";
+        let system = caption(Origin::System, 0, 1, first, false);
+        assert_eq!(
+            publisher.take(&system),
+            Some("The loudspeaker says this sentence.")
+        );
+        let done = caption(
+            Origin::System,
+            0,
+            1,
+            "The loudspeaker says this sentence. And more.",
+            true,
+        );
+        assert_eq!(publisher.take(&done), Some("And more."));
+        // An engine that revises its interims still shares finals only, from either source.
+        let mut publisher = Publisher::new(false, true);
+        assert_eq!(publisher.take(&system), None);
+    }
+
+    /// The guard's withdrawal is a final with no text: nothing goes, and the turn is forgotten.
+    #[test]
+    fn a_withdrawal_sends_nothing_and_forgets_its_turn() {
+        let mut publisher = Publisher::new(true, true);
+        assert_eq!(
+            publisher.take(&interim(1, "An echo of the call. And")),
+            None
+        );
+        assert_eq!(publisher.take(&final_(1, "")), None);
+        assert!(publisher.streams.is_empty(), "{:?}", publisher.streams);
+
+        // Without the guard, a turn already partly shared is forgotten by its empty final too,
+        // and another stream's progress is left alone.
+        let mut publisher = Publisher::new(true, false);
+        let shared = "This sentence went to Zoom early. And";
+        assert!(publisher.take(&interim(1, shared)).is_some());
+        let system = caption(Origin::System, 0, 7, shared, false);
+        assert!(publisher.take(&system).is_some());
+        // Another turn's empty final is not this one's.
+        assert_eq!(publisher.take(&final_(2, "")), None);
+        assert_eq!(publisher.streams.len(), 2);
+        assert_eq!(publisher.take(&final_(1, " ")), None);
+        assert_eq!(publisher.streams.len(), 1);
+        assert_eq!(publisher.streams[0].origin, Origin::System);
     }
 
     #[test]
@@ -457,7 +550,7 @@ mod tests {
     /// a mangled tail.
     #[test]
     fn a_turn_that_went_back_on_its_text_publishes_nothing_more() {
-        let mut publisher = Publisher::new(true);
+        let mut publisher = Publisher::new(true, false);
         let shared = "Tout est prêt pour la soirée d'été. Et";
         assert_eq!(
             publisher.take(&interim(1, shared)),

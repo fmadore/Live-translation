@@ -76,6 +76,9 @@ Only finalised text is sent, so attendees never see shifting interim hypotheses:
 - **Gemini Transcribe Live** and **DeepL** revise tentative text before finalising, so only their
   finalised lines are shared.
 - **On this computer** (Whisper and Cohere Transcribe) emits finalised lines only.
+- With **Leave out the call heard by the room mic** turned on, the room microphone's lines are
+  shared only once finalised, whatever the engine, because the app may still leave a line out as
+  the call's echo after showing it in the overlay. System audio is shared as above.
 
 Each Zoom caption is capped at 120 characters, split between sentences where possible and between
 words otherwise. Newlines become spaces.

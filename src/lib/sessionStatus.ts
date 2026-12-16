@@ -13,7 +13,6 @@ import {
 	beginTranscriptRun,
 	currentCaptions,
 	endTranscriptSession,
-	flushTranscript,
 	trackEngines
 } from './transcriptLog';
 import { LANES, trackOf, trackOrigin } from './types';
@@ -284,18 +283,22 @@ export function applyStatus(u: StatusUpdate, { local = false }: { local?: boolea
 			return;
 		}
 		coreHoldsSession = false;
-		// A held run the operator stopped ended when its last source did.
+		// Whole-session stop: commit any in-flight caption so it can be saved, and close the
+		// run's record. Stop closes it as well, but only once its call to the core has
+		// answered, and not at all when that call fails; and the core also ends a session
+		// with no Stop behind it, when a preflight test needs the devices. A record left open
+		// here is closed by the next Start or quit, and claims all the time in between.
+		// Closing is idempotent, so a record Stop or a quit has already closed keeps its end
+		// time. A held run the operator stopped ended when its last source did.
 		const heldEnd = heldRunEnd();
 		heldSince.set(null);
-		if (heldEnd) void endTranscriptSession(heldEnd);
-		// Whole-session stop: commit any in-flight caption so it can be saved, and
-		// clear per-source state so the meters don't freeze at their last value.
+		void endTranscriptSession(heldEnd);
+		// Clear per-source state so the meters don't freeze at their last value.
 		originStates.set({});
 		activityTimes.set({});
 		runningSince.set({});
 		pauseRequested.set(false);
 		runHadActiveSource = false;
-		flushTranscript();
 		micLevel.set({ source: 'microphone', rms: 0, peak: 0 });
 		systemLevel.set({ source: 'system', rms: 0, peak: 0 });
 		currentCaptions.set({});

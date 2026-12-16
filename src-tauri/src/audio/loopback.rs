@@ -621,9 +621,13 @@ mod windows_impl {
         fn output(device_id: Option<String>) -> Result<Self> {
             let enumerator = DeviceEnumerator::new().ctx("failed to create device enumerator")?;
             let device = match device_id {
-                Some(id) => enumerator
-                    .get_device(&id)
-                    .ctx("selected output device unavailable")?,
+                // An id Windows no longer knows is an output that has gone: the operator
+                // gets the sentence for that, as when it goes mid-session, and the log keeps
+                // what Windows said.
+                Some(id) => enumerator.get_device(&id).map_err(|error| {
+                    tracing::warn!(%error, "selected output device unavailable");
+                    crate::audio::CaptureLost::OutputDisconnected
+                })?,
                 None => enumerator
                     .get_default_device(Direction::Render)
                     .ctx("no default render device")?,

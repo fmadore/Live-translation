@@ -451,7 +451,15 @@ export function createHistoryCoordinator(
 			if (!active || !enabled() || deleted.has(active.id)) return;
 			active.lines = [line, ...active.lines];
 			active.savedAt = now.toISOString();
-			active.durationMs = Math.max(0, now.getTime() - Date.parse(active.startedAt));
+			// A line can still come after the record has ended. The core's Idle, which commits
+			// the turns still in flight, can land after Stop has closed the record; a caption
+			// that comes after the Idle waits in flight until the next Start or quit commits
+			// it; and a session still draining when a quit's stop timed out, and the quit was
+			// then cancelled, goes on committing lines. They are the session's text, so they
+			// are kept, but the session ended when it ended: measured to the line's arrival, a
+			// talk stopped after three minutes could claim every minute until the next Start.
+			if (active.endedAt === null)
+				active.durationMs = Math.max(0, now.getTime() - Date.parse(active.startedAt));
 			scheduleAppends();
 		},
 		/** An operator's marker, on the session's own timeline. Written with the next lines. */

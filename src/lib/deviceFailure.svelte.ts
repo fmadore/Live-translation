@@ -7,14 +7,23 @@ import { isAppError } from './errors';
 import { isRunning, options } from './stores';
 import type { Origin, StartOptions, StatusUpdate } from './types';
 
-const CAPTURE_FAILURES = ['error.micCapture', 'error.micStream', 'error.systemCapture'];
+// Every id `source_failure` in `session/capture.rs` can report, with the source it belongs to
+// when the status carries no origin. `deviceFailure.test.ts` reads the Rust to keep this whole.
+const CAPTURE_FAILURES: Record<string, Origin> = {
+	'error.micCapture': 'microphone',
+	'error.micStream': 'microphone',
+	'error.micNone': 'microphone',
+	'error.systemCapture': 'system',
+	'error.applicationClosed': 'system',
+	'error.outputDisconnected': 'system'
+};
 
 /** The source a status reports as having lost its capture device, or null. A status without
  *  an origin is attributed by its error id. */
 export function failedSource(status: StatusUpdate): Origin | null {
 	if (status.state !== 'error' || !isAppError(status.message)) return null;
-	if (!CAPTURE_FAILURES.includes(status.message.id)) return null;
-	return status.origin ?? (status.message.id === 'error.systemCapture' ? 'system' : 'microphone');
+	if (!Object.hasOwn(CAPTURE_FAILURES, status.message.id)) return null;
+	return status.origin ?? CAPTURE_FAILURES[status.message.id];
 }
 
 export interface DeviceFailureDeps {

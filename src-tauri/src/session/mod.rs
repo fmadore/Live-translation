@@ -280,11 +280,22 @@ impl SessionManager {
         // A preflight test is holding the very devices this session is about to open.
         self.stop_test_active(app).await;
         validate_start(&options)?;
+        let origins = session_origins(&options);
+        // Only a live session hearing both the room and the computer can caption one voice
+        // twice, and only the operator decides to drop the copy; the demonstration scripts its
+        // two sources apart. Decided once, for the echo guard and the Zoom share alike: the
+        // share holds the microphone to its finals exactly while the guard may withdraw them.
+        let both = origins.contains(&Origin::Microphone) && origins.contains(&Origin::System);
+        let drop_mic_echo = options.drop_mic_echo && both && options.provider != Provider::OnDevice;
         // Turn ids start again with this session, and how much of an interim caption a Zoom
-        // share may send depends on the engine. A rehearsal or the demonstration is never
-        // shared: a share left running must not show the meeting sample captions.
-        app.state::<crate::zoom::ZoomCaptions>()
-            .begin_session(options.provider, is_live(&options));
+        // share may send depends on the engine and on the echo guard. A rehearsal or the
+        // demonstration is never shared: a share left running must not show the meeting
+        // sample captions.
+        app.state::<crate::zoom::ZoomCaptions>().begin_session(
+            options.provider,
+            is_live(&options),
+            drop_mic_echo,
+        );
 
         let provider = options.provider;
         // The built-in demo and local Whisper start with no credential.
@@ -326,13 +337,8 @@ impl SessionManager {
 
         let cancel = CancellationToken::new();
         let cancel_guard = cancel.clone().drop_guard();
-        let origins = session_origins(&options);
-        // Only a live session hearing both the room and the computer can caption one voice
-        // twice, and only the operator decides to drop the copy; the demonstration scripts its
-        // two sources apart.
-        let both = origins.contains(&Origin::Microphone) && origins.contains(&Origin::System);
         app.state::<crate::echo::EchoGuard>().begin(
-            options.drop_mic_echo && both && provider != Provider::OnDevice,
+            drop_mic_echo,
             if provider.is_local_whisper() {
                 crate::echo::HOLD_LOCAL
             } else {

@@ -195,13 +195,17 @@ impl ZoomCaptions {
     /// progress kept for the last session's turns is forgotten; and whether interim captions
     /// may be shared before their turn ends depends on how this engine builds them.
     ///
+    /// `drop_mic_echo` is whether the echo guard (`echo.rs`) is armed for the session, the very
+    /// value it was begun with. It shows microphone interims it may still withdraw, and a
+    /// caption Zoom has shown cannot be withdrawn, so the microphone then shares finals only.
+    ///
     /// A session that is not `live` (a rehearsal, the demonstration) shares nothing. A share
     /// left running keeps its status meanwhile: the state is Zoom's last answer about the
     /// link and the count is what Zoom accepted, both still true; neither moves until a live
     /// session sends again.
-    pub fn begin_session(&self, provider: Provider, live: bool) {
+    pub fn begin_session(&self, provider: Provider, live: bool, drop_mic_echo: bool) {
         let mut inner = lock(&self.inner);
-        inner.publisher = Publisher::new(interims_only_grow(provider));
+        inner.publisher = Publisher::new(interims_only_grow(provider), drop_mic_echo);
         inner.live = live;
         if !live && inner.share.is_some() {
             tracing::info!(
@@ -495,7 +499,7 @@ mod tests {
     async fn shares_only_the_chosen_language_and_sources_until_stopped() {
         let server = meeting();
         let zoom = ZoomCaptions::default();
-        zoom.begin_session(Provider::Gemini, true);
+        zoom.begin_session(Provider::Gemini, true, false);
         let (reports, report) = recorder();
         let status = zoom
             .start(
@@ -574,7 +578,7 @@ mod tests {
             .unwrap();
 
         for provider in [Provider::Gemini, Provider::OnDevice] {
-            zoom.begin_session(provider, false);
+            zoom.begin_session(provider, false, false);
             zoom.offer(&caption(Origin::System, 0, 1, "A rehearsal line.", true));
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -583,9 +587,57 @@ mod tests {
         assert_eq!(reports.all(), [status], "only the start was reported");
 
         // The next live session shares again, from its own turn 1.
-        zoom.begin_session(Provider::Gemini, true);
+        zoom.begin_session(Provider::Gemini, true, false);
         zoom.offer(&caption(Origin::System, 0, 1, "A real line.", true));
         assert_eq!(wait_for_posts(&server, 1).await, ["A real line."]);
+        zoom.stop(|_| {}).await;
+    }
+
+    /// With the echo guard dropping the room microphone's copy of the call, what reaches Zoom
+    /// is what the guard lets out, in the order it does: microphone interims it may still
+    /// withdraw wait for their final, a withdrawal sends nothing, and the system audio is
+    /// shared early as before. Without the guard the microphone is shared early too.
+    #[tokio::test]
+    async fn with_echo_dropping_the_microphone_reaches_zoom_only_once_final() {
+        let server = meeting();
+        let zoom = ZoomCaptions::default();
+        let (_reports, report) = recorder();
+        zoom.start(
+            server.link(),
+            selection(0, &[Origin::Microphone, Origin::System]),
+            quick(),
+            report,
+        )
+        .await
+        .unwrap();
+        zoom.begin_session(Provider::Gemini, true, true);
+
+        // An echo: shown as an interim, then withdrawn with an empty final.
+        let echo = "The remote speaker says hello to the room. And";
+        zoom.offer(&caption(Origin::Microphone, 0, 1, echo, false));
+        zoom.offer(&caption(Origin::Microphone, 0, 1, "", true));
+        // The system source's own line goes as soon as its first sentence is settled.
+        zoom.offer(&caption(Origin::System, 0, 1, echo, false));
+        // A line said in the room: its interims wait, its final goes whole.
+        let said = "Someone in the room answers the speaker. Then";
+        zoom.offer(&caption(Origin::Microphone, 0, 2, said, false));
+        let whole = "Someone in the room answers the speaker. Then sits down.";
+        zoom.offer(&caption(Origin::Microphone, 0, 2, whole, false));
+        zoom.offer(&caption(Origin::Microphone, 0, 2, whole, true));
+        assert_eq!(
+            wait_for_posts(&server, 2).await,
+            ["The remote speaker says hello to the room.", whole]
+        );
+
+        // Echo dropping off: the microphone shares its settled sentences early again.
+        zoom.begin_session(Provider::Gemini, true, false);
+        zoom.offer(&caption(Origin::Microphone, 0, 1, said, false));
+        assert_eq!(
+            wait_for_posts(&server, 3).await[2],
+            "Someone in the room answers the speaker."
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(server.posts().len(), 3);
         zoom.stop(|_| {}).await;
     }
 
@@ -779,7 +831,7 @@ mod tests {
     #[test]
     fn a_new_session_starts_every_stream_afresh() {
         let zoom = ZoomCaptions::default();
-        zoom.begin_session(Provider::Gemini, true);
+        zoom.begin_session(Provider::Gemini, true, false);
         let shared = "The first session shares this sentence. And";
         let mut inner = lock(&zoom.inner);
         assert!(
@@ -789,7 +841,7 @@ mod tests {
                 .is_some()
         );
         drop(inner);
-        zoom.begin_session(Provider::Gemini, true);
+        zoom.begin_session(Provider::Gemini, true, false);
         inner = lock(&zoom.inner);
         assert_eq!(
             inner
