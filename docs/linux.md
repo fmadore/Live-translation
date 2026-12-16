@@ -42,7 +42,8 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   Debian) gives the same. cpal 0.18's `pulseaudio` feature is a client written in Rust, so the
   app links no `libpulse`; with it, cpal's default host on Linux is PulseAudio when a server
   answers and ALSA otherwise. The output list is the server's outputs; capture opens the chosen
-  output's monitor as an input and never follows a later default, as on the other systems.
+  output's monitor as an input and never follows a later default, as on macOS; Windows has
+  followed one since 2.3.0 ([#386](https://github.com/fmadore/Live-translation/issues/386)).
   Monitors are left out of the microphone list (`audio::hidden_input`).
 - **20 ms fragments.** Left to its default, a PulseAudio record stream delivers the server's
   whole buffer at a time, about two seconds, so speech reached the provider late and in bursts.

@@ -283,7 +283,7 @@ pub fn pick_output(id: Option<&str>) -> anyhow::Result<String> {
             .output_devices()
             .context("failed to enumerate output devices")?
             .find(|device| device.id().is_ok_and(|id| id.to_string() == wanted))
-            .ok_or_else(|| anyhow::anyhow!("selected output device unavailable"))?,
+            .ok_or(crate::audio::CaptureLost::OutputDisconnected)?,
         None => host
             .default_output_device()
             .ok_or_else(|| anyhow::anyhow!("no default output device"))?,

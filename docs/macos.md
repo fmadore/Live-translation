@@ -53,8 +53,10 @@ those runs, not a real meeting.
     captioned its microphone while the operator believed it was the computer's sound. Our own
     tap names the output by its UID, so every output works the same.
   - **The output mode** taps every process playing to the chosen output. The stream stays on
-    that output, as on Windows: it never follows a new default, and an output that disappears
-    ends the source with an error.
+    that output: it never follows a new default, and an output that disappears, or a saved one
+    that is missing at Start, ends the source with the error that names a disconnected output.
+    Windows has followed a new default since 2.3.0, when no output was chosen; doing the same
+    here is [#386](https://github.com/fmadore/Live-translation/issues/386).
   - **The application mode** taps a stereo mix of the selected application's own process and
     its helpers, the processes whose bundle identifier extends the application's
     (`com.google.Chrome.helper` for `com.google.Chrome`), which is where browsers and Electron
