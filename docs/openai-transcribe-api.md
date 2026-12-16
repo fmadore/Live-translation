@@ -188,8 +188,19 @@ also prove the path while the room is quiet.
 - **Key and consent.** The OpenAI key saved for translation (`openai-api-key`); the question
   before audio first goes to a provider is asked once for OpenAI, whichever of its engines is
   used first.
-- **Rate.** $1.02 an hour per source in `src/lib/providers.ts`, for the cost estimate and the
-  spending guard.
+- **Rate and usage.** $1.02 an hour per source in `src/lib/providers.ts`, for the pre-flight
+  cost and the estimate between reports. Each completion's `usage` of type `duration` is the
+  audio its item billed: its `seconds`, when finite and above zero, go to the running cost meter
+  and the spending guard at the same rate (`RATE_PER_HOUR`, kept in step with `providers.ts`). A
+  report stands for the connection's time since its last one
+  ([architecture](architecture.md#provider-contracts)), which is sound here because every chunk
+  sent, keepalive silence included, counts towards a turn that is committed, so the reports add
+  up to the audio sent. Time no completion reports keeps the estimate: the stretch since the
+  last completion until the next one arrives, the end of a connection lost to a reconnect, and
+  the end of a quiet Pause or Stop, which closes without waiting for the completion of a buffer
+  that held only silence. A `failed` turn reports nothing and the next report covers its time,
+  so if OpenAI bills failed turns the meter falls short by them. Other `usage` shapes (the token
+  usage of OpenAI's other transcription models) are ignored and leave the estimate in place.
 
 ## Live probe, 23 November 2026
 
@@ -208,7 +219,8 @@ to 24 kHz and sent in 100 ms chunks at real-time pace, with one commit 8 s in an
   word was lost or split.
 - **Accuracy:** both items' transcripts were the script word for word.
 - **Usage:** each completion reported its audio as `{"type":"duration","seconds":9}` and
-  `13`.
+  `13`: 22 seconds for the 20.8 s recording, so each item's duration looks rounded up to a whole
+  second. The app reports these figures as they come.
 
 The probe's server events, with nothing secret in them, are the contract tests' fixture
 (`src-tauri/src/openai/fixtures/live-transcribe-en.jsonl`).

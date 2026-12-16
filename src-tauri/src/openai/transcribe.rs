@@ -17,8 +17,9 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::NoiseReduction;
 use crate::realtime::{
-    CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
-    bearer_request, ends_sentence, idle_keepalive_at, parse_or_log, provider_error,
+    CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, ReportedUsage,
+    TurnAccumulator, bearer_request, ends_sentence, idle_keepalive_at, parse_or_log,
+    provider_error,
 };
 use crate::types::Origin;
 
@@ -35,6 +36,11 @@ const FINALIZE_AFTER: Duration = Duration::from_millis(900);
 
 /// The commit that ends an audio turn.
 const COMMIT: &str = r#"{"type":"input_audio_buffer.commit"}"#;
+
+/// Published list rate in USD an hour: $0.017 per minute of realtime audio (OpenAI's model and
+/// pricing pages, checked 2026-11-23). Keep in step with `hourlyEstimate` for
+/// `openai-transcribe` in `src/lib/providers.ts`.
+const RATE_PER_HOUR: f64 = 1.02;
 
 #[derive(Clone)]
 pub struct OpenAiTranscribeConfig {
@@ -199,6 +205,32 @@ struct ServerEvent {
     transcript: Option<String>,
     #[serde(default)]
     error: Option<serde_json::Value>,
+    /// A completion's billed audio, `{ "type": "duration", "seconds": n }`. Kept as a value and
+    /// read by `billed_usage`, so a shape this client does not know costs the report, never the
+    /// completion and its commit count.
+    #[serde(default)]
+    usage: Option<serde_json::Value>,
+}
+
+/// The cost of a completion's `usage`, when it is the audio duration this model bills by.
+/// Every chunk sent, keepalive silence included, counts towards a turn that is committed, so
+/// the completions' durations add up to the audio the connection sent; time since a
+/// connection's last completion keeps its estimate (`src/lib/billing.ts`).
+fn billed_usage(usage: Option<&serde_json::Value>) -> Option<ReportedUsage> {
+    let usage = usage?;
+    if usage.get("type")?.as_str()? != "duration" {
+        return None;
+    }
+    let seconds = usage
+        .get("seconds")?
+        .as_f64()
+        .filter(|seconds| seconds.is_finite() && *seconds > 0.0)?;
+    Some(ReportedUsage {
+        cost_usd: seconds * RATE_PER_HOUR / 3_600.0,
+        input_tokens: None,
+        output_tokens: None,
+        audio_seconds: Some(seconds),
+    })
 }
 
 // ---- Turns ------------------------------------------------------------------------------
@@ -387,9 +419,11 @@ impl RealtimeProtocol for OpenAiTranscribeClient {
                     return MessageOutcome::activity(CaptionUpdate::Interim);
                 }
             }
-            // The deltas already carried this text, unless none came for the item.
+            // The deltas already carried this text, unless none came for the item. Each
+            // completion also says how much audio its item billed.
             "conversation.item.input_audio_transcription.completed" => {
                 self.pending = self.pending.saturating_sub(1);
+                let usage = billed_usage(event.usage.as_ref());
                 let streamed = event
                     .item_id
                     .is_some_and(|item| self.streamed.remove(&item));
@@ -399,8 +433,15 @@ impl RealtimeProtocol for OpenAiTranscribeClient {
                         acc.text.push(' ');
                     }
                     acc.text.push_str(transcript);
-                    return MessageOutcome::activity(CaptionUpdate::Final);
+                    return MessageOutcome {
+                        usage,
+                        ..MessageOutcome::activity(CaptionUpdate::Final)
+                    };
                 }
+                return MessageOutcome {
+                    usage,
+                    ..MessageOutcome::default()
+                };
             }
             // One turn lost, not the session: OpenAI keeps it open.
             "conversation.item.input_audio_transcription.failed" => {
@@ -627,6 +668,67 @@ mod tests {
         // An empty one is not a caption.
         h.send(r#"{"type":"conversation.item.input_audio_transcription.completed","item_id":"i10","transcript":""}"#);
         assert_eq!(h.captions.len(), 1);
+    }
+
+    /// The recorded completions billed 9 and 13 seconds of audio: each reports its own, at the
+    /// published $1.02 an hour, and nothing else in the session reports any.
+    #[test]
+    fn the_recorded_completions_report_the_audio_they_billed() {
+        let mut h = harness();
+        let reports: Vec<ReportedUsage> = RECORDED
+            .lines()
+            .filter_map(|line| h.send(line).usage)
+            .collect();
+        assert_eq!(
+            reports
+                .iter()
+                .map(|usage| usage.audio_seconds)
+                .collect::<Vec<_>>(),
+            [Some(9.0), Some(13.0)]
+        );
+        for usage in &reports {
+            let seconds = usage.audio_seconds.unwrap();
+            assert!(
+                (usage.cost_usd - seconds * 0.017 / 60.0).abs() < 1e-12,
+                "{usage:?}"
+            );
+            assert_eq!((usage.input_tokens, usage.output_tokens), (None, None));
+        }
+        let total: f64 = reports.iter().map(|usage| usage.cost_usd).sum();
+        assert!((total - 22.0 * 1.02 / 3_600.0).abs() < 1e-12, "{total}");
+    }
+
+    /// Usage this client cannot read is no report, but the completion still counts: its
+    /// transcript is captioned and its commit is no longer pending.
+    #[test]
+    fn a_completion_without_readable_usage_reports_none_and_still_completes() {
+        for usage in [
+            "",
+            r#","usage":null"#,
+            r#","usage":{"type":"duration"}"#,
+            r#","usage":{"type":"duration","seconds":"9"}"#,
+            r#","usage":{"type":"duration","seconds":0}"#,
+            r#","usage":{"type":"duration","seconds":-3}"#,
+            r#","usage":{"seconds":9}"#,
+            r#","usage":{"type":"tokens","input_tokens":40,"output_tokens":12,"total_tokens":52}"#,
+            r#","usage":"9s""#,
+        ] {
+            let mut h = harness();
+            h.proto.closing_json().unwrap();
+            h.proto.pending = 1;
+            let frame = format!(
+                r#"{{"type":"conversation.item.input_audio_transcription.completed","item_id":"i5","transcript":"Kept."{usage}}}"#
+            );
+            let outcome = h.send(&frame);
+            assert_eq!(outcome.usage, None, "{usage}");
+            assert_eq!(outcome.caption, CaptionUpdate::Final, "{usage}");
+            assert_eq!(h.proto.pending, 0, "{usage}");
+            assert!(h.proto.drain_complete(&outcome), "{usage}");
+        }
+        // A fractional duration is reported as it is.
+        let outcome = harness().send(r#"{"type":"conversation.item.input_audio_transcription.completed","item_id":"i6","transcript":"","usage":{"type":"duration","seconds":1.5}}"#);
+        assert_eq!(outcome.usage.unwrap().audio_seconds, Some(1.5));
+        assert_eq!(outcome.caption, CaptionUpdate::None);
     }
 
     #[test]

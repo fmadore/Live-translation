@@ -207,8 +207,8 @@ the fifth such failure in a row ends the source; an accepted setup resets the co
 WebSocket handshake or DeepL REST session request answers HTTP 429 or 503 with a numeric
 `Retry-After` header, the reconnect policy waits at least that many seconds (plus a 1 s margin
 and per-source jitter, capped at 300 s) instead of retrying early. When a cloud provider reports
-actual billing usage (`usageMetadata` on Gemini Live or `usage.prompt_audio_seconds` on Mistral
-`transcription.done`), the runner emits incremental `usage` events so the cost meter and spending
+actual billing usage (`usageMetadata` on Gemini Live, `usage.prompt_audio_seconds` on Mistral
+`transcription.done`, or the `duration` usage on each OpenAI subtitle completion), the runner emits incremental `usage` events so the cost meter and spending
 guard use real figures for the time a report covers, from the start of the connection that sent it,
 and time-based estimates for the rest: a connection that ended without a report keeps its estimate
 (`billing.ts`). A provider
@@ -520,7 +520,12 @@ Only text that cannot change is published. `SessionManager::start` tells the mod
 session's provider only ever appends to an interim line (Gemini Live Translate, OpenAI and
 Mistral do; Gemini Transcribe and DeepL revise); for those, a completed sentence goes as soon
 as the next begins, and the rest of the line when it is final. Every other engine publishes final lines
-only. Each stream `(origin, lane)` remembers how far into its current turn it has published.
+only. Each stream `(origin, lane)` remembers how far into its current turn it has published,
+and forgets it at the turn's final, an empty one included. While the echo guard is on for the
+session (the same value starts both), the microphone publishes final lines only, whatever the
+engine: the guard shows a microphone turn as an interim while it may still be an echo and
+withdraws it with an empty final, and Zoom cannot take back a caption it has shown. A line that
+survives the guard reaches Zoom whole, as its final; the system source keeps publishing early.
 
 Sharing is independent of the caption session: it is started and stopped by its own commands,
 outlives Stop and Start, and costs nothing while off. The caption URL is a credential: the
