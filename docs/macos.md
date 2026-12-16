@@ -315,9 +315,25 @@ writes in place and truncates a longer file it replaces, and the support link is
   vanished with each capture, as if a device had been plugged in. Every device list now leaves
   the app's own devices out (`audio::is_own_device`).
 
-**Still open:** a history entry's duration can run past the session (one recorded "17:08" for a
-talk of under a minute that was stopped after three minutes), as if the entry stayed open after
-Stop until the next action.
+**Found in the code, fixed, not yet retried on a Mac:** a history entry's duration could run past
+the session (one recorded "17:08" for a talk of under a minute that was stopped after three
+minutes), as if the entry stayed open after Stop until the next action. Three ways to it were
+found by reading the code; the 17:08 case itself was not reproduced, so which one it was is not
+known.
+
+- *A run whose every source ended by itself* (a provider failure, a capture that died) had no
+  Stop to close its record, which stayed open until the next Start or quit. The last source to
+  end now closes it.
+- *A line committed after the record had closed moved its duration.* A turn still in flight is
+  committed by whatever comes next, and a caption that waited past the stop was committed by the
+  next Start, into the closed record, with the duration measured to that moment: seventeen
+  minutes later is exactly 17:08. Such a line is still kept, but an ended record's duration no
+  longer moves (`history.ts`).
+- *The whole-session Idle only committed the turns in flight*, leaving the record to Stop, which
+  closes it once the core has answered and not at all when that call fails; the core also ends a
+  session with no Stop behind it, when a preflight test needs the devices. The Idle now closes the
+  record as well, keeping an end time Stop already set and ignoring the previous run's late Idle
+  (`sessionStatus.ts`).
 
 **Cloud provider, after the fixes:** Gemini live translation (English sample to French) through
 Rehearse, in the direct and the sandboxed build: the WebSocket connects through the system's
