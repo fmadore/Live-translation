@@ -467,6 +467,17 @@ glossaries, live corrections and offline text translation are not planned.
   Whisper Small's accuracy on clean speech
   ([`experiments/cohere-transcribe`](experiments/cohere-transcribe/README.md)), so a live
   preview line from the same helper is the likely next step. Research only.
+- Cohere Transcribe on the graphics processor: the Cohere helper runs on the processor only, which
+  holds Cohere 2B back on slower PCs. llama.cpp v1.2.0 (16 December 2026) runs Cohere Transcribe
+  2.0 through its multimodal library
+  ([ggml-org/llama.cpp#34034](https://github.com/ggml-org/llama.cpp/pull/34034)), on Vulkan and
+  Metal as well as the processor. Not yet worth a switch (checked 17 December 2026): the support
+  is days old and its server decodes one stream at a time; `llama-cpp-2` 0.1.161, the latest Rust
+  binding, predates it; llama.cpp brings its own ggml, so it would still need a helper of its
+  own; and it has none of the streaming models transcribe.cpp offers for
+  [#391](https://github.com/fmadore/Live-translation/issues/391). A trial in `experiments/` once
+  a binding carries it, or once transcribe.cpp gains a graphics backend of its own. Research
+  only.
 - More engines ([#250](https://github.com/fmadore/Live-translation/issues/250)): Soniox returns transcript and translation on one stream
   at a fraction of the current rates, one target language per session. It needs its
   documentation read, privacy terms and a billable trial before a decision. OpenAI's
