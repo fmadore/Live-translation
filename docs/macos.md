@@ -113,6 +113,21 @@ those runs, not a real meeting.
     (`src-tauri/macos/Sandbox.plist`: network client, microphone, user-selected files), to learn
     early what a Mac App Store build breaks. No App ID: that needs a provisioning profile.
 
+## Building from source
+
+With Xcode Command Line Tools, rustup, Node and CMake installed, build the Cohere helper, then the
+app with the configuration that bundles it:
+
+```bash
+npm ci
+node scripts/build-transcribe-helper.mjs aarch64-apple-darwin
+npm run tauri build -- --bundles app --config src-tauri/tauri.cohere.conf.json
+```
+
+The app is `src-tauri/target/release/bundle/macos/Live Translation.app`, signed ad hoc. Without the
+helper and its `--config`, the build succeeds and the app starts, but Cohere Transcribe is missing
+from it: `Contents/MacOS` should hold both `live-translation` and `transcribe-helper`.
+
 ## Getting a test build
 
 1. GitHub → **Actions → macOS test build**. Every push to a branch of the repository that

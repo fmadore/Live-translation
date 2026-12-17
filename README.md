@@ -176,7 +176,10 @@ on Windows, a short `CARGO_TARGET_DIR` such as `C:\wv` (see
 [local Whisper](docs/local-whisper.md#graphics-processor)).
 
 Build installers with `npm run tauri build`, or Store packages with `npm run bundle:msix:arm64` /
-`npm run bundle:msix:x64` in the matching compiler environment. See
+`npm run bundle:msix:x64` in the matching compiler environment. On its own, `npm run tauri build`
+leaves out the Cohere Transcribe helper, without a warning: build the helper first and pass its
+configuration, as [macOS](docs/macos.md#building-from-source) and
+[local Whisper](docs/local-whisper.md#building) show. See
 [MSIX packaging](docs/packaging-msix.md), [architecture](docs/architecture.md),
 [security](SECURITY.md) and the [roadmap](ROADMAP.md). `npm run test:style` checks the operator
 window's styles and overflow in Edge, while `npm run test:e2e` builds a debug copy of the app and
