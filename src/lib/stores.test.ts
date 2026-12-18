@@ -431,3 +431,72 @@ describe('a paused session', () => {
 		expect(get(pauseRequested)).toBe(false);
 	});
 });
+
+describe('reconnecting status message', () => {
+	const reconnecting = {
+		id: 'error.providerReconnecting',
+		detail: 'Mistral closed the connection (close code 1001: CloudFlare WebSocket proxy restarting)'
+	};
+
+	it('clears once the reconnecting source is running again', () => {
+		applyStatus({ state: 'idle' });
+		beginSession();
+		applyStatus({ state: 'running', origin: 'system' });
+		applyStatus({ state: 'reconnecting', origin: 'system', message: reconnecting });
+		expect(get(statusMessage)).toEqual(reconnecting);
+
+		// A follow-up reconnect attempt carries no message of its own and keeps the reason visible.
+		applyStatus({ state: 'reconnecting', origin: 'system' });
+		expect(get(statusMessage)).toEqual(reconnecting);
+
+		applyStatus({ state: 'running', origin: 'system' });
+		expect(get(statusMessage)).toBe('');
+		applyStatus({ state: 'idle' });
+	});
+
+	it('stays up until the last reconnecting source or lane recovers', () => {
+		applyStatus({ state: 'idle' });
+		beginSession();
+		applyStatus({ state: 'running', origin: 'microphone', lane: 0 });
+		applyStatus({ state: 'running', origin: 'system', lane: 0 });
+		applyStatus({ state: 'running', origin: 'system', lane: 1 });
+
+		applyStatus({ state: 'reconnecting', origin: 'microphone', lane: 0, message: reconnecting });
+		applyStatus({ state: 'reconnecting', origin: 'system', lane: 1, message: reconnecting });
+
+		// First source back: the other lane is still reconnecting.
+		applyStatus({ state: 'running', origin: 'microphone', lane: 0 });
+		expect(get(statusMessage)).toEqual(reconnecting);
+
+		// Second lane back: nothing is reconnecting any more.
+		applyStatus({ state: 'running', origin: 'system', lane: 1 });
+		expect(get(statusMessage)).toBe('');
+		applyStatus({ state: 'idle' });
+	});
+
+	it('clears if the operator pauses while reconnecting', () => {
+		applyStatus({ state: 'idle' });
+		beginSession();
+		applyStatus({ state: 'reconnecting', origin: 'system', message: reconnecting });
+		applyStatus({ state: 'paused', origin: 'system' });
+		expect(get(statusMessage)).toBe('');
+		applyStatus({ state: 'idle' });
+	});
+
+	it('leaves unrelated errors and notices alone when a source reports running', () => {
+		const failure = { id: 'error.micStream', detail: 'Device disconnected' };
+		applyStatus({ state: 'idle' });
+		beginSession();
+		applyStatus({ state: 'running', origin: 'microphone' });
+		applyStatus({ state: 'reconnecting', origin: 'system', message: reconnecting });
+		applyStatus({ state: 'error', origin: 'microphone', message: failure });
+		applyStatus({ state: 'running', origin: 'system' });
+		expect(get(statusMessage)).toEqual(failure);
+
+		const notice = () => 'System audio continued with offline Whisper';
+		statusMessage.set(notice);
+		applyStatus({ state: 'running', origin: 'system' });
+		expect(get(statusMessage)).toBe(notice);
+		applyStatus({ state: 'idle' });
+	});
+});

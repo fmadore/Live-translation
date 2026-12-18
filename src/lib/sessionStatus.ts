@@ -174,6 +174,15 @@ export type WordedMessage = (m: Messages, locale: string) => string;
 // rendered — see `describeStatus`.
 export const statusMessage = writable<string | AppError | WordedMessage>('');
 
+/** The status id the core sends while a provider socket is reconnecting. */
+const RECONNECTING_MESSAGE_ID = 'error.providerReconnecting';
+
+/** Whether `message` is a reconnect notice that only belongs on screen while a track is
+ *  reconnecting. */
+function isReconnectingMessage(message: string | AppError | WordedMessage): boolean {
+	return isAppError(message) && message.id === RECONNECTING_MESSAGE_ID;
+}
+
 /** The status line as the operator reads it, in the interface language of the moment. */
 export function describeStatus(
 	message: string | AppError | WordedMessage,
@@ -307,6 +316,12 @@ export function applyStatus(u: StatusUpdate, { local = false }: { local?: boolea
 	if (u.message) {
 		statusMessage.set(u.message);
 	} else if (!u.origin && u.state === 'idle') {
+		statusMessage.set('');
+	} else if (
+		u.origin &&
+		!Object.values(get(originStates)).includes('reconnecting') &&
+		isReconnectingMessage(get(statusMessage))
+	) {
 		statusMessage.set('');
 	}
 }
