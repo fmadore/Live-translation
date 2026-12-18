@@ -1,0 +1,26 @@
+[package]
+name = "helper-common"
+version = "0.1.0"
+description = "Protocol, model verification and sentence-boundary rules shared by Live Translation and its local helper programs"
+authors = ["Frédérick Madore"]
+edition = "2024"
+rust-version = "1.100.1"
+license = "MIT"
+repository = "https://github.com/fmadore/Live-translation"
+publish = false
+
+# Pure Rust with no speech library (neither whisper.cpp nor transcribe.cpp): both helpers and the
+# desktop app link this crate without mixing their ggml copies.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+
+[lints.clippy]
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+cast_possible_wrap = "warn"
+cast_lossless = "warn"
+needless_pass_by_value = "warn"
+match_same_arms = "warn"
+unnecessary_wraps = "warn"

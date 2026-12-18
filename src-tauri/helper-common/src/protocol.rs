@@ -1,8 +1,8 @@
-//! The messages between the app and its helper programs, and how they are framed: shared word for
-//! word by the app (`src/whisper/`), the Vulkan helper (`whisper-vulkan`) and the Cohere helper
-//! (`transcribe-helper`), each of which includes this file by path. Nothing here links a speech
-//! library, so a helper built on another one (transcribe.cpp, whose ggml must never meet
-//! whisper.cpp's in one program) speaks the same protocol and the app drives both alike.
+//! The messages between the app and its helper programs, and how they are framed: shared by the
+//! app (`src/whisper/`), the Vulkan helper (`whisper-vulkan`) and the Cohere helper
+//! (`transcribe-helper`). Nothing here links a speech library, so a helper built on another one
+//! (transcribe.cpp, whose ggml must never meet whisper.cpp's in one program) speaks the same
+//! protocol and the app drives both alike.
 //!
 //! The messages are frames: a 32-bit little-endian length, then that many bytes. A request or a
 //! response is JSON; a `Decode` request is followed by one more frame holding the window's

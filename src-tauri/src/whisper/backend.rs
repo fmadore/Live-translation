@@ -15,7 +15,7 @@ use whisper_rs::{WhisperContext, WhisperContextParameters, WhisperState};
 
 use super::engine::{self, RawSegment};
 use super::models::{self, ModelId, ModelLease, ModelManager, Stamp};
-use super::{cpu, gpu, vad};
+use super::{cpu, helper, vad};
 use crate::sync::lock;
 
 /// How long an unused local model stays loaded between sessions before freeing its memory.
@@ -77,11 +77,11 @@ enum Backend {
         device: &'static str,
     },
     /// The Vulkan helper, on the graphics processor it chose.
-    Helper(Box<gpu::Worker>),
+    Helper(Box<helper::Worker>),
     /// The Cohere helper, on the processor: a Cohere model's only engine, so it has no fallback.
     /// `program` is kept to start it again once, should it fail mid-session.
     Cohere {
-        worker: Box<gpu::Worker>,
+        worker: Box<helper::Worker>,
         program: PathBuf,
     },
     #[cfg(test)]
@@ -227,7 +227,7 @@ pub fn load(
     let helper = if id.is_cohere() {
         None
     } else {
-        graphics.then(gpu::helper_path).flatten()
+        graphics.then(helper::helper_path).flatten()
     };
     let metal = !id.is_cohere() && graphics && cfg!(target_os = "macos");
     let effective_graphics = metal || helper.is_some();
@@ -240,7 +240,7 @@ pub fn load(
         return Ok(cached);
     }
     if id.is_cohere() {
-        let program = gpu::cohere_helper_path()
+        let program = helper::cohere_helper_path()
             .context("The Cohere helper (transcribe-helper) is not installed beside the app")?;
         return load_cohere(lease, vad_path(app).as_deref(), &program, abort);
     }
@@ -276,7 +276,7 @@ pub(super) fn load_lease(
         // The helper checks the file against the pinned digest before it loads it: once it
         // has, a fallback to the processor later in the session need not hash it again.
         let before = lease.stamp().ok();
-        gpu::Worker::start(program, &lease, placement.allow_software, placement.abort)
+        helper::Worker::start(program, &lease, placement.allow_software, placement.abort)
             .inspect(|_| {
                 if let Some(before) = before {
                     lease.verified(before);
@@ -323,7 +323,7 @@ pub(super) fn load_cohere(
 ) -> Result<Arc<LoadedModel>> {
     cpu::ensure_supported()?;
     ensure!(lease.id().is_cohere(), "Not a Cohere model");
-    let worker = gpu::Worker::start_on_processor(program, &lease, abort)?;
+    let worker = helper::Worker::start_on_processor(program, &lease, abort)?;
     ensure!(!abort.is_cancelled(), "Model loading was cancelled");
     let stamp = lease.stamp()?;
     let id = lease.id();
@@ -346,6 +346,9 @@ pub(super) fn load_cohere(
 
 /// The leased model in this process, with Metal when `metal`.
 fn in_process(lease: &ModelLease, metal: bool) -> Result<Backend> {
+    // Route whisper.cpp and ggml logs through `tracing` instead of raw stderr (which fills a
+    // Linux desktop session's journal with progress lines). Safe to call more than once.
+    whisper_rs::install_logging_hooks();
     // Read through Rust's Unicode-aware filesystem API (Windows usernames may contain
     // non-ASCII characters), then pass the exact verified bytes to the native loader.
     let bytes = lease.read_verified()?;
@@ -479,7 +482,7 @@ impl LoadedModel {
     /// Decode one window. `state` is the source's own whisper.cpp state, made on first use in
     /// this process. `None` when the operator discarded the remaining audio meanwhile. A helper
     /// that fails (one window failing twice, or the helper itself failing; see
-    /// `gpu::Worker::decode`) is replaced, for the rest of the session, by the model on the
+    /// `helper::Worker::decode`) is replaced, for the rest of the session, by the model on the
     /// processor, and the window is decoded there.
     pub(super) fn decode(
         &self,
@@ -557,7 +560,7 @@ impl LoadedModel {
     /// second failure is the source's error, since a Cohere model has nowhere else to run.
     fn decode_cohere(
         &self,
-        worker: &mut Box<gpu::Worker>,
+        worker: &mut Box<helper::Worker>,
         program: &Path,
         decode: &engine::Decode,
         samples: &[f32],
@@ -577,7 +580,7 @@ impl LoadedModel {
             let lease = lease
                 .as_ref()
                 .context("Whisper has no active model lease")?;
-            match gpu::Worker::start_on_processor(program, lease, abort) {
+            match helper::Worker::start_on_processor(program, lease, abort) {
                 Ok(fresh) => fresh,
                 Err(_) if abort.is_cancelled() => return Ok(None),
                 Err(again) => return Err(again.context(format!("{error:#}"))),

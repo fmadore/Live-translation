@@ -25,12 +25,13 @@ crate-type = ["rlib"]
 # never be linked beside whisper.cpp's. Commands run here without `-p` or `--workspace` build the
 # app alone.
 [workspace]
-members = ["whisper-vulkan", "transcribe-helper"]
+members = ["helper-common", "whisper-vulkan", "transcribe-helper"]
 
 [build-dependencies]
 tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
+helper-common = { path = "helper-common" }
 # `tray-icon` builds the system-tray surface in `src/tray.rs`: on Windows a live caption
 # session has to stay reachable and stoppable with the operator window out of the way.
 tauri = { version = "2.13.0", features = ["tray-icon"] }
@@ -55,7 +56,7 @@ base64 = "0.23"
 keyring = "4.1"
 dotenvy = "0.15"
 anyhow = "1"
-whisper-rs = { version = "=0.16.0", default-features = false }
+whisper-rs = { version = "=0.16.0", default-features = false, features = ["tracing_backend"] }
 # The whisper-rs pin does not fix the vendored whisper.cpp; this one does (1.8.3).
 whisper-rs-sys = "=0.15.0"
 # The same 0.13 Tauri already compiles. SChannel like the WebSockets, and `system-proxy` so
@@ -91,7 +92,7 @@ rfd = { version = "0.18.0", default-features = false }
 cpal = { version = "0.18", features = ["pulseaudio"] }
 rfd = "0.18.0"
 
-# Unix: child helper cleanup (`whisper/gpu.rs`), Linux parent-death signal, and macOS process
+# Unix: child helper cleanup (`whisper/helper.rs`), Linux parent-death signal, and macOS process
 # start times.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.189"

@@ -11,19 +11,20 @@ mod device;
 // Shared word for word with the app (`src/whisper/mod.rs`); some of it is the app's half.
 #[allow(dead_code)]
 mod engine;
-#[allow(dead_code)]
-mod protocol;
 
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use sha2::{Digest, Sha256};
+use helper_common::verify;
 use whisper_rs::{WhisperContext, WhisperContextParameters, WhisperState};
 
 use engine::{Request, Response};
 
 fn main() -> ExitCode {
+    // whisper.cpp's and ggml's own progress log is for its developers; this helper has no
+    // tracing backend, so installing the hooks quiets stderr and leaves it for fatal errors.
+    whisper_rs::install_logging_hooks();
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
     match serve(&mut input, &mut output) {
@@ -109,7 +110,7 @@ fn load(
     // Check size and stream-hash before listing devices or buffering the model, so an oversized
     // or corrupt file (or a PC without a usable Vulkan device) never allocates a multi-hundred-MB
     // heap buffer.
-    verify_file(path, bytes, sha256)?;
+    verify::verify_file(path, bytes, sha256, "Whisper")?;
     let devices: Vec<device::Device> = whisper_rs::vulkan::list_devices()
         .into_iter()
         .map(|d| device::Device {
@@ -139,44 +140,6 @@ fn load(
         .create_state()
         .map_err(|e| format!("Could not prepare the model: {e}"))?;
     Ok((Loaded { context, state }, devices[index].name.clone()))
-}
-
-/// Check the file's length first, then stream it into SHA-256 in 64 KiB chunks.
-fn verify_file(path: &Path, bytes: u64, sha256: &str) -> Result<(), String> {
-    let mut file =
-        std::fs::File::open(path).map_err(|e| format!("Could not read the model: {e}"))?;
-    let len = file
-        .metadata()
-        .map_err(|e| format!("Could not read the model: {e}"))?
-        .len();
-    if len != bytes {
-        return Err("Whisper model integrity check failed".into());
-    }
-    let mut hasher = Sha256::new();
-    let mut total = 0u64;
-    let mut buf = [0u8; 64 * 1024];
-    loop {
-        let n = file
-            .read(&mut buf)
-            .map_err(|e| format!("Could not read the model: {e}"))?;
-        if n == 0 {
-            break;
-        }
-        total = total.saturating_add(n as u64);
-        if total > bytes {
-            return Err("Whisper model integrity check failed".into());
-        }
-        hasher.update(&buf[..n]);
-    }
-    let digest: String = hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    if total != bytes || digest != sha256 {
-        return Err("Whisper model integrity check failed".into());
-    }
-    Ok(())
 }
 
 #[cfg(test)]

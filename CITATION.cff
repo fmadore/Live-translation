@@ -9,8 +9,8 @@ abstract: >-
   deliberately separate: live translation into provider-supported target
   languages via Google Gemini, OpenAI, DeepL or Alibaba Cloud's Qwen
   LiveTranslate, or into English locally via Whisper, and same-language
-  subtitles locally via Whisper or through Mistral Voxtral, Google Gemini or
-  OpenAI. Built
+  subtitles locally via Whisper or Cohere Transcribe, or through Mistral
+  Voxtral, Google Gemini or OpenAI. Built
   for the workshop "Digital Humanities and Artificial Intelligence in African
   Studies" / "Humanités numériques et intelligence artificielle en études
   africaines" (STIAS, Stellenbosch, 21-24 September 2026).

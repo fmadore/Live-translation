@@ -1700,6 +1700,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
+name = "helper-common"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2430,6 +2439,7 @@ dependencies = [
  "dotenvy",
  "fs4",
  "futures-util",
+ "helper-common",
  "keyring",
  "keyring-core",
  "libc",
@@ -4867,8 +4877,7 @@ checksum = "7e7f97482b15eaef61f3233de7ddbf6b0fcef437e87df2f714408c4b79112d91"
 name = "transcribe-helper"
 version = "2.3.1"
 dependencies = [
- "serde",
- "serde_json",
+ "helper-common",
  "sha2",
  "transcribe-cpp",
 ]
@@ -5340,6 +5349,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2088172d00f936c348d6a72f488dc2660ab3f507263a195df308a3c2383229f6"
 dependencies = [
  "libc",
+ "tracing",
  "whisper-rs-sys",
 ]
 
@@ -5360,9 +5370,7 @@ dependencies = [
 name = "whisper-vulkan"
 version = "2.3.1"
 dependencies = [
- "serde",
- "serde_json",
- "sha2",
+ "helper-common",
  "whisper-rs",
  "whisper-rs-sys",
 ]

@@ -1,11 +1,11 @@
 //! How the app (`src/whisper/`) and the Vulkan helper (`whisper-vulkan`) decode a window with
 //! whisper.cpp, and what it reports of each segment. Compiled into both from this one file (the
 //! app includes it by path), so a window decoded on the graphics processor is asked for exactly
-//! as one decoded on the processor. The messages themselves are in `protocol.rs`.
+//! as one decoded on the processor. The messages themselves live in `helper_common::protocol`.
 
 use whisper_rs::{FullParams, SamplingStrategy, WhisperSegment, WhisperState};
 
-pub use super::protocol::*;
+pub use helper_common::protocol::*;
 
 /// whisper.cpp's parameters for `decode`.
 pub fn params(decode: &Decode) -> FullParams<'_, '_> {

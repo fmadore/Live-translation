@@ -37,7 +37,7 @@ where they fit continuous live captioning.
   `commands.rs`): park healthy loaded Whisper/Cohere models (and their helper processes) for up
   to 180 seconds after Stop while releasing the file lease, reusing them on quick restarts and
   evicting before re-download, removal or quit.
-- **Unix helper cleanup & macOS Metal exit release** (`src-tauri/src/whisper/gpu.rs`,
+- **Unix helper cleanup & macOS Metal exit release** (`src-tauri/src/whisper/helper.rs`,
   `lifecycle.rs`, `lib.rs`): `PR_SET_PDEATHSIG` on Linux, active helper PID tracking and
   `end_all_helpers()` on exit, and bounded stop + cache clear on `RunEvent::Exit` so Metal
   contexts release cleanly before process teardown.

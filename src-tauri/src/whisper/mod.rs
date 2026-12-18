@@ -3,8 +3,9 @@
 //! drains every accepted frame.
 //!
 //! Where the windows are decoded: on Windows and Linux, on the graphics processor through the
-//! Vulkan helper (`gpu.rs`) when one is installed and finds a usable device; on a Mac, on the graphics
-//! processor through Metal, in the app; otherwise on the processor. Only the Vulkan helper falls
+//! Vulkan helper (`helper.rs`) when one is installed and finds a usable device; on a Mac, on the graphics
+//! processor through Metal, in the app; otherwise on the processor. Cohere models always decode on
+//! the processor through the Cohere helper (`helper.rs`). Only the Vulkan helper falls
 //! back to the processor: a helper that cannot start, or that fails during the session, is
 //! replaced by the model on the processor for the rest of it (`backend.rs`). Metal has no such
 //! fallback: a model that does not load on it, or a window that fails on it, is an error, as on
@@ -20,15 +21,11 @@ pub mod cpu;
 #[allow(dead_code)]
 #[path = "../../whisper-vulkan/src/engine.rs"]
 mod engine;
-mod gpu;
+mod helper;
 mod language;
 pub mod models;
 mod pipeline;
 mod prompt;
-// The messages to and from the helper programs, shared word for word with both of them.
-#[allow(dead_code)]
-#[path = "../../whisper-vulkan/src/protocol.rs"]
-mod protocol;
 pub(crate) mod reconcile;
 mod segment;
 pub mod spool;
@@ -44,7 +41,7 @@ use models::ModelId;
 #[allow(unused_imports)]
 pub use backend::Engine;
 pub use backend::{LoadedModel, ModelCache, load};
-pub use gpu::end_all_helpers;
+pub use helper::end_all_helpers;
 pub use pipeline::{LocalSession, run};
 
 pub fn validate_language(language: Option<&str>) -> Result<()> {
