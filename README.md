@@ -32,9 +32,10 @@ English, French and German interface · MIT licence**
 | **Linux** (x64) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
 - **Latest release:**
-  **[2.3.1](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1)** (15 December
-  2026): reliability fixes for local captions (on Linux above all), device recovery, switching
-  engines mid-session and the running cost ([release notes](docs/release-2.3.1.md)).
+  **[2.3.2](https://github.com/fmadore/Live-translation/releases/tag/v2.3.2)** (18 December
+  2026): recovery banners for lost devices/apps, cleared reconnecting status, Zoom echo
+  suppression, OpenAI subtitle metering, frozen history durations, quiet `whisper.cpp` logging and
+  Node 26 support ([release notes](docs/release-2.3.2.md)).
 - **In the Microsoft Store:**
   **[2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0)** (14 December
   2026): resumable local model downloads with a free-space check,

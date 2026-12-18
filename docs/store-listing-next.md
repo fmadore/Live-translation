@@ -1,10 +1,11 @@
-# Next Store submission — 2.3.1
+# Next Store submission — 2.3.2
 
-**2.3.1 is prepared, not submitted.** Once its release is published, upload
-`https://github.com/fmadore/Live-translation/releases/download/v2.3.1/Live.Translation_2.3.1.msixbundle`
-(MSIX 2.3.1.0, native x64 and ARM64). Only What's new (in all three languages) and the certification
-notes' first paragraph change ([store-listing.md](store-listing.md),
-[release notes](release-2.3.1.md)).
+**2.3.2 is prepared, not submitted.** Once its release is published, upload
+`https://github.com/fmadore/Live-translation/releases/download/v2.3.2/Live.Translation_2.3.2.msixbundle`
+(MSIX 2.3.2.0, native x64 and ARM64). It rolls in **2.3.1** (tagged on GitHub on 15 December 2026
+and not submitted separately to the Store). Only What's new (in all three languages) and the
+certification notes' first paragraph change ([store-listing.md](store-listing.md),
+[release notes](release-2.3.2.md)).
 
 **2.3.0 is live in the Store as 2.3.0.0**, as the maintainer reported on 15 December 2026. It was
 submitted as one unsigned bundle with native x64 and ARM64 packages,
@@ -51,6 +52,21 @@ overlay and optional cloud translation; the scripted demo is a secondary way to 
 controls. New installations open on Whisper / Base / automatic detection, and existing saved
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
+
+## What 2.3.2 changes
+
+- **Fixes only**, on top of 2.3.1 ([#394](https://github.com/fmadore/Live-translation/pull/394),
+  [#397](https://github.com/fmadore/Live-translation/pull/397),
+  [#398](https://github.com/fmadore/Live-translation/pull/398)). On Windows: the recovery banner now
+  appears when a captured app closes, an output disconnects or a microphone disappears; a saved
+  output missing at Start reports as a disconnected output consistently; the reconnecting status
+  clears once every track recovers; room-microphone echo is kept out of Zoom captions; OpenAI
+  subtitles meter by billed completion audio; saved history durations stop advancing after stop;
+  and Latin semicolons no longer split Cohere Transcribe sentences.
+- Linux logging hooks (`whisper_rs::install_logging_hooks()`), `helper-common` crate extraction,
+  `whisper/helper.rs` rename and Node 26 CI/tooling do not change Store-visible capabilities.
+- **Privacy policy:** unchanged, effective 14 December 2026. No new network recipient, MSIX
+  capability or product declaration.
 
 ## What 2.3.1 changes
 
