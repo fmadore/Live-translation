@@ -102,7 +102,9 @@ those runs, not a real meeting.
   `support.rs`); macOS follows the same pattern rather than a new `platform/` layer.
 - **Distribution.** Each GitHub release attaches an Apple silicon disk image signed with the
   Developer ID and notarised (`release.yml`, job `macos`), and is published only once it is
-  there. The Mac App Store version is free, like Windows; the trial and unlock proposed in #195
+  there; its `homebrew` job then points the `live-translation` cask in
+  [`fmadore/homebrew-tap`](https://github.com/fmadore/homebrew-tap) at that image
+  ([Homebrew](#homebrew)). The Mac App Store version is free, like Windows; the trial and unlock proposed in #195
   were dropped on 4 November 2026. It is the only sandboxed build, which the core recognises by
   `APP_SANDBOX_CONTAINER_ID`, and shows no support link (App Review Guideline 3.1.1). See
   [mac-app-store.md](mac-app-store.md).
@@ -155,6 +157,34 @@ reads them only when run by hand with *sign* ticked, never on a push, and both i
 release stop if one is missing rather than silently sign ad hoc. A signed build keeps its microphone and System Audio
 Recording permissions and its Keychain access across rebuilds; an ad-hoc build may be asked
 again after each one.
+
+### Homebrew
+
+A cask installs the same signed and notarised disk image into `/Applications` and follows releases
+with `brew upgrade`:
+
+```bash
+brew install --cask fmadore/tap/live-translation
+```
+
+Until the repository meets
+[Homebrew's acceptance policy](https://docs.brew.sh/Package-Acceptance-Policy) for self-submitted
+casks, the cask lives in the maintainer's own tap,
+[`fmadore/homebrew-tap`](https://github.com/fmadore/homebrew-tap) (`Casks/live-translation.rb`).
+`brew uninstall --cask --zap live-translation` removes the app and its local data folder, caches
+and preferences (API keys stay in the Keychain until removed in Settings).
+
+Once a final release is published (or a published release is rebuilt with a new disk image),
+`release.yml`'s `homebrew` job computes the disk image's SHA-256 and updates the cask's `version`
+and `sha256` through GitHub's contents API, leaving a newer cask alone. The tap's own *Tests*
+workflow then runs `brew style`, `brew audit --cask --new` and an install and `--zap` uninstall on
+a Mac.
+
+The job reads the repository secret `HOMEBREW_TAP_TOKEN`, a fine-grained personal access token
+(GitHub → Settings → Developer settings → Fine-grained tokens) with *Repository access* set to
+`fmadore/homebrew-tap` alone and *Contents: Read and write* (the same token scope Kalamu uses).
+Without it the job warns without holding the release, and the cask can be updated by hand;
+`brew livecheck --cask fmadore/tap/live-translation` reports when it is behind.
 
 ## Test checklist: a day on a Scaleway Mac
 
