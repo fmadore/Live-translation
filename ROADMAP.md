@@ -5,9 +5,22 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 2.3.1 prepared; 2.3.0 live in the Microsoft Store
+## Current status — 2.3.2 prepared; 2.3.0 live in the Microsoft Store
 
-[**2.3.1**](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1), prepared on
+[**2.3.2**](https://github.com/fmadore/Live-translation/releases/tag/v2.3.2), prepared on
+18 December 2026 ([release notes](docs/release-2.3.2.md),
+[handoff](docs/store-updates.md#release-232-handoff)): follow-up reliability and audit fixes
+([#394](https://github.com/fmadore/Live-translation/pull/394),
+[#397](https://github.com/fmadore/Live-translation/pull/397),
+[#398](https://github.com/fmadore/Live-translation/pull/398)). Lost apps, disconnected outputs and
+missing microphones now surface the recovery banner; a saved output missing at Start reports the
+same `OutputDisconnected` error on every system; the reconnecting status clears once every track
+recovers; room-microphone echo is kept out of Zoom captions; OpenAI subtitles meter by billed
+completion audio; saved history durations stop ticking after stop; `whisper.cpp` logs route through
+`whisper_rs::install_logging_hooks()`; local helpers share `src-tauri/helper-common` with
+Greek-only `;` sentence endings; and Node 26 is supported.
+
+[**2.3.1**](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1), published on
 15 December 2026 ([release notes](docs/release-2.3.1.md),
 [handoff](docs/store-updates.md#release-231-handoff)): the fixes from the audit of 2.3.0
 ([#369](https://github.com/fmadore/Live-translation/issues/369)–[#379](https://github.com/fmadore/Live-translation/issues/379)).

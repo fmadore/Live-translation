@@ -15,8 +15,10 @@ heading, the section being read in the bar under the masthead and an *On this pa
 user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
-These guides describe `main` at **[2.3.1](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1)**
-(15 December 2026), which fixes what an audit found in
+These guides describe `main` at **[2.3.2](https://github.com/fmadore/Live-translation/releases/tag/v2.3.2)**
+(18 December 2026), which follows **[2.3.1](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1)**
+(15 December 2026) with recovery banners, Zoom echo suppression, OpenAI subtitle metering, quiet
+`whisper.cpp` logging, a shared `helper-common` crate and Node 26 support on top of
 **[2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0)**
 (published on 14 December 2026 and live in the Microsoft Store): resumable local model
 downloads, multi-stretch Silero speech detection, session keep-awake, a 180 s idle local model
@@ -65,6 +67,17 @@ below for each version's notes and Store handoff, and the
   [release history](release-notes.md).
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
+
+## Release 2.3.2 (18 December 2026)
+
+- [Release notes](release-2.3.2.md): device-loss recovery banners, cleared reconnecting status,
+  Zoom echo suppression, OpenAI subtitle metering, frozen history durations, quiet `whisper.cpp`
+  logging, shared `helper-common` crate and Node 26 support
+  ([#394](https://github.com/fmadore/Live-translation/pull/394),
+  [#397](https://github.com/fmadore/Live-translation/pull/397),
+  [#398](https://github.com/fmadore/Live-translation/pull/398)).
+- [Release handoff](store-updates.md#release-232-handoff) and
+  [the Store copy](store-listing.md).
 
 ## Release 2.3.1 (15 December 2026)
 

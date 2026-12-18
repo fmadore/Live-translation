@@ -9,6 +9,66 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 2.3.2 handoff
+
+**Prepared on 18 December 2026**, when the Store served **2.3.0.0** (2.3.1 was published on GitHub
+on 15 December 2026 and not submitted separately; [2.3.1's handoff](#release-231-handoff)). Target
+app version: **2.3.2**, MSIX **2.3.2.0**, in `Live.Translation_2.3.2.msixbundle`, with
+`Live.Translation_2.3.2_aarch64.dmg` for the Mac and Linux's `Live.Translation_2.3.2_amd64.deb`,
+`_x86_64.rpm` and `_amd64.AppImage`.
+
+**Why a patch release.** Everything since `v2.3.1` (`57fed23`) fixes faults, cleans up the local
+helpers and updates docs/tooling; nothing new is added. Saved setups, profiles and transcripts
+carry over unchanged.
+
+- [#394](https://github.com/fmadore/Live-translation/pull/394): recovery banner for closed apps,
+  disconnected outputs and missing microphones; consistent `OutputDisconnected` error at Start
+  (#386 part 2); Zoom room-mic echo suppression; OpenAI subtitle billed-audio metering; frozen
+  history durations after stop.
+- [#397](https://github.com/fmadore/Live-translation/pull/397): clear the reconnecting status
+  message once every track recovers.
+- [#398](https://github.com/fmadore/Live-translation/pull/398): audit housekeeping (#389,
+  including `whisper_rs::install_logging_hooks()`), shared `src-tauri/helper-common` crate and
+  Greek-only `;` sentence ending (#387), `whisper/gpu.rs` → `whisper/helper.rs`, and Node 26
+  support (#388).
+- [#381](https://github.com/fmadore/Live-translation/pull/381),
+  [#382](https://github.com/fmadore/Live-translation/pull/382),
+  [#385](https://github.com/fmadore/Live-translation/pull/385),
+  [#395](https://github.com/fmadore/Live-translation/pull/395),
+  [#396](https://github.com/fmadore/Live-translation/pull/396): routine dependency updates and
+  documentation notes.
+
+**Changed under the surface:** no MSIX capability, CSP or network change. The
+[14 December 2026 privacy policy](privacy.md) stands, so the Store's privacy answers are unchanged.
+
+### Tried before release, on 18 December 2026
+
+- [x] Full local `npm run verify` (Node 26.14.0, 121 Vitest suites / 1,279 tests, 201 Playwright
+  style tests) and `npm run verify:rust` (`helper-common`, `live-translation`, `transcribe-helper`)
+  on Windows ARM64, plus GitHub CI on Windows x64, Windows ARM64, Ubuntu 24.04 (including
+  `whisper-vulkan`), macOS 26 (including App Store sandboxed launch) and Linux x64 packages.
+- [ ] Live hardware checks on a Mac or native Linux desktop beyond CI builds and headless starts.
+- [ ] A live OpenAI subtitles session on a paid key for completion-duration metering.
+
+### Preparation
+
+- [ ] The version bump in the files of [the route](#the-route), `CITATION.cff` (18 December 2026)
+  and `docs/release-2.3.2.md` merged in the release PR; `npm run verify` and `npm run verify:rust`
+  pass; CI passes on all platforms.
+- [ ] The French and German *What's new* for 2.3.2 reviewed by the maintainer.
+
+### Release and Store acceptance
+
+- [ ] Tag `v2.3.2` (annotated: "Live Translation & Subtitles v2.3.2") on the release PR's merge;
+  the workflow publishes the release with `docs/release-2.3.2.md` and nine assets.
+- [ ] Verify the bundle at **2.3.2.0**, with `whisper-vulkan.exe`, `transcribe-helper.exe` and
+  `models/ggml-silero-v5.1.2.bin` in both packages, and the disk image signed and stapled.
+- [ ] Submit `Live.Translation_2.3.2.msixbundle` in Partner Center with the 2.3.2 What's new (which
+  rolls in 2.3.1) and certification notes ([store-listing.md](store-listing.md)); everything else
+  stays as in 2.3.0 ([walkthrough](partner-center-walkthrough.md)). Rollout **gradual**, starting
+  at 10%.
+- [ ] Open checks from the [2.3.1](#release-231-handoff) and earlier handoffs carry over.
+
 ## Release 2.3.1 handoff
 
 **Prepared on 15 December 2026**, when the Store served **2.3.0.0**, as the maintainer reported

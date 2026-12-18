@@ -2431,7 +2431,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "live-translation"
-version = "2.3.1"
+version = "2.3.2"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -4875,7 +4875,7 @@ checksum = "7e7f97482b15eaef61f3233de7ddbf6b0fcef437e87df2f714408c4b79112d91"
 
 [[package]]
 name = "transcribe-helper"
-version = "2.3.1"
+version = "2.3.2"
 dependencies = [
  "helper-common",
  "sha2",
@@ -5368,7 +5368,7 @@ dependencies = [
 
 [[package]]
 name = "whisper-vulkan"
-version = "2.3.1"
+version = "2.3.2"
 dependencies = [
  "helper-common",
  "whisper-rs",
