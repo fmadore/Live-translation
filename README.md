@@ -28,7 +28,7 @@ English, French and German interface · MIT licence**
 | Platform | How to install | Notes |
 | --- | --- | --- |
 | **Windows 11** (x64, ARM64) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) · `winget install 9PFB8LR3RR9X` · [EXE / MSI on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Store builds are signed and update automatically; GitHub installers are unsigned with an opt-in daily version check. |
-| **macOS 15+** (Apple silicon) | [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Signed and notarised, tested on M1 and M2 Mac minis ([macOS notes](docs/macos.md)). Free Mac App Store build (1.16.0) is in Apple's review ([submission notes](docs/mac-app-store.md)). |
+| **macOS 15+** (Apple silicon) | `brew install --cask fmadore/tap/live-translation` · [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Signed and notarised, tested on M1 and M2 Mac minis ([macOS notes](docs/macos.md)). Free Mac App Store build (1.16.0) is in Apple's review ([submission notes](docs/mac-app-store.md)). |
 | **Linux** (x64) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
 - **Latest release:**
@@ -126,7 +126,8 @@ recovery.
 
 ## New versions
 
-Microsoft Store and Mac App Store copies update automatically. Copies installed from GitHub (the
+Microsoft Store and Mac App Store copies update automatically; on macOS, copies installed with
+[Homebrew](https://brew.sh) follow releases via `brew upgrade --cask live-translation`. Copies installed from GitHub (the
 Windows installer or MSI, the Mac disk image, or the Linux `.deb`, `.rpm` or AppImage) do not self-update, but can notify you when a new
 release is out. From the second launch, the start screen asks once: *Check for new versions? This
 asks GitHub once a day.* If you click **Turn on**, the app checks GitHub's latest release at most
@@ -190,7 +191,8 @@ drives it end to end (requiring the Rust toolchain); both test the output of the
 `npm run build`. CI checks the frontend, Rust on Linux, Windows x64/ARM64 and macOS, both
 Playwright suites, dependencies and workflows, and reports coverage (`npm run test:coverage`
 locally); every push also builds Mac and Linux test packages. Tagged releases produce Windows
-installers, a combined Store bundle, a notarised Mac disk image and Linux `.deb`, `.rpm` and
+installers, a combined Store bundle, a notarised Mac disk image (also published to the Homebrew
+tap) and Linux `.deb`, `.rpm` and
 AppImage packages; Partner Center and App Store submissions are triggered
 manually.
 

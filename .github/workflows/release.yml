@@ -24,8 +24,9 @@ name: Release installers
 # jobs, `build` attaches the installers, `macos` the disk image, `linux-attach` the Linux
 # packages that `linux` (linux.yml) builds, `msix` the x64 and ARM64 packages and `bundle` the
 # Store bundle. Only then, and only with all nine attached, does
-# `bundle` publish the release, with docs/release-<version>.md from the tagged commit as its body. Until that last
-# step nothing is public, so a failed job leaves a draft to re-run rather than a spent version.
+# `bundle` publish the release, with docs/release-<version>.md from the tagged commit as its body,
+# and `homebrew` then points the cask in fmadore/homebrew-tap at the new disk image. Until `bundle`
+# publishes nothing is public, so a failed job leaves a draft to re-run rather than a spent version.
 # A hyphenated tag (v1.0.0-rc1, v0.5.4-arm64-check) is a pre-release or a build validation: it
 # gets the same assets in a draft prerelease, which stays unpublished until a human promotes it.
 #
@@ -78,6 +79,7 @@ jobs:
       actions: read
     outputs:
       release_id: ${{ steps.release.outputs.id }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       # No job here needs git credentials after the checkout, so none keeps the token in
       # .git/config: `git ls-remote` below reads a public repository, and `gh` and tauri-action
@@ -787,3 +789,78 @@ jobs:
             --title "Live Translation & Subtitles $version" `
             --notes-file "docs/release-${version}.md"
           if ($LASTEXITCODE -ne 0) { throw "Publishing $env:TAG failed with exit code $LASTEXITCODE." }
+
+  # Points the Homebrew cask (fmadore/homebrew-tap, Casks/live-translation.rb) at this release's
+  # disk image: its version and SHA-256, written through GitHub's contents API, so `brew upgrade`
+  # finds the new version. Runs once the release is public: after `bundle` publishes a plain tag,
+  # or after a rebuild of a published release whose disk image has a new SHA-256. A rebuild of an
+  # older version leaves a newer cask alone. HOMEBREW_TAP_TOKEN is a fine-grained token with
+  # *Contents: read and write* on the tap alone (docs/macos.md#homebrew); without it the job
+  # warns and the release is not held. The tap's own workflow then runs brew style and audit.
+  homebrew:
+    name: Homebrew cask
+    needs: [prepare, bundle]
+    if: ${{ !contains(inputs.tag || github.ref_name, '-') }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TAP: fmadore/homebrew-tap
+      CASK: Casks/live-translation.rb
+    steps:
+      - name: Point the cask at the new disk image
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::warning::The secret HOMEBREW_TAP_TOKEN is not set: $TAP's cask still names the previous version."
+            exit 0
+          fi
+
+          dmg="Live.Translation_${VERSION}_aarch64.dmg"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$dmg" -D "$RUNNER_TEMP" --clobber
+          sha=$(sha256sum "$RUNNER_TEMP/$dmg" | awk '{ print $1 }')
+          if ! [[ "$sha" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Could not compute the SHA-256 of $dmg from $TAG."
+            exit 1
+          fi
+
+          # The cask as the tap holds it, with the blob's id the update must name.
+          GH_TOKEN="$TAP_TOKEN" gh api "repos/$TAP/contents/$CASK" > "$RUNNER_TEMP/cask.json"
+          blob=$(jq -r .sha "$RUNNER_TEMP/cask.json")
+          jq -r .content "$RUNNER_TEMP/cask.json" | base64 -d > "$RUNNER_TEMP/live-translation.rb"
+          cp "$RUNNER_TEMP/live-translation.rb" "$RUNNER_TEMP/live-translation.before.rb"
+          current=$(sed -nE 's/^  version "([^"]+)"$/\1/p' "$RUNNER_TEMP/live-translation.rb")
+          if [ -z "$current" ]; then
+            echo "::error::$TAP/$CASK has no version line that this job can read."
+            exit 1
+          fi
+          newest=$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -n 1)
+          if [ "$newest" != "$VERSION" ]; then
+            echo "::notice::The cask names $current, newer than $VERSION; it is left alone."
+            exit 0
+          fi
+
+          sed -E -i \
+            -e "s/^  version \"[^\"]+\"$/  version \"$VERSION\"/" \
+            -e "s/^  sha256 \"[0-9a-f]{64}\"$/  sha256 \"$sha\"/" \
+            "$RUNNER_TEMP/live-translation.rb"
+          if ! grep -Fqx "  version \"$VERSION\"" "$RUNNER_TEMP/live-translation.rb" ||
+            ! grep -Fqx "  sha256 \"$sha\"" "$RUNNER_TEMP/live-translation.rb"; then
+            echo "::error::$TAP/$CASK has no sha256 line that this job can set."
+            exit 1
+          fi
+          if cmp -s "$RUNNER_TEMP/live-translation.before.rb" "$RUNNER_TEMP/live-translation.rb"; then
+            echo "::notice::The cask already names $VERSION with this disk image."
+            exit 0
+          fi
+
+          GH_TOKEN="$TAP_TOKEN" gh api -X PUT "repos/$TAP/contents/$CASK" \
+            -f message="live-translation $VERSION" \
+            -f content="$(base64 -w 0 "$RUNNER_TEMP/live-translation.rb")" \
+            -f sha="$blob" --jq .commit.html_url
