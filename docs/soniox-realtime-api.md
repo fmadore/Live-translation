@@ -1,6 +1,8 @@
 # Soniox real-time API (research, issue #250)
 
-Research notes for a possible fifth cloud engine. **Nothing here is built**: no Soniox code is in
+Research notes for a possible sixth cloud provider (and fifth cloud translation engine; Qwen
+LiveTranslate was added after these notes were first written). **Nothing here is built**: no Soniox
+code is in
 the app, and no Soniox key has been used, so every fact below is from Soniox's documentation and
 policies, not from a live session. The [recommendation](#recommendation) closes the file; the
 [manual protocol](#manual-quality-protocol) is the billable run that decides it.
@@ -265,8 +267,9 @@ alternating test below.
 
 ## Glossary
 
-Soniox is the first translation engine with a vocabulary field that works with translation.
-`context` has four optional parts, sent once in the start request:
+Soniox accepts a vocabulary field that works with translation, alongside Qwen LiveTranslate
+(`translation.corpus.phrases`, added in 1.18.0) and Gemini 4 Live Translate (`systemInstruction`,
+added in 2.2.0). `context` has four optional parts, sent once in the start request:
 
 | Part | Shape | Use |
 | --- | --- | --- |
@@ -330,19 +333,22 @@ nothing. Diarization and language identification cost nothing extra.
 
 Per hour of audio, one stream (one source, one caption language):
 
-| Engine | Mode | In the app (`providers.ts`) | Provider's page, read 23 November 2026 |
+| Engine | Mode | In the app (`providers.ts`) | Provider's page (23 Nov 2026 unless noted) |
 | --- | --- | --- | --- |
 | **Soniox `stt-rt-v6`** | Translate | — | ≈ $0.18 (token estimate above) |
 | **Soniox `stt-rt-v6`** | Transcribe | — | ≈ $0.12 |
+| Qwen LiveTranslate (`qwen3.8-livetranslate-flash-realtime`) | Translate | $0.30–0.51 | $7.50/M audio in, $20/M text out (3 Dec, [Qwen notes](qwen-livetranslate.md)) |
 | Gemini Live Translate | Translate | $1.25–2.21 | $0.0368 a minute = $2.21 ([model page](https://aistudio.google.com/docs/models/gemini-4-live-translate)) |
 | OpenAI `gpt-realtime-translate` | Translate | $3.06 | $0.034 a minute = **$2.04** ([pricing](https://developers.openai.com/api/docs/pricing)) |
 | DeepL Voice | Translate | ≈ $1.85 | not public; third-party figure ([DeepL notes](deepl-voice-api.md)) |
 | Gemini Transcribe Live 1 | Transcribe | $0.23–0.38 | about $0.0064 a minute = $0.38 ([model page](https://aistudio.google.com/docs/models/gemini-transcribe-live-1), 10 December) |
 | Mistral Voxtral Realtime 3 | Transcribe | $0.48 | $0.008 a minute ([Mistral notes](mistral-realtime-api.md#scope), 21 October) |
+| OpenAI `gpt-live-transcribe` | Transcribe | $1.02 | $0.017 a minute ([pricing](https://developers.openai.com/api/docs/pricing)) |
 
 For a six-hour conference day with both sources and two caption languages (four streams):
-Soniox about $4.30, DeepL about $44, OpenAI about $49, Gemini Live Translate about $53. With one
-`two_way` session per source serving both languages, Soniox would be about $2.20.
+Soniox about $4.30, Qwen about $7–12, DeepL about $44, OpenAI about $49, Gemini Live Translate
+about $53. With one `two_way` session per source serving both languages, Soniox would be about
+$2.20.
 
 Side finding, outside this issue: OpenAI's pricing page now lists `gpt-realtime-translate` at
 $0.034 a minute ($2.04 an hour), against the $3.06 in `providers.ts`. Worth its own check.
@@ -383,11 +389,11 @@ A paragraph for `docs/privacy.md`, in the shape of DeepL's, if Soniox is adopted
 > sent only to Soniox.
 
 It would also need the Soniox privacy link in the providers' list, a new effective date, the
-sentence that translation engines are not sent the names and terms changed, and the consent
-prompt naming Soniox. The difference from DeepL is the one that matters for a European user: a
-US company processing in the US unless the user sets up an EU project.
+names-and-terms list of engines updated, and the consent prompt naming Soniox. The difference from
+DeepL is the one that matters for a European user: a US company processing in the US unless the user
+sets up an EU project.
 
-## What a fifth engine costs
+## What a sixth cloud provider costs
 
 The issue's point stands: it is not one Rust module. Adding Soniox means:
 
@@ -401,8 +407,8 @@ The issue's point stands: it is not one Rust module. Adding Soniox means:
 - the region choice if it is offered;
 - `docs/privacy.md` with a new effective date, `docs/store-listing-next.md` in three languages,
   the README and architecture tables;
-- one more engine card in a picker that already shows Gemini, OpenAI, DeepL, Mistral, Gemini
-  Transcribe and Whisper.
+- one more engine card in a picker that already shows Gemini, OpenAI, DeepL, Qwen LiveTranslate,
+  Mistral, Gemini Transcribe, OpenAI subtitles, Whisper and Cohere Transcribe.
 
 ## Manual quality protocol
 
@@ -569,19 +575,20 @@ Record the results in a dated section of this file, as
 ## Recommendation
 
 **Wait for the manual protocol, then adopt Soniox as an experimental translation engine if it
-passes; do not write code before.** Cheapness alone would not justify a fifth engine, but Soniox
-brings two things no current engine has: names and terms that reach the translation
-(`terms` and `translation_terms`), and in `two_way` a provider-side answer to #12's bilingual
-Q&A. It also covers DeepL's 42 catalog languages at about a tenth of every translation engine's
-price, holds a stream for five hours instead of Gemini's ten minutes, and its protocol maps onto
-the runner with one small change (binary audio frames), mostly reusing DeepL's
-concluded-and-tentative turn rules. Against it: translation quality is entirely unmeasured, it is
-a US company processing in the US unless the user obtains an EU project, it has shipped four
-model generations in thirteen months (v3 to v6, the old names routed to the new models), and it
-adds a fifth engine's interface, catalogue, Store and privacy cost.
+passes; do not write code before.** Cheapness alone would not justify a sixth cloud provider, and
+Qwen LiveTranslate (1.18.0) and Gemini 4 Live Translate (2.2.0) have since added names and terms to
+translation and narrowed the price gap (Qwen is $0.30–0.51/hr). What Soniox still uniquely brings
+is `two_way`: a provider-side answer to bilingual dialogue mode (#12, #390) on one stream, plus
+explicit `translation_terms` pairs and lower per-hour cost across all 42 of DeepL's catalog
+languages (60 in total). It holds a stream for five hours instead of Gemini's ten minutes, and its
+protocol maps onto the runner with one small change (binary audio frames), mostly reusing DeepL's
+concluded-and-tentative turn rules. Against it: translation quality is entirely unmeasured, it is a
+US company processing in the US unless the user obtains an EU project, it has shipped four model
+generations in thirteen months (v3 to v6, the old names routed to the new models), and it adds a
+sixth cloud provider's interface, catalogue, Store and privacy cost.
 
 The first version should be translation only (`one_way`, one session per caption language),
-with the glossary, labelled experimental like DeepL. Subtitles, `two_way` for #12, and one
+with the glossary, labelled experimental like DeepL. Subtitles, `two_way` for #390, and one
 session feeding two lanes (with #247) come after it has been used live. If Soniox passes and
 DeepL still has never run live, consider whether Soniox should take DeepL's experimental place
 rather than sit beside it: that keeps four cloud translation engines, though DeepL's processing

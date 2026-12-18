@@ -2,27 +2,23 @@
 //!
 //! The app starts this program beside itself when a local session with a Cohere model begins,
 //! sends it the model to load, then each window to decode, over standard input and output. It
-//! speaks the Vulkan helper's protocol (`protocol.rs`, shared by path), so the app drives both
+//! speaks the shared helper protocol (`helper_common::protocol`), so the app drives both helpers
 //! the same way. It answers each request in turn and ends when the app closes its input.
 //!
 //! It runs on the processor only. transcribe.cpp links its own ggml, which may not share a
 //! program with whisper.cpp's, so Cohere never runs in the app itself; a fault here ends this
 //! program, and the app reports it.
 
-#[allow(dead_code)]
-#[path = "../../whisper-vulkan/src/protocol.rs"]
-mod protocol;
-
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use sha2::{Digest, Sha256};
+use helper_common::protocol::{self, Decode, RawSegment, Request, Response};
+use helper_common::sentence::ends_sentence;
+use helper_common::verify;
 use transcribe_cpp::{
     Backend, Model, ModelOptions, RunOptions, Session, SessionOptions, TimestampKind, Transcript,
 };
-
-use protocol::{Decode, RawSegment, Request, Response};
 
 /// The architecture transcribe.cpp names Cohere Transcribe 2 by. Any other model is refused: the
 /// app pins the files it downloads, and this program decodes no other family.
@@ -106,7 +102,7 @@ fn serve(input: &mut impl Read, output: &mut impl Write) -> io::Result<()> {
 fn load(path: &Path, bytes: u64, sha256: &str) -> Result<Loaded, String> {
     // Check size and stream-hash through Rust's filesystem API (which takes any Windows path)
     // before transcribe.cpp opens the file, without loading the ~1.31 GiB model into RAM.
-    verify_file(path, bytes, sha256)?;
+    verify::verify_file(path, bytes, sha256, "Cohere")?;
     let model = Model::load_with(
         path,
         &ModelOptions {
@@ -122,40 +118,6 @@ fn load(path: &Path, bytes: u64, sha256: &str) -> Result<Loaded, String> {
         model,
         session: None,
     })
-}
-
-/// Check the file's length first, then stream it into SHA-256 in 64 KiB chunks so an oversized
-/// or corrupt file is rejected without allocating a multi-hundred-megabyte buffer.
-fn verify_file(path: &Path, bytes: u64, sha256: &str) -> Result<(), String> {
-    let mut file =
-        std::fs::File::open(path).map_err(|e| format!("Could not read the model: {e}"))?;
-    let len = file
-        .metadata()
-        .map_err(|e| format!("Could not read the model: {e}"))?
-        .len();
-    if len != bytes {
-        return Err("Cohere model integrity check failed".into());
-    }
-    let mut hasher = Sha256::new();
-    let mut total = 0u64;
-    let mut buf = [0u8; 64 * 1024];
-    loop {
-        let n = file
-            .read(&mut buf)
-            .map_err(|e| format!("Could not read the model: {e}"))?;
-        if n == 0 {
-            break;
-        }
-        total = total.saturating_add(n as u64);
-        if total > bytes {
-            return Err("Cohere model integrity check failed".into());
-        }
-        hasher.update(&buf[..n]);
-    }
-    if total != bytes || hex(&hasher.finalize()) != sha256 {
-        return Err("Cohere model integrity check failed".into());
-    }
-    Ok(())
 }
 
 impl Loaded {
@@ -241,12 +203,12 @@ fn sentences(transcript: &Transcript, end_cs: i64) -> Vec<RawSegment> {
     }
     let mut sentences = Vec::new();
     let mut first = 0;
-    for (i, &(start, end, _, t1_ms)) in placed.iter().enumerate() {
+    for (i, &(_, end, _, t1_ms)) in placed.iter().enumerate() {
         let last = i + 1 == placed.len();
-        if !ends_sentence(&text[start..end]) && !last {
+        let (from, _, t0_ms, _) = placed[first];
+        if !ends_sentence(&text[from..end]) && !last {
             continue;
         }
-        let (from, _, t0_ms, _) = placed[first];
         // The last sentence keeps whatever the text holds after its last word.
         let to = if last { text.len() } else { end };
         // A word timed past the window, as the model sometimes does, is held to its end.
@@ -263,20 +225,10 @@ fn sentences(transcript: &Transcript, end_cs: i64) -> Vec<RawSegment> {
     sentences
 }
 
-/// Whether a word closes its sentence: a full stop, question or exclamation mark, in Latin,
-/// Greek, Arabic or East Asian punctuation, with any closing quote after it.
-fn ends_sentence(word: &str) -> bool {
-    word.trim_end()
-        .trim_end_matches(['"', '\'', '»', '”', '’', '」', '』', ')'])
-        .ends_with(['.', '?', '!', '…', ';', '。', '？', '！', '؟'])
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
 #[cfg(test)]
 mod tests {
+    use sha2::{Digest, Sha256};
+
     use super::*;
 
     /// Requests that need no model, through the real loop: decoding before any model is loaded
@@ -318,7 +270,7 @@ mod tests {
         let refused = load(&path, 11, "0000").err().unwrap();
         assert!(refused.contains("integrity"), "{refused}");
         // The right digest of a file that is not a model reaches transcribe.cpp, which refuses it.
-        let digest = hex(&Sha256::digest(b"not a model"));
+        let digest = verify::hex(&Sha256::digest(b"not a model"));
         assert!(load(&path, 11, &digest).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -392,9 +344,11 @@ mod tests {
         let whole = segments(&shuffled, 32_000);
         assert_eq!(whole.len(), 1);
         assert_eq!((whole[0].start_cs, whole[0].end_cs), (0, 200));
-        // Greek's question mark is a semicolon; Arabic's and Chinese's have their own.
+        // Greek's question mark is a semicolon; Arabic's and Chinese's have their own; a Latin
+        // semicolon does not close a sentence, and French spaces before closing quotes do.
         assert!(ends_sentence("τι;") && ends_sentence("كيف؟") && ends_sentence("好。"));
-        assert!(ends_sentence("«oui.»") && !ends_sentence("M,"));
+        assert!(ends_sentence("«oui ! »") && ends_sentence("«oui.»"));
+        assert!(!ends_sentence("M,") && !ends_sentence("Bonjour ;"));
     }
 
     /// The model on a recording, when a test machine has it: `TRANSCRIBE_HELPER_MODEL` names the
@@ -404,7 +358,7 @@ mod tests {
     fn cohere_decodes_the_french_rehearsal() {
         let model = std::env::var_os("TRANSCRIBE_HELPER_MODEL").expect("TRANSCRIBE_HELPER_MODEL");
         let data = std::fs::read(&model).unwrap();
-        let sha256 = hex(&Sha256::digest(&data));
+        let sha256 = verify::hex(&Sha256::digest(&data));
         let mut loaded = load(Path::new(&model), data.len() as u64, &sha256).unwrap();
         drop(data);
         let samples = rehearsal("rehearsal-fr.wav");

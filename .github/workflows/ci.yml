@@ -81,7 +81,7 @@ jobs:
       # A failure on one Node version says nothing about the other: let both finish.
       fail-fast: false
       matrix:
-        node: [22, 24]
+        node: [22, 24, 26]
     steps:
       # No job in this workflow pushes, so no checkout leaves the token in .git/config for a
       # later step (or a compromised dependency) to read.
@@ -256,7 +256,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/wv
-          key: whisper-vulkan-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'rust-toolchain.toml', '.github/actions/vulkan-sdk/action.yml', '.github/actions/whisper-compiler/action.yml') }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/whisper-vulkan/**') }}
+          key: whisper-vulkan-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'rust-toolchain.toml', '.github/actions/vulkan-sdk/action.yml', '.github/actions/whisper-compiler/action.yml') }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/helper-common/**', 'src-tauri/whisper-vulkan/**') }}
           restore-keys: |
             whisper-vulkan-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'rust-toolchain.toml', '.github/actions/vulkan-sdk/action.yml', '.github/actions/whisper-compiler/action.yml') }}-
 
@@ -298,6 +298,15 @@ jobs:
         with:
           path: ${{ runner.temp }}/wv
           key: ${{ steps.wv-cache.outputs.cache-primary-key }}
+
+      - name: clippy and tests (shared helper crate)
+        shell: pwsh
+        run: |
+          cargo clippy --locked -p helper-common --all-targets -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p helper-common
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        working-directory: src-tauri
 
       # The Cohere helper (src-tauri/transcribe-helper): transcribe.cpp built from source with
       # CMake, on the processor only, on every lane, since it ships on every system. It builds in

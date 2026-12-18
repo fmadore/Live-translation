@@ -26,8 +26,9 @@ rather than opening a public issue. Expect an acknowledgement within a week.
 ## What leaves the machine
 
 Cloud modes stream captured audio directly to the selected provider under that provider's
-terms. Local Whisper keeps audio on the computer, with pending speech in a delete-on-close temporary
-file. User-requested model downloads contact Hugging Face; size and SHA-256 are verified
+terms. Local Whisper and Cohere Transcribe keep audio on the computer, with pending speech in a
+delete-on-close temporary file. User-requested model downloads contact Hugging Face; size and
+SHA-256 are verified
 before installation and again before loading. Models remain cached until removed. The built-in
 demo captures no audio and uses no network. A copy installed from GitHub (not a Store build)
 can ask GitHub once a day for the latest release, only after the user turns that on; the

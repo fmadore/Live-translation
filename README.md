@@ -66,7 +66,7 @@ English, French and German interface · MIT licence**
   provide same-language subtitles, with OpenAI reusing its translation key. A custom list of names
   and terms helps Gemini, Mistral, OpenAI, Qwen and Whisper spell speaker names, institutions and
   jargon accurately. If a cloud engine stops
-  mid-session, you can switch to offline Whisper in one click without ending the session.
+  mid-session, you can switch to an offline local model (Whisper or Cohere) in one click without ending the session.
 - **Flexible audio capture.** Capture a microphone, system audio, a single application (its process
   tree on Windows, or the app and its helpers on macOS; not yet on Linux), or microphone and system audio together.
   When capturing both, an echo filter suppresses the remote call picked up by the room microphone
@@ -97,15 +97,17 @@ English, French and German interface · MIT licence**
 1. [Download and install](#download) the app for your system (Windows, macOS or Linux). Copies
    installed from GitHub can check for new releases once a day if you opt in (see
    [new versions](#new-versions)).
-2. For offline captions, choose **Subtitles → Whisper**, pick your audio source and spoken
-   language, then click **Download model**. Base balances speed and accuracy; try Tiny on slower
-   hardware. For translation, choose **Live translation**, then pick Gemini, OpenAI, DeepL or Qwen
-   LiveTranslate with your API key and target language, or **Local Whisper** for offline translation into English.
+2. For offline captions, choose **Subtitles → On this computer**, pick a Whisper or Cohere
+   Transcribe model, your audio source and spoken language, then click **Download model**. Base
+   balances speed and accuracy on Whisper; try Tiny on slower hardware, or Cohere Nano for fast CPU
+   transcription in its 14 languages. For translation, choose **Live translation**, then pick
+   Gemini, OpenAI, DeepL or Qwen LiveTranslate with your API key and target language, or **Local
+   Whisper** for offline translation into English.
 3. Test the audio source, start the session, and use **Move overlay** to position the captions.
    Lock the overlay when you are ready to make it click-through again.
-4. Click **Pause** during breaks. Cloud connections close after their final turn, and Whisper stops
-   accepting new audio while finishing any backlog. **Hide overlay** only hides captions from view.
-5. Click **Stop captions**, let Whisper finish any pending audio, then choose **Save as…**. Turn on
+4. Click **Pause** during breaks. Cloud connections close after their final turn, and local engines
+   stop accepting new audio while finishing any backlog. **Hide overlay** only hides captions from view.
+5. Click **Stop captions**, let the local engine finish any pending audio, then choose **Save as…**. Turn on
    automatic saving under **Settings → Transcript history** if you want sessions kept locally.
 
 A fresh installation opens on **Whisper** (Base, automatic language detection); existing setups are
@@ -113,7 +115,7 @@ kept on upgrade. A scripted English/French demo lets you test the overlay with z
 
 ## Privacy and local processing
 
-With Whisper, audio never leaves your computer. Pending speech sits in a temporary file that is
+With Whisper or Cohere Transcribe, audio never leaves your computer. Pending speech sits in a temporary file that is
 deleted automatically when closed, never as a saved recording. Models download from Hugging Face
 only when you ask for them and are verified by SHA-256 before use. Cloud engines stream audio
 directly to the provider you choose, and API keys stay in Windows Credential Manager, the macOS
@@ -145,7 +147,7 @@ App, except in the Mac App Store build.
 
 ## Build and contribute
 
-On Windows, install Node 22.13+ or 24, rustup (`rust-toolchain.toml` pins the Rust version, which
+On Windows, install Node 22.13+, 24 or 26, rustup (`rust-toolchain.toml` pins the Rust version, which
 rustup installs on first use), Visual Studio C++ Build Tools and the Windows SDK. Building Whisper
 also requires LLVM/Clang with libclang, CMake and Ninja; follow the
 [native compiler setup](docs/local-whisper.md#building) before building the desktop app. On macOS

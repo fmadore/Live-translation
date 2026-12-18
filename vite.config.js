@@ -56,6 +56,11 @@ export default defineConfig({
 	// which is faster and means a test cannot start depending on the DOM by accident; anything
 	// that renders a component opts in by being named `*.svelte.test.ts`.
 	test: {
+		// Node 25+ defines `globalThis.localStorage` without a backing file and prints an
+		// ExperimentalWarning whenever pure-Node logic tests touch `typeof localStorage`.
+		execArgv: process.allowedNodeEnvironmentFlags.has('--no-experimental-webstorage')
+			? ['--no-experimental-webstorage']
+			: [],
 		// `npm run test:coverage`; CI prints the summary with `scripts/coverage-summary.mjs`.
 		coverage: {
 			provider: 'v8',

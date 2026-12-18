@@ -72,22 +72,7 @@ pub fn parse_or_log<T: DeserializeOwned>(provider: &str, text: &str) -> Option<T
     }
 }
 
-/// The marks that end a sentence: Latin, Chinese and Japanese (full width), Arabic and
-/// Devanagari. One table for every caller, so where the realtime engines close a turn
-/// (`ends_sentence`) and where Zoom captions are cut (`zoom::publish`) cannot disagree.
-pub const SENTENCE_ENDERS: [char; 9] = ['.', '?', '!', '…', '。', '？', '！', '؟', '।'];
-
-/// Closing quotes and brackets, which belong to the sentence they close: `He said "Stop."`
-/// and `「始めましょう。」` end where their last mark does.
-pub const CLOSING_MARKS: [char; 11] = ['"', '\'', '”', '’', '»', ')', ']', '」', '』', '）', '】'];
-
-/// Whether the text ends a sentence, closing quotes and brackets aside, and the (often
-/// non-breaking) space French sets before them. Mistral holds a line open until one ends;
-/// DeepL closes a line when its concluded translation reaches one.
-pub fn ends_sentence(text: &str) -> bool {
-    text.trim_end_matches(|c: char| c.is_whitespace() || CLOSING_MARKS.contains(&c))
-        .ends_with(SENTENCE_ENDERS)
-}
+pub use helper_common::sentence::{CLOSING_MARKS, SENTENCE_ENDERS, ends_sentence};
 
 /// What a provider's failure means for the source. Every provider's `error` event, and a close
 /// during setup, is read into one of these by `classify`, so the providers cannot drift apart
@@ -543,11 +528,21 @@ mod tests {
             "（以上です。）",
             "انتهى؟",
             "आज की बैठक समाप्त हुई।",
+            "Τι κάνεις;",
             "Ende!  ",
         ] {
             assert!(ends_sentence(text), "{text}");
         }
-        for text in ["Utilisez cet", "à l'", "Dr", "", "and,", "「始めましょう」"] {
+        for text in [
+            "Utilisez cet",
+            "à l'",
+            "Dr",
+            "",
+            "and,",
+            "Bonjour ;",
+            "however;",
+            "「始めましょう」",
+        ] {
             assert!(!ends_sentence(text), "{text}");
         }
     }

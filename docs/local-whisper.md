@@ -326,7 +326,7 @@ starts, and again if the graphics processor fails mid-session. The log names the
   it at once, even mid-write.
 - **Why it failed.** The app sees only an exit code when the helper dies, so it keeps the last
   40 lines the helper wrote to standard error and picks the one that says why
-  (`gpu.rs::cause`, after OpenWhispr's reading of the same libraries' output): an exception
+  (`helper.rs::cause`, after OpenWhispr's reading of the same libraries' output): an exception
   whisper.cpp caught while loading (`vk::…: ErrorOutOfDeviceMemory`), ggml-vulkan's own check
   before it exits (`ggml_vulkan: error ErrorDeviceLost at …`), then any line with an error word,
   skipping the warnings the backends recover from (a buffer in ordinary instead of pinned

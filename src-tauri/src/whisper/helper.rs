@@ -1,7 +1,10 @@
-//! The Vulkan helper (`whisper-vulkan`), seen from the app: started when a session begins, sent
-//! each window, stopped with the session. Every way it can fail — it cannot start (no Vulkan
-//! loader on the PC), it finds no usable graphics processor, it stops answering, it dies — comes
-//! back here as an error, and the caller decodes on the processor instead.
+//! The local helper programs (`whisper-vulkan` on the graphics processor and `transcribe-helper`
+//! for Cohere Transcribe 2 on the processor), seen from the app: started when a session begins,
+//! sent each window over the framed `helper_common::protocol` stream, and stopped with the
+//! session. Every way a helper can fail — it cannot start (for example, no Vulkan loader on the
+//! PC), it finds no usable graphics processor, it stops answering, it dies — comes back here as an
+//! error; for Whisper on Vulkan the caller falls back to the processor, and for Cohere it retries
+//! once on a fresh helper.
 
 use std::collections::VecDeque;
 use std::io::{self, BufRead, BufReader, Read, Write};

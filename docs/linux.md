@@ -95,7 +95,7 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   The helper ends when its input closes, so with the app. Linux has no job object for one stuck
   in a hung driver call, so the helper also asks for `PR_SET_PDEATHSIG`. That signal fires when
   the thread that started the helper ends, not the app, so every helper is started by one thread
-  that lives as long as the app (`linux_spawner` in `whisper/gpu.rs`).
+  that lives as long as the app (`linux_spawner` in `whisper/helper.rs`).
 - **PulseAudio's disconnect line is not logged.** The PulseAudio client logs every connection
   it closes as an error, and cpal opens one for each device list, so the presence checks would
   print it every few seconds of a session. The default log filter leaves that target out; a
@@ -227,8 +227,11 @@ started with nothing set by hand: the overlay showed its captions during a
 session, and the operator window opened at 958×688 beside the dock with its title bar and
 controls on the screen.
 
-Also seen: whisper.cpp writes its progress to standard error, which a desktop session sends to
-the user's journal, several lines a second while captioning.
+Also seen on that first run: whisper.cpp wrote its progress to standard error, which a desktop
+session sends to the user's journal, several lines a second while captioning. Both the in-process
+Whisper/VAD path and `whisper-vulkan` now call `whisper_rs::install_logging_hooks()`, routing
+in-process messages through `tracing` (silenced below `warn` by default; opt in with
+`RUST_LOG=whisper_rs=debug`) and silencing the Vulkan helper like `transcribe-helper`.
 
 ## Still to do
 

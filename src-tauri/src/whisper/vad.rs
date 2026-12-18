@@ -44,6 +44,8 @@ impl Vad {
         }
         let usable = std::fs::metadata(path).is_ok_and(|m| m.len() == BYTES);
         let loaded = usable.then(|| path.to_str()).flatten().and_then(|path| {
+            // Route whisper.cpp and ggml logs through `tracing` before VAD opens ggml too.
+            whisper_rs::install_logging_hooks();
             let mut params = WhisperVadContextParams::new();
             // Single-threaded: Silero's 0.88 MB LSTM is too small for multi-thread ggml
             // synchronization, which caused multi-second stalls on Windows ARM64 when called

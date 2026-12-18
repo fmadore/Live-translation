@@ -13,7 +13,7 @@
 	"private": true,
 	"type": "module",
 	"engines": {
-		"node": "^22.13.0 || ^24.0.0"
+		"node": "^22.13.0 || ^24.0.0 || ^26.0.0"
 	},
 	"scripts": {
 		"dev": "vite dev",
@@ -36,7 +36,7 @@
 		"generate:languages": "node scripts/generate-languages.mjs",
 		"check:languages": "node scripts/generate-languages.mjs --check",
 		"verify": "npm run format:check && npm run check && npm run lint && npm run knip && npm run check:languages && npm test && npm run build && npm run test:style",
-		"verify:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets --all-features -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml --locked --all-features && npm run verify:cohere",
+		"verify:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p helper-common --all-targets -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml --locked -p helper-common && cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets --all-features -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml --locked --all-features && npm run verify:cohere",
 		"verify:cohere": "cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p transcribe-helper --all-targets -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml --locked -p transcribe-helper",
 		"verify:vulkan": "cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p whisper-vulkan --all-targets -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml --locked -p whisper-vulkan"
 	},
