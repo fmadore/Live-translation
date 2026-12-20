@@ -80,7 +80,17 @@ impl Events for AppHandle {
 
 /// A caption to the windows, and to a Zoom share. The Zoom tap only queues, so the windows
 /// never wait on Zoom; see `zoom::ZoomCaptions::offer`.
+///
+/// While quick dictation is running, captions go to the operator window alone so private
+/// dictation never flashes on the presentation overlay or leaks into a Zoom meeting.
 fn deliver(app: &AppHandle, caption: &Caption<'_>) {
+    if app
+        .try_state::<crate::session::SessionManager>()
+        .is_some_and(|session| session.is_dictating())
+    {
+        let _ = app.emit_to(crate::lifecycle::OPERATOR_LABEL, events::CAPTION, caption);
+        return;
+    }
     if let Some(zoom) = app.try_state::<crate::zoom::ZoomCaptions>() {
         zoom.offer(caption);
     }

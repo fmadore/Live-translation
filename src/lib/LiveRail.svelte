@@ -28,12 +28,15 @@
 	let {
 		clock,
 		rehearsing,
+		dictating = false,
 		usesMic,
 		usesSystem
 	}: {
 		clock: SessionClock;
 		/** The run is fed by the bundled sample recording rather than live audio. */
 		rehearsing: boolean;
+		/** The run is a quick dictation to clipboard (microphone only, no overlay). */
+		dictating?: boolean;
 		usesMic: boolean;
 		usesSystem: boolean;
 	} = $props();
@@ -42,7 +45,10 @@
 	// The subtitle engines detect the spoken language themselves, so there is nothing to lock.
 	// Whisper's, Gemini Transcribe's and OpenAI's subtitles are in the spoken language, when one
 	// was chosen; Whisper's translations are in English, the target, like any other translation.
-	const second = $derived(secondCaptionLanguageOf($options));
+	const second = $derived(dictating ? null : secondCaptionLanguageOf($options));
+	const billedOptions = $derived(
+		dictating ? { ...$options, secondTargetLanguage: null } : $options
+	);
 	const spoken = $derived(
 		providerDetectsLanguage($options.provider)
 			? spokenLanguageFor($options.provider, $options.spokenLanguage, $options.whisperModel)
@@ -66,7 +72,7 @@
 	);
 	// Every source streams once per caption language, and each stream is billed; shared with
 	// the pre-flight checklist's cost row (`streamCount`).
-	const billing = $derived(streamCount(usesMic, usesSystem, $options));
+	const billing = $derived(streamCount(usesMic, usesSystem, billedOptions));
 </script>
 
 <div class="rail-head">
@@ -100,7 +106,9 @@
 				? $t.source.demo
 				: rehearsing
 					? $t.source.sample
-					: $t.source[$options.source]}
+					: dictating
+						? $t.source.microphone
+						: $t.source[$options.source]}
 		</span>
 	</div>
 	<div class="chip">
@@ -123,8 +131,10 @@
 		<span>{$t.rail.demoNote}</span>
 	{:else if rehearsing}
 		<span>{$t.rail.rehearsalNote}</span>
+	{:else if dictating}
+		<span>{$t.rail.dictationNote}</span>
 	{/if}
-	<span>{$t.rail.lockedNote}</span>
+	{#if !dictating}<span>{$t.rail.lockedNote}</span>{/if}
 </p>
 
 <div class="divider"></div>
@@ -152,7 +162,7 @@
 				<span class="figure-value mint">
 					{formatUsd(
 						ledgerCost(
-							runTracks(usesMic, usesSystem, $options),
+							runTracks(usesMic, usesSystem, billedOptions),
 							$options.provider,
 							$billingChanges,
 							clock.elapsedMs,
@@ -170,44 +180,46 @@
 	<p class="cost-note">{$t.provider.costNote[$options.provider]}</p>
 </div>
 
-<div class="divider"></div>
+{#if !dictating}
+	<div class="divider"></div>
 
-<div class="rail-section">
-	<CaptionAppearance heading={$t.overlayControls.heading} compact collapsibleStyle>
-		{#snippet primaryActions()}
-			<div class="overlay-actions">
-				<!-- Both labels are a single verb on screen, which is all the space allows and
-				     all a sighted operator needs beside the "Overlay" heading; the accessible name
-				     says what is being moved or hidden. -->
-				<OverlayMoveButton wording="move" />
-				<ToolButton
-					variant={overlay.overlayVisible ? 'default' : 'warn'}
-					aria-label={overlay.overlayVisible
-						? $t.overlayControls.hideLabel
-						: $t.overlayControls.showLabel}
-					onclick={overlay.toggleOverlayVisible}
-				>
-					<svg
-						width="0.875rem"
-						height="0.875rem"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.75"
-						stroke-linecap="round"
-						aria-hidden="true"
+	<div class="rail-section">
+		<CaptionAppearance heading={$t.overlayControls.heading} compact collapsibleStyle>
+			{#snippet primaryActions()}
+				<div class="overlay-actions">
+					<!-- Both labels are a single verb on screen, which is all the space allows and
+					     all a sighted operator needs beside the "Overlay" heading; the accessible name
+					     says what is being moved or hidden. -->
+					<OverlayMoveButton wording="move" />
+					<ToolButton
+						variant={overlay.overlayVisible ? 'default' : 'warn'}
+						aria-label={overlay.overlayVisible
+							? $t.overlayControls.hideLabel
+							: $t.overlayControls.showLabel}
+						onclick={overlay.toggleOverlayVisible}
 					>
-						<rect x="2.5" y="4.5" width="19" height="13" rx="2" /><path d="M9 20.5h6" />
-						{#if overlay.overlayVisible}<path d="M3.5 20.5l17-17" />{/if}
-					</svg>
-					{overlay.overlayVisible ? $t.overlayControls.hide : $t.overlayControls.show}
-				</ToolButton>
-			</div>
-			<OverlayPresets />
-			<OverlayNoticeControl />
-		{/snippet}
-	</CaptionAppearance>
-</div>
+						<svg
+							width="0.875rem"
+							height="0.875rem"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.75"
+							stroke-linecap="round"
+							aria-hidden="true"
+						>
+							<rect x="2.5" y="4.5" width="19" height="13" rx="2" /><path d="M9 20.5h6" />
+							{#if overlay.overlayVisible}<path d="M3.5 20.5l17-17" />{/if}
+						</svg>
+						{overlay.overlayVisible ? $t.overlayControls.hide : $t.overlayControls.show}
+					</ToolButton>
+				</div>
+				<OverlayPresets />
+				<OverlayNoticeControl />
+			{/snippet}
+		</CaptionAppearance>
+	</div>
+{/if}
 
 <span class="grow"></span>
 

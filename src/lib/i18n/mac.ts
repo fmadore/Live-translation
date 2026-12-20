@@ -112,6 +112,9 @@ export const macEn: MacMessages = {
 				'Sound is playing, but only silence arrives. Allow Live Translation under System Settings > Privacy & Security > Screen & System Audio Recording, then start again'
 		}
 	},
+	dictation: {
+		copied: 'Copied to clipboard — paste with ⌘V'
+	},
 	error: {
 		deviceEnumeration: 'macOS could not list the audio devices',
 		keychain: 'The macOS Keychain refused the request',
@@ -214,6 +217,9 @@ export const macFr: MacMessages = {
 				'Du son est diffusé, mais seul du silence arrive. Autorisez Live Translation dans Réglages Système > Confidentialité et sécurité > Enregistrement de l’écran et de l’audio du système, puis redémarrez'
 		}
 	},
+	dictation: {
+		copied: 'Copié dans le presse-papiers — collez avec ⌘V'
+	},
 	error: {
 		deviceEnumeration: 'macOS n’a pas pu énumérer les appareils audio',
 		keychain: 'Le trousseau macOS a refusé la demande',
@@ -311,6 +317,9 @@ export const macDe: MacMessages = {
 			silenced:
 				'Es wird Ton abgespielt, aber es kommt nur Stille an. Erlauben Sie Live Translation unter Systemeinstellungen > Datenschutz & Sicherheit > Bildschirm- & Systemaudioaufnahme und starten Sie erneut'
 		}
+	},
+	dictation: {
+		copied: 'In die Zwischenablage kopiert – mit ⌘V einfügen'
 	},
 	error: {
 		deviceEnumeration: 'macOS konnte die Audiogeräte nicht auflisten',

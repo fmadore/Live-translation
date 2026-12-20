@@ -561,3 +561,115 @@ it('adds a marker and finds in the transcript from the keyboard', async () => {
 	await stop();
 	vi.unstubAllGlobals();
 });
+
+it('dictates from the microphone and copies to the clipboard without altering the transcript', async () => {
+	const installed: WhisperModelInfo[] = [
+		{
+			id: 'base',
+			bytes: 57_000_000,
+			installed: true,
+			downloading: false,
+			downloadedBytes: 0,
+			inUse: false
+		}
+	];
+	core.handle('whisper_models', () => installed);
+	core.handle('whisper_cpu_support', () => ({ supported: true, missing: [] }));
+	core.handle('write_clipboard', () => null);
+	// Even when the meeting setup captures system audio, Dictate uses the microphone directly.
+	options.set({
+		...DEFAULT_START_OPTIONS,
+		provider: 'whisper',
+		mode: 'transcribe',
+		source: 'system'
+	});
+
+	render(Page);
+	const dictate = await screen.findByRole('button', { name: 'Dictate' });
+	await waitFor(() => expect(dictate).toBeEnabled());
+	await fireEvent.click(dictate);
+
+	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(1));
+	expect(core.callsTo('start_session')[0].options).toMatchObject({
+		provider: 'whisper',
+		mode: 'transcribe',
+		source: 'microphone',
+		secondTargetLanguage: null,
+		dropMicEcho: false,
+		dictate: true
+	});
+
+	await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
+	const stopAndCopy = await screen.findByRole('button', { name: 'Stop & copy' });
+	await core.emit('caption', {
+		turnId: 1,
+		text: 'Quick voice note.',
+		sourceText: '',
+		final: true,
+		origin: 'microphone',
+		lane: 0,
+		startMs: 0,
+		endMs: 900
+	} satisfies Caption);
+
+	const region = screen.getByRole('region', { name: 'Dictation' });
+	expect(region).toHaveTextContent('Quick voice note.');
+	// Dictation never adds lines to the meeting transcript.
+	expect(screen.queryByRole('region', { name: 'Transcript' })).toBeNull();
+
+	await fireEvent.click(stopAndCopy);
+	await waitFor(() => expect(core.callsTo('write_clipboard')).toHaveLength(1));
+	expect(core.callsTo('write_clipboard')[0]).toEqual({ text: 'Quick voice note.' });
+	const result = await screen.findByRole('region', { name: 'Dictation' });
+	expect(within(result).getByText('Copied to clipboard — paste with Ctrl+V')).toBeInTheDocument();
+	expect(screen.queryByRole('region', { name: 'Transcript' })).toBeNull();
+
+	await fireEvent.click(screen.getByRole('button', { name: 'Copy again' }));
+	await waitFor(() => expect(core.callsTo('write_clipboard')).toHaveLength(2));
+
+	await fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+	expect(screen.queryByRole('region', { name: 'Dictation' })).toBeNull();
+});
+
+it('cancels dictation without writing to the clipboard and disables Dictate for the built-in demo', async () => {
+	const installed: WhisperModelInfo[] = [
+		{
+			id: 'base',
+			bytes: 57_000_000,
+			installed: true,
+			downloading: false,
+			downloadedBytes: 0,
+			inUse: false
+		}
+	];
+	core.handle('whisper_models', () => installed);
+	core.handle('whisper_cpu_support', () => ({ supported: true, missing: [] }));
+	core.handle('write_clipboard', () => null);
+	options.set({ ...DEFAULT_START_OPTIONS, provider: 'whisper', mode: 'transcribe' });
+
+	render(Page);
+	const dictate = await screen.findByRole('button', { name: 'Dictate' });
+	await waitFor(() => expect(dictate).toBeEnabled());
+	await fireEvent.click(dictate);
+	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(1));
+	await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
+	await core.emit('caption', {
+		turnId: 1,
+		text: 'Discard me.',
+		sourceText: '',
+		final: true,
+		origin: 'microphone',
+		lane: 0,
+		startMs: 0,
+		endMs: 500
+	} satisfies Caption);
+
+	await fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+	const dictateAgain = await screen.findByRole('button', { name: 'Dictate' });
+	await waitFor(() => expect(dictateAgain).not.toHaveAttribute('aria-disabled', 'true'));
+	expect(core.callsTo('write_clipboard')).toHaveLength(0);
+	expect(screen.queryByRole('region', { name: 'Dictation' })).toBeNull();
+
+	await chooseDemo();
+	expect(screen.getByRole('button', { name: 'Dictate' })).toBeDisabled();
+});

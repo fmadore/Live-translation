@@ -97,6 +97,7 @@ export const de: Messages = {
 		shortcutHint:
 			'Wenn das Hauptfenster fokussiert ist, außerhalb von Eingabefeldern und Dialogen.',
 		shortcutStart: 'Sitzung starten / stoppen',
+		shortcutDictate: 'In die Zwischenablage diktieren / stoppen und kopieren',
 		shortcutOverlay: 'Overlay ein- / ausblenden',
 		shortcutSize: 'Untertitel vergrößern / verkleinern',
 		shortcutDirection: 'Vor dem Start die ersten beiden Favoriten tauschen mit F2',
@@ -155,6 +156,7 @@ export const de: Messages = {
 		alt: 'Alt',
 		shift: 'Umschalt',
 		space: 'Leertaste',
+		d: 'D',
 		o: 'O',
 		m: 'M',
 		f: 'F',
@@ -172,7 +174,8 @@ export const de: Messages = {
 		paused: 'Pausiert',
 		error: 'Fehler',
 		/** Shown in place of "Live" while the bundled demonstration is playing. */
-		demo: 'Demo'
+		demo: 'Demo',
+		dictating: 'Diktat'
 	},
 
 	/** Spoken by the status region on a state change. Never drawn. */
@@ -433,6 +436,8 @@ export const de: Messages = {
 		demoNote:
 			'Eine integrierte Demonstration läuft – es wird kein Mikrofon- oder Systemaudio aufgenommen.',
 		rehearsalNote: 'Eine Beispielaufnahme läuft – im Raum wird nichts aufgenommen.',
+		dictationNote:
+			'Schnelldiktat: nimmt nur das Mikrofon auf und kopiert beim Stoppen in die Zwischenablage. Overlay, Zoom-Freigabe und Transkript bleiben unberührt.',
 		chip: {
 			mode: 'Modus',
 			source: 'Quelle',
@@ -1145,6 +1150,25 @@ export const de: Messages = {
 	// detail is appended in parentheses by `describeError`, so none of these end in a full
 	// stop. Keep the ids and the keys in step: `errors.test.ts` reads the Rust file and fails
 	// if a failure the core can report has no sentence here.
+	dictation: {
+		action: 'Diktieren',
+		stopAndCopy: 'Stoppen & kopieren',
+		cancel: 'Abbrechen',
+		hint: 'Sprechen Sie ins Mikrofon und kopieren Sie den Text beim Stoppen in die Zwischenablage – erscheint weder im Overlay noch im Transkript.',
+		demoHint:
+			'Wählen Sie eine lokale oder Cloud-Engine zum Diktieren – die integrierte Demo verwendet kein Mikrofon.',
+		kicker: 'Diktat',
+		listening: 'Hört zu – sprechen Sie ins Mikrofon und wählen Sie dann Stoppen & kopieren.',
+		copied: 'In die Zwischenablage kopiert – mit Strg+V einfügen',
+		nothingHeard: 'Nichts erkannt – nichts in die Zwischenablage kopiert.',
+		copyFailed:
+			'Kopieren in die Zwischenablage fehlgeschlagen – kopieren Sie den Text unten manuell.',
+		copyAgain: 'Erneut kopieren',
+		copiedAgain: 'Kopiert',
+		dismiss: 'Schließen',
+		translatingNote: (language: string) => `Übersetzung: ${language}`
+	},
+
 	error: {
 		whisperModel: 'Das Transkriptionsmodell konnte nicht vorbereitet werden',
 		whisperNoSpace: 'Nicht genügend freier Speicherplatz zum Herunterladen dieses Modells',
@@ -1193,6 +1217,7 @@ export const de: Messages = {
 			'Dies ist kein Zoom-Untertitel-Link. Wählen Sie im Meeting Manuellen Untertitler einrichten und kopieren Sie das API-Token erneut',
 		zoomRefused:
 			'Zoom hat den Untertitel-Link abgelehnt: Er ist möglicherweise abgelaufen, wurde widerrufen oder unvollständig kopiert. Kopieren Sie ein neues API-Token',
-		zoomNotSharing: 'Es werden keine Untertitel mit Zoom geteilt'
+		zoomNotSharing: 'Es werden keine Untertitel mit Zoom geteilt',
+		clipboardWrite: 'Der Text konnte nicht in die Zwischenablage kopiert werden'
 	}
 };

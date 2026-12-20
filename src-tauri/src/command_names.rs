@@ -76,6 +76,7 @@ pub const COMMANDS: &[&str] = &[
     "skip_update_version",
     "open_release_page",
     "set_global_shortcuts",
+    "write_clipboard",
 ];
 
 #[cfg(test)]

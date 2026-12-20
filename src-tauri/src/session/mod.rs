@@ -13,6 +13,7 @@ mod preflight;
 mod settings;
 
 use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -102,6 +103,9 @@ pub struct SessionManager {
     switching: Mutex<CancellationToken>,
     /// Parks an idle local model across sessions for 180 s so Stop then Start is immediate.
     model_cache: Option<whisper::ModelCache>,
+    /// True from the start of a dictation run until its last drained caption has finished.
+    /// Checked by `realtime::deliver` so private dictation never reaches the overlay or Zoom.
+    dictating: AtomicBool,
 }
 
 impl SessionManager {
@@ -273,6 +277,11 @@ impl SessionManager {
         lock(&self.active).is_some()
     }
 
+    /// Whether the active (or draining) session is a quick dictation to clipboard.
+    pub fn is_dictating(&self) -> bool {
+        self.dictating.load(Ordering::Acquire)
+    }
+
     pub async fn start(&self, app: &AppHandle, options: StartOptions) -> Result<()> {
         self.cancel_switches();
         let _lifecycle = self.lifecycle.lock().await;
@@ -366,6 +375,10 @@ impl SessionManager {
             api_key,
             vad,
         };
+        // Set before any source starts capturing so even the earliest caption stays off the
+        // overlay; cleared in `shutdown` only after every slot has drained.
+        self.dictating
+            .store(session.options.dictate, Ordering::Release);
         for origin in origins {
             let mut slot = SourceSlot::new(origin, provider, session.cancel.child_token());
             slot.model.clone_from(&local_model);
@@ -693,6 +706,7 @@ impl SessionManager {
         let mut models: Vec<_> = slots.iter().filter_map(|slot| slot.model.clone()).collect();
         models.dedup_by(|a, b| Arc::ptr_eq(a, b));
         drain_slots(slots).await;
+        self.dictating.store(false, Ordering::Release);
         self.retire(models, !session.abort.is_cancelled()).await;
         if local {
             *lock(&self.local_abort) = None;

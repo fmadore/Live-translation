@@ -9,6 +9,7 @@
 	import OperatorToolbar from '#lib/OperatorToolbar.svelte';
 	import SessionControls from '#lib/SessionControls.svelte';
 	import DeviceRecoveryBanner from '#lib/DeviceRecoveryBanner.svelte';
+	import DictationPanel from '#lib/DictationPanel.svelte';
 	import SourceFallbackBanner from '#lib/SourceFallbackBanner.svelte';
 	import RunningStage from '#lib/RunningStage.svelte';
 	import IdleStage from '#lib/IdleStage.svelte';
@@ -31,6 +32,7 @@
 	import { createSessionController } from '#lib/sessionController.js';
 	import { createSetupActions } from '#lib/setupActions.js';
 	import { createDeviceFailure } from '#lib/deviceFailure.svelte.js';
+	import { createDictationController } from '#lib/dictationController.svelte.js';
 	import { createSourceFallback } from '#lib/sourceFallback.svelte.js';
 	import { createRecoveryOffer } from '#lib/recoveryOffer.svelte.js';
 	import { createZoomCaptions } from '#lib/zoomCaptions.svelte.js';
@@ -81,13 +83,28 @@
 	// in step with the setting and with Windows from here on. The overlay keeps the dark tokens.
 	onDestroy(followTheme());
 	const session = createSessionController();
+	const dictation = createDictationController();
+	onDestroy(() => dictation.dispose());
+	let stoppingDictation = $state(false);
+	async function stopDictation(copy: boolean) {
+		stoppingDictation = true;
+		try {
+			// On Cancel, drop dictation immediately so nothing flashes on the idle stage while
+			// capture drains; on Stop & copy, wait for the engine to drain final words first.
+			if (!copy) await dictation.finish(false);
+			await session.stop();
+			if (copy) await dictation.finish(true);
+		} finally {
+			stoppingDictation = false;
+		}
+	}
 	const overlay = createOverlayController();
 	const quit = createQuitController({
-		stop: () => session.stop(),
+		stop: () => (dictation.active ? stopDictation(true) : session.stop()),
 		toggleOverlayVisible: () => overlay.toggleOverlayVisible(),
 		// The system-wide Pause key, under the same conditions as the window's own.
 		togglePause: async () => {
-			if ($isRunning && !$sessionBusy) await session.pause(!$pauseRequested);
+			if ($isRunning && !$sessionBusy && !dictationRunning) await session.pause(!$pauseRequested);
 		},
 		openSettings: () => (settingsOpen = true)
 	});
@@ -142,9 +159,20 @@
 		profileBusy: () => profileBusy,
 		engineReady: () => engineReady,
 		applicationReady: (selected) => preflight.applicationReady(selected),
-		launching: () => device.clear()
+		launching: () => device.clear(),
+		onDictateBegin: () => dictation.begin(),
+		onDictateAbort: () => void dictation.finish(false)
 	});
 	const rehearsalRunning = $derived(launch.rehearsalRunning);
+	const dictationRunning = $derived(launch.dictationRunning);
+
+	// If dictation ends unexpectedly (for instance a disconnected microphone or provider error),
+	// keep and copy whatever speech had already arrived rather than losing it silently.
+	$effect(() => {
+		if (dictation.active && !stoppingDictation && !$isRunning && !$sessionBusy && !launch.opening) {
+			void dictation.finish(true);
+		}
+	});
 
 	// A cloud source that ended mid-session, continued with offline Whisper in the same run
 	// (#248). Offered from what the window already knows, and asked of the core through the
@@ -155,7 +183,7 @@
 			setup: $options,
 			models: $whisperModels,
 			cpuSupported: preflight.whisperCpu?.supported === true,
-			rehearsal: rehearsalRunning
+			rehearsal: rehearsalRunning || dictationRunning
 		})
 	});
 	onDestroy(() => fallback.dispose());
@@ -165,11 +193,16 @@
 			Object.values($trackEngines).some((engine) => engine && isLocalWhisper(engine))
 	);
 
-	// A rehearsal is a single System-origin stream no matter what source is saved, so the
-	// meters follow the fixture rather than showing a dead Room meter. Idle is unaffected
-	// (`rehearsalRunning` is false there, so the pre-flight audio check keeps its semantics).
-	const usesMic = $derived(!rehearsalRunning && $options.source !== 'system');
-	const usesSystem = $derived(rehearsalRunning || $options.source !== 'microphone');
+	// A rehearsal is a single System-origin stream no matter what source is saved, and quick
+	// dictation is a single Microphone-origin stream. Idle is unaffected (both flags are false
+	// there, so the pre-flight audio check keeps its semantics).
+	const usesMic = $derived(!rehearsalRunning && (dictationRunning || $options.source !== 'system'));
+	const usesSystem = $derived(
+		rehearsalRunning || (!dictationRunning && $options.source !== 'microphone')
+	);
+	const billedOptions = $derived(
+		dictationRunning ? { ...$options, secondTargetLanguage: null } : $options
+	);
 
 	// The spending guard for cloud engines: pause a session nothing has been captioned in for a
 	// while, and say once when it passes an amount or a length (Settings › App, all off by
@@ -178,7 +211,7 @@
 		clock,
 		cost: () =>
 			ledgerCost(
-				runTracks(usesMic, usesSystem, $options),
+				runTracks(usesMic, usesSystem, billedOptions),
 				$options.provider,
 				$billingChanges,
 				clock.elapsedMs,
@@ -223,6 +256,13 @@
 			// `docs/accessibility.md`.
 			followTextScale(),
 			on.caption((c) => {
+				if (launch.dictating) {
+					if (dictation.active) {
+						if (!(c.final && !c.text.trim())) noteActivity(c.origin, 'caption');
+						dictation.noteCaption(c);
+					}
+					return;
+				}
 				pushCaption(c);
 				// A notice on the overlay waits for this after a break; free while there is none.
 				overlay.noteCaption();
@@ -274,7 +314,8 @@
 	// window's state.
 	syncNative({ desktop: !browserMode, overlay, clock });
 
-	const stop = () => session.stop();
+	const stop = () => (dictation.active ? stopDictation(true) : session.stop());
+	const cancelDictation = () => void stopDictation(false);
 	const togglePause = () => void session.pause(!$pauseRequested);
 
 	const actions = createSetupActions({
@@ -311,7 +352,7 @@
 	// pill: the pill carries a clock that reprints every second, and a live region wrapped
 	// around a ticking clock announces the whole session state every second with it.
 	// The running stage is reading the whole transcript rather than the turns on screen.
-	const reading = $derived($isRunning && $stageView === 'transcript');
+	const reading = $derived($isRunning && !dictationRunning && $stageView === 'transcript');
 
 	const stateAnnouncement = $derived<Record<SessionState, string>>($t.announce);
 </script>
@@ -329,12 +370,23 @@
 		if (!command) return;
 		e.preventDefault();
 		if (command === 'direction') actions.flipDirection();
-		if (command === 'addMarker' && $isRunning) markerRequest++;
+		if (command === 'addMarker' && $isRunning && !dictationRunning) markerRequest++;
 		if (command === 'find' && reading) findRequest++;
 		if (command === 'larger') overlay.setFont($overlayFontSize + 2);
 		if (command === 'smaller') overlay.setFont($overlayFontSize - 2);
 		if (command === 'toggleOverlay' && !browserMode) void overlay.toggleOverlayVisible();
-		if (command === 'togglePause' && !browserMode && $isRunning && !$sessionBusy) togglePause();
+		if (
+			command === 'togglePause' &&
+			!browserMode &&
+			$isRunning &&
+			!$sessionBusy &&
+			!dictationRunning
+		)
+			togglePause();
+		if (command === 'toggleDictate' && !browserMode && !profileBusy && !$sessionBusy) {
+			if (dictation.active) void stopDictation(true);
+			else if (!$isRunning) void launch.dictate();
+		}
 		if (command === 'toggleSession' && !browserMode && !profileBusy && !$sessionBusy) {
 			// Start answers to the same blockers as its button; see `LaunchController.launch`.
 			if ($isRunning) void stop();
@@ -350,6 +402,7 @@
 >
 	<OperatorToolbar
 		elapsed={clock.elapsed}
+		dictating={dictationRunning}
 		{settingsOpen}
 		onOpenSettings={() => (settingsOpen = true)}
 		zoomState={zoom.status.state}
@@ -361,10 +414,14 @@
 				busy={$sessionBusy || launch.opening}
 				startDisabled={!launch.canStart}
 				rehearseDisabled={!launch.canRehearse}
+				dictateDisabled={!launch.canDictate}
+				dictating={dictationRunning}
 				paused={$pauseRequested}
 				onStart={launch.start}
 				onRehearse={launch.rehearse}
+				onDictate={launch.dictate}
 				onStop={stop}
+				onCancelDictate={cancelDictation}
 				onPause={togglePause}
 			/>
 		{/snippet}
@@ -415,7 +472,13 @@
 				/>
 			{/if}
 			{#if $isRunning}
-				<LiveRail {clock} rehearsing={rehearsalRunning} {usesMic} {usesSystem} />
+				<LiveRail
+					{clock}
+					rehearsing={rehearsalRunning}
+					dictating={dictationRunning}
+					{usesMic}
+					{usesSystem}
+				/>
 			{:else}
 				<SetupSheet
 					{actions}
@@ -447,7 +510,7 @@
 					onShowNotice={() => overlay.setNotice(pausedNotice)}
 				/>
 			{/if}
-			{#if $isRunning}
+			{#if $isRunning && !dictationRunning}
 				<!-- Issue #124: the turns on screen, or the whole transcript to read back and copy
 				     from while the meeting goes on. -->
 				<Tabs
@@ -466,15 +529,21 @@
 			     under way all carry over. While a session runs it is the view tabs' panel. -->
 			<div
 				class="stage-panel"
-				class:running={$isRunning}
+				class:running={$isRunning && !dictationRunning}
 				class:reading
 				id="stage-panel"
-				role={$isRunning ? 'tabpanel' : undefined}
-				aria-labelledby={$isRunning ? `stage-view-${$stageView}` : undefined}
+				role={$isRunning && !dictationRunning ? 'tabpanel' : undefined}
+				aria-labelledby={$isRunning && !dictationRunning ? `stage-view-${$stageView}` : undefined}
 			>
-				{#if $isRunning}
+				{#if dictationRunning}
+					{#if $statusMessage && statusText}
+						<p class="status-msg" aria-hidden="true">{statusText}</p>
+					{/if}
+					<DictationPanel {dictation} />
+				{:else if $isRunning}
 					<RunningStage {statusText} />
 				{:else}
+					<DictationPanel {dictation} />
 					<IdleStage
 						{browserMode}
 						locked={controlsLocked}
@@ -487,7 +556,7 @@
 				{/if}
 
 				<!-- Idle, the saved transcript follows the pre-flight check, once there is one. -->
-				{#if $isRunning || $transcript.length > 0 || $markers.length > 0}
+				{#if !dictationRunning && ($isRunning || $transcript.length > 0 || $markers.length > 0)}
 					<TranscriptMonitor
 						mode={$options.mode}
 						transcript={$transcript}
@@ -701,6 +770,17 @@
 		font-family: var(--font-mono);
 		font-size: var(--type-small);
 		color: var(--text-secondary);
+	}
+	.status-msg {
+		flex: 0 0 auto;
+		margin: 0 0 var(--space-3);
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--warn-border);
+		border-radius: var(--radius-control);
+		background: var(--warn-wash);
+		font-size: var(--type-small);
+		line-height: var(--leading-body);
+		color: var(--warn-soft);
 	}
 	/* Near the window's minimum height, tighten the vertical rhythm so the pre-flight checklist
 	   and the Start button still land above the fold. */

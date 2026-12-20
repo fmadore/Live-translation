@@ -12,6 +12,7 @@ import { activityTimes, micLevel, systemLevel } from './sourceActivity';
 import {
 	beginTranscriptRun,
 	currentCaptions,
+	detectedLanguages,
 	endTranscriptSession,
 	trackEngines
 } from './transcriptLog';
@@ -328,7 +329,13 @@ export function applyStatus(u: StatusUpdate, { local = false }: { local?: boolea
 
 /** Prepare the monitor for a new run without discarding already finalized transcript lines. */
 export function beginSession(sessionOptions = get(options)) {
-	beginTranscriptRun(sessionOptions);
+	if (sessionOptions.dictate) {
+		// Dictation stays separate from the meeting transcript and history.
+		trackEngines.set({});
+		detectedLanguages.set({});
+	} else {
+		beginTranscriptRun(sessionOptions);
+	}
 	runHadActiveSource = false;
 	// A session the core may still hold is stopped by this start, with an Idle of its own.
 	staleIdleDue ||= coreHoldsSession;

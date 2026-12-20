@@ -9,21 +9,30 @@
 		busy,
 		startDisabled,
 		rehearseDisabled,
+		dictateDisabled = false,
+		dictating = false,
 		paused,
 		onStart,
 		onRehearse,
+		onDictate,
 		onStop,
+		onCancelDictate,
 		onPause
 	}: {
 		/** A start or stop is in flight. */
 		busy: boolean;
 		startDisabled: boolean;
 		rehearseDisabled: boolean;
+		dictateDisabled?: boolean;
+		/** The running session is a quick dictation to clipboard. */
+		dictating?: boolean;
 		/** The running session is paused. */
 		paused: boolean;
 		onStart: () => void;
 		onRehearse: () => void;
+		onDictate?: () => void;
 		onStop: () => void;
+		onCancelDictate?: () => void;
 		onPause: () => void;
 	} = $props();
 
@@ -32,30 +41,35 @@
 	// so the printed copy stays out of the accessible name.
 	const keys = $derived(keyLabel('toggleSession', $t.keys));
 	const ariaKeys = ariaKeyShortcut('toggleSession');
+	const dictateKeys = $derived(keyLabel('toggleDictate', $t.keys));
+	const ariaDictateKeys = ariaKeyShortcut('toggleDictate');
 	const pauseKeys = $derived(keyLabel('togglePause', $t.keys));
 
 	let startEl = $state<HTMLButtonElement | null>(null);
 	let rehearseEl = $state<HTMLButtonElement | null>(null);
+	let dictateEl = $state<HTMLButtonElement | null>(null);
 	let stopEl = $state<HTMLButtonElement | null>(null);
 	let pauseEl = $state<HTMLButtonElement | null>(null);
+	let cancelDictateEl = $state<HTMLButtonElement | null>(null);
 
-	// Which of Start and Rehearse was pressed, so that only that one says it is starting.
-	// Forgotten once nothing is in flight: the shortcut starts a session without a press.
-	let pressed = $state<'start' | 'rehearse'>('start');
+	// Which of Start, Rehearse and Dictate was pressed, so that only that one says it is
+	// starting. Forgotten once nothing is in flight: the shortcut starts without a press.
+	let pressed = $state<'start' | 'rehearse' | 'dictate'>('start');
 	$effect.pre(() => {
 		if (!busy) pressed = 'start';
 	});
 	const starting = $derived(busy && pressed === 'start');
 	const rehearsing = $derived(busy && pressed === 'rehearse');
+	const startingDictate = $derived(busy && pressed === 'dictate');
 
-	// Start and Rehearse make way for Stop and Pause as a run begins, and the other way round
-	// as it ends, so the button the keyboard was on is removed and focus falls to the page.
-	// Noted before the swap reaches the DOM, and handed to the counterpart once it is there:
-	// Stop after a start, Start after a stop. Only when focus was on one of these, so a run
-	// ending by itself never pulls the keyboard out of the setup or a transcript.
+	// Start, Rehearse and Dictate make way for Stop and Pause (or Cancel) as a run begins, and
+	// the other way round as it ends, so the button the keyboard was on is removed and focus
+	// falls to the page. Noted before the swap reaches the DOM, and handed to the counterpart
+	// once it is there: Stop after a start, Start after a stop. Only when focus was on one of
+	// these, so a run ending by itself never pulls the keyboard out of the setup or a transcript.
 	$effect.pre(() => {
 		const running = $isRunning;
-		const held = untrack(() => [startEl, rehearseEl, stopEl, pauseEl]);
+		const held = untrack(() => [startEl, rehearseEl, dictateEl, stopEl, pauseEl, cancelDictateEl]);
 		if (!held.some((button) => button !== null && button === document.activeElement)) return;
 		void tick().then(() => (running ? stopEl : startEl)?.focus());
 	});
@@ -69,7 +83,43 @@
      before the swap above could hand it on. A press is ignored instead, and the style below
      draws them as disabled. -->
 <div class="session-controls">
-	{#if $isRunning}
+	{#if $isRunning && dictating}
+		<ToolButton
+			variant="primary"
+			size="lg"
+			class="stop"
+			bind:element={stopEl}
+			aria-disabled={busy || undefined}
+			aria-busy={busy}
+			aria-keyshortcuts={ariaDictateKeys}
+			onclick={() => {
+				if (!busy) onStop();
+			}}
+		>
+			<svg
+				width="0.875rem"
+				height="0.875rem"
+				viewBox="0 0 24 24"
+				fill="currentColor"
+				aria-hidden="true"
+			>
+				<rect x="6" y="6" width="12" height="12" rx="2" />
+			</svg>
+			{busy ? $t.rail.stopping : $t.dictation.stopAndCopy}
+			<span class="shortcut" aria-hidden="true">{dictateKeys}</span>
+		</ToolButton>
+		{#if onCancelDictate}
+			<ToolButton
+				variant="ghost"
+				size="lg"
+				bind:element={cancelDictateEl}
+				disabled={busy}
+				onclick={onCancelDictate}
+			>
+				{$t.dictation.cancel}
+			</ToolButton>
+		{/if}
+	{:else if $isRunning}
 		<ToolButton
 			variant="danger"
 			size="lg"
@@ -202,6 +252,40 @@
 			</svg>
 			{rehearsing ? $t.preflight.start.starting : $t.preflight.rehearse.action}
 		</ToolButton>
+		{#if onDictate}
+			<ToolButton
+				variant="ghost"
+				size="lg"
+				title={$options.provider === 'ondevice' ? $t.dictation.demoHint : $t.dictation.hint}
+				bind:element={dictateEl}
+				disabled={dictateDisabled && !busy}
+				aria-disabled={busy || undefined}
+				aria-busy={startingDictate}
+				aria-keyshortcuts={ariaDictateKeys}
+				onclick={() => {
+					if (busy) return;
+					pressed = 'dictate';
+					onDictate();
+				}}
+			>
+				<svg
+					width="0.875rem"
+					height="0.875rem"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.75"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<rect x="9" y="3" width="6" height="11" rx="3" />
+					<path d="M5 11a7 7 0 0 0 14 0" />
+					<path d="M12 18v3M8.5 21h7" />
+				</svg>
+				{startingDictate ? $t.preflight.start.starting : $t.dictation.action}
+			</ToolButton>
+		{/if}
 	{/if}
 </div>
 

@@ -10,6 +10,7 @@
 	 *  its width on the controls instead. */
 	let {
 		elapsed,
+		dictating = false,
 		settingsOpen,
 		onOpenSettings,
 		zoomState,
@@ -19,6 +20,8 @@
 	}: {
 		/** The running session's clock, already formatted. */
 		elapsed: string;
+		/** The running session is a quick dictation to clipboard. */
+		dictating?: boolean;
 		settingsOpen: boolean;
 		onOpenSettings: () => void;
 		/** Where sharing captions with Zoom stands; see `zoomCaptions.svelte.ts`. */
@@ -114,9 +117,11 @@
 		<div class="pill {stateTone[$sessionState]}">
 			<span class="pill-dot" aria-hidden="true"></span>
 			<span class="pill-label">
-				{$sessionState === 'running' && $options.provider === 'ondevice'
-					? $t.state.demo
-					: $t.state[$sessionState]}
+				{$sessionState === 'running' && dictating
+					? $t.state.dictating
+					: $sessionState === 'running' && $options.provider === 'ondevice'
+						? $t.state.demo
+						: $t.state[$sessionState]}
 			</span>
 			{#if $isRunning && $sessionStartedAt !== null}
 				<span class="pill-time">{elapsed}</span>

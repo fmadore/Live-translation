@@ -91,6 +91,7 @@ export const en = {
 		shortcuts: 'Keyboard shortcuts',
 		shortcutHint: 'While the operator window is focused, outside text fields and dialogs.',
 		shortcutStart: 'Start / stop session',
+		shortcutDictate: 'Dictate to clipboard / stop and copy',
 		shortcutOverlay: 'Show / hide overlay',
 		shortcutSize: 'Increase / decrease caption size',
 		shortcutDirection: 'Swap the first two favourites before starting with F2',
@@ -156,6 +157,7 @@ export const en = {
 		alt: 'Alt',
 		shift: 'Shift',
 		space: 'Space',
+		d: 'D',
 		o: 'O',
 		m: 'M',
 		f: 'F',
@@ -173,7 +175,9 @@ export const en = {
 		paused: 'Paused',
 		error: 'Error',
 		/** Shown in place of "Live" while the bundled demonstration is playing. */
-		demo: 'Demo'
+		demo: 'Demo',
+		/** Shown in place of "Live" during quick dictation to clipboard. */
+		dictating: 'Dictating'
 	},
 
 	/** Spoken by the status region on a state change. Never drawn. */
@@ -459,6 +463,8 @@ export const en = {
 		lockedNote: 'Stop the session to change any of these.',
 		demoNote: 'A bundled demonstration is playing — no microphone or system audio is captured.',
 		rehearsalNote: 'A sample recording is playing — nothing in the room is being captured.',
+		dictationNote:
+			'Quick dictation: captures the microphone only and copies to the clipboard on Stop. The caption overlay, Zoom sharing and the transcript are untouched.',
 		chip: {
 			mode: 'Mode',
 			source: 'Source',
@@ -1190,6 +1196,24 @@ export const en = {
 		}
 	},
 
+	dictation: {
+		action: 'Dictate',
+		stopAndCopy: 'Stop & copy',
+		cancel: 'Cancel',
+		hint: 'Speak into your microphone and copy the text to the clipboard on Stop — never shown on the overlay or added to the transcript.',
+		demoHint:
+			'Choose a local or cloud engine to dictate — the built-in demonstration does not use a microphone.',
+		kicker: 'Dictation',
+		listening: 'Listening — speak into your microphone, then choose Stop & copy.',
+		copied: 'Copied to clipboard — paste with Ctrl+V',
+		nothingHeard: 'Nothing was heard — nothing was copied to the clipboard.',
+		copyFailed: 'Could not copy to the clipboard — copy the text below manually.',
+		copyAgain: 'Copy again',
+		copiedAgain: 'Copied',
+		dismiss: 'Dismiss',
+		translatingNote: (language: string) => `Translating into ${language}`
+	},
+
 	// One sentence per failure the core can name (`src-tauri/src/errors.rs`). The technical
 	// detail is appended in parentheses by `describeError`, so none of these end in a full
 	// stop. Keep the ids and the keys in step: `errors.test.ts` reads the Rust file and fails
@@ -1240,7 +1264,8 @@ export const en = {
 			'This is not a Zoom caption link. In the meeting, choose Set up manual captioner and copy the API token again',
 		zoomRefused:
 			'Zoom refused the caption link: it may have expired, been revoked or been copied incompletely. Copy a new API token',
-		zoomNotSharing: 'Captions are not being shared with Zoom'
+		zoomNotSharing: 'Captions are not being shared with Zoom',
+		clipboardWrite: 'The text could not be copied to the clipboard'
 	}
 };
 
