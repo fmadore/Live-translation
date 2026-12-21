@@ -5,9 +5,22 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 2.3.2 prepared; 2.3.0 live in the Microsoft Store
+## Current status — 2.4.0 prepared; 2.3.0 live in the Microsoft Store; 1.16.0 live in the Mac App Store
 
-[**2.3.2**](https://github.com/fmadore/Live-translation/releases/tag/v2.3.2), prepared on
+[**2.4.0**](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0), prepared on
+21 December 2026 ([release notes](docs/release-2.4.0.md),
+[handoff](docs/store-updates.md#release-240-handoff),
+[Mac App Store notes](docs/mac-app-store.md)): adds **quick dictation to clipboard**
+([#404](https://github.com/fmadore/Live-translation/pull/404)) via a Store-safe **Dictate** button
+(`Ctrl+Shift+D` / `⇧⌘D`) and operator-only `write_clipboard` command (`arboard` 3.7.0) that routes
+dictated captions solely to the operator window and leaves the overlay, Zoom and meeting history
+untouched; adds automatic **Homebrew cask** updates in `release.yml`
+([#400](https://github.com/fmadore/Live-translation/pull/400)); and celebrates the acceptance of
+1.16.0 on the [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)
+by adding the Mac App Store badge to the README and website and preparing the 2.4.0 Mac App Store
+update.
+
+[**2.3.2**](https://github.com/fmadore/Live-translation/releases/tag/v2.3.2), published on
 18 December 2026 ([release notes](docs/release-2.3.2.md),
 [handoff](docs/store-updates.md#release-232-handoff)): follow-up reliability and audit fixes
 ([#394](https://github.com/fmadore/Live-translation/pull/394),
@@ -393,7 +406,7 @@ glossaries, live corrections and offline text translation are not planned.
   on every push, a notarised disk image built by the release workflow from 1.13.0 on and a free Mac App Store build with its upload workflow
   ([macOS notes](docs/macos.md), [App Store notes](docs/mac-app-store.md)). That workflow
   uploaded a build to App Store Connect on 5 November 2026, which was not submitted; 1.13.1 was,
-  was withdrawn after twelve days in App Review, and 1.16.0 (build 9) was submitted on 23 November 2026. First run on a real Mac (an M2 Mac mini on macOS 26, direct and sandboxed builds) on
+  was withdrawn after twelve days in App Review, and 1.16.0 (build 9) was submitted on 23 November 2026 and **accepted on 21 December 2026** ([Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)); 2.4.0 is prepared as the first Mac App Store update. First run on a real Mac (an M2 Mac mini on macOS 26, direct and sandboxed builds) on
   10–11 November 2026, whose fixes shipped in 1.13.1
   ([macOS notes](docs/macos.md#first-run-1011-november-2026)). The paid trial proposed in the issue was dropped: the Mac version is
   free.

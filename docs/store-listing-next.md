@@ -1,15 +1,20 @@
-# Next Store submission — 2.3.2
+# Next Store submission — 2.4.0
 
-**2.3.2 is prepared, not submitted.** Once its release is published, upload
-`https://github.com/fmadore/Live-translation/releases/download/v2.3.2/Live.Translation_2.3.2.msixbundle`
-(MSIX 2.3.2.0, native x64 and ARM64). It rolls in **2.3.1** (tagged on GitHub on 15 December 2026
-and not submitted separately to the Store). Only What's new (in all three languages) and the
-certification notes' first paragraph change ([store-listing.md](store-listing.md),
-[release notes](release-2.3.2.md)).
+**2.4.0 is prepared, not submitted.** Once its release is published, upload
+`https://github.com/fmadore/Live-translation/releases/download/v2.4.0/Live.Translation_2.4.0.msixbundle`
+(MSIX 2.4.0.0, native x64 and ARM64) to Microsoft Partner Center, and upload **2.4.0** to App Store
+Connect via the *Mac App Store* workflow on tag `v2.4.0` ([Mac App Store notes](mac-app-store.md)).
+For Microsoft Store users upgrading from **2.3.0**, 2.4.0 rolls in **2.3.1** (15 December 2026) and
+**2.3.2** (18 December 2026, neither submitted separately). What's new (all three languages), the
+sixth description paragraph, the fourteenth feature line and the certification notes' first
+paragraph update for quick dictation ([store-listing.md](store-listing.md),
+[release notes](release-2.4.0.md)).
 
-**2.3.0 is live in the Store as 2.3.0.0**, as the maintainer reported on 15 December 2026. It was
-submitted as one unsigned bundle with native x64 and ARM64 packages,
-`https://github.com/fmadore/Live-translation/releases/download/v2.3.0/Live.Translation_2.3.0.msixbundle`.
+**2.3.0 is live in the Microsoft Store as 2.3.0.0**, as the maintainer reported on 15 December 2026
+(and confirmed still live on 21 December 2026). **1.16.0 is live in the Mac App Store** as of
+21 December 2026 ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)),
+so the 2.4.0 Mac App Store submission brings every release from 1.17.0 through 2.4.0 to Mac App
+Store users.
 
 For 2.3.0, What's new (in all three languages) and the certification notes (first paragraph and *Optional
 cloud features*) changed ([store-listing.md](store-listing.md), [release notes](release-2.3.0.md)).
@@ -53,17 +58,22 @@ controls. New installations open on Whisper / Base / automatic detection, and ex
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
 
-## Next release (on `main` after 2.3.2)
+## What 2.4.0 adds
 
-- **Quick dictation to clipboard:** Adds a Store-safe **Dictate** button (`Ctrl+Shift+D` / `⇧⌘D`)
+- **Quick dictation to clipboard ([#404](https://github.com/fmadore/Live-translation/pull/404)):** Adds a Store-safe **Dictate** button (`Ctrl+Shift+D` / `⇧⌘D`)
   beside Rehearse. Captures the microphone only using the chosen local (Whisper / Cohere
   Transcribe 2) or cloud engine — including translation into another language — and writes clean
   plain text directly to the system clipboard on **Stop & copy** (`write_clipboard`, operator
   window only, no synthetic typing, no keyboard hook and no Accessibility permission). Captions
   are routed to the operator window alone so dictation never reaches the presentation overlay,
   Zoom sharing, meeting transcript or history.
-- **Privacy policy & Store capabilities:** Unchanged. No new network recipient, MSIX capability,
-  App Sandbox entitlement or product declaration.
+- **Homebrew cask automation ([#400](https://github.com/fmadore/Live-translation/pull/400)) & Mac App Store live:**
+  `release.yml` updates `Casks/live-translation.rb` in `fmadore/homebrew-tap` after publishing;
+  Mac App Store 1.16.0 passed review on 21 December 2026 and the README, website and
+  [mac-app-store.md](mac-app-store.md) are updated for 2.4.0. Neither affects the Microsoft Store
+  package.
+- **Privacy policy & Store capabilities:** Unchanged (effective 14 December 2026). No new network
+  recipient, MSIX capability, App Sandbox entitlement or product declaration.
 
 ## What 2.3.2 changes
 
@@ -517,20 +527,23 @@ capabilities are unchanged (`runFullTrust` and `microphone`); `AppxManifest.xml.
 
 ## The copy
 
-[store-listing.md](store-listing.md) holds the 2.3.0 copy in English, French and German: What's
-new and certification notes updated for 2.3.0; the descriptions, features, short descriptions,
+[store-listing.md](store-listing.md) holds the **2.4.0** Microsoft Store copy in English, French
+and German: What's new (rolling in 2.3.1 and 2.3.2), the sixth description paragraph, the fourteenth
+feature line and the certification notes' first paragraph updated for 2.4.0; the short descriptions,
 keywords and 10 screenshot captions stay as 2.2.0 left them.
+[mac-app-store.md](mac-app-store.md) holds the **2.4.0** Mac App Store listing, What's new (from
+1.16.0 to 2.4.0) and App Review notes.
 
-- [EN/FR/DE descriptions, What's new, screenshot captions and certification notes](store-listing.md)
-- [Release notes](release-2.3.0.md)
-- [Build evidence and acceptance checklist](store-updates.md#release-230-handoff)
+- [EN/FR/DE Microsoft Store descriptions, What's new, screenshot captions and certification notes](store-listing.md)
+- [Mac App Store listing, What's new and App Review notes](mac-app-store.md)
+- [Release notes](release-2.4.0.md)
+- [Build evidence and acceptance checklist](store-updates.md#release-240-handoff)
 - [Names and terms guide](names-and-terms.md)
 - [Captions in Zoom guide](zoom-captions.md), which the app's dialog opens
 - [Screenshot plan](store-screenshots/README.md)
 - [Partner Center walkthrough](partner-center-walkthrough.md)
 
-The 2.3.0 checks not recorded as done (final bundle check, Windows sideload smoke check and the
-French and German review) stay open in [store-updates.md](store-updates.md#release-230-handoff).
+The open checks from earlier handoffs carry over in [store-updates.md](store-updates.md#release-240-handoff).
 
 Use the normal Store identity: the side-by-side Local Test installation is for feedback, not the
 Store submission package.

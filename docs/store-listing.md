@@ -1,13 +1,18 @@
-# Partner Center listing text — 2.3.2
+# Partner Center listing text — 2.4.0
 
-Written for **2.3.2 / MSIX 2.3.2.0**, prepared on 18 December 2026
-([handoff](store-updates.md#release-232-handoff)), rolling in 2.3.1 (tagged on GitHub on 15
-December 2026 and not submitted separately) after 2.3.0, which is live in the Store
-([handoff](store-updates.md#release-230-handoff)). Only What's new and the certification notes'
-first paragraph change: What's new is replaced with the fixes Windows users can see across 2.3.2
-and 2.3.1 (1,042, 1,138 and 1,102 characters of 1,500 in English, French and German). The descriptions, feature
-lines, short descriptions, keywords and the 10-screenshot set stay as 2.2.0 left them. The French
-and German text new in 2.3.2 needs the maintainer's review.
+Written for **2.4.0 / MSIX 2.4.0.0**, prepared on 21 December 2026
+([handoff](store-updates.md#release-240-handoff)), rolling in 2.3.1 (15 December 2026) and 2.3.2
+(18 December 2026, neither submitted separately) after 2.3.0, which is live in the Store
+([handoff](store-updates.md#release-230-handoff)). What's new is replaced in all three languages
+with **Quick dictation to clipboard** plus the fixes from 2.3.2 and 2.3.1; the sixth paragraph of
+each description and the fourteenth feature line add quick dictation; and the certification notes'
+first paragraph updates to 2.4.0.0 and describes quick dictation (`write_clipboard`). Short
+descriptions, keywords and the 10-screenshot set stay as 2.2.0 left them. The French and German text
+new in 2.4.0 needs the maintainer's review.
+
+For 2.3.2 (tagged on GitHub, rolled into 2.4.0 for the Store), What's new covered device-loss
+recovery banners, Zoom echo suppression, OpenAI subtitle metering, frozen history durations and
+2.3.1's audit fixes (1,042, 1,138 and 1,102 characters of 1,500 in English, French and German).
 
 For 2.3.1 (tagged on GitHub, rolled into 2.3.2 for the Store), What's new covered the audit fixes
 from 2.3.0 (731, 878 and 863 characters of 1,500 in English, French and German).
@@ -129,7 +134,7 @@ For multilingual rooms, translate live into 78 languages with Gemini, 60 with Qw
 
 Shape the captions to fit the room: adjust typeface, size, colours, backing, hold duration and update pace across Fit window, Compact or Stable reading, with right-to-left script support. Hide hesitations on screen with an editable filler-word filter while keeping the raw transcript untouched. Save meeting profiles for regular rooms, pause during breaks without splitting the session, and put up a break notice such as “Back soon” while paused. Optional system-wide shortcuts let you pause captions or hide the overlay while your slides or call stay in front. With cloud engines, an optional spending guard pauses idle sessions automatically and alerts you when estimated cost or duration passes your chosen limit.
 
-During a session, the Transcript tab lets you read back, search for words and drop markers for new talks, speaker names or section breaks, all preserved in exports and history. Copy the last 5, 10 or 30 minutes (or the full transcript) to the clipboard as plain text, or export to text, Markdown, SRT or WebVTT. Turn on optional local history to save finalised captions as you go, then title, search, reopen, copy, export or delete past sessions. Both history and crash recovery stay off until you enable them. With Whisper, Stop lets queued audio finish decoding so your transcript is complete.
+During a session, the Transcript tab lets you read back, search for words and drop markers for new talks, speaker names or section breaks, all preserved in exports and history. Copy the last 5, 10 or 30 minutes (or the full transcript) to the clipboard as plain text, or export to text, Markdown, SRT or WebVTT. Need a quick note outside a meeting? Press Dictate (Ctrl+Shift+D) to speak into your microphone using any local or cloud engine — including translation into another language — and copy clean plain text straight to the clipboard on Stop & copy, without showing anything on the overlay or touching your transcript. Turn on optional local history to save finalised captions as you go, then title, search, reopen, copy, export or delete past sessions. Both history and crash recovery stay off until you enable them. With Whisper, Stop lets queued audio finish decoding so your transcript is complete.
 
 With Whisper, audio never leaves your PC; speech waiting to be decoded sits in an automatically deleted temporary file. Cloud engines stream audio straight to the provider you chose, and the app asks for your permission before sending audio to each provider for the first time. Zoom sharing starts only when you turn it on and sends caption text alone, never audio. API keys live in Windows Credential Manager. The developer receives no audio, keys, transcripts or telemetry, and the app sells no subscriptions, credits or API access. An optional Buy Me a Coffee link supports development and unlocks no extra features.
 
@@ -140,7 +145,15 @@ Requires Windows 11 and the Microsoft Edge WebView2 Runtime, with native x64 and
 Zoom is a trademark of Zoom Communications, Inc. Live Translation & Subtitles is not affiliated with or endorsed by Zoom.
 ```
 
-### What's new in this version — 2.3.2
+### What's new in this version — 2.4.0
+
+```text
+New: quick dictation to clipboard. Press Dictate (Ctrl+Shift+D) beside Rehearse to speak into your microphone with your chosen local engine (Whisper or Cohere Transcribe 2) or cloud engine — including live translation into another language — and copy clean plain text straight to the clipboard on Stop & copy. Dictation stays private in the main window and never appears on the overlay, in Zoom captions, or in your meeting transcript and history.
+
+Also included from 2.3.2 and 2.3.1: when a captured app closes, an output disconnects or a microphone disappears, the recovery banner appears cleanly and the reconnecting status clears once every track recovers. Room-microphone echo is kept out of Zoom captions, OpenAI subtitles meter costs by billed audio and pause/stop cleanly when idle, saved history durations stop ticking after stop, and Latin semicolons no longer split Cohere sentences. Offline Whisper and Cohere keep the last words before pauses and align export times to speech, default microphones no longer reopen repeatedly, mid-session engine switches load the chosen model cleanly, the overlay stays click-through under rapid style changes, and Pashto and Yiddish read right to left.
+```
+
+What's new in 2.3.2, kept for reference:
 
 ```text
 Fixes for steadier sessions and clearer recovery. When a captured application closes, a playback output disconnects or a microphone disappears, the recovery banner appears so you can restart or fall back cleanly, and the reconnecting status clears as soon as every track recovers. When sharing captions to Zoom with both room and remote audio on loudspeakers, echo from the room microphone is now kept out of Zoom. OpenAI subtitles meter costs by the audio each completion bills, saved history durations stop ticking once a session ends, and Latin semicolons no longer split Cohere Transcribe sentences.
@@ -236,7 +249,7 @@ Overlay remembers its position for each display setup and reopens where you left
 Fit window, Compact and Stable reading modes, adjustable typography and colours, and right-to-left script support
 Pause and resume, break notices on the overlay, optional system-wide shortcuts, meeting profiles, language search and favourites
 Editable filler-word filter for the overlay while keeping raw transcripts intact
-Read back, search and drop markers in the live transcript; copy the last 5, 10 or 30 minutes or the full session
+Read back, search and drop markers in the live transcript; copy recent minutes or use quick dictation (Ctrl+Shift+D) to copy speech straight to the clipboard
 Export transcripts as plain text, Markdown, SRT or WebVTT, including original speech when available
 Optional local transcript history with session titles, search, reopening, bulk export and deletion
 Full keyboard control and Narrator support; follows Windows text scaling and contrast themes, with a text size of its own
@@ -278,7 +291,7 @@ Pour un public multilingue, traduisez en direct vers 78 langues avec Gemini, 60 
 
 Adaptez l'affichage à la salle : police, taille, couleurs, fond, durée d'affichage et rythme de mise à jour, en mode Adapter à la fenêtre, Compact ou Lecture stable, avec prise en charge des écritures de droite à gauche. Masquez les hésitations à l'écran grâce à un filtre modifiable tout en conservant la transcription brute intacte. Enregistrez des profils de réunion pour vos salles habituelles, mettez en pause sans scinder la session et affichez un message de pause tel que « Reprise dans un instant » sur la surimpression. Des raccourcis système facultatifs permettent de mettre en pause ou de masquer la surimpression pendant que vos diapositives ou votre appel restent au premier plan. Avec un moteur cloud, un garde-fou de dépenses facultatif met automatiquement en pause une session silencieuse et vous avertit dès que le coût estimé ou la durée dépasse votre limite.
 
-Pendant la séance, l'onglet Transcription permet de relire, de chercher un mot et de poser des repères (début d'intervention, nom d'orateur, changement de partie), conservés dans les exports et l'historique. Copier place les 5, 10 ou 30 dernières minutes, ou toute la transcription, dans le presse-papiers en texte brut ; exportez sinon en texte, Markdown, SRT ou WebVTT. Activez l'historique local facultatif pour enregistrer les sous-titres finalisés au fil de l'eau, puis renommez, cherchez, rouvrez, copiez, exportez ou supprimez vos séances passées. L'historique et la copie de récupération restent désactivés tant que vous ne les activez pas. Avec Whisper, Arrêter laisse l'audio en file d'attente se terminer pour que la transcription soit complète.
+Pendant la séance, l'onglet Transcription permet de relire, de chercher un mot et de poser des repères (début d'intervention, nom d'orateur, changement de partie), conservés dans les exports et l'historique. Copier place les 5, 10 ou 30 dernières minutes, ou toute la transcription, dans le presse-papiers en texte brut ; exportez sinon en texte, Markdown, SRT ou WebVTT. Besoin d'une note rapide hors réunion ? Cliquez sur Dicter (Ctrl+Maj+D) pour parler au micro avec le moteur local ou cloud choisi — y compris en traduction — et copier un texte propre dans le presse-papiers avec Arrêter et copier, sans rien afficher sur la surimpression ni toucher à la transcription. Activez l'historique local facultatif pour enregistrer les sous-titres finalisés au fil de l'eau, puis renommez, cherchez, rouvrez, copiez, exportez ou supprimez vos séances passées. L'historique et la copie de récupération restent désactivés tant que vous ne les activez pas. Avec Whisper, Arrêter laisse l'audio en file d'attente se terminer pour que la transcription soit complète.
 
 Avec Whisper, l'audio ne quitte jamais votre PC ; la parole en attente de décodage passe par un fichier temporaire supprimé automatiquement. Les moteurs cloud envoient l'audio directement au fournisseur choisi, et l'application demande votre accord avant tout premier envoi vers chaque fournisseur. Le partage avec Zoom ne démarre qu'à votre demande et n'envoie que le texte des sous-titres, jamais l'audio. Les clés API sont stockées dans le Gestionnaire d'informations d'identification Windows. Le développeur ne reçoit ni audio, ni clé, ni transcription, ni télémétrie, et l'application ne vend ni abonnement, ni crédits, ni accès API. Un lien facultatif Buy Me a Coffee permet de soutenir le développement sans débloquer aucune fonction supplémentaire.
 
@@ -289,7 +302,15 @@ Nécessite Windows 11 et Microsoft Edge WebView2 Runtime, avec paquets natifs x6
 Zoom est une marque de Zoom Communications, Inc. Live Translation & Subtitles n'est ni affiliée à Zoom ni approuvée par Zoom.
 ```
 
-### Nouveautés de cette version — 2.3.2
+### Nouveautés de cette version — 2.4.0
+
+```text
+Nouveau : dictée rapide vers le presse-papiers. Cliquez sur Dicter (Ctrl+Maj+D) à côté de Répéter pour parler au micro avec votre moteur local (Whisper ou Cohere Transcribe 2) ou cloud — y compris en traduction vers une autre langue — et copier directement un texte brut propre avec Arrêter et copier. La dictée reste privée dans la fenêtre principale : rien n'apparaît sur la surimpression, dans Zoom ni dans votre transcription ou historique de réunion.
+
+Inclut aussi les 2.3.2 et 2.3.1 : la bannière de récupération s'affiche proprement si une application se ferme ou qu'un périphérique disparaît, et l'état de reconnexion s'efface au retour. L'écho du micro n'est plus envoyé à Zoom, les sous-titres OpenAI comptent l'audio facturé et se mettent en pause sans attente, la durée dans l'historique se fige après l'arrêt et les points-virgules ne coupent plus les phrases Cohere. Whisper et Cohere gardent les derniers mots avant une pause et calent les temps exportés, le micro par défaut ne se rouvre plus en boucle, la surimpression reste traversable aux clics et le pachto comme le yiddish s'affichent de droite à gauche.
+```
+
+Nouveautés de la 2.3.2, pour mémoire :
 
 ```text
 Des correctifs pour des séances plus stables et une récupération plus claire. Lorsqu'une application capturée se ferme, qu'une sortie audio se déconnecte ou qu'un microphone disparaît, la bannière de récupération s'affiche pour relancer ou basculer proprement, et l'état de reconnexion disparaît dès que toutes les pistes sont rétablies. En partageant les sous-titres vers Zoom avec le micro de la salle et l'audio distant sur haut-parleurs, l'écho du micro n'est plus envoyé à Zoom. Les sous-titres OpenAI comptent désormais l'audio facturé par complétion, la durée d'une séance terminée reste figée dans l'historique et les points-virgules ne coupent plus les phrases avec Cohere Transcribe.
@@ -385,7 +406,7 @@ La surimpression mémorise sa position pour chaque configuration d'écrans et se
 Modes Adapter à la fenêtre, Compact et Lecture stable ; apparence réglable et écritures de droite à gauche
 Pause et reprise, annonce de pause sur la surimpression, raccourcis système facultatifs, profils de réunion, recherche de langues et favoris
 Filtre d'hésitations modifiable pour la surimpression tout en conservant la transcription brute intacte
-Relecture, recherche et repères dans la transcription en direct ; copie des 5, 10 ou 30 dernières minutes ou de toute la séance
+Relecture, recherche et repères en direct ; copie des dernières minutes ou dictée rapide (Ctrl+Maj+D) directement dans le presse-papiers
 Export en texte brut, Markdown, SRT et WebVTT, avec le texte original lorsqu'il est disponible
 Historique local facultatif avec titres, recherche, réouverture, export groupé et suppression
 Pilotage complet au clavier et avec le Narrateur ; suit la taille du texte et les thèmes de contraste de Windows, avec sa propre taille de texte
@@ -427,7 +448,7 @@ Für ein mehrsprachiges Publikum übersetzen Sie live in 78 Sprachen mit Gemini,
 
 Passen Sie die Darstellung an den Raum an: Schriftart, Größe, Farben, Hintergrund, Anzeigedauer und Aktualisierungstempo in den Modi An Fenster anpassen, Kompakt oder Ruhiger Lesemodus, auch für Rechts-nach-links-Schriften. Ein bearbeitbarer Füllwortfilter blendet Zögerlaute im Overlay aus, während das Originaltranskript unberührt bleibt. Speichern Sie Besprechungsprofile für wiederkehrende Räume, pausieren Sie in Pausen ohne Sitzungsbruch und zeigen Sie im Overlay einen Pausenhinweis wie „Gleich geht es weiter“. Optionale systemweite Tastenkombinationen pausieren Untertitel oder blenden das Overlay ein und aus, während Folien oder Meeting-App im Vordergrund bleiben. Bei Cloud-Engines pausiert eine optionale Kostenbremse ruhige Sitzungen automatisch und warnt, sobald geschätzte Kosten oder Sitzungsdauer Ihr Limit überschreiten.
 
-Während der Sitzung zeigt der Tab Transkript den gesamten Verlauf: Durchsuchen Sie ihn und setzen Sie Marken für Vortragsbeginn, Sprecherwechsel oder Abschnitte, die in Exporten und im Verlauf erhalten bleiben. Kopieren legt die letzten 5, 10 oder 30 Minuten oder das ganze Transkript als reinen Text in die Zwischenablage; für Dateien stehen Text, Markdown, SRT und WebVTT bereit. Aktivieren Sie optional den lokalen Verlauf, um abgeschlossene Untertitel fortlaufend zu sichern und Sitzungen später zu benennen, zu durchsuchen, erneut zu öffnen, zu exportieren oder zu löschen. Verlauf und Wiederherstellungskopie bleiben deaktiviert, bis Sie sie einschalten. Bei Whisper verarbeitet Stopp noch wartendes Audio zu Ende, damit nichts fehlt.
+Während der Sitzung zeigt der Tab Transkript den gesamten Verlauf: Durchsuchen Sie ihn und setzen Sie Marken für Vortragsbeginn, Sprecherwechsel oder Abschnitte, die in Exporten und im Verlauf erhalten bleiben. Kopieren legt die letzten 5, 10 oder 30 Minuten oder das ganze Transkript als reinen Text in die Zwischenablage; für Dateien stehen Text, Markdown, SRT und WebVTT bereit. Für schnelle Notizen außerhalb eines Meetings klicken Sie auf Diktieren (Strg+Umschalt+D), sprechen mit jeder lokalen oder Cloud-Engine – auch mit Übersetzung – ins Mikrofon und kopieren den fertigen Text per Stopp & kopieren direkt in die Zwischenablage, ohne Overlay oder Sitzungstranskript zu berühren. Aktivieren Sie optional den lokalen Verlauf, um abgeschlossene Untertitel fortlaufend zu sichern und Sitzungen später zu benennen, zu durchsuchen, erneut zu öffnen, zu exportieren oder zu löschen. Verlauf und Wiederherstellungskopie bleiben deaktiviert, bis Sie sie einschalten. Bei Whisper verarbeitet Stopp noch wartendes Audio zu Ende, damit nichts fehlt.
 
 Bei Whisper verlässt kein Audio Ihren PC; wartende Sprache liegt nur in einer automatisch gelöschten temporären Datei. Cloud-Engines streamen Audio direkt an den gewählten Anbieter, und vor dem allerersten Versand an jeden Anbieter fragt die App ausdrücklich um Erlaubnis. Das Teilen mit Zoom startet nur auf Ihren Wunsch und überträgt ausschließlich Untertiteltext, niemals Audio. API-Schlüssel bleiben in der Windows-Anmeldeinformationsverwaltung. Der Entwickler erhält weder Audio noch Schlüssel, Transkripte oder Telemetrie, und die App verkauft keine Abos, Guthaben oder API-Zugänge. Ein freiwilliger Buy-Me-a-Coffee-Link unterstützt die Entwicklung, schaltet aber keine Zusatzfunktionen frei.
 
@@ -438,7 +459,15 @@ Erfordert Windows 11 und die Microsoft Edge WebView2-Runtime, mit nativen Pakete
 Zoom ist eine Marke von Zoom Communications, Inc. Live Translation & Subtitles ist nicht mit Zoom verbunden und wird nicht von Zoom unterstützt.
 ```
 
-### Neu in dieser Version — 2.3.2
+### Neu in dieser Version — 2.4.0
+
+```text
+Neu: Schnelldiktat in die Zwischenablage. Klicken Sie neben Probelauf auf Diktieren (Strg+Umschalt+D), um mit Ihrer gewählten lokalen Engine (Whisper oder Cohere Transcribe 2) oder Cloud-Engine – auch mit Live-Übersetzung in eine andere Sprache – ins Mikrofon zu sprechen und den reinen Text mit Stopp & kopieren direkt in die Zwischenablage zu übernehmen. Das Diktat bleibt privat im Hauptfenster und erscheint weder im Overlay noch in Zoom, im Sitzungstranskript oder im Verlauf.
+
+Ebenfalls aus 2.3.2 und 2.3.1 enthalten: Schließt sich eine aufgenommene App oder fällt ein Audiogerät aus, erscheint das Wiederherstellungsbanner und der Verbindungsstatus verschwindet nach der Rückkehr. Saalmikrofon-Echo bleibt aus Zoom heraus, OpenAI-Untertitel messen die abgerechnete Audiodauer und pausieren sofort, gespeicherte Sitzungsdauern laufen nicht mehr weiter und lateinische Semikolons trennen keine Cohere-Sätze. Whisper und Cohere behalten die letzten Wörter vor Pausen und richten Exportzeiten an der Sprache aus, Standardmikrofone öffnen sich nicht mehr wiederholt neu, das Overlay bleibt klickdurchlässig und Paschtu sowie Jiddisch laufen von rechts nach links.
+```
+
+Neu in 2.3.2, zur Erinnerung:
 
 ```text
 Korrekturen für stabilere Sitzungen und klarere Wiederherstellung. Wenn sich eine aufgenommene Anwendung schließt, ein Wiedergabegerät getrennt wird oder ein Mikrofon verschwindet, erscheint das Wiederherstellungsbanner zum sauberen Neustart oder Wechsel, und der Verbindungsstatus verschwindet, sobald alle Spuren wieder laufen. Beim Teilen von Untertiteln in Zoom mit Saalmikrofon und Remote-Audio über Lautsprecher bleibt das Echo des Saalmikrofons aus Zoom heraus. OpenAI-Untertitel messen die tatsächlich abgerechnete Audiodauer, gespeicherte Sitzungsdauern im Verlauf laufen nach Sitzungsende nicht mehr weiter und lateinische Semikolons trennen bei Cohere Transcribe keine Sätze mehr.
@@ -534,7 +563,7 @@ Das Overlay merkt sich seine Position für jede Bildschirmanordnung und öffnet 
 Modi An Fenster anpassen, Kompakt und Ruhiger Lesemodus; anpassbare Darstellung und Rechts-nach-links-Schriften
 Pause und Fortsetzen, Pausenhinweis im Overlay, optionale systemweite Tasten, Besprechungsprofile, Sprachsuche und Favoriten
 Bearbeitbarer Füllwortfilter für das Overlay, während das Originaltranskript unverändert bleibt
-Transkript live lesen, durchsuchen und mit Marken versehen; die letzten 5, 10 oder 30 Minuten oder alles kopieren
+Transkript live lesen, durchsuchen und mit Marken versehen; Abschnitte kopieren oder per Schnelldiktat (Strg+Umschalt+D) direkt in die Zwischenablage diktieren
 Export als reiner Text, Markdown, SRT und WebVTT, auf Wunsch mit Originaltext
 Optionaler lokaler Transkriptverlauf mit Titeln, Suche, erneutem Öffnen, Sammelexport und Löschen
 Vollständige Tastaturbedienung und Sprachausgabe; folgt Windows-Textgröße und Kontrastdesigns, mit eigener Textgröße
@@ -607,7 +636,7 @@ Zugriff auf die Audioquelle für Spracherkennung; ein Mikrofon ist nur für Mikr
 ## Notes for certification
 
 ```text
-Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 2.3.2.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 2.3.0 (rolling in 2.3.1, which was not submitted separately), this update only fixes faults: closing a captured app, disconnecting a playback output or losing a microphone shows the recovery banner; a saved output missing at Start reports as a disconnected output consistently; the reconnecting status clears once every track recovers; room-microphone echo is kept out of Zoom captions; OpenAI subtitles meter costs by billed completion audio; saved history durations stop ticking after stop; Latin semicolons no longer split Cohere Transcribe sentences; local transcription keeps a short final sentence and maps caption times across skipped silence; the default microphone is no longer reopened repeatedly when Windows names a default it does not list; an engine switch during a session loads the chosen model and leaves none behind on failure; model removal cannot race a starting session; overlay window styles are changed only on the main thread; OpenAI subtitles close at once when idle; the cost meter keeps its estimate for unreported time; and Pashto and Yiddish captions are laid out right to left. No new feature, network recipient, MSIX capability or product declaration is added, and the privacy policy (effective 14 December 2026) is unchanged. The 10 Store screenshots per language (EN/FR/DE) stay as refreshed in 2.2.0. The test routes below are unchanged.
+Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 2.4.0.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 2.3.0 (rolling in 2.3.1 and 2.3.2, which were not submitted separately), this update adds Quick dictation to clipboard and fixes reliability faults. Quick dictation (Dictate button beside Rehearse, or Ctrl+Shift+D) captures the microphone using the chosen local or cloud engine — including translation — routes captions only to the operator window (never to the presentation overlay, Zoom captions, meeting transcript, history or crash recovery), and writes clean plain text to the Windows clipboard on Stop & copy via the operator-only write_clipboard command (Win32 SetClipboardData through arboard with text-only features; never reads the clipboard, simulates typing or installs keyboard hooks). Reliability fixes rolled in from 2.3.1 and 2.3.2: closing a captured app, disconnecting a playback output or losing a microphone shows the recovery banner; a saved output missing at Start reports as a disconnected output consistently; the reconnecting status clears once every track recovers; room-microphone echo is kept out of Zoom captions; OpenAI subtitles meter costs by billed completion audio and close at once when idle; saved history durations stop ticking after stop; Latin semicolons no longer split Cohere Transcribe sentences; local transcription keeps a short final sentence and maps caption times across skipped silence; the default microphone is no longer reopened repeatedly; engine switches load the chosen model cleanly; model removal cannot race a starting session; overlay window styles change only on the main thread; the cost meter keeps its estimate for unreported time; and Pashto and Yiddish captions are laid out right to left. No new network recipient, MSIX capability or product declaration is added, and the privacy policy (effective 14 December 2026) is unchanged. The 10 Store screenshots per language (EN/FR/DE) stay as refreshed in 2.2.0. The test routes below are unchanged.
 
 Optional Captions in Zoom (off until the user starts it): the Zoom captions button in the operator window's toolbar opens a dialog where the user pastes the caption link (API token) that a Zoom meeting's host copies with Show Captions > Set up manual captioner > Copy the API token, and chooses Start sharing. From then until Stop sharing or the app quits, the app posts finished caption text in one caption language over HTTPS directly to that zoom.us or zoomgov.com address, and Zoom shows it in the meeting's caption bar. This includes captions made offline with Whisper or by the built-in demo; no audio, API key or device information is sent, and nothing passes through a developer server. The dialog says that caption text is sent to Zoom above its Start sharing button, and the privacy policy describes the flow. The link is held in memory only and never saved. To exercise it, host a Zoom meeting (a free Basic account is enough) on an account whose settings have Manual captions on and the third-party caption API token allowed, copy the API token in the meeting, paste it, start sharing, choose Send test caption, then run the built-in demo or Whisper: attendees see the captions after choosing Show Captions. Without a Zoom meeting, open the dialog and paste any https address outside Zoom: it is refused locally with an explanation and nothing is sent. The rest of the app works the same whether or not Zoom is used. Zoom is named descriptively only; the app uses no Zoom logo and is not affiliated with Zoom Communications, Inc.
 
