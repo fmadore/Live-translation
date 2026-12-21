@@ -58,7 +58,8 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
 - **Devices are polled, not watched.** cpal's PulseAudio host does not pass the server's
   subscription events on, so a worker lists the devices every two seconds over one connection
   and, when an id, a name or a default has changed, does what the Windows and macOS watchers do:
-  it bumps the presence counter and tells the interface.
+  it bumps the presence counter and tells the interface. The connection dies with the server, so
+  the worker opens another when the server restarts, or starts after the app.
 - **Dialogs through the desktop portal.** rfd's default Linux backend asks the XDG desktop
   portal over D-Bus, which works from any thread and leaves GTK's main loop, which Tauri runs,
   alone. GNOME, KDE Plasma and most other desktops ship a portal; a bare window manager may
