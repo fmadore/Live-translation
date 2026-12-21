@@ -473,7 +473,7 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
     // also finalize text before reporting that the source has ended.
     let _capture_guard = cancel.clone().drop_guard();
     let origin = proto.origin();
-    let mut policy = Reconnect::new(origin);
+    let mut policy = Reconnect::new(origin, lane);
     // Outside the connect loop, so turn ids and turn start times both survive a reconnect.
     // Guarded: a client Stop cuts off for draining too long still finalizes its open turn.
     let mut acc = FinalizeOnDrop {
