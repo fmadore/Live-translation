@@ -9,7 +9,13 @@
 		trackEngines,
 		trackLanguage
 	} from './stores';
-	import { groupTranscript, markerTime, markerTitle, withMarkers } from './transcript';
+	import {
+		createItemReuse,
+		groupTranscript,
+		markerTime,
+		markerTitle,
+		withMarkers
+	} from './transcript';
 	import {
 		createFindIndex,
 		keepCurrent,
@@ -62,7 +68,8 @@
 
 	const paragraphs = $derived(groupTranscript(transcript, markers));
 	// The paragraphs with the markers between them, in the order they were added.
-	const items = $derived(withMarkers(paragraphs, markers));
+	const reuse = createItemReuse();
+	const items = $derived(reuse(withMarkers(paragraphs, markers)));
 
 	let logEl = $state<HTMLDivElement | null>(null);
 	let following = $state(true);

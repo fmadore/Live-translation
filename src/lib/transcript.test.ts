@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+	createItemReuse,
+	withMarkers,
 	DEFAULT_LABELS,
 	formatTranscript,
 	groupTranscript,
@@ -296,5 +298,31 @@ describe('recentLines', () => {
 	it('keeps everything when nothing can be placed on the timeline', () => {
 		const lines = [line(2), line(1)];
 		expect(recentLines(lines, 60_000)).toEqual(lines);
+	});
+});
+
+describe('reusing the paragraphs that did not change', () => {
+	const line = (id: number, origin: 'microphone' | 'system', text: string) => ({
+		id,
+		origin,
+		text,
+		sourceText: ''
+	});
+
+	it('makes a new item only for the paragraph that grew, and for what follows a new marker', () => {
+		const reuse = createItemReuse();
+		const log = [line(1, 'system', 'One.'), line(2, 'microphone', 'Two.')];
+		const items = (lines: typeof log, markers: Parameters<typeof withMarkers>[1] = []) =>
+			reuse(withMarkers(groupTranscript([...lines].reverse(), markers), markers));
+		const first = items(log);
+		const grown = items([...log, line(3, 'microphone', 'Three.')]);
+		expect(grown[0]).toBe(first[0]);
+		expect(grown[1]).not.toBe(first[1]);
+		expect(grown[1]).toMatchObject({ paragraph: { text: 'Two. Three.' } });
+
+		const marked = items(log, [{ id: 1.5, label: '', atMs: 0 }]);
+		expect(marked.map((item) => item.kind)).toEqual(['paragraph', 'marker', 'paragraph']);
+		expect(marked[0]).toBe(first[0]);
+		expect(marked[2]).toMatchObject({ paragraph: { text: 'Two.' } });
 	});
 });

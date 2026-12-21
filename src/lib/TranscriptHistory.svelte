@@ -1,3 +1,16 @@
+<script lang="ts" module>
+	import { createHistoryCache } from './history';
+
+	/** The saved sessions as last read, kept when the tab is left: opening it again shows them at
+	 *  once and reads only what changed, instead of every session on disk. */
+	let cache = createHistoryCache();
+
+	/** Start as the app does, with nothing read. For the tests, which share this module. */
+	export function forgetReadSessions() {
+		cache = createHistoryCache();
+	}
+</script>
+
 <script lang="ts">
 	import { TARGET_LANGUAGES, captionDirection, languageName } from './languages';
 	import Select from './ui/Select.svelte';
@@ -16,7 +29,6 @@
 	import { t, locale, localeTag, formatDateTime } from './i18n';
 	import { formatElapsed } from './sessionClock.svelte';
 	import {
-		createHistoryCache,
 		historyEnabled,
 		historyError,
 		historyRevision,
@@ -43,8 +55,7 @@
 	// Raw rather than deeply reactive: the list is only ever replaced, and an unchanged session
 	// has to stay the very object the cache holds for the search's own cache to find it. A deep
 	// proxy would hand out a new wrapper with every listing.
-	let sessions = $state.raw<HistoryEntry[]>([]);
-	const cache = createHistoryCache();
+	let sessions = $state.raw<HistoryEntry[]>(cache.entries());
 	let selectedId = $state('');
 	let busy = $state(false);
 	// Kept as caught and worded where it is shown, so the core's failures read in the interface
@@ -366,7 +377,7 @@
 	     reader would be controls over nothing: the opt-ins and one sentence say all there is.
 	     Refresh stays while a listing has failed, as the way to try again. The dialog keeps its
 	     size whichever way this goes (`stableHeight`). -->
-	{#if sessions.length || error}
+	{#if !sessions.length && error}
 		<ToolButton disabled={!desktop || busy} onclick={refresh}>{$t.history.refresh}</ToolButton>
 	{/if}
 	{#if !sessions.length}<p class="hint">{$t.history.empty}</p>{:else}
@@ -384,17 +395,6 @@
 				</Select>
 			</Field>
 		</div>
-		<ToolButton
-			disabled={!query && !from && !to && !language}
-			onclick={() => {
-				query = '';
-				from = '';
-				to = '';
-				language = '';
-			}}
-		>
-			{$t.design.clearFilters}
-		</ToolButton>
 		{#if sessions.length && !filtered.length}<p>{$t.usability.noMatches}</p>{/if}
 		<!-- Several sessions at once: tick them in the list, or every one the filters show, then
 		     save them all to one folder or delete them all after one confirmation that counts
@@ -430,6 +430,23 @@
 					oncancel={() => (confirmBatch = false)}
 				/>
 			{/if}
+			<div class="list-tools">
+				<ToolButton
+					size="sm"
+					disabled={!query && !from && !to && !language}
+					onclick={() => {
+						query = '';
+						from = '';
+						to = '';
+						language = '';
+					}}
+				>
+					{$t.design.clearFilters}
+				</ToolButton>
+				<ToolButton size="sm" disabled={!desktop || busy} onclick={refresh}>
+					{$t.history.refresh}
+				</ToolButton>
+			</div>
 		</div>
 		<div class="history-browser">
 			<ul class="sessions">
@@ -487,10 +504,10 @@
 						<Field label={$t.usability.title}>
 							<input maxlength="120" bind:value={title} disabled={busy} />
 						</Field>
-						<p class="hint">{$t.usability.titleHint}</p>
 						<ToolButton type="submit" disabled={busy || title.trim() === (selected.title ?? '')}>
 							{$t.usability.saveTitle}
 						</ToolButton>
+						<p class="hint">{$t.usability.titleHint}</p>
 					</form>
 					<div class="actions">
 						<ToolButton disabled={busy} onclick={() => action('copy')}>
@@ -583,6 +600,11 @@
 		display: grid;
 		gap: var(--space-3);
 		min-width: 0;
+		/* Its buttons take their label's width, not the dialog's. */
+		justify-items: start;
+	}
+	.history > :global(:not(.ui-tool)) {
+		justify-self: stretch;
 	}
 	.filters {
 		display: grid;
@@ -638,6 +660,12 @@
 		gap: var(--space-2) var(--space-3);
 		align-items: center;
 	}
+	.list-tools {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin-left: auto;
+	}
 	.select-all {
 		display: inline-flex;
 		gap: var(--space-2);
@@ -660,6 +688,7 @@
 		gap: var(--space-1);
 		flex: 1;
 		min-width: 0;
+		align-items: flex-start;
 		text-align: left;
 		overflow-wrap: anywhere;
 		line-height: var(--leading-body);
@@ -673,8 +702,13 @@
 	}
 	form {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
 		gap: var(--space-2);
 		margin-bottom: var(--space-3);
+	}
+	form > .hint {
+		grid-column: 1 / -1;
 	}
 	.actions {
 		display: flex;
@@ -703,6 +737,11 @@
 		border-top: 1px solid var(--line);
 		font-size: var(--type-body);
 		line-height: var(--leading-body);
+	}
+	/* A session of a few hours is thousands of lines: only those in view are laid out. */
+	.saved-text > :global(*) {
+		content-visibility: auto;
+		contain-intrinsic-block-size: auto 1.5em;
 	}
 	.saved-text p {
 		margin: var(--space-3) 0;
