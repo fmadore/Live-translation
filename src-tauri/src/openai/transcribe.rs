@@ -38,8 +38,7 @@ const FINALIZE_AFTER: Duration = Duration::from_millis(900);
 const COMMIT: &str = r#"{"type":"input_audio_buffer.commit"}"#;
 
 /// Published list rate in USD an hour: $0.017 per minute of realtime audio (OpenAI's model and
-/// pricing pages, checked 2026-11-23). Keep in step with `hourlyEstimate` for
-/// `openai-transcribe` in `src/lib/providers.ts`.
+/// pricing pages, checked 2026-11-23). `src/lib/contract.test.ts` holds it to `providers.ts`.
 const RATE_PER_HOUR: f64 = 1.02;
 
 #[derive(Clone)]
@@ -214,16 +213,7 @@ fn billed_usage(usage: Option<&serde_json::Value>) -> Option<ReportedUsage> {
     if usage.get("type")?.as_str()? != "duration" {
         return None;
     }
-    let seconds = usage
-        .get("seconds")?
-        .as_f64()
-        .filter(|seconds| seconds.is_finite() && *seconds > 0.0)?;
-    Some(ReportedUsage {
-        cost_usd: seconds * RATE_PER_HOUR / 3_600.0,
-        input_tokens: None,
-        output_tokens: None,
-        audio_seconds: Some(seconds),
-    })
+    ReportedUsage::for_audio(usage.get("seconds")?.as_f64()?, RATE_PER_HOUR)
 }
 
 // ---- Turns ------------------------------------------------------------------------------

@@ -255,6 +255,18 @@ pub struct ReportedUsage {
     pub audio_seconds: Option<f64>,
 }
 
+impl ReportedUsage {
+    /// Billed audio at a list rate in USD an hour. `None` for a duration that is not one.
+    pub fn for_audio(seconds: f64, hourly_rate: f64) -> Option<Self> {
+        (seconds.is_finite() && seconds > 0.0).then_some(Self {
+            cost_usd: seconds * hourly_rate / 3_600.0,
+            input_tokens: None,
+            output_tokens: None,
+            audio_seconds: Some(seconds),
+        })
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct MessageOutcome {
     pub caption: CaptionUpdate,

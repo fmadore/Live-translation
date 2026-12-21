@@ -18,6 +18,7 @@ import {
 import type { SourceSwitch } from './types';
 import { DEMO_LANGUAGES } from './languages';
 import { GLOBAL_SHORTCUT_KEYS } from './globalShortcuts';
+import { PROVIDER_META } from './providers';
 import {
 	glossaryEngineLimit,
 	MAX_GLOSSARY_TERM_LENGTH,
@@ -167,6 +168,18 @@ describe('shared enums', () => {
 			? 'zoom.rs'
 			: 'zoom/mod.rs';
 		expect(sorted(ZOOM_STATES)).toEqual(sorted(serdeVariants(rust(file), 'ZoomState')));
+	});
+});
+
+// Reported usage is priced by the core and the time between reports by the interface, at the same
+// list rate, so a price change made on one side only would bend the cost meter mid-session.
+describe('list rates', () => {
+	it.each([
+		['openai-transcribe', 'openai/transcribe.rs', 'RATE_PER_HOUR'],
+		['mistral', 'mistral/client.rs', 'RATE_REALTIME_3']
+	] as const)('%s costs the same on both sides', (provider, file, name) => {
+		const rate = new RegExp(`^const ${name}: f64 = ([\\d.]+);$`, 'm').exec(rust(file))?.[1];
+		expect(Number(rate)).toBe(PROVIDER_META[provider].hourlyEstimate);
 	});
 });
 

@@ -21,6 +21,7 @@ pub const DEFAULT_MISTRAL_HOST: &str = "api.mistral.ai";
 pub const DEFAULT_TARGET_STREAMING_DELAY_MS: u32 = 480;
 const FINALIZE_AFTER: Duration = Duration::from_millis(900);
 /// Published hourly list rates in USD: Realtime 3 ($0.48/hr) and Realtime 2602 ($0.36/hr).
+/// `src/lib/contract.test.ts` holds the first to `providers.ts`.
 const RATE_REALTIME_3: f64 = 0.48;
 const RATE_REALTIME_2602: f64 = 0.36;
 
@@ -223,23 +224,15 @@ impl RealtimeProtocol for MistralClient {
                 } else {
                     CaptionUpdate::Final
                 };
+                let rate = if self.config.is_realtime_2602() {
+                    RATE_REALTIME_2602
+                } else {
+                    RATE_REALTIME_3
+                };
                 let usage = event
                     .usage
-                    .and_then(|u| u.prompt_audio_seconds)
-                    .filter(|seconds| seconds.is_finite() && *seconds > 0.0)
-                    .map(|seconds| {
-                        let hourly = if self.config.is_realtime_2602() {
-                            RATE_REALTIME_2602
-                        } else {
-                            RATE_REALTIME_3
-                        };
-                        ReportedUsage {
-                            cost_usd: seconds * hourly / 3_600.0,
-                            input_tokens: None,
-                            output_tokens: None,
-                            audio_seconds: Some(seconds),
-                        }
-                    });
+                    .and_then(|usage| usage.prompt_audio_seconds)
+                    .and_then(|seconds| ReportedUsage::for_audio(seconds, rate));
                 return MessageOutcome {
                     caption,
                     control: MessageControl::Closed,
