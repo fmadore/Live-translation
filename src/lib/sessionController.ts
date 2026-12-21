@@ -16,6 +16,28 @@ import { captionLanguageError } from './languages';
 import { spokenLanguageFor } from './providers';
 import { locale, t } from './i18n';
 
+/** How long Stop waits for the run's end to reach the window once the core has answered. */
+const IDLE_WAIT_MS = 1000;
+
+/** The run's last status. The core sends it, and the last captions before it, ahead of its
+ *  answer to Stop, but events and answers travel separately: closing the record or copying a
+ *  dictation on the answer alone could miss the last words. */
+function runEnded(): Promise<void> {
+	return new Promise((resolve) => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let unsubscribe: (() => void) | undefined;
+		const done = () => {
+			clearTimeout(timer);
+			unsubscribe?.();
+			resolve();
+		};
+		timer = setTimeout(done, IDLE_WAIT_MS);
+		unsubscribe = isRunning.subscribe((running) => {
+			if (!running) queueMicrotask(done);
+		});
+	});
+}
+
 /** Own start/stop serialization separately from page rendering. A stop requested during
  * startup waits for that startup; it must not silently return while capture comes alive. */
 export function createSessionController(
@@ -117,6 +139,7 @@ export function createSessionController(
 				const heldEnd = heldRunEnd();
 				try {
 					await port.stopSession();
+					await runEnded();
 					await endTranscriptSession(heldEnd);
 				} catch (error) {
 					statusMessage.set(asStatus(error));

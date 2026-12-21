@@ -38,44 +38,44 @@ that stop the same logic from being written twice.
 
 | ID | Finding | Severity | Where | Status |
 | --- | --- | --- | --- | --- |
-| A1 | A retryable `error` event, a dead path or a send timeout only logged: the source showed Running through the whole backoff (up to 16 s), then Reconnecting without a reason. Each brief Running also restarted the 30 s wait for the offline Whisper offer. Reproduced. | High | `realtime/mod.rs`, `wire.rs`, `sourceFallback.svelte.ts` | Planned |
-| A2 | OpenAI subtitles: speech heard since the last commit held a finished sentence open, so sentences merged while the speaker went on. Came with the drain fix of #338. Reproduced. | High | `openai/transcribe.rs` | Planned |
-| A3 | Qwen: `Throttling.RateQuota`, `.BurstRate` and `.Concurrency` ended the source; only a bare `Throttling` was retried. Reproduced. | Medium | `realtime/wire.rs` | Planned |
-| A4 | A socket dropped during setup, without a Close frame, never counted towards the five failures that end a source. Reproduced. | Medium | `realtime/socket.rs` | Planned |
-| A5 | Gemini Live Translate: a drain ended at the first finished sentence, losing what followed, and otherwise always waited out its four seconds. | Medium | `gemini/client.rs`, `realtime/socket.rs` | Planned |
-| A6 | DeepL: audio still waiting in the paced replay was discarded by a Stop, a Pause or another handover. | Low | `realtime/socket.rs` | Planned |
-| A7 | The two caption languages of one source reconnected at the same moment. | Low | `realtime/policy.rs` | Planned |
-| A8 | One `connected` hook resets a provider's per-connection state, in place of a different event in each client. | Refactor | `realtime/`, all clients | Planned |
-| A9 | One audio-frame builder for the seven clients. | Refactor | `realtime/`, all clients | Planned |
-| A10 | One loopback mechanism for the provider tests, in place of three. | Refactor | `deepl/`, `qwen/`, `openai/` | Planned |
-| A11 | Usage from seconds and an hourly rate is written once, and the rates in Rust and in `providers.ts` are held together by the contract test. | Refactor | `mistral/`, `openai/`, `contract.test.ts` | Planned |
+| A1 | A retryable `error` event, a dead path or a send timeout only logged: the source showed Running through the whole backoff (up to 16 s), then Reconnecting without a reason. Each brief Running also restarted the 30 s wait for the offline Whisper offer. Reproduced. | High | `realtime/mod.rs`, `wire.rs`, `sourceFallback.svelte.ts` | Done |
+| A2 | OpenAI subtitles: speech heard since the last commit held a finished sentence open, so sentences merged while the speaker went on. Came with the drain fix of #338. Reproduced. | High | `openai/transcribe.rs` | Done |
+| A3 | Qwen: `Throttling.RateQuota`, `.BurstRate` and `.Concurrency` ended the source; only a bare `Throttling` was retried. Reproduced. | Medium | `realtime/wire.rs` | Done |
+| A4 | A socket dropped during setup, without a Close frame, never counted towards the five failures that end a source. Reproduced. | Medium | `realtime/socket.rs` | Done |
+| A5 | Gemini Live Translate: a drain ended at the first finished sentence, losing what followed, and otherwise always waited out its four seconds. | Medium | `gemini/client.rs`, `realtime/socket.rs` | Done |
+| A6 | DeepL: audio still waiting in the paced replay was discarded by a Stop, a Pause or another handover. | Low | `realtime/socket.rs` | Done |
+| A7 | The two caption languages of one source reconnected at the same moment. | Low | `realtime/policy.rs` | Done |
+| A8 | One `connected` hook resets a provider's per-connection state, in place of a different event in each client. | Refactor | `realtime/`, all clients | Not done: it would add code to every client and fix nothing |
+| A9 | One audio-frame builder for the seven clients. | Refactor | `realtime/`, all clients | Done |
+| A10 | One loopback mechanism for the provider tests, in place of three. | Refactor | `deepl/`, `qwen/`, `openai/` | Done |
+| A11 | Usage from seconds and an hourly rate is written once, and the rates in Rust and in `providers.ts` are held together by the contract test. | Refactor | `mistral/`, `openai/`, `contract.test.ts` | Done |
 
 ## B. Dictation
 
 | ID | Finding | Severity | Where | Status |
 | --- | --- | --- | --- | --- |
-| B1 | "Stop and retry" after a microphone failure during dictation started a full session with the meeting's options, whose captions reached neither the transcript, the history nor the recovery copy. Reproduced. | High | `+page.svelte`, `launchController.svelte.ts` | Planned |
-| B2 | A final caption that arrived just after Stop's answer was left out of the clipboard. Reproduced. | Medium | `+page.svelte`, `dictationController.svelte.ts` | Planned |
-| B3 | Quitting while dictating could lose the text without a question. | Medium | `quit.ts`, `quitController.svelte.ts` | Planned |
-| B4 | A dictation that failed to start also said that nothing was heard. Reproduced. | Low | `+page.svelte` | Planned |
-| B5 | Cancel waited for local Whisper to transcribe a backlog that was then thrown away. | Low | `+page.svelte` | Planned |
-| B6 | Each run has a kind (live, rehearsal, dictation), set when it starts and cleared when it ends, in place of two sticky flags. | Refactor | `launchController.svelte.ts` | Planned |
+| B1 | "Stop and retry" after a microphone failure during dictation started a full session with the meeting's options, whose captions reached neither the transcript, the history nor the recovery copy. Reproduced. | High | `+page.svelte`, `launchController.svelte.ts` | Done |
+| B2 | A final caption that arrived just after Stop's answer was left out of the clipboard. Reproduced. | Medium | `+page.svelte`, `dictationController.svelte.ts` | Done |
+| B3 | Quitting while dictating could lose the text without a question. | Medium | `quit.ts`, `quitController.svelte.ts` | Done |
+| B4 | A dictation that failed to start also said that nothing was heard. Reproduced. | Low | `+page.svelte` | Done |
+| B5 | Cancel waited for local Whisper to transcribe a backlog that was then thrown away. | Low | `+page.svelte` | Done |
+| B6 | Each run has a kind (live, rehearsal, dictation), set when it starts and cleared when it ends, in place of two sticky flags. | Refactor | `launchController.svelte.ts` | Done |
 
 ## C. Interface
 
 | ID | Finding | Status |
 | --- | --- | --- |
-| C1 | Stacked (150% text in the default window), a running session put the locked setup first: the captions began 1,282 px down an 820 px window. The stage comes first while a session runs. | Planned |
-| C2 | History: three full-width buttons left two lines for the transcript, and the session titles were centred over left-aligned text. | Planned |
-| C3 | Transcript toolbar: it wrapped at the default size and separated the format from Save as…. | Planned |
-| C4 | The recovery preference and its explanation took room under the captions for the whole session; it is in Settings already. | Planned |
-| C5 | The system-audio hint showed while only the room microphone was chosen. | Planned |
-| C6 | The line under the toolbar stayed green while the session was in error. | Planned |
-| C7 | Reading tab: hints in body text rather than the muted hint style. | Planned |
-| C8 | Tip jar: its live region was `display: none` while empty, so a thank-you could go unspoken. | Planned |
-| C9 | Focus fell to the page after Cancel in dictation, saving or replacing a key, showing or clearing a notice, removing a preset, dismissing a dictation and buying a tip. | Planned |
-| C10 | A source continued with offline Whisper never said that the graphics processor had failed: the listener was mounted after the event. | Planned |
-| C11 | Home page: the hero shows a waveform rather than captions over a slide. | Planned |
+| C1 | Stacked (150% text in the default window), a running session put the locked setup first: the captions began 1,282 px down an 820 px window. The stage comes first while a session runs. | Done |
+| C2 | History: three full-width buttons left two lines for the transcript, and the session titles were centred over left-aligned text. | Done |
+| C3 | Transcript toolbar: it wrapped at the default size and separated the format from Save as…. | Done |
+| C4 | The recovery preference and its explanation took room under the captions for the whole session; it is in Settings already. | Done |
+| C5 | The system-audio hint showed while only the room microphone was chosen. | Done |
+| C6 | The line under the toolbar stayed green while the session was in error. | Done |
+| C7 | Reading tab: hints in body text rather than the muted hint style. | Not a fault: the rule in the component is already the hint style |
+| C8 | Tip jar: its live region was `display: none` while empty, so a thank-you could go unspoken. | Done |
+| C9 | Focus fell to the page after Cancel in dictation, saving or replacing a key, showing or clearing a notice, removing a preset, dismissing a dictation and buying a tip. | Done |
+| C10 | A source continued with offline Whisper never said that the graphics processor had failed: the listener was mounted after the event. | Done |
+| C11 | Home page: the hero shows a waveform rather than captions over a slide. | Done |
 
 ## D. Speed
 
@@ -83,9 +83,9 @@ Measured in Chromium with 4,000 logged lines, per finished caption.
 
 | ID | Finding | Status |
 | --- | --- | --- |
-| D1 | Every row of the transcript was rebuilt for each finished caption: 38 ms with three lines to a speaker's turn, 92 ms with one. Keeping unchanged rows measured 11 and 26 ms in a prototype. | Planned |
-| D2 | Each opening of the History tab read, sent and decoded every saved session again. | Planned |
-| D3 | The history reader laid out every line of a long session at once. | Planned |
+| D1 | Every row of the transcript was rebuilt for each finished caption: 38 ms with three lines to a speaker's turn, 92 ms with one. Keeping unchanged rows measured 11 and 26 ms in a prototype. | Done |
+| D2 | Each opening of the History tab read, sent and decoded every saved session again. | Done |
+| D3 | The history reader laid out every line of a long session at once. | Done |
 
 Not worth changing: the resampler, the spool, the level meters, the overlay, and the recovery
 copy's whole-file rewrite (4 ms at 5,000 lines).
@@ -125,10 +125,10 @@ copy's whole-file rewrite (4 ms at 5,000 lines).
 
 | ID | Finding | Status |
 | --- | --- | --- |
-| G1 | `app-store.yml` imported the store's signing identities before the third-party build ran; they are imported after it. | Planned |
-| G2 | A pull request that changes nothing Rust reads skips the four Rust lanes. | Planned |
-| G3 | The macOS and Linux test builds run for changes to `vite.config.js` and `tsconfig.json`, and not for tests alone. | Planned |
-| G4 | Formatting, lint, knip and the audit run on one Node version rather than three. | Planned |
+| G1 | `app-store.yml` imported the store's signing identities before the third-party build ran; they are imported after it. | Done |
+| G2 | A pull request that changes nothing Rust reads skips the four Rust lanes. | Done |
+| G3 | The macOS and Linux test builds run for changes to `vite.config.js` and `tsconfig.json`, and not for tests alone. | Done |
+| G4 | Formatting, lint, knip and the audit run on one Node version rather than three. | Done |
 
 ## Open issues
 

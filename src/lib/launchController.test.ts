@@ -135,7 +135,7 @@ it('keeps the rehearsal’s rail after a run that ended by itself, without the o
 	status({ state: 'running', origin: 'system' });
 	status({ state: 'error', origin: 'system', message: failure });
 	expect(launch.canRehearse).toBe(true);
-	expect(launch.rehearsing).toBe(false);
+	expect(launch.kind).toBe('live');
 
 	startSession.mockImplementationOnce(async () => status({ state: 'idle', message: failure }));
 	await launch.rehearse();
@@ -264,5 +264,45 @@ describe('the provider question', () => {
 		await launch.start();
 		expect(launch.consentAsk).toBeNull();
 		expect(startSession).toHaveBeenCalledOnce();
+	});
+});
+
+describe('the kind of a run', () => {
+	it('is a dictation again when its microphone is retried, with the text so far', async () => {
+		const onDictateBegin = vi.fn();
+		const { launch, startSession, status } = setup({ onDictateBegin });
+		await launch.dictate();
+		expect(onDictateBegin).toHaveBeenLastCalledWith(false);
+		status({ state: 'error', origin: 'microphone', message: { id: 'error.micStream' } });
+		status({ state: 'idle' });
+
+		await launch.relaunch({ ...translation, micDeviceId: null });
+		expect(launch.kind).toBe('dictation');
+		expect(onDictateBegin).toHaveBeenLastCalledWith(true);
+		// The setup captures system audio; the dictation it was still does not.
+		expect(startSession.mock.lastCall?.[0]).toMatchObject({ source: 'microphone', dictate: true });
+	});
+
+	it('is a meeting again after a dictation, for a retry too', async () => {
+		const { launch, startSession, status } = setup();
+		await launch.dictate();
+		status({ state: 'idle' });
+		await launch.start();
+		status({ state: 'idle' });
+		await launch.relaunch(translation);
+		expect(launch.kind).toBe('live');
+		expect(startSession.mock.lastCall?.[0].dictate).toBeUndefined();
+	});
+
+	it('stays opening until a failed dictation has been dropped', async () => {
+		const seen: boolean[] = [];
+		const { launch } = setup(
+			{ onDictateAbort: () => seen.push(launch.opening) },
+			vi.fn().mockRejectedValue(new Error('no microphone'))
+		);
+		await launch.dictate();
+		// Taken for a run that ended by itself, it would be copied: "nothing heard".
+		expect(seen).toEqual([true]);
+		expect(launch.opening).toBe(false);
 	});
 });

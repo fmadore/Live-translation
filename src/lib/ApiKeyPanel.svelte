@@ -14,6 +14,7 @@
 
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { handFocus } from './focus';
 	import { api, isTauri } from './tauri';
 	import { t } from './i18n';
 	import { asStatus, type AppError } from './errors';
@@ -45,6 +46,9 @@
 	// has to be found and pasted again, so the deletion waits for an explicit yes.
 	let removing = $state<Provider | null>(null);
 	let keepEl = $state<HTMLButtonElement | null>(null);
+	// The row swaps its buttons for the key field and back, so each hands the keyboard on.
+	let replaceEl = $state<HTMLButtonElement | null>(null);
+	let keyEl = $state<HTMLInputElement | null>(null);
 
 	// Keep is the safe answer, so it takes focus as in the other decision prompts: Enter keeps
 	// the key, and deleting it has to be aimed at.
@@ -107,14 +111,25 @@
 			knownKeys.set(target, true);
 			onAvailability(target, true);
 			if (provider !== target) return;
-			apiKeyInput = '';
 			available = true;
-			editing = false;
+			closeEditor();
 		} catch (error) {
 			onError(asStatus(error));
 		} finally {
 			saving = false;
 		}
+	}
+
+	function openEditor() {
+		editing = true;
+		apiKeyInput = '';
+		handFocus(() => keyEl);
+	}
+
+	function closeEditor() {
+		editing = false;
+		apiKeyInput = '';
+		handFocus(() => replaceEl);
 	}
 
 	async function clearKey(target: Provider) {
@@ -124,7 +139,9 @@
 			await api.clearApiKey(target);
 			knownKeys.set(target, false);
 			onAvailability(target, false);
-			if (provider === target) available = false;
+			if (provider !== target) return;
+			available = false;
+			handFocus(() => keyEl);
 		} catch (error) {
 			onError(asStatus(error));
 		}
@@ -138,11 +155,9 @@
 				<ToolButton
 					variant="ghost"
 					size="sm"
+					bind:element={replaceEl}
 					disabled={locked}
-					onclick={() => {
-						editing = true;
-						apiKeyInput = '';
-					}}
+					onclick={openEditor}
 				>
 					{$t.key.replace}
 				</ToolButton>
@@ -202,6 +217,7 @@
 					autocapitalize="off"
 					autocorrect="off"
 					spellcheck="false"
+					bind:this={keyEl}
 					bind:value={apiKeyInput}
 					disabled={locked}
 					onkeydown={(event) => event.key === 'Enter' && void saveKey()}
@@ -216,14 +232,7 @@
 					{saving ? $t.key.saving : $t.key.save}
 				</ToolButton>
 				{#if available}
-					<ToolButton
-						variant="ghost"
-						size="sm"
-						onclick={() => {
-							editing = false;
-							apiKeyInput = '';
-						}}
-					>
+					<ToolButton variant="ghost" size="sm" onclick={closeEditor}>
 						{$t.key.cancel}
 					</ToolButton>
 				{/if}

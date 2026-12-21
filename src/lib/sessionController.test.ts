@@ -230,6 +230,33 @@ describe('session coordination', () => {
 		expect(get(controller.busy)).toBe(false);
 	});
 
+	// The core sends the last captions and the Idle before it answers Stop, but the window can
+	// receive the answer first.
+	it('stays busy until the run’s end reaches the window, and no longer than a second', async () => {
+		vi.useFakeTimers();
+		try {
+			const controller = createSessionController({
+				startSession: vi.fn(),
+				stopSession: vi.fn().mockResolvedValue(undefined),
+				pauseSession: vi.fn()
+			});
+			for (const reported of [true, false]) {
+				applyStatus({ state: 'running', origin: 'microphone' });
+				let stopped = false;
+				const stopping = controller.stop().then(() => (stopped = true));
+				await vi.advanceTimersByTimeAsync(500);
+				expect(stopped).toBe(false);
+				if (reported) applyStatus({ state: 'idle' });
+				await vi.advanceTimersByTimeAsync(reported ? 0 : 500);
+				expect(stopped).toBe(true);
+				await stopping;
+				applyStatus({ state: 'idle' });
+			}
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('pauses and resumes a running session, and ignores a pause with none running', async () => {
 		const pauseSession = vi.fn().mockResolvedValue(undefined);
 		const controller = createSessionController({

@@ -18,13 +18,17 @@
 		<p class="hint">{$t.support.note}</p>
 		<p class="hint">{$t.tips.billingNote}</p>
 		<div class="tip-cards" role="group" aria-labelledby={headingId}>
+			<!-- `aria-disabled` while the App Store sheet is up: `disabled` would drop the focus the
+			     pressed card holds. -->
 			{#each tipJar.products as product (product.tier)}
 				<button
 					type="button"
 					class="tip-card ui-card"
-					disabled={tipJar.busyTier !== null}
+					aria-disabled={tipJar.busyTier !== null || undefined}
 					aria-busy={tipJar.busyTier === product.tier}
-					onclick={() => void tipJar.purchase(product.tier)}
+					onclick={() => {
+						if (tipJar.busyTier === null) void tipJar.purchase(product.tier);
+					}}
 				>
 					<span class="tip-name">{$t.tips.tier[product.tier]}</span>
 					<span class="tip-price">
@@ -35,7 +39,7 @@
 		</div>
 		<!-- Always mounted so VoiceOver and screen readers announce the status change when a tip
 		     completes or stays pending for Ask to Buy. -->
-		<div class="tip-live" role="status" aria-live="polite">
+		<div class="live-slot" role="status" aria-live="polite">
 			{#if tipJar.status === 'thanks'}
 				<p class="tip-feedback thanks">{$t.tips.thanks}</p>
 			{:else if tipJar.status === 'pending'}
@@ -63,7 +67,7 @@
 		text-align: left;
 		color: var(--text-body);
 	}
-	.tip-card:disabled {
+	.tip-card[aria-disabled] {
 		opacity: 0.6;
 		cursor: default;
 	}
@@ -79,9 +83,6 @@
 		line-height: 1;
 		color: var(--text-secondary);
 		font-variant-numeric: tabular-nums;
-	}
-	.tip-live:empty {
-		display: none;
 	}
 	.tip-feedback {
 		margin: 0;

@@ -1,7 +1,12 @@
 <script lang="ts">
 	import WhisperActivity from '#lib/WhisperActivity.svelte';
 	import { whisperModels } from '#lib/stores.js';
-	import { whisperPendingSeconds } from '#lib/whisperProgress.js';
+	import {
+		KEEPING_UP_SECONDS,
+		noteWhisperProgress,
+		whisperEngine,
+		whisperPendingSeconds
+	} from '#lib/whisperProgress.js';
 	import { isLocalWhisper } from '#lib/providers.js';
 	import { ledgerCost, runTracks } from '#lib/billing.js';
 	import { onDestroy, onMount } from 'svelte';
@@ -47,7 +52,7 @@
 	import { provideOperatorContext } from '#lib/operatorContext.js';
 	import { createLaunchController } from '#lib/launchController.svelte.js';
 	import { shortcut } from '#lib/shortcuts.js';
-	import { on, isTauri } from '#lib/tauri.js';
+	import { api, on, isTauri } from '#lib/tauri.js';
 	import { listenAll } from '#lib/coreEvents.js';
 	import { describeError } from '#lib/errors.js';
 	import {
@@ -93,15 +98,23 @@
 			// On Cancel, drop dictation immediately so nothing flashes on the idle stage while
 			// capture drains; on Stop & copy, wait for the engine to drain final words first.
 			if (!copy) await dictation.finish(false);
+			// Nobody will read what Whisper still has to transcribe. Within a window or two the
+			// drain is short, and leaves the model loaded for the next dictation.
+			const discard = !copy && whisperRuns && $whisperPendingSeconds > KEEPING_UP_SECONDS;
+			if (discard) await api.discardWhisperPending().catch(() => {});
 			await session.stop();
+			// The core reports the audio it was told to drop as a failure.
+			if (discard) statusMessage.set('');
 			if (copy) await dictation.finish(true);
 		} finally {
 			stoppingDictation = false;
 		}
 	}
 	const overlay = createOverlayController();
+	const stop = () => (dictation.active ? stopDictation(true) : session.stop());
 	const quit = createQuitController({
-		stop: () => (dictation.active ? stopDictation(true) : session.stop()),
+		stop,
+		settleDictation: dictation.settleForQuit,
 		toggleOverlayVisible: () => overlay.toggleOverlayVisible(),
 		// The system-wide Pause key, under the same conditions as the window's own.
 		togglePause: async () => {
@@ -120,8 +133,8 @@
 		rehearsing: () => launch.rehearsalRunning
 	});
 	const device = createDeviceFailure({
-		stop: () => session.stop(),
-		start: (selected) => session.start(selected),
+		stop,
+		start: (selected) => launch.relaunch(selected),
 		refreshApplications: () => preflight.refreshApplications()
 	});
 	// The components under the page read these two from context rather than through props.
@@ -172,7 +185,7 @@
 		engineReady: () => engineReady,
 		applicationReady: (selected) => preflight.applicationReady(selected),
 		launching: () => device.clear(),
-		onDictateBegin: () => dictation.begin(),
+		onDictateBegin: dictation.begin,
 		onDictateAbort: () => void dictation.finish(false)
 	});
 	const rehearsalRunning = $derived(launch.rehearsalRunning);
@@ -269,7 +282,7 @@
 			// `docs/accessibility.md`.
 			followTextScale(),
 			on.caption((c) => {
-				if (launch.dictating) {
+				if (launch.kind === 'dictation') {
 					if (dictation.active) {
 						if (!(c.final && !c.text.trim())) noteActivity(c.origin, 'caption');
 						dictation.noteCaption(c);
@@ -291,6 +304,10 @@
 				device.noteStatus(s);
 				fallback.noteStatus(s);
 			}),
+			// Here rather than in `WhisperActivity`, which is mounted only once a run uses Whisper:
+			// the engine is reported as the model loads, before the first status.
+			on.whisperProgress(noteWhisperProgress),
+			on.whisperEngine((update) => whisperEngine.set(update)),
 			on.tipCompleted((tier) => tipJar.noteCompleted(tier)),
 			on.devicesChanged(() => void preflight.refresh()),
 			// A test is not a session, so it reports on its own channel and never touches the
@@ -328,7 +345,6 @@
 	// window's state.
 	syncNative({ desktop: !browserMode, overlay, clock });
 
-	const stop = () => (dictation.active ? stopDictation(true) : session.stop());
 	const cancelDictation = () => void stopDictation(false);
 	const togglePause = () => void session.pause(!$pauseRequested);
 
@@ -441,8 +457,8 @@
 		{/snippet}
 	</OperatorToolbar>
 
-	<div class="rule" class:live={$isRunning}>
-		{#if $isRunning}<span class="sweep"></span>{/if}
+	<div class="rule" class:live={$isRunning} class:failed={$isRunning && $sessionState === 'error'}>
+		{#if $isRunning && $sessionState !== 'error'}<span class="sweep"></span>{/if}
 	</div>
 
 	<!-- The two regions that speak for the session. Neither holds anything that changes on a
@@ -472,7 +488,7 @@
 		/>
 	{/if}
 
-	<div class="body">
+	<div class="body" class:running={$isRunning}>
 		<aside class="rail">
 			{#if !$isRunning}
 				<MeetingProfiles
@@ -505,7 +521,8 @@
 			{/if}
 		</aside>
 
-		<main class="stage">
+		<!-- Focusable from code only: where the keyboard goes when a banner in it is dismissed. -->
+		<main class="stage" tabindex="-1">
 			{#if whisperRuns}<WhisperActivity />{/if}
 			{#if browserMode}
 				<div class="banner">
@@ -691,6 +708,9 @@
 		position: relative;
 		overflow: hidden;
 	}
+	.rule.failed {
+		background: var(--danger);
+	}
 	.sweep {
 		position: absolute;
 		inset: 0;
@@ -730,6 +750,18 @@
 	.rail > :global(*) {
 		max-width: 23.75rem;
 	}
+	/* Stacked, a running session puts its captions first: the setup above them is locked, and
+	   at a large text size it filled the window and more. */
+	.body.running .stage {
+		order: -1;
+		border-bottom: 1px solid var(--line);
+	}
+	.body.running .rail {
+		border-bottom: 0;
+	}
+	.stage:focus-visible {
+		outline: none;
+	}
 	.stage {
 		padding: var(--space-6) var(--space-6) var(--space-6);
 		display: flex;
@@ -742,6 +774,10 @@
 		}
 		/* Side by side, each column carries its own scrollbar again, so the pre-flight
 		   checklist and the transcript scroll independently. */
+		.body.running .stage {
+			order: 0;
+			border-bottom: 0;
+		}
 		.rail {
 			border-bottom: 0;
 			border-right: 1px solid var(--line);

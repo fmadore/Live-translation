@@ -32,6 +32,9 @@ function defaultWriteClipboard(text: string): Promise<void> {
 	return navigator.clipboard.writeText(text);
 }
 
+/** How long a quit waits for the clipboard, which another program can hold. */
+const CLIPBOARD_TIMEOUT_MS = 2000;
+
 /** State and clipboard workflow for quick voice dictation.
  *
  *  Dictated turns stay completely separate from the meeting transcript, crash recovery spool,
@@ -41,6 +44,8 @@ export class DictationController {
 	readonly #port: DictationPort;
 	#pendingTurnId: number | null = null;
 	#copiedTimer: ReturnType<typeof setTimeout> | undefined;
+	/** The finished run's text on its way to the clipboard. */
+	#finishing: Promise<DictationResult> | null = null;
 
 	constructor(port: Partial<DictationPort> = {}) {
 		this.#port = {
@@ -73,11 +78,13 @@ export class DictationController {
 		return this.liveText.length > 0;
 	}
 
-	/** Start collecting a fresh dictation run, clearing any previous result banner. */
-	begin = (): void => {
+	/** Start collecting a dictation run, clearing any previous result banner. `continued` keeps
+	 *  the text of the run whose microphone was lost, so the clipboard ends up with all of it. */
+	begin = (continued = false): void => {
 		clearTimeout(this.#copiedTimer);
 		this.#pendingTurnId = null;
-		this.segments = [];
+		const before = continued ? this.lastResult?.text : '';
+		this.segments = before ? [before] : [];
 		this.interim = '';
 		this.lastResult = null;
 		this.copiedAgain = false;
@@ -116,9 +123,10 @@ export class DictationController {
 
 	/** End the current dictation run. When `copy` is true, formats the collected turns and
 	 *  writes them to the clipboard (unless nothing was heard); when false (Cancel), discards
-	 *  the run without touching the clipboard. */
+	 *  the run without touching the clipboard. A run already finished answers with its result,
+	 *  once its text has reached the clipboard or failed to. */
 	finish = async (copy: boolean): Promise<DictationResult | null> => {
-		if (!this.active) return this.lastResult;
+		if (!this.active) return this.#finishing ?? this.lastResult;
 		if (this.interim.trim()) {
 			this.segments = [...this.segments, this.interim.trim()];
 		}
@@ -144,7 +152,22 @@ export class DictationController {
 			return empty;
 		}
 
-		return this.#writeToClipboard(text);
+		this.#finishing = this.#writeToClipboard(text).finally(() => (this.#finishing = null));
+		return this.#finishing;
+	};
+
+	/** Before a quit: what has to be waited for so that dictated words are not lost with the
+	 *  window, or null when there is nothing. It answers whether they still are only in this
+	 *  window — the clipboard refused them, or took too long. */
+	settleForQuit = (): (() => Promise<boolean>) | null => {
+		if (!this.active && !this.#finishing) return null;
+		return async () => {
+			const result = await Promise.race([
+				this.finish(true),
+				new Promise<undefined>((resolve) => setTimeout(resolve, CLIPBOARD_TIMEOUT_MS))
+			]);
+			return result === undefined || (!!result?.text && !result.copied);
+		};
 	};
 
 	/** Copy the last dictated text to the clipboard again. */

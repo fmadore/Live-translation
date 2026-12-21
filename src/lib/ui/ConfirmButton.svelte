@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handFocus } from '../focus';
 	import ToolButton from './ToolButton.svelte';
 
 	/** A destructive action that asks once before it acts: the first press turns the button into
@@ -42,12 +43,15 @@
 		onconfirm: () => void;
 		oncancel: () => void;
 	} = $props();
+
+	let buttonEl = $state<HTMLButtonElement | null>(null);
 </script>
 
 <ToolButton
 	variant={confirming ? variant : idleVariant}
 	{size}
 	class={className}
+	bind:element={buttonEl}
 	{disabled}
 	onclick={() => (confirming ? onconfirm() : onask())}
 >
@@ -56,7 +60,10 @@
 		variant={idleVariant === 'ghost' ? 'ghost' : 'default'}
 		{size}
 		disabled={cancelDisabled}
-		onclick={oncancel}
+		onclick={() => {
+			oncancel();
+			handFocus(() => buttonEl);
+		}}
 	>
 		{cancelLabel}
 	</ToolButton>{/if}

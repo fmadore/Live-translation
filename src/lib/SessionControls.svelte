@@ -78,7 +78,7 @@
 <!-- Start and Stop live in the window's one bar, so they stay in the same place while setup,
      captions and transcripts scroll underneath.
 
-     While a start or stop is under way, Start, Rehearse and Stop are `aria-disabled` rather
+     While a start or stop is under way, Start, Rehearse, Stop and Cancel are `aria-disabled` rather
      than `disabled`: a disabled button drops the focus it holds, and the keyboard would be gone
      before the swap above could hand it on. A press is ignored instead, and the style below
      draws them as disabled. -->
@@ -113,8 +113,10 @@
 				variant="ghost"
 				size="lg"
 				bind:element={cancelDictateEl}
-				disabled={busy}
-				onclick={onCancelDictate}
+				aria-disabled={busy || undefined}
+				onclick={() => {
+					if (!busy) onCancelDictate();
+				}}
 			>
 				{$t.dictation.cancel}
 			</ToolButton>

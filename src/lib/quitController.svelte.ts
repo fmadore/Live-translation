@@ -8,6 +8,8 @@ import type { TrayCommand } from './types';
 
 interface QuitActions {
 	stop: () => Promise<void>;
+	/** `DictationController.settleForQuit`, asked before the stop. */
+	settleDictation?: () => (() => Promise<boolean>) | null;
 	toggleOverlayVisible: () => Promise<void>;
 	/** Pause or resume, as the window's own shortcut does: only while a session runs. */
 	togglePause: () => Promise<void>;
@@ -107,7 +109,13 @@ class QuitController {
 
 	/** Stop, drain, finalize — then either ask about unsaved text or leave. */
 	async #finishQuit() {
-		const outcome = await prepareClose(this.#actions.stop);
+		const dictation = this.#actions.settleDictation?.() ?? null;
+		const outcome = await prepareClose(this.#actions.stop, undefined, dictation);
+		if (outcome.kept) {
+			// The stage shows the text and why it was not copied; the next quit goes ahead.
+			await this.#showWindowForQuestion();
+			return;
+		}
 		this.closeEndedSession = outcome.endedSession;
 		this.closeError = '';
 		if (outcome.prompt) {

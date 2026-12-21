@@ -95,10 +95,14 @@ describe('TipJar', () => {
 		const medium = view.getByRole('button', { name: /Medium tip/ });
 		await fireEvent.click(medium);
 
-		expect(medium).toBeDisabled();
+		// Unavailable, but still holding the focus a disabled button would drop.
+		expect(medium).toHaveAttribute('aria-disabled', 'true');
 		expect(medium).toHaveAttribute('aria-busy', 'true');
 		expect(medium).toHaveTextContent('Opening App Store…');
-		expect(view.getByRole('button', { name: /Small tip/ })).toBeDisabled();
+		const small = view.getByRole('button', { name: /Small tip/ });
+		expect(small).toHaveAttribute('aria-disabled', 'true');
+		await fireEvent.click(small);
+		expect(jar.busyTier).toBe('medium');
 
 		finish('purchased');
 		await vi.waitFor(() => {
@@ -106,7 +110,7 @@ describe('TipJar', () => {
 				'Thank you for supporting Live Translation & Subtitles.'
 			);
 		});
-		expect(medium).not.toBeDisabled();
+		expect(medium).not.toHaveAttribute('aria-disabled');
 		jar.dispose();
 	});
 

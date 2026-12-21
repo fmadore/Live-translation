@@ -106,3 +106,62 @@ describe('DictationController', () => {
 		controller.dispose();
 	});
 });
+
+describe('text that has not reached the clipboard', () => {
+	it('is kept by a dictation that continues after its microphone was lost', async () => {
+		const writeClipboard = vi.fn().mockResolvedValue(undefined);
+		const controller = createDictationController({ writeClipboard });
+		controller.begin();
+		controller.noteCaption(caption(1, 'Before the cable came out.', true));
+		await controller.finish(true);
+
+		controller.begin(true);
+		controller.noteCaption(caption(1, 'And after.', true));
+		await controller.finish(true);
+		expect(writeClipboard).toHaveBeenLastCalledWith('Before the cable came out. And after.');
+
+		controller.begin();
+		expect(controller.liveText).toBe('');
+	});
+
+	it('holds a quit only while a dictation runs or is being copied', async () => {
+		let answer!: (error?: Error) => void;
+		const controller = createDictationController({
+			writeClipboard: () =>
+				new Promise((resolve, reject) => {
+					answer = (error) => (error ? reject(error) : resolve());
+				})
+		});
+		expect(controller.settleForQuit()).toBeNull();
+
+		controller.begin();
+		controller.noteCaption(caption(1, 'Copied.', true));
+		void controller.finish(true);
+		const copied = controller.settleForQuit()?.();
+		answer();
+		expect(await copied).toBe(false);
+
+		controller.begin();
+		controller.noteCaption(caption(1, 'Refused.', true));
+		const refused = controller.settleForQuit()?.();
+		answer(new Error('clipboard busy'));
+		expect(await refused).toBe(true);
+		expect(controller.lastResult?.text).toBe('Refused.');
+		// Shown once: the operator can leave without copying it.
+		expect(controller.settleForQuit()).toBeNull();
+	});
+
+	it('does not let a clipboard that never answers hold a quit', async () => {
+		vi.useFakeTimers();
+		try {
+			const controller = createDictationController({ writeClipboard: () => new Promise(() => {}) });
+			controller.begin();
+			controller.noteCaption(caption(1, 'Stuck.', true));
+			const settled = controller.settleForQuit()?.();
+			await vi.advanceTimersByTimeAsync(2000);
+			expect(await settled).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});

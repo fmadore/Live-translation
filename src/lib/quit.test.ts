@@ -167,6 +167,31 @@ describe('preparing to close', () => {
 	});
 });
 
+describe('a dictation the quit ends', () => {
+	it('is settled after the stop, and calls the quit off when its text was not copied', async () => {
+		const order: string[] = [];
+		startRunning();
+		const stop = async () => {
+			order.push('stop');
+			applyStatus({ state: 'idle' });
+		};
+		const settle = (kept: boolean) => async () => {
+			order.push('settle');
+			return kept;
+		};
+		expect(await prepareClose(stop, undefined, settle(true))).toEqual({
+			endedSession: true,
+			prompt: false,
+			kept: true
+		});
+		expect(order).toEqual(['stop', 'settle']);
+		expect(mocks.confirmClose).not.toHaveBeenCalled();
+
+		expect(await prepareClose(stop, undefined, settle(false))).toMatchObject({ prompt: false });
+		expect(mocks.confirmClose).toHaveBeenCalledOnce();
+	});
+});
+
 describe('answering the prompt', () => {
 	it('writes Markdown, records the save, retires the spool, and quits', async () => {
 		pushCaption(caption(1, 'worth keeping'));

@@ -132,7 +132,7 @@ under the toolbar lets you switch that source to offline Whisper inside the same
 of stopping, changing engines and restarting.
 
 - **When it appears.** Whenever a cloud provider rejects or ends a source, or after a source has
-  been **Reconnecting** for 30 seconds. In the second case, reconnection continues alongside the
+  been **Reconnecting** for 30 seconds, brief returns to Running included. In the second case, reconnection continues alongside the
   banner; if the cloud comes back first, the banner disappears. Any second active source keeps
   captioning uninterrupted.
 - **What the button does.** **Continue with offline Whisper** restarts that source on Whisper

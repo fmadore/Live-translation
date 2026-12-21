@@ -113,7 +113,7 @@ it('the tray Quit with nothing live claims the close and goes straight to the un
 	await controller.onTrayCommand('quit');
 	expect(mocks.acknowledgeClose).toHaveBeenCalledOnce();
 	expect(controller.sessionPrompt).toBe(false);
-	expect(mocks.prepareClose).toHaveBeenCalledExactlyOnceWith(stop);
+	expect(mocks.prepareClose).toHaveBeenCalledExactlyOnceWith(stop, undefined, null);
 	expect(mocks.showOperator).toHaveBeenCalledOnce();
 	expect(controller.closePrompt).toBe(true);
 });
@@ -207,4 +207,25 @@ it('opens the settings from Settings… in the macOS application menu, and nothi
 	expect(actions.openSettings).toHaveBeenCalledTimes(1);
 	expect(actions.stop).not.toHaveBeenCalled();
 	expect(mocks.acknowledgeClose).not.toHaveBeenCalled();
+});
+
+it('keeps the window open on dictated text that reached no clipboard, and quits the next time', async () => {
+	const settle = vi.fn();
+	const settleDictation = vi.fn().mockReturnValueOnce(settle).mockReturnValue(null);
+	const controller = createQuitController({
+		stop: vi.fn(),
+		settleDictation,
+		toggleOverlayVisible: vi.fn(),
+		togglePause: vi.fn(),
+		openSettings: vi.fn()
+	});
+	mocks.prepareClose.mockResolvedValue({ endedSession: true, prompt: false, kept: true });
+	await controller.onTrayCommand('quit');
+	expect(mocks.prepareClose.mock.lastCall?.[2]).toBe(settle);
+	expect(mocks.showOperator).toHaveBeenCalledOnce();
+	expect(controller.closePrompt).toBe(false);
+
+	mocks.prepareClose.mockResolvedValue({ endedSession: false, prompt: false });
+	await controller.onTrayCommand('quit');
+	expect(mocks.prepareClose.mock.lastCall?.[2]).toBeNull();
 });

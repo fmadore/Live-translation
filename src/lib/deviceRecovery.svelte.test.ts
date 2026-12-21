@@ -64,6 +64,10 @@ vi.mock('./overlayController.svelte', () => ({
 import Page from '../routes/+page.svelte';
 import { options, applyStatus, transcript, pushCaption, clearTranscript } from './stores';
 import { locale } from './i18n';
+import { aiConsent } from './aiConsent';
+
+// The sessions below were started, so their provider was agreed to.
+aiConsent.set(['Gemini']);
 
 it('reselecting an application stops capture without widening scope or discarding text', async () => {
 	vi.clearAllMocks();
