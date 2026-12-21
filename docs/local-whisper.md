@@ -324,8 +324,9 @@ starts, and again if the graphics processor fails mid-session. The log names the
   caught too) is stopped, and the session continues on the processor from that window, which
   it decodes again there. Its crash never takes the app with it. Discarding the backlog stops
   it at once, even mid-write.
-- **Why it failed.** The app sees only an exit code when the helper dies, so it keeps the last
-  40 lines the helper wrote to standard error and picks the one that says why
+- **Why it failed.** The app sees only an exit code when the helper dies, and a bare "could not
+  load the model" when it answers that a request failed, so it keeps the last 40 lines the
+  helper wrote to standard error since that request and picks the one that says why
   (`helper.rs::cause`, after OpenWhispr's reading of the same libraries' output): an exception
   whisper.cpp caught while loading (`vk::…: ErrorOutOfDeviceMemory`), ggml-vulkan's own check
   before it exits (`ggml_vulkan: error ErrorDeviceLost at …`), then any line with an error word,

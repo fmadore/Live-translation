@@ -12,6 +12,7 @@ mod device;
 #[allow(dead_code)]
 mod engine;
 
+use std::ffi::{CStr, c_char, c_void};
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::ExitCode;
@@ -22,9 +23,12 @@ use whisper_rs::{WhisperContext, WhisperContextParameters, WhisperState};
 use engine::{Request, Response};
 
 fn main() -> ExitCode {
-    // whisper.cpp's and ggml's own progress log is for its developers; this helper has no
-    // tracing backend, so installing the hooks quiets stderr and leaves it for fatal errors.
-    whisper_rs::install_logging_hooks();
+    // SAFETY: `log` matches the callback's type, needs no user data and lives as long as the
+    // program; nothing else has called whisper.cpp yet.
+    unsafe {
+        whisper_rs_sys::whisper_log_set(Some(log), std::ptr::null_mut());
+        whisper_rs_sys::ggml_log_set(Some(log), std::ptr::null_mut());
+    }
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
     match serve(&mut input, &mut output) {
@@ -34,6 +38,27 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// whisper.cpp's and ggml's log: their progress is for their developers, but the app reads their
+/// warnings and errors from standard error, to say why a load or a window failed.
+unsafe extern "C" fn log(
+    level: whisper_rs_sys::ggml_log_level,
+    text: *const c_char,
+    _user: *mut c_void,
+) {
+    if text.is_null() || !explains(level) {
+        return;
+    }
+    // SAFETY: whisper.cpp and ggml pass a NUL-terminated string, valid for the call.
+    let text = unsafe { CStr::from_ptr(text) };
+    // Not `eprint!`, which panics if the app has gone, here inside a C call.
+    let _ = io::stderr().write_all(text.to_bytes());
+}
+
+fn explains(level: whisper_rs_sys::ggml_log_level) -> bool {
+    level == whisper_rs_sys::ggml_log_level_GGML_LOG_LEVEL_WARN
+        || level == whisper_rs_sys::ggml_log_level_GGML_LOG_LEVEL_ERROR
 }
 
 struct Loaded {
@@ -172,6 +197,16 @@ mod tests {
             Some(Response::Tokens { tokens: None })
         );
         assert_eq!(engine::receive::<Response>(&mut answers).unwrap(), None);
+    }
+
+    /// The app looks for the reason of a failure in these lines, and a session's log holds them.
+    #[test]
+    fn only_warnings_and_errors_reach_standard_error() {
+        use whisper_rs_sys::*;
+        assert!(explains(ggml_log_level_GGML_LOG_LEVEL_WARN));
+        assert!(explains(ggml_log_level_GGML_LOG_LEVEL_ERROR));
+        assert!(!explains(ggml_log_level_GGML_LOG_LEVEL_INFO));
+        assert!(!explains(ggml_log_level_GGML_LOG_LEVEL_DEBUG));
     }
 
     #[test]

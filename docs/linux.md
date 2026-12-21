@@ -230,9 +230,10 @@ controls on the screen.
 
 Also seen on that first run: whisper.cpp wrote its progress to standard error, which a desktop
 session sends to the user's journal, several lines a second while captioning. Both the in-process
-Whisper/VAD path and `whisper-vulkan` now call `whisper_rs::install_logging_hooks()`, routing
-in-process messages through `tracing` (silenced below `warn` by default; opt in with
-`RUST_LOG=whisper_rs=debug`) and silencing the Vulkan helper like `transcribe-helper`.
+Whisper/VAD path now calls `whisper_rs::install_logging_hooks()`, routing its messages through
+`tracing` (silenced below `warn` by default; opt in with `RUST_LOG=whisper_rs=debug`).
+`transcribe-helper` is silenced, and `whisper-vulkan` writes only warnings and errors, which the
+app reads to say why the graphics processor failed.
 
 ## Still to do
 
