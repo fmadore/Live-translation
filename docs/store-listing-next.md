@@ -75,7 +75,7 @@ listing is for Windows: 1.13 and later also ship a Mac app, which the listing do
 - **Optional StoreKit 2 tip jar for Mac App Store ([#203](https://github.com/fmadore/Live-translation/issues/203), [#406](https://github.com/fmadore/Live-translation/pull/406)):**
   Adds three voluntary consumable in-app purchases (`io.github.fmadore.live_translation.tip.small`,
   `.medium`, `.large`) under *Settings → App → Support development* (plus the idle footer link
-  *Leave a tip…*, hidden during sessions) exclusively in the `appstore` macOS build. Verified live
+  *Leave a tip…*, hidden during sessions) exclusively in the Mac App Store build. Verified live
   on TestFlight build 33 on macOS 27.2. Does not affect Windows, Linux or the notarised macOS disk
   image.
 - **Consistent compact transcript export-format dropdown & macOS tap-start stall hint ([#407](https://github.com/fmadore/Live-translation/pull/407)):**
