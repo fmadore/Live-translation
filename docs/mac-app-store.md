@@ -11,8 +11,11 @@ version. The port itself is described in [macos.md](macos.md); the Microsoft Sto
 **1.16.0 (build 9) passed App Review and is live on the
 [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)** as of
 21 December 2026 (submitted 23 November 2026, replacing 1.13.1 which had waited unanswered since
-11 November and was withdrawn). **2.4.0 is prepared as the first Mac App Store update**, bringing
-every release from 1.17.0 through 2.4.0 to Mac App Store users: Cohere Transcribe 2 (Nano and 2B
+11 November and was withdrawn). **2.4.0 (build 30) was submitted for App Review on 21 December 2026**
+(uploaded from tag `v2.4.0` via *Mac App Store*
+[run 50755969233](https://github.com/fmadore/Live-translation/actions/runs/50755969233)) and is
+*Waiting for Review*, set to release automatically once approved. It brings every release from
+1.17.0 through 2.4.0 to Mac App Store users: Cohere Transcribe 2 (Nano and 2B
 via the sandboxed `transcribe-helper`), Qwen LiveTranslate (Alibaba Cloud, 60 languages), quick
 dictation to clipboard (`⇧⌘D`), up to 1,000 Names and terms with file import/export, the redesigned
 operator interface with one-click saved overlay positions and profile updates, Gemini 4 Live
@@ -54,10 +57,10 @@ What is ready in the repository:
   terms, Mistral spoken-language hints and resumable `.part` downloads).
 
 Every secret below and the `APPLE_APP_ID` variable (`6831243754`) were set on 5 November 2026.
-After `v2.4.0` is tagged, what only the maintainer can do: trigger the *Mac App Store* workflow on
-`v2.4.0` with *upload* ticked, optionally verify `transcribe-helper`, file import and quick
-dictation on a real Mac via TestFlight, paste the 2.4.0 text below into App Store Connect and
-submit for review. The one question that was open,
+Build **30** (`v2.4.0`, run `50755969233`) was uploaded, processed, attached and submitted for App
+Review on 21 December 2026 with the text below. What remains: answering App Review if any question
+arises, and a hands-on TestFlight check of `transcribe-helper`, file import and quick dictation on
+a real Mac. The one question that was open,
 [system audio in the sandbox](#the-open-question-system-audio-in-the-sandbox), is answered.
 
 ## The open question: system audio in the sandbox

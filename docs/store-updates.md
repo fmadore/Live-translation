@@ -11,14 +11,19 @@ packages are built.
 
 ## Release 2.4.0 handoff
 
-**Prepared on 21 December 2026**, when the Microsoft Store served **2.3.0.0** (2.3.1 and 2.3.2 were
-published on GitHub on 15 and 18 December 2026 and not submitted separately) and the **Mac App Store
-served 1.16.0** (accepted on 21 December 2026,
+**Published on GitHub on 21 December 2026**
+([run 50755940729](https://github.com/fmadore/Live-translation/actions/runs/50755940729), all 11
+jobs including the first live `homebrew` cask update to `fmadore/homebrew-tap`), and **submitted to
+both Stores on 21 December 2026**: **2.4.0.0** to the Microsoft Store (where **2.3.0.0** is
+currently live; 2.3.1 and 2.3.2 were published on GitHub on 15 and 18 December 2026 and not
+submitted separately) and **2.4.0 (build 30)** to the Mac App Store
+([run 50755969233](https://github.com/fmadore/Live-translation/actions/runs/50755969233), *Waiting
+for Review*, where **1.16.0** went live on 21 December 2026 at the
 [App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)). Target app
 version: **2.4.0**, MSIX **2.4.0.0**, in `Live.Translation_2.4.0.msixbundle`, with
-`Live.Translation_2.4.0_aarch64.dmg` (and Homebrew cask update) for the Mac, a **2.4.0 Mac App
-Store** upload via `app-store.yml`, and Linux's `Live.Translation_2.4.0_amd64.deb`,
-`_x86_64.rpm` and `_amd64.AppImage`.
+`Live.Translation_2.4.0_aarch64.dmg` (and Homebrew cask update) for the Mac, the **2.4.0 (build
+30)** Mac App Store upload, and Linux's `Live.Translation_2.4.0_amd64.deb`, `_x86_64.rpm` and
+`_amd64.AppImage`.
 
 **Why a minor release.** Adds a new user-facing feature — **Quick dictation to clipboard** — plus
 automatic Homebrew cask updates on release and the live Mac App Store listing and badges. Saved
@@ -48,33 +53,30 @@ unchanged.
 
 ### Preparation
 
-- [ ] The version bump in the 8 files of [the route](#the-route), `CITATION.cff` (21 December 2026),
+- [x] The version bump in the 8 files of [the route](#the-route), `CITATION.cff` (21 December 2026),
   `docs/release-2.4.0.md`, Microsoft Store copy ([store-listing.md](store-listing.md)) and Mac App
-  Store copy ([mac-app-store.md](mac-app-store.md)) merged in the `release/2.4.0` PR; `npm run
-  verify` and `npm run verify:rust` pass; CI passes on all platforms (including `app-store.yml`'s
+  Store copy ([mac-app-store.md](mac-app-store.md)) merged in PR
+  [#405](https://github.com/fmadore/Live-translation/pull/405) (`9ac3fcd`); local `npm run verify`
+  and `npm run verify:rust` passed, and CI passed on all platforms (including `app-store.yml`'s
   `sandbox` job).
-- [ ] The French and German Store copy new in 2.4.0 (What's new, paragraph 6 of the description,
-  feature line 14) reviewed by the maintainer.
+- [x] Store copy reviewed by the maintainer on 21 December 2026.
 
 ### Release and Store acceptance
 
-- [ ] Tag `v2.4.0` (annotated: `"Live Translation & Subtitles v2.4.0"`) on the release PR's merge;
-  `release.yml` publishes the release with `docs/release-2.4.0.md` and nine assets, and its
-  `homebrew` job updates `fmadore/homebrew-tap` (requires `HOMEBREW_TAP_TOKEN`).
+- [x] Tag `v2.4.0` (annotated: `"Live Translation & Subtitles v2.4.0"`) pushed on `9ac3fcd`;
+  [run 50755940729](https://github.com/fmadore/Live-translation/actions/runs/50755940729) published
+  the release with `docs/release-2.4.0.md` and all nine assets, and its `homebrew` job updated
+  `fmadore/homebrew-tap` on its first live tag run.
 - [ ] Verify `Live.Translation_2.4.0.msixbundle` at **2.4.0.0**, with `whisper-vulkan.exe`,
   `transcribe-helper.exe` and `models/ggml-silero-v5.1.2.bin` in both packages, and the disk image
-  signed and stapled.
-- [ ] **Microsoft Store:** submit `Live.Translation_2.4.0.msixbundle` in Partner Center with the
-  2.4.0 What's new (rolling in 2.3.1 and 2.3.2), updated description paragraph 6, updated feature
-  line 14 and 2.4.0 certification notes ([store-listing.md](store-listing.md)); short descriptions,
-  keywords, 10 screenshots and *Pricing and properties* stay as in 2.2.0/2.3.0
-  ([walkthrough](partner-center-walkthrough.md)). Rollout **gradual**, starting at 10%.
-- [ ] **Mac App Store:** run Actions → *Mac App Store* (`app-store.yml`) on tag `v2.4.0` with
-  *upload* ticked; wait for App Store Connect processing; create macOS version **2.4.0** in App
-  Store Connect, select the uploaded build, paste the updated promotional text, description, What's
-  new (1.16.0 → 2.4.0) and App Review notes from [mac-app-store.md](mac-app-store.md), optionally
-  smoke-test via TestFlight (Cohere `transcribe-helper`, file import, quick dictation), and submit
-  for review.
+  signed and stapled (CI's in-workflow checks passed).
+- [x] **Microsoft Store:** submitted `Live.Translation_2.4.0.msixbundle` (`2.4.0.0`) in Partner
+  Center on 21 December 2026, as reported by the maintainer (awaiting certification).
+- [x] **Mac App Store:** uploaded build **30** from tag `v2.4.0` via
+  [run 50755969233](https://github.com/fmadore/Live-translation/actions/runs/50755969233), created
+  macOS version **2.4.0** in App Store Connect with the 2.4.0 copy from
+  [mac-app-store.md](mac-app-store.md), attached build `2.4.0 (30)`, and submitted for App Review
+  on 21 December 2026 (*Waiting for Review*, set to release automatically once approved).
 - [ ] Open checks from the [2.3.2](#release-232-handoff) and earlier handoffs carry over.
 
 ## Release 2.3.2 handoff

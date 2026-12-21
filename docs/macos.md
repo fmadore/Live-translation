@@ -31,7 +31,7 @@ those runs, not a real meeting.
 | Quit and Dock | ⌘Q runs the tray's Quit (stop, finalise, ask); Dock icon reopens the window | tested |
 | Interface | macOS's words in EN/FR/DE (`i18n/mac.ts`); ⌘ shortcuts written ⇧⌘P | tested |
 | Packaging | `.app` and `.dmg`, ad hoc in CI; signed and notarised in each release | built locally; notarised 1.18.0 tested |
-| Mac App Store | free; sandboxed build, signing and upload workflow; no support link | **1.16.0 accepted and live** ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)); 2.4.0 update prepared |
+| Mac App Store | free; sandboxed build, signing and upload workflow; no support link | **1.16.0 live** ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)); **2.4.0 (build 30)** submitted 21 December 2026, awaiting review |
 
 ## Decisions
 
@@ -466,7 +466,7 @@ microphone, the sandboxed build.
 1. **The rest of the first-run checklist** (above); then the decisions the issue leaves to
    evidence: the oldest macOS supported (14.6 if it runs there), and Whisper's speed on Metal,
    now on by default, measured against the CPU with the setup's graphics-processor switch.
-2. **Mac App Store 2.4.0 update and TestFlight**: 1.16.0 was accepted on 21 December 2026
-   ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)); upload
-   2.4.0 via `app-store.yml` and run a TestFlight check of the sandboxed Cohere helper, file
-   import and quick dictation ([mac-app-store.md](mac-app-store.md)).
+2. **Mac App Store 2.4.0 review and TestFlight**: 1.16.0 went live on 21 December 2026
+   ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)), and 2.4.0
+   (build 30) was submitted the same day; answer App Review if needed and run a TestFlight check of
+   the sandboxed Cohere helper, file import and quick dictation ([mac-app-store.md](mac-app-store.md)).

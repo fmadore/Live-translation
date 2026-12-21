@@ -1,13 +1,17 @@
 # Next Store submission — 2.4.0
 
-**2.4.0 is prepared, not submitted.** Once its release is published, upload
+**2.4.0 was published on GitHub and submitted to both Stores on 21 December 2026** (awaiting
+Microsoft Store certification for **2.4.0.0** and Apple App Review for **2.4.0**, build **30**).
+Microsoft Store submission used
 `https://github.com/fmadore/Live-translation/releases/download/v2.4.0/Live.Translation_2.4.0.msixbundle`
-(MSIX 2.4.0.0, native x64 and ARM64) to Microsoft Partner Center, and upload **2.4.0** to App Store
-Connect via the *Mac App Store* workflow on tag `v2.4.0` ([Mac App Store notes](mac-app-store.md)).
+(MSIX 2.4.0.0, native x64 and ARM64); Mac App Store build **30** was uploaded from tag `v2.4.0`
+via *Mac App Store*
+[run 50755969233](https://github.com/fmadore/Live-translation/actions/runs/50755969233)
+([Mac App Store notes](mac-app-store.md)).
 For Microsoft Store users upgrading from **2.3.0**, 2.4.0 rolls in **2.3.1** (15 December 2026) and
 **2.3.2** (18 December 2026, neither submitted separately). What's new (all three languages), the
 sixth description paragraph, the fourteenth feature line and the certification notes' first
-paragraph update for quick dictation ([store-listing.md](store-listing.md),
+paragraph updated for quick dictation ([store-listing.md](store-listing.md),
 [release notes](release-2.4.0.md)).
 
 **2.3.0 is live in the Microsoft Store as 2.3.0.0**, as the maintainer reported on 15 December 2026

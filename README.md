@@ -46,7 +46,7 @@ English, French and German interface · MIT licence**
   [earlier releases](docs/release-notes.md)).
 - **In the Mac App Store:**
   **[1.16.0](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)** (live;
-  **2.4.0** submission prepared, [submission notes](docs/mac-app-store.md)).
+  **2.4.0** in Apple's review, [submission notes](docs/mac-app-store.md)).
 
 ## What it does
 
