@@ -325,7 +325,7 @@ writes in place and truncates a longer file it replaces, and the support link is
 - *A refused permission looked like a quiet room*: after "Don't Allow" the tap runs and delivers
   exact zeros, with no error. While another process plays into what is tapped and only zeros
   arrive for three seconds, the meter events are marked `silenced` and the interface names the
-  setting to open (`SilenceWatch` in `audio/loopback.rs`). Retested: the hint appeared three
+  setting to open (`SilenceWatch` in `audio/loopback/macos_impl.rs`). Retested: the hint appeared three
   seconds into `afplay` on a refused build and went once it stopped. There is no public API to
   ask for the permission itself; a stream that really plays digital silence (a call joined
   while everyone is muted, with its output open) shows the same hint until the first real
@@ -493,8 +493,8 @@ Captions in Zoom dialog and titled transcript history.
   `coreaudiod` until Stop abandoned it after three seconds (and teardown logged a 90 s wait).
   Once `Live Translation (sandbox).app` was added under *System Settings → Privacy & Security →
   Screen & System Audio Recording → System Audio Recording Only*, both all-output and
-  one-application taps worked immediately. Fixed in `audio/loopback.rs` (`start_tap_with_stall_hint`):
-  if `Tap::start` is still waiting after five seconds, a watchdog emits `silenced` meter events so
+  one-application taps worked immediately. Fixed in `audio/loopback/macos_impl.rs`
+  (`start_tap_with_stall_hint`): if `Tap::start` is still waiting after five seconds, a watchdog emits `silenced` meter events so
   the interface immediately names the System Settings pane instead of sitting on "Listening…".
 - *Compact export-format dropdown styling on WebKit*: `ExportFormatSelect` (`compact`) used a raw
   `<select>` without `appearance: none`, so WebKit drew a smaller native macOS Aqua popup pill
