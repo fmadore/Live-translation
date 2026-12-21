@@ -219,7 +219,7 @@ instead of looping. A setup that times out, loses its socket or is closed with a
 is retried the same way, as Reconnecting, and the fifth such failure in a row ends the source;
 an accepted setup resets the count. When a WebSocket handshake or DeepL REST session request
 answers HTTP 429 or 503 with a numeric `Retry-After` header, the reconnect policy waits at
-least that many seconds (plus a 1 s margin and per-source jitter, capped at 300 s) instead of
+least that many seconds (plus a 1 s margin and per-connection jitter, capped at 300 s) instead of
 retrying early. When a cloud provider reports actual billing usage (`usageMetadata` on Gemini
 Live, `usage.prompt_audio_seconds` on Mistral `transcription.done`, or the `duration` usage on
 each OpenAI subtitle completion), the runner emits incremental `usage` events so the cost meter

@@ -52,7 +52,7 @@ pub(super) enum RunEnd {
     /// can recover from. Retried with backoff, and shown to the operator.
     Failed(anyhow::Error),
     /// A handshake or REST session request answered 429 or 503 with a `Retry-After` header.
-    /// Waits at least `retry_after` (plus per-source jitter) before reconnecting.
+    /// Waits at least `retry_after` (plus per-connection jitter) before reconnecting.
     RateLimited {
         error: anyhow::Error,
         retry_after: Duration,
