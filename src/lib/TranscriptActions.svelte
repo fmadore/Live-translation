@@ -199,6 +199,7 @@
 	<div class="copy">
 		<!-- Shows the window Copy will actually use: the whole log when it has no timing. -->
 		<Select
+			compact
 			aria-label={$t.transcript.copyRange}
 			value={String(copyWindow)}
 			disabled={copying || !timed}
@@ -299,10 +300,6 @@
 	}
 	.spacer {
 		flex: 1;
-	}
-	.copy :global(.ui-select select) {
-		min-height: var(--control-sm);
-		background: var(--surface-0);
 	}
 	.state {
 		font-size: var(--type-caption);

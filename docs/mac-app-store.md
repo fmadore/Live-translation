@@ -26,9 +26,9 @@ size`), `Settings…` (`⌘,`) in the application menu, the macOS full-screen ov
 
 The listing's primary language is English (U.K.). The promotional text, What's New, description and
 review notes below are updated for **2.4.0**. The store build never checks for new versions; only
-the disk image can. The current English screenshots (six images at 1280 × 800 from the sandboxed
-build) are in [store-screenshots/mac/en](store-screenshots/README.md#mac-app-store-english) and can
-be refreshed in a later Mac session once the 2.4.0 build runs on real hardware. The 5 November 2026
+the disk image can. The updated English screenshots (ten images at 1280 × 800, Light theme, no
+alpha, captured on 21 December 2026 from the 2.4.0 sandboxed build) are in
+[store-screenshots/mac/en](store-screenshots/README.md#mac-app-store-english). The 5 November 2026
 upload is a 1.12-era build: do not submit it. The Mac App Store version remains **free**, with
 every feature unlocked. Starting after 2.4.0, the store build adds an optional StoreKit 2 **tip
 jar** of three consumable in-app purchases ([#203](https://github.com/fmadore/Live-translation/issues/203)),
@@ -64,9 +64,14 @@ What is ready in the repository:
 
 Every secret below and the `APPLE_APP_ID` variable (`6831243754`) were set on 5 November 2026.
 Build **30** (`v2.4.0`, run `50755969233`) was uploaded, processed, attached and submitted for App
-Review on 21 December 2026 with the text below. What remains: answering App Review if any question
-arises, and a hands-on TestFlight check of `transcribe-helper`, file import and quick dictation on
-a real Mac. The one question that was open,
+Review on 21 December 2026 with the text below. On 21 December 2026 the 2.4.0 sandboxed build was
+also exercised on an Apple silicon Mac Studio (macOS 27.2): `transcribe-helper` (Cohere Nano),
+Whisper Base on Metal, system audio and single-application capture (QuickTime Player), `.csv`
+Names and terms import, Markdown export in place, quick dictation's no-microphone path, full-screen
+overlay, Gemini bilingual translation (with the first-use consent dialog) and the 10 updated
+1280 × 800 App Store screenshots all passed ([macos.md](macos.md#third-run-21-december-2026-240-sandboxed)).
+What remains: answering App Review if any question arises (and uploading the refreshed 10
+screenshots in App Store Connect). The one question that was open,
 [system audio in the sandbox](#the-open-question-system-audio-in-the-sandbox), is answered.
 
 ## The open question: system audio in the sandbox
@@ -74,8 +79,9 @@ a real Mac. The one question that was open,
 **Answered on 11 November 2026: taps work in the App Sandbox.** The sandbox spike (the store's
 entitlements, ad hoc signed) captured system audio on an M2 Mac mini on macOS 26 once *System
 Audio Recording* was allowed, downloaded a model into its container, reached Gemini and wrote
-exports in place ([macOS notes](macos.md#first-run-1011-november-2026)). One-application capture
-was tried with the direct build only. What follows is the question as it stood.
+exports in place ([macOS notes](macos.md#first-run-1011-november-2026)); one-application capture
+was also verified inside the App Sandbox on 21 December 2026 (QuickTime Player with Cohere Nano).
+What follows is the question as it stood.
 
 System audio and one-application capture use Core Audio process taps
 (`src-tauri/src/audio/tap.rs`). Apple documents no entitlement for them and says nothing about
@@ -195,7 +201,7 @@ question touches generated content. The expected rating is 4+.
 
 Every paragraph is one unwrapped line for pasting. Screenshots must show the Mac app
 (Guideline 2.3.3), at one of App Store Connect's Mac sizes (1280 × 800, 1440 × 900, 2560 × 1600
-or 2880 × 1800), with no alpha channel. The current set, six images at 1280 × 800 from the
+or 2880 × 1800), with no alpha channel. The current set, ten images at 1280 × 800 from the 2.4.0
 sandboxed build, is in [store-screenshots/mac/en](store-screenshots/README.md#mac-app-store-english).
 
 **Name** (30 characters at most): `Live Translation & Subtitles`

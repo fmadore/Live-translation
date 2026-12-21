@@ -169,6 +169,7 @@ pub fn run_system_loopback(
 
 #[cfg(target_os = "macos")]
 mod macos_impl {
+    use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
     use std::time::{Duration, Instant};
 
     use anyhow::{Context, Result};
@@ -185,6 +186,14 @@ mod macos_impl {
     /// checked, unless Core Audio reports a device change first.
     const CHECK_INTERVAL: Duration = Duration::from_secs(1);
 
+    /// How long `Tap::start` may wait in Core Audio before reporting the System Audio Recording
+    /// hint. A granted tap starts in a few milliseconds; waiting several seconds means
+    /// `coreaudiod` is holding `AudioDeviceStart` for an unanswered or suppressed TCC prompt.
+    const START_STALL_AFTER: Duration = Duration::from_secs(5);
+
+    /// How often the start-stall watchdog checks cancellation while waiting.
+    const START_POLL_STEP: Duration = Duration::from_millis(100);
+
     pub fn run(
         device_id: Option<&str>,
         capture: &SystemCapture,
@@ -194,13 +203,14 @@ mod macos_impl {
         cancel: &CancellationToken,
     ) -> Result<()> {
         let mut silence = SilenceWatch::new(level_tx.clone());
+        let stall_tx = level_tx.clone();
         let make_state =
             |rate| CaptureState::new(Origin::System, rate, target_rate, level_tx, chunk_tx);
         match capture {
             SystemCapture::Output => {
                 let uid = pick_output(device_id)?;
                 let target = Target::Output { device_uid: &uid };
-                let tap = Tap::start(&target, make_state)?;
+                let tap = start_tap_with_stall_hint(&target, make_state, &stall_tx, cancel)?;
                 park_while_present(cancel, CHECK_INTERVAL, || {
                     anyhow::ensure!(
                         output_uids()?.contains(&uid),
@@ -218,7 +228,12 @@ mod macos_impl {
                     .context("select an application before starting capture")?;
                 let guard = ProcessGuard::selected(identity)?;
                 let mut objects = audio_processes(identity.pid)?;
-                let mut tap = Tap::start(&Target::Processes(&objects), make_state)?;
+                let mut tap = start_tap_with_stall_hint(
+                    &Target::Processes(&objects),
+                    make_state,
+                    &stall_tx,
+                    cancel,
+                )?;
                 tracing::info!(processes = objects.len(), "capturing one application");
                 park_while_present(cancel, CHECK_INTERVAL, || {
                     anyhow::ensure!(
@@ -246,6 +261,94 @@ mod macos_impl {
         }
         tracing::info!("Core Audio tap capture stopped");
         Ok(())
+    }
+
+    /// Start a Core Audio tap while watching for a stalled `AudioDeviceStart`.
+    ///
+    /// On macOS, when System Audio Recording permission is unanswered — or suppressed by the OS
+    /// without showing a dialog — `coreaudiod` blocks `AudioDeviceStart` inside `Tap::start` for
+    /// up to ~90 seconds, so the main loop's [`SilenceWatch`] is never reached. While `Tap::start`
+    /// is running, a short-lived watchdog waits [`START_STALL_AFTER`] and then emits `silenced`
+    /// meter events so the interface names the System Settings pane to check. Dropping the
+    /// channel as soon as `Tap::start` returns wakes and ends the watchdog immediately.
+    fn start_tap_with_stall_hint(
+        target: &Target<'_>,
+        make_state: impl FnOnce(u32) -> CaptureState,
+        level_tx: &Sender<AudioLevel>,
+        cancel: &CancellationToken,
+    ) -> Result<Tap> {
+        let (done_tx, done_rx) = mpsc::channel::<()>();
+        let watch_tx = level_tx.clone();
+        let watch_cancel = cancel.clone();
+        let _ = std::thread::Builder::new()
+            .name("tap-start-watch".into())
+            .spawn(move || {
+                watch_tap_start(
+                    &done_rx,
+                    &watch_tx,
+                    &watch_cancel,
+                    START_STALL_AFTER,
+                    CHECK_INTERVAL,
+                    START_POLL_STEP,
+                );
+            });
+        let result = Tap::start(target, make_state);
+        drop(done_tx);
+        result
+    }
+
+    /// Wait up to `stall_after` for `done_rx` to close; if it has not closed and `cancel` is not
+    /// set, send `silenced` system-audio levels every `pulse_every` until either happens.
+    fn watch_tap_start(
+        done_rx: &Receiver<()>,
+        level_tx: &Sender<AudioLevel>,
+        cancel: &CancellationToken,
+        stall_after: Duration,
+        pulse_every: Duration,
+        poll_step: Duration,
+    ) {
+        if !wait_while_stalled(done_rx, cancel, stall_after, poll_step) {
+            return;
+        }
+        tracing::warn!(
+            ?stall_after,
+            "Core Audio tap start is still waiting; System Audio Recording permission may be \
+             pending or suppressed"
+        );
+        loop {
+            let _ = level_tx.try_send(AudioLevel {
+                source: Origin::System,
+                rms: 0.0,
+                peak: 0.0,
+                silenced: true,
+            });
+            if !wait_while_stalled(done_rx, cancel, pulse_every, poll_step) {
+                return;
+            }
+        }
+    }
+
+    /// Returns `true` if the full `duration` elapsed with `done_rx` still open and `cancel` unset.
+    fn wait_while_stalled(
+        done_rx: &Receiver<()>,
+        cancel: &CancellationToken,
+        duration: Duration,
+        poll_step: Duration,
+    ) -> bool {
+        let deadline = Instant::now() + duration;
+        loop {
+            if cancel.is_cancelled() {
+                return false;
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return true;
+            }
+            match done_rx.recv_timeout(remaining.min(poll_step)) {
+                Ok(()) | Err(RecvTimeoutError::Disconnected) => return false,
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+        }
     }
 
     /// How long something must play while the tap delivers only exact zeros before the meter
@@ -386,6 +489,66 @@ mod macos_impl {
             );
             watch.check(false, || true, start + Duration::from_secs(7));
             assert!(rx.try_recv().expect("a silenced level").silenced);
+        }
+
+        #[test]
+        fn stalled_tap_start_reports_silenced_hint_until_tap_finishes() {
+            let (done_tx, done_rx) = mpsc::channel::<()>();
+            let (level_tx, mut level_rx) = tokio::sync::mpsc::channel(16);
+            let cancel = CancellationToken::new();
+            let watch_cancel = cancel.clone();
+            let handle = std::thread::spawn(move || {
+                watch_tap_start(
+                    &done_rx,
+                    &level_tx,
+                    &watch_cancel,
+                    Duration::from_millis(30),
+                    Duration::from_millis(20),
+                    Duration::from_millis(5),
+                );
+            });
+            // Wait long enough for the stall threshold to fire at least once.
+            std::thread::sleep(Duration::from_millis(80));
+            drop(done_tx);
+            handle.join().expect("watchdog exits cleanly");
+            let level = level_rx.try_recv().expect("silenced hint emitted on stall");
+            assert!(level.silenced);
+            assert_eq!(level.source, Origin::System);
+            assert_eq!(level.rms, 0.0);
+        }
+
+        #[test]
+        fn fast_tap_start_emits_no_silenced_hint() {
+            let (done_tx, done_rx) = mpsc::channel::<()>();
+            let (level_tx, mut level_rx) = tokio::sync::mpsc::channel(16);
+            let cancel = CancellationToken::new();
+            drop(done_tx);
+            watch_tap_start(
+                &done_rx,
+                &level_tx,
+                &cancel,
+                Duration::from_secs(5),
+                Duration::from_secs(1),
+                Duration::from_millis(10),
+            );
+            assert!(level_rx.try_recv().is_err());
+        }
+
+        #[test]
+        fn cancelled_tap_start_exits_without_emitting_hint() {
+            let (_done_tx, done_rx) = mpsc::channel::<()>();
+            let (level_tx, mut level_rx) = tokio::sync::mpsc::channel(16);
+            let cancel = CancellationToken::new();
+            cancel.cancel();
+            watch_tap_start(
+                &done_rx,
+                &level_tx,
+                &cancel,
+                Duration::from_secs(5),
+                Duration::from_secs(1),
+                Duration::from_millis(10),
+            );
+            assert!(level_rx.try_recv().is_err());
         }
     }
 }
