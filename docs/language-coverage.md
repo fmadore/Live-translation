@@ -90,6 +90,8 @@ contrast/theme checks. Automated DOM assertions cannot establish what Narrator s
   which Mistral counts at 45 languages and dialects without publishing the list. Realtime 3 now
   receives the operator's optional two-letter ISO 639-1 `language` hint (mapping Whisper's `jw`
   to `jv`, omitted on 2602); see the [Mistral API notes](mistral-realtime-api.md#connection-and-setup).
+- 2026-12-21: Mistral subtitles moved to Realtime 3.1, which Mistral counts at 46 languages and
+  dialects, again without publishing the list. Not tried live yet.
 - 2026-11-11: DeepL Voice added for translation with 42 of DeepL's 48 Voice targets, from
   [DeepL's supported-languages page](https://developers.deepl.com/docs/voice/supported-voice-languages)
   (`sources.deepl` in the catalogue). Not in the catalogue yet: Irish, Maltese, Tagalog, and the

@@ -1,9 +1,16 @@
-# Mistral Voxtral Mini Transcribe Realtime 3 API
+# Mistral Voxtral Mini Transcribe Realtime 3.1 API
 
 Cloud subtitle integration. For local subtitles without an account or key, see
 [Whisper](local-whisper.md).
 
-Verified 21 October 2026 against Mistral's Voxtral 3 documentation:
+Moved to Realtime 3.1 on 21 December 2026, the day Mistral released it, from its
+[release note](https://docs.mistral.ai/resources/release-notes/2026-12-21-voxtral-3-1-audio-family),
+the [3.1 model page](https://docs.mistral.ai/models/voxtral-mini-transcribe-realtime-3-1), the
+guides below as they read that day and the `mistralai` Python SDK 3.13.0. **No session has run on
+3.1 yet**: every measurement on this page is Realtime 3.0's
+([what to check](#live-check-pending-on-31)).
+
+Realtime 3.0 was verified 21 October 2026 against Mistral's Voxtral 3 documentation:
 [realtime transcription](https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-in-realtime),
 [turn detection](https://docs.mistral.ai/studio/audio/speech-to-text/turn-detection),
 [context biasing](https://docs.mistral.ai/studio/audio/speech-to-text/bias-context-and-vocabulary),
@@ -21,34 +28,53 @@ and its [client-auth page](https://docs.mistral.ai/studio/audio/deprecated/speec
 
 ## Scope
 
-`voxtral-mini-transcribe-realtime-3-0` (Voxtral Mini Transcribe Realtime 3, released 20 October
-2026) produces same-language realtime transcription. It does **not** translate, so the UI
+`voxtral-mini-transcribe-realtime-3-1` (Voxtral Mini Transcribe Realtime 3.1, released 21
+December 2026) produces same-language realtime transcription. It does **not** translate, so the UI
 exposes it under **Subtitles**. Mistral lists it as a Public Preview Premier model at
-$0.008 per minute of audio ($0.48 an hour), and counts 45 languages and dialects for it without
-publishing the list. The app sends 16 kHz mono signed 16-bit little-endian PCM with a default
+$0.008 per minute of audio ($0.48 an hour), the price of 3.0, and counts 46 languages and dialects
+for it without publishing the list. The app sends 16 kHz mono signed 16-bit little-endian PCM with a default
 target streaming delay of 480 ms, Mistral's recommended starting point. Override the delay with
 `MISTRAL_TARGET_STREAMING_DELAY_MS` to test the latency/accuracy trade-off. Realtime 3 accepts
-any integer from 80 to 1200, or 2400. Any other value gets an `error` event that stops the
-source.
+a multiple of 80 from 80 to 1200, or 2400. Any other value gets an `error` event ("must be one of
+the trained values") that stops the source.
 
-The previous model, `voxtral-mini-transcribe-realtime-2602`, is still generally available
-at $0.006 per minute ($0.36 an hour). It covers 13 languages, and its weights are open under
-Apache 2.0. It speaks the same protocol: set `MISTRAL_TRANSCRIBE_MODEL` in the environment to
-compare the two (model overrides work in any build; only `.env` loading and `*_WS_HOST` /
-`*_API_HOST` overrides are restricted to debug builds). Mistral's migration page has a deprecation-timeline heading but no dates yet.
-Realtime 3 has no open weights: its card lists no licence and no weights.
+Two earlier models speak the same protocol. Set `MISTRAL_TRANSCRIBE_MODEL` in the environment to
+compare them (model overrides work in any build; only `.env` loading and `*_WS_HOST` /
+`*_API_HOST` overrides are restricted to debug builds):
+
+- `voxtral-mini-transcribe-realtime-3-0`, released 20 October 2026: same price, not deprecated.
+- `voxtral-mini-transcribe-realtime-2602`: $0.006 per minute ($0.36 an hour), 13 languages, open
+  weights under Apache 2.0. Deprecated since 31 October 2026; Mistral retires it on **30 April
+  2027**, and the code that serves only 2602 can go then.
+
+Realtime 3.0 and 3.1 have no open weights: their pages list no licence and no weights.
+
+### What 3.1 adds
+
+The release note names one change to realtime sessions, the flush on demand, and two that apply to
+the whole family. The app uses none of them yet:
+
+- **Flush on demand.** `{ "type": "input_audio.flush_now" }` asks for every word spoken so far
+  without waiting for the streaming delay; the remaining deltas are followed by
+  `{ "type": "transcription.flush_done" }` and the session goes on. Sent at `turn.end`, it could
+  close a line on the answer rather than a fixed 480 ms later. Nothing says whether it works
+  beside `turn_detection`, so that needs a live check first.
+- **Candidate languages.** `languages` takes 2 to 5 codes to choose between, instead of one
+  `language`, except `hi`, `ur`, `pa`, `mr` and `gu`. It would suit a meeting held in two known
+  languages; the setup has a single spoken-language choice.
+- **Cantonese** (`yue`). The spoken-language list is Whisper's, which has no Cantonese in this app.
 
 ## Connection and setup
 
 ```text
-wss://api.mistral.ai/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-0
+wss://api.mistral.ai/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-1
 Authorization: Bearer <MISTRAL_API_KEY>
 ```
 
-Mistral's examples use the alias `voxtral-mini-transcribe-realtime-3`, and
-`voxtral-mini-transcribe-realtime-latest` also resolves to Realtime 3. The app pins `-3-0`, so a
+Mistral's examples use the alias `voxtral-mini-transcribe-realtime-3`, and the 3.0 page lists
+`voxtral-mini-transcribe-realtime-latest`; the 3.1 page lists no alias. The app pins `-3-1`, so a
 moved alias cannot change the model under a release. `session.created` names the checkpoint
-being served: `voxtral-mini-transcribe-realtime-3-0-4` on 21 October.
+being served: `voxtral-mini-transcribe-realtime-3-0-4` on 21 October, for 3.0.
 
 ```json
 {
@@ -171,7 +197,8 @@ through `transcription.done` (or a four-second safety timeout) before closing. I
 with no turn open, it waits at most 1.5 seconds: no text is still to come, but the billed seconds
 arrive only with `transcription.done`. Remaining
 accumulated text is finalized and included in exports. Mistral's Voxtral 3 guide shows only
-`input_audio.end`, but Realtime 3 still accepts the flush: the live check sent both. A
+`input_audio.end`, but Realtime 3.0 still accepted the flush: the live check sent both, and the
+SDK of 3.1's release keeps it, as the message that ends the segment (`flush_now` does not). A
 `transcription.done` carries `text`, `segments`, `language` (null in every run so far, whatever
 was spoken), `model` and `usage`.
 
@@ -227,6 +254,22 @@ widen the rules from them.
 Long-lived keys are safe here because the Rust backend, not a web page, opens the WebSocket.
 Mistral's short-lived `rt_*` / `Sec-WebSocket-Protocol` flow is for browser clients that
 cannot set an `Authorization` header.
+
+## Live check pending on 3.1
+
+A key and a few minutes of audio settle it; nothing here runs in tests or CI. Compare with 3.0:
+
+- The session opens, although `session.update` goes out before `session.created`, and
+  `session.updated` echoes the delay, turn detection, glossary and language.
+- Lines close at `turn.end` and at the idle boundary as below
+  (`realtime_3_closes_a_sentence_at_its_detected_end`, ignored by default, drives the whole client).
+- `input_audio.flush` then `input_audio.end` still drain to `transcription.done` with
+  `usage.prompt_audio_seconds`.
+- `input_audio.flush_now` at `turn.end` with `turn_detection` on: accepted or refused, and how soon
+  `transcription.flush_done` follows.
+
+If any of the first three fails, `MISTRAL_TRANSCRIBE_MODEL=voxtral-mini-transcribe-realtime-3-0`
+goes back to the model measured here.
 
 ## Live check, 21 October 2026
 

@@ -350,8 +350,9 @@ Soniox about $4.30, Qwen about $7–12, DeepL about $44, OpenAI about $49, Gemin
 about $53. With one `two_way` session per source serving both languages, Soniox would be about
 $2.20.
 
-Side finding, outside this issue: OpenAI's pricing page now lists `gpt-realtime-translate` at
-$0.034 a minute ($2.04 an hour), against the $3.06 in `providers.ts`. Worth its own check.
+The $3.06 in `providers.ts` is right although OpenAI's pricing page lists `gpt-realtime-translate`
+at $0.034 a minute ($2.04 an hour): the app also asks for the source transcription, by
+`gpt-realtime-whisper`, at $0.017 a minute ($1.02 an hour). Checked 21 December 2026.
 
 ## Privacy facts for `docs/privacy.md`
 

@@ -232,11 +232,11 @@ describe('the running estimate', () => {
 // Review N1: Voxtral's id wrapped with `overflow-wrap: anywhere` and left a lone "0" behind.
 describe('where a model id breaks', () => {
 	it('is after a hyphen that ends a word, never inside a version number', () => {
-		expect(modelIdParts('voxtral-mini-transcribe-realtime-3-0')).toEqual([
+		expect(modelIdParts('voxtral-mini-transcribe-realtime-3-1')).toEqual([
 			'voxtral-',
 			'mini-',
 			'transcribe-',
-			'realtime-3-0'
+			'realtime-3-1'
 		]);
 		expect(modelIdParts('gemini-3.5-transcribe-live')).toEqual([
 			'gemini-3.5-',

@@ -76,10 +76,10 @@ describe('the engine step', () => {
 	it('breaks a model id only between its words', () => {
 		const view = mount(false);
 		const voxtral = view.getByRole('button', {
-			name: /^Mistral Voxtral voxtral-mini-transcribe-realtime-3-0/
+			name: /^Mistral Voxtral voxtral-mini-transcribe-realtime-3-1/
 		});
 		const parts = [...voxtral.querySelectorAll('.model-part')].map((part) => part.textContent);
-		expect(parts).toEqual(['voxtral-', 'mini-', 'transcribe-', 'realtime-3-0']);
+		expect(parts).toEqual(['voxtral-', 'mini-', 'transcribe-', 'realtime-3-1']);
 		expect(voxtral.querySelectorAll('wbr')).toHaveLength(3);
 		// Whisper's label is words, and wraps at its spaces as before.
 		const whisper = view.getByRole('button', { name: /^On this computer/ });
