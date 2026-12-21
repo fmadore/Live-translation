@@ -1,4 +1,4 @@
-//! Mistral Voxtral Mini Transcribe Realtime 3. Unlike the translation providers, its
+//! Mistral Voxtral Mini Transcribe Realtime 3.1. Unlike the translation providers, its
 //! transcript is the audience caption itself: it goes in the accumulator's `text`, where a
 //! translation would, and is exported through the existing caption/transcript path.
 
@@ -15,12 +15,12 @@ use crate::realtime::{
 };
 use crate::types::Origin;
 
-pub const DEFAULT_MISTRAL_MODEL: &str = "voxtral-mini-transcribe-realtime-3-0";
+pub const DEFAULT_MISTRAL_MODEL: &str = "voxtral-mini-transcribe-realtime-3-1";
 pub const DEFAULT_MISTRAL_HOST: &str = "api.mistral.ai";
 /// A small context window keeps subtitles responsive while improving recognition quality.
 pub const DEFAULT_TARGET_STREAMING_DELAY_MS: u32 = 480;
 const FINALIZE_AFTER: Duration = Duration::from_millis(900);
-/// Published hourly list rates in USD: Realtime 3 ($0.48/hr) and Realtime 2602 ($0.36/hr).
+/// Published hourly list rates in USD: Realtime 3.0 and 3.1 ($0.48/hr), and 2602 ($0.36/hr).
 /// `src/lib/contract.test.ts` holds the first to `providers.ts`.
 const RATE_REALTIME_3: f64 = 0.48;
 const RATE_REALTIME_2602: f64 = 0.36;
@@ -66,7 +66,8 @@ pub struct MistralConfig {
 
 impl MistralConfig {
     /// Realtime 2602, the model before Realtime 3, still reachable through
-    /// `MISTRAL_TRANSCRIBE_MODEL` for comparison. It rejects turn detection and context bias.
+    /// `MISTRAL_TRANSCRIBE_MODEL` until Mistral retires it on 30 April 2027. It rejects turn
+    /// detection and context bias, which 3.0, reachable the same way, takes as 3.1 does.
     fn is_realtime_2602(&self) -> bool {
         self.model.contains("2602")
     }
@@ -268,6 +269,9 @@ impl RealtimeProtocol for MistralClient {
                 }
                 return provider_error(self, None, &error);
             }
+            // Among them 3.1's `transcription.flush_done`, which ends neither a turn nor a drain. It
+            // answers `input_audio.flush_now`, which this client does not send: whether that works
+            // beside turn detection is not documented.
             _ => {}
         }
 
@@ -478,8 +482,8 @@ mod tests {
             .unwrap();
         assert_eq!(
             handshake(request),
-            "wss://api.mistral.ai/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-0\n\
-             GET /v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-0 HTTP/1.1\r\n\
+            "wss://api.mistral.ai/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-1\n\
+             GET /v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-1 HTTP/1.1\r\n\
              Host: api.mistral.ai\r\n\
              Connection: Upgrade\r\n\
              Upgrade: websocket\r\n\
@@ -505,6 +509,36 @@ mod tests {
         config.host = "not a host".to_string();
         let error = config.into_client().connect_request().unwrap_err();
         assert_eq!(error.to_string(), "failed to build Mistral request");
+    }
+
+    /// The words flushed go on as deltas, so the line they are on stays open.
+    #[test]
+    fn a_flush_done_leaves_the_turn_and_the_session_as_they_are() {
+        let mut h = harness();
+        h.send(r#"{"type":"turn.start"}"#);
+        h.send(r#"{"type":"transcription.text.delta","text":"Bonjour à"}"#);
+        let outcome = h.send(r#"{"type":"transcription.flush_done"}"#);
+        assert_eq!(outcome.caption, CaptionUpdate::None);
+        assert_eq!(outcome.signal, Signal::None);
+        assert!(matches!(outcome.control, MessageControl::Continue));
+        assert!(h.proto.keeps_turn_open(&h.acc));
+        assert!(!h.proto.drain_complete(&outcome));
+        assert_eq!(h.captions, [Emitted::interim(0, "Bonjour à", "")]);
+    }
+
+    /// 3.0 stays reachable through `MISTRAL_TRANSCRIBE_MODEL`, set up as 3.1 is.
+    #[test]
+    fn realtime_3_0_is_set_up_as_3_1_is() {
+        let setup = |model: &str| {
+            let mut config = config("");
+            config.model = model.into();
+            config.context_bias = vec!["IWAC".into()];
+            config.language = Some("fr".into());
+            config.into_client().setup_json().unwrap().unwrap()
+        };
+        let current = setup(DEFAULT_MISTRAL_MODEL);
+        assert!(current.contains("turn_detection"), "{current}");
+        assert_eq!(setup("voxtral-mini-transcribe-realtime-3-0"), current);
     }
 
     /// System audio delivers nothing while nothing plays, and Mistral ends a session after 30
