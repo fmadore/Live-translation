@@ -35,7 +35,9 @@ on:
       - src-tauri/transcribe-helper/**
       - scripts/build-transcribe-helper.mjs
       - src-tauri/tauri.macos.conf.json
+      - src-tauri/build.rs
       - src-tauri/src/support.rs
+      - src-tauri/src/tips.rs
 
 permissions:
   contents: read

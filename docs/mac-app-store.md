@@ -29,9 +29,11 @@ review notes below are updated for **2.4.0**. The store build never checks for n
 the disk image can. The current English screenshots (six images at 1280 × 800 from the sandboxed
 build) are in [store-screenshots/mac/en](store-screenshots/README.md#mac-app-store-english) and can
 be refreshed in a later Mac session once the 2.4.0 build runs on real hardware. The 5 November 2026
-upload is a 1.12-era build: do not submit it. The decision of 4 November 2026 stands: the Mac App
-Store version is **free**, like the Windows one, with no in-app purchase, so no paid-apps
-agreement, StoreKit code or in-app product is needed.
+upload is a 1.12-era build: do not submit it. The Mac App Store version remains **free**, with
+every feature unlocked. Starting after 2.4.0, the store build adds an optional StoreKit 2 **tip
+jar** of three consumable in-app purchases ([#203](https://github.com/fmadore/Live-translation/issues/203)),
+which requires the Paid Applications Agreement, the App Store Small Business Program enrolment
+and the three consumable products in App Store Connect before that build is submitted.
 
 What is ready in the repository:
 
@@ -51,10 +53,14 @@ What is ready in the repository:
   safe, no Accessibility or Input Monitoring permission);
 - the *Mac App Store* workflow, which signs the helper, the app and its installer package and
   uploads them to App Store Connect;
-- no support link in the store build (App Review Guideline 3.1.1; see `src-tauri/src/support.rs`);
-- the privacy policy's macOS section and the provider question (updated through 14 December 2026
-  for DeepL, OpenAI subtitles, Qwen LiveTranslate, Cohere Transcribe 2, 1,000-entry Names and
-  terms, Mistral spoken-language hints and resumable `.part` downloads).
+- no external support link in the store build (App Review Guideline 3.1.1; see
+  `src-tauri/src/support.rs`), replaced by an optional StoreKit 2 tip jar of three consumable
+  in-app purchases (`src-tauri/src/tips.rs`, `src-tauri/macos/StoreKitBridge.swift`) shown only
+  when idle and when StoreKit returns products;
+- **US-storefront decision (#203):** the Mac App Store build uses StoreKit in-app tips everywhere
+  and never shows the Buy Me a Coffee link, even on the US storefront — avoiding storefront-country
+  branching and Apple 3.1.1(a) external-link review friction.
+- the privacy policy's macOS and tip-jar sections (updated 21 December 2026).
 
 Every secret below and the `APPLE_APP_ID` variable (`6831243754`) were set on 5 November 2026.
 Build **30** (`v2.4.0`, run `50755969233`) was uploaded, processed, attached and submitted for App
@@ -105,7 +111,28 @@ In [App Store Connect](https://appstoreconnect.apple.com):
    English (U.S.), bundle ID `io.github.fmadore.live-translation`, SKU `live-translation`, full
    access. Then **App Information → General → Apple ID**: the number the upload needs.
 
-Free apps need no paid-apps agreement, tax or banking forms.
+Free apps with no in-app purchases need no paid-apps agreement, but enabling the optional tip jar
+requires:
+
+6. **Business → Agreements, Tax, and Banking**: sign the **Paid Applications Agreement** and
+   complete the tax and banking forms.
+7. **App Store Small Business Program**: enrol at
+   [developer.apple.com/app-store/small-business-program](https://developer.apple.com/app-store/small-business-program/)
+   so Apple's commission is 15% rather than 30%. Apple acts as merchant of record, handles VAT
+   and sales tax, and pays out monthly.
+8. **App → Monetization → In-App Purchases**: create three **Consumable** products (no extra
+   entitlement is needed; In-App Purchase is enabled by default on explicit macOS App IDs):
+
+   | Tier | Product ID (permanent) | Reference Name | Suggested price tier |
+   | --- | --- | --- | --- |
+   | Small | `io.github.fmadore.live-translation.tip.small` | Small tip | US$1.99 |
+   | Medium | `io.github.fmadore.live-translation.tip.medium` | Medium tip | US$4.99 |
+   | Large | `io.github.fmadore.live-translation.tip.large` | Large tip | US$9.99 |
+
+   Add English (and optionally French and German) display names and descriptions saying the tip
+   is optional and unlocks nothing, attach an App Review screenshot of Settings → App showing the
+   tip jar for each product, and attach all three products to the app version when submitting for
+   review (Apple reviews the first in-app purchases together with the app version).
 
 ## Once: on GitHub
 
@@ -140,7 +167,9 @@ collected when it leaves the device in a way that lets the developer or its part
 beyond serving the request. The developer receives nothing: with Whisper or the built-in demo
 nothing leaves the Mac; with a cloud engine, audio goes from the Mac to the provider the user
 chose, under the user's own account and API key and that provider's terms; caption text goes to
-Zoom only when the user starts sharing with a meeting. If App Review asks for the providers to be
+Zoom only when the user starts sharing with a meeting; and optional StoreKit 2 tip-jar purchases
+are processed strictly by Apple with on-device verification and no developer backend or analytics
+SDK, so *Purchase History* is not collected by the developer. If App Review asks for the providers to be
 declared anyway, the cautious answer is *Audio Data* (and *Other User Content* for Zoom
 captions), not linked to the user, not used for tracking, purpose *App Functionality*.
 **Privacy Policy URL**: `https://live-translation.frederickmadore.com/privacy.html` (from 30 November
@@ -218,7 +247,7 @@ Shape captions to fit the room: adjust typeface, size, colours, backing, hold du
 
 Search the live transcript, drop markers, copy to the clipboard, export as plain text, Markdown, SRT or WebVTT, and enable optional local history. Need a quick note outside a meeting? Press Dictate (⇧⌘D) to speak into your microphone using any local or cloud engine and copy clean plain text straight to the clipboard without touching the overlay or transcript.
 
-With Whisper or Cohere, audio never leaves your Mac. Cloud engines stream straight to your chosen provider, with a first-use permission prompt for each provider. API keys live in the macOS Keychain. The developer receives no audio, keys, transcripts or telemetry, and the app is free with nothing to buy.
+With Whisper or Cohere, audio never leaves your Mac. Cloud engines stream straight to your chosen provider, with a first-use permission prompt for each provider. API keys live in the macOS Keychain. The developer receives no audio, keys, transcripts or telemetry. Every feature is free; optional tips in Settings support development and unlock nothing.
 
 Interface in English, French or German regardless of caption language, plus a setup-free English/French scripted demo.
 
@@ -257,7 +286,9 @@ Optional cloud engines (Gemini, OpenAI, DeepL and Qwen for translation; Gemini, 
 
 Optional system-wide keys (Settings > App, off by default): Control-Option-Shift-P pauses captions and Control-Option-Shift-O toggles the overlay, registered via Carbon RegisterEventHotKey only while a session runs (no Accessibility or Input Monitoring permission; only these two combinations are seen).
 
-The overlay uses public AppKit only: a borderless transparent non-activating panel across every Space and full-screen app that ignores mouse events while captions run. This store build never checks for updates and shows no support or donation link.
+The overlay uses public AppKit only: a borderless transparent non-activating panel across every Space and full-screen app that ignores mouse events while captions run. This store build never checks for updates and shows no external donation link.
+
+Optional tip jar (from the release adding #203): Settings > App > Support development (and a quiet "Leave a tip…" button in the idle footer when StoreKit returns products; never shown while a session runs) offers three consumable StoreKit 2 tips (Small, Medium, Large). Tips are entirely optional, unlock no features, change nothing in the app, and require no Restore Purchases button. If StoreKit is unavailable or offline, the section hides silently.
 ```
 
 ## Each version
@@ -271,11 +302,14 @@ The overlay uses public AppKit only: a borderless transparent non-activating pan
    build number is the workflow's run number, which always rises, as App Store Connect requires.
 3. **Wait for processing**: the build appears under TestFlight within about an hour, or App Store
    Connect emails the reason it was refused.
-4. **TestFlight on a real Mac** (recommended whenever sandboxed helpers or file/clipboard flows
+4. **TestFlight on a real Mac** (recommended whenever sandboxed helpers, StoreKit or file/clipboard flows
    change), with the sandbox part of the checklist in
    [macos.md](macos.md#part-b-the-sandboxed-app), plus: Cohere `transcribe-helper`, `.txt`/`.csv`
    Names and terms import, quick dictation (`⇧⌘D`), the data folder moved from the disk image's
-   version, and no support link.
+   version, no external Buy Me a Coffee link, and the StoreKit 2 tip jar with a Sandbox Apple
+   Account (purchase completes and shows thank-you; cancelling leaves nothing changed; Ask to Buy
+   stays pending and shows thank-you once approved; offline or restricted payments hides the
+   section; and the direct disk image still shows Buy Me a Coffee with no tips).
 5. **The version page**: in App Store Connect, create the new macOS version (e.g. **2.4.0**),
    choose the uploaded build, paste the updated promotional text, What's New, description and
    review notes above, and confirm the screenshots and URLs.

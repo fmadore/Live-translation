@@ -150,9 +150,10 @@ never check.
 
 Live Translation & Subtitles is free, and every captioning, translation and export feature stays
 free. If the app helps you, you can support its development on
-[Buy Me a Coffee](https://buymeacoffee.com/fmadore). Contributions are optional and unlock no extra
-features; cloud providers bill their own usage separately. The same link appears under Settings →
-App, except in the Mac App Store build.
+[Buy Me a Coffee](https://buymeacoffee.com/fmadore) (linked from Settings → App and the idle start
+screen on Windows, Linux and the macOS disk image) or through the optional in-app tip jar in the
+Mac App Store build. Contributions are entirely optional and unlock no extra features; cloud
+providers bill their own usage separately.
 
 ## Build and contribute
 

@@ -53,6 +53,8 @@
     "allow-set-tray-state",
     "allow-open-support-page",
     "allow-support-link-allowed",
+    "allow-list-tips",
+    "allow-purchase-tip",
     "allow-start-zoom-captions",
     "allow-stop-zoom-captions",
     "allow-send-zoom-test-caption",

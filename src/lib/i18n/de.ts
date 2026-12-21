@@ -747,6 +747,20 @@ export const de: Messages = {
 		madeBy: (name: string) => `Entwickelt von ${name}`
 	},
 
+	tips: {
+		creditAction: 'Trinkgeld geben…',
+		billingNote:
+			'Wird über den App Store abgewickelt; die App erhält keine Zahlungsdaten, und Kosten für Cloud-Anbieter bleiben davon getrennt.',
+		tier: {
+			small: 'Kleines Trinkgeld',
+			medium: 'Mittleres Trinkgeld',
+			large: 'Großes Trinkgeld'
+		},
+		opening: 'App Store wird geöffnet…',
+		thanks: 'Vielen Dank für Ihre Unterstützung von Live Translation & Subtitles.',
+		pending: 'Wartet auf Freigabe – Ihr Trinkgeld wird abgeschlossen, sobald es freigegeben ist.'
+	},
+
 	updates: {
 		heading: 'Aktualisierungen',
 		available: (version: string) => `Version ${version} ist verfügbar`,
@@ -1218,6 +1232,7 @@ export const de: Messages = {
 		zoomRefused:
 			'Zoom hat den Untertitel-Link abgelehnt: Er ist möglicherweise abgelaufen, wurde widerrufen oder unvollständig kopiert. Kopieren Sie ein neues API-Token',
 		zoomNotSharing: 'Es werden keine Untertitel mit Zoom geteilt',
-		clipboardWrite: 'Der Text konnte nicht in die Zwischenablage kopiert werden'
+		clipboardWrite: 'Der Text konnte nicht in die Zwischenablage kopiert werden',
+		tipPurchase: 'Der App Store konnte das Trinkgeld nicht abschließen'
 	}
 };

@@ -149,6 +149,8 @@ pub mod id {
     pub const ZOOM_NOT_SHARING: &str = "error.zoomNotSharing";
     /// Writing dictated text to the system clipboard failed.
     pub const CLIPBOARD_WRITE: &str = "error.clipboardWrite";
+    /// A Mac App Store tip purchase could not be completed by StoreKit.
+    pub const TIP_PURCHASE: &str = "error.tipPurchase";
 }
 
 #[cfg(test)]

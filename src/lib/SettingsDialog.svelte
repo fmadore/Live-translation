@@ -19,7 +19,9 @@
 	import UpdateSettings from './UpdateSettings.svelte';
 	import type { UpdateCheck } from './updateCheck.svelte';
 	import SupportLink from './SupportLink.svelte';
+	import TipJar from './TipJar.svelte';
 	import { supportShown } from './support';
+	import type { TipJar as TipJarController } from './tipJarController.svelte';
 	import Select from './ui/Select.svelte';
 	import { LOCALE_NAMES, LOCALES, locale, localeTag, setLocale, t } from './i18n';
 	import { closeToTray } from './stores';
@@ -33,7 +35,10 @@
 		tab = $bindable('captions'),
 		onHideWindow,
 		onClose,
-		updates
+		updates,
+		tipJar,
+		sessionRunning = false,
+		focusTips = false
 	}: {
 		browserMode: boolean;
 		/** Bound, so reopening the panel returns to the tab it was closed on. */
@@ -42,6 +47,12 @@
 		onClose: () => void;
 		/** The new-version check (issue #217); its section shows only on a copy that checks. */
 		updates?: UpdateCheck;
+		/** Optional Mac App Store tip jar (issue #203); shown only when available and idle. */
+		tipJar?: TipJarController;
+		/** True while a live session runs; keeps the tip jar hidden during sessions. */
+		sessionRunning?: boolean;
+		/** Focus and scroll to the tip jar when opened from the idle stage credit line. */
+		focusTips?: boolean;
 	} = $props();
 
 	const tabs = $derived<readonly { id: SettingsTab; label: string }[]>([
@@ -62,6 +73,14 @@
 	/** A Text size choice as the interface language writes a percentage: 90%, 90 %, 90 %. */
 	const percent = (size: number) =>
 		new Intl.NumberFormat($localeTag, { style: 'percent' }).format(size / 100);
+
+	$effect(() => {
+		if (!focusTips || tab !== 'app') return;
+		const section = document.getElementById('settings-tips');
+		if (typeof section?.scrollIntoView === 'function') {
+			section.scrollIntoView({ block: 'nearest' });
+		}
+	});
 </script>
 
 <!-- Modal for the focus handling rather than because it demands an answer, so Escape and
@@ -75,7 +94,9 @@
 	title={$t.settings.heading}
 	dismissLabel={$t.settings.closeLabel}
 	onDismiss={onClose}
-	initialFocus={'[role="tab"][aria-selected="true"]'}
+	initialFocus={focusTips && tab === 'app'
+		? '#settings-tips button'
+		: '[role="tab"][aria-selected="true"]'}
 >
 	<p class="hint">{$t.design.applies}</p>
 	<Tabs
@@ -224,9 +245,10 @@
 				<KeyboardHelp />
 				<GlobalShortcutsSetting {browserMode} />
 
-				<!-- Issue #180: last, and only here and on the idle stage, so it is there for anyone
-				     who looks and in the way of nobody. Works in a browser preview too; not in the
-				     Mac App Store build. -->
+				<!-- Issue #180 / #203: last, and only here and on the idle stage, so it is there for
+				     anyone who looks and in the way of nobody. Buy Me a Coffee shows outside the Mac
+				     App Store; the Mac App Store build shows the StoreKit tip jar when products loaded
+				     and no session is running. -->
 				{#if $supportShown}
 					<div class="divider"></div>
 					<div class="rail-section">
@@ -234,6 +256,8 @@
 						<p class="hint">{$t.support.note}</p>
 						<SupportLink />
 					</div>
+				{:else if tipJar && !sessionRunning}
+					<TipJar {tipJar} />
 				{/if}
 			{/if}
 		</div>

@@ -1,13 +1,12 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 14 December 2026 (Mistral subtitles now also send your chosen spoken language
+**Effective date:** 21 December 2026 (the Mac App Store build adds an optional tip jar of three
+consumable in-app purchases handled by Apple through StoreKit 2; the app receives no payment
+details, stores no purchase history and unlocks no extra features)
+
+Previous version: 14 December 2026 (Mistral subtitles now also send your chosen spoken language
 when set, alongside OpenAI subtitles; interrupted or cancelled local model downloads keep
 `<model>.part` in the models folder so the next download can resume where it left off)
-
-Previous version: 11 December 2026 (Gemini subtitles moved to Google's Gemini Transcribe Live 1
-model with local pause detection, and the names and terms list grew to 1,000 entries: Gemini
-subtitles receive all of them, and Gemini translation, Mistral, OpenAI subtitles and Qwen the
-first 100; a list imported from or exported to a file stays on your computer)
 
 ## What this app is
 
@@ -253,14 +252,26 @@ keystrokes, what you type or which app is in front, and nothing is recorded or s
 shortcuts are released when the session stops, when the option is turned off or when the app
 quits. macOS requests no Accessibility or Input Monitoring permission for this.
 
-## Support link
+## Support link and Mac App Store tip jar
 
-Settings → App and the foot of the start screen include an optional *Buy me a coffee* link to
-`https://buymeacoffee.com/fmadore`. Clicking it opens that fixed address in your default
-browser: the app sends no information about you, your device or your usage, and contacts no
-payment service itself. Anything you enter on that site is governed by the
-[Buy Me a Coffee privacy policy](https://buymeacoffee.com/privacy-policy). Supporting is optional
-and changes nothing in the app. The Mac App Store build omits this link.
+Outside the Mac App Store (Windows, Linux and the macOS disk image), Settings → App and the foot of
+the start screen include an optional *Buy me a coffee* link to `https://buymeacoffee.com/fmadore`.
+Clicking it opens that fixed address in your default browser: the app sends no information about
+you, your device or your usage, and contacts no payment service itself. Anything you enter on that
+site is governed by the [Buy Me a Coffee privacy policy](https://buymeacoffee.com/privacy-policy).
+
+In the Mac App Store build, the external link is omitted (in line with App Review Guideline 3.1.1)
+and replaced, when no session is running, by an optional **tip jar** of three consumable in-app
+purchases (*Small tip*, *Medium tip* and *Large tip*) processed entirely by Apple through StoreKit
+2. When the Mac App Store build starts, it asks Apple's App Store for those three products'
+localised prices and finishes any previously interrupted tip transactions on the device. If you
+choose to leave a tip, Apple handles authentication, billing, tax and purchase records under
+[Apple's privacy policy](https://www.apple.com/legal/privacy/). The app receives no payment
+details, keeps no purchase history, sends no transaction or receipt data to the developer or any
+third party, and hides the tip jar if the App Store is unreachable or payments are restricted.
+
+On every platform, supporting development is entirely optional, unlocks no extra features and
+changes nothing in the app. Cloud provider charges remain separate.
 
 ## macOS
 
@@ -288,9 +299,10 @@ sections above.
 
 The developer operates no server, relay, account system, telemetry, advertising, analytics or
 crash-reporting service for this app, and receives no audio, captions, transcripts, API keys,
-device identifiers or usage data. The only requests the app makes on its own—outside the speech
-providers, Zoom meetings or Hugging Face model downloads you explicitly choose—are the optional
-daily version checks to GitHub on copies installed from GitHub.
+payment details, purchase history, device identifiers or usage data. The only requests the app
+makes on its own—outside the speech providers, Zoom meetings, Hugging Face model downloads or
+optional Mac App Store StoreKit tip-jar requests you explicitly choose—are the optional daily
+version checks to GitHub on copies installed from GitHub.
 
 ## Third-party processing
 
