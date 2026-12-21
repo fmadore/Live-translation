@@ -429,11 +429,17 @@ pub trait RealtimeProtocol {
 
     /// Whether the idle boundary should leave the turn open for now, because the provider
     /// says the speaker is in the middle of a sentence. Asked each time the boundary passes,
-    /// and no longer once the text has been still for `MAX_HOLD`. Also asked by a Pause or
-    /// Stop: while it holds, there is speech still to come, and the close drains for it even
-    /// when the accumulator is empty and the connection has been quiet.
+    /// and no longer once the text has been still for `MAX_HOLD`.
     fn keeps_turn_open(&self, _acc: &TurnAccumulator) -> bool {
         false
+    }
+
+    /// Whether a close has words still to wait for: it then drains even when the accumulator is
+    /// empty and the connection has been quiet. An open turn's, by default; a provider that
+    /// knows of audio still being worked on says so here rather than in `keeps_turn_open`, where
+    /// it would hold finished sentences open for as long as the speaker goes on.
+    fn expects_more_on_close(&self, acc: &TurnAccumulator) -> bool {
+        self.keeps_turn_open(acc)
     }
 
     /// Called just before the runner closes the open turn on its own (`close_turn`): at the

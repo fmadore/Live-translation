@@ -477,10 +477,14 @@ impl RealtimeProtocol for OpenAiTranscribeClient {
 
     /// With no turn events to go by, an unfinished sentence is the sign the speaker is still
     /// talking: its line stays open at the idle boundary, for up to the runner's `MAX_HOLD`.
-    /// Pending commits or buffered speech also hold the turn open so Pause/Stop drains for them
-    /// even after a quiet spell before the last utterance.
     fn keeps_turn_open(&self, acc: &TurnAccumulator) -> bool {
-        self.pending > 0 || self.turn.heard || (!acc.text.is_empty() && !ends_sentence(&acc.text))
+        !acc.text.is_empty() && !ends_sentence(&acc.text)
+    }
+
+    /// A commit in flight, or speech not committed yet, has words to come, even after a quiet
+    /// spell before the last utterance.
+    fn expects_more_on_close(&self, acc: &TurnAccumulator) -> bool {
+        self.pending > 0 || self.turn.heard || self.keeps_turn_open(acc)
     }
 }
 
@@ -657,6 +661,23 @@ mod tests {
                 Emitted::interim(1, "Next", ""),
             ]
         );
+    }
+
+    /// Speech after a finished sentence, committed or not, is still to be captioned, but on a
+    /// line of its own: a steady speaker otherwise got one growing line, closed only by
+    /// `MAX_HOLD`.
+    #[test]
+    fn a_finished_sentence_closes_while_the_speaker_goes_on() {
+        let mut h = harness();
+        h.proto.after_audio(&chunk(3_000));
+        h.send(r#"{"type":"conversation.item.input_audio_transcription.delta","item_id":"i1","delta":" A sentence."}"#);
+        assert!(!h.proto.keeps_turn_open(&h.acc), "speech buffered");
+        assert!(h.proto.expects_more_on_close(&h.acc));
+
+        h.proto.turn = Turn::default();
+        h.proto.pending = 1;
+        assert!(!h.proto.keeps_turn_open(&h.acc), "a commit in flight");
+        assert!(h.proto.expects_more_on_close(&h.acc));
     }
 
     #[test]
@@ -845,15 +866,15 @@ mod tests {
     }
 
     /// #338: when `after_audio` just committed a turn (buffer empty, commit in flight) or
-    /// speech is buffered with no deltas yet, `keeps_turn_open` reports pending work and
+    /// speech is buffered with no deltas yet, `expects_more_on_close` reports pending work and
     /// `closing_json` arms `drain_complete` even without emitting a second commit.
     #[test]
     fn closing_drains_a_just_committed_turn_and_newly_buffered_speech() {
         let mut h = harness();
-        // Speech buffered, no delta yet: keeps_turn_open prevents the quiet-close shortcut.
+        // Speech buffered, no delta yet: expects_more_on_close prevents the quiet-close shortcut.
         h.proto.after_audio(&chunk(3_000));
         assert!(h.acc.is_empty());
-        assert!(h.proto.keeps_turn_open(&h.acc));
+        assert!(h.proto.expects_more_on_close(&h.acc));
 
         // Finish the turn so `after_audio` commits it and empties the buffer.
         let mut committed = false;
@@ -865,7 +886,7 @@ mod tests {
         assert!(committed);
         assert!(h.proto.turn.buffered.is_zero());
         assert_eq!(h.proto.pending, 1);
-        assert!(h.proto.keeps_turn_open(&h.acc));
+        assert!(h.proto.expects_more_on_close(&h.acc));
 
         // No new commit frame is emitted, yet draining is armed until `.completed` arrives.
         assert!(h.proto.closing_json().unwrap().is_empty());
@@ -1002,6 +1023,9 @@ mod tests {
         }
         fn keeps_turn_open(&self, acc: &TurnAccumulator) -> bool {
             self.0.keeps_turn_open(acc)
+        }
+        fn expects_more_on_close(&self, acc: &TurnAccumulator) -> bool {
+            self.0.expects_more_on_close(acc)
         }
     }
 

@@ -191,8 +191,8 @@ See [Mistral's API notes](mistral-realtime-api.md#how-a-subtitle-line-closes) an
 
 A drain ends on the provider's own signal (`RealtimeProtocol::drain_complete`, or
 `MessageControl::Closed`), on its close or error, or after four seconds. When no turn is open,
-the provider holds nothing still to come (`keeps_turn_open`: DeepL's tentative start of a
-sentence that is not on screen yet) and the connection has produced no caption for three
+the provider holds nothing still to come (`expects_more_on_close`: DeepL's tentative start of a
+sentence that is not on screen yet, OpenAI subtitles' uncommitted speech or commit in flight) and the connection has produced no caption for three
 seconds (`QUIET_BEFORE_CLOSE`), the closing frames are still sent but not waited on, so a Pause
 in a quiet room takes effect at once. Mistral is the exception (`wait_for_usage_on_close`): it
 reports what it bills only in its last message, so its quiet close waits up to 1.5 seconds
