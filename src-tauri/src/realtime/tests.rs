@@ -184,6 +184,7 @@ fn end_of_turn(grace: Duration) -> MessageOutcome {
 
 impl RealtimeProtocol for Fake {
     const NAME: &'static str = "Fake";
+    const AUDIO_FRAME: (&'static str, &'static str) = ("audio:", "");
 
     fn origin(&self) -> Origin {
         Origin::Microphone
@@ -219,10 +220,6 @@ impl RealtimeProtocol for Fake {
     fn setup_json(&self) -> anyhow::Result<Option<String>> {
         anyhow::ensure!(!self.broken_setup, "the setup could not be serialized");
         Ok(Some("setup".into()))
-    }
-
-    fn audio_json(&self, base64_pcm: String) -> anyhow::Result<String> {
-        Ok(format!("audio:{base64_pcm}"))
     }
 
     fn wait_for_setup_complete(&self) -> bool {

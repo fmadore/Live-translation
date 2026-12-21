@@ -11,7 +11,7 @@ use std::time::Duration;
 use anyhow::Result;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
-use super::protocol::{InputAudioAppend, ServerEvent, SessionUpdate};
+use super::protocol::{ServerEvent, SessionUpdate};
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
     bearer_request, ends_sentence, idle_keepalive_after, parse_or_log, provider_error,
@@ -89,6 +89,8 @@ pub struct QwenClient {
 
 impl RealtimeProtocol for QwenClient {
     const NAME: &'static str = "Qwen";
+    const AUDIO_FRAME: (&'static str, &'static str) =
+        (r#"{"type":"input_audio_buffer.append","audio":""#, r#""}"#);
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -105,10 +107,6 @@ impl RealtimeProtocol for QwenClient {
 
     fn wait_for_setup_complete(&self) -> bool {
         true
-    }
-
-    fn audio_json(&self, base64_pcm: String) -> Result<String> {
-        Ok(serde_json::to_string(&InputAudioAppend::pcm16(base64_pcm))?)
     }
 
     fn keepalive(&self) -> Option<Keepalive> {
@@ -519,6 +517,14 @@ mod tests {
             };
             assert_eq!(got, expected, "error {error}");
         }
+    }
+
+    #[test]
+    fn audio_goes_out_in_the_documented_frame() {
+        assert_eq!(
+            QwenClient::audio_frame(&[0, 0]),
+            r#"{"type":"input_audio_buffer.append","audio":"AAA="}"#
+        );
     }
 
     #[test]

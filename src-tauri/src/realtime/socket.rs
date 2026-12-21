@@ -91,31 +91,21 @@ impl Connection {
         }
     }
 
-    /// Takes the frame already built: a borrow of the protocol held across the send would
-    /// make every client future require a `Sync` protocol.
-    async fn send_audio(&mut self, frame: anyhow::Result<String>) -> Result<(), RunEnd> {
-        self.send(Message::Text(frame?.into()), "failed to send audio chunk")
-            .await
-    }
-
     /// One chunk's audio frame, then whatever the provider sends after it
-    /// (`RealtimeProtocol::after_audio`). Both are built before either is sent, for the reason
-    /// `send_audio` gives.
+    /// (`RealtimeProtocol::after_audio`). Both are built before either is sent: a borrow of the
+    /// protocol held across a send would make every client future require a `Sync` protocol.
     async fn send_chunk<P: RealtimeProtocol>(
         &mut self,
         proto: &mut P,
         pcm_le: &[u8],
     ) -> Result<(), RunEnd> {
-        let frame = proto.audio_frame(pcm_le);
+        let frame = P::audio_frame(pcm_le);
         let after = proto.after_audio(pcm_le);
-        self.send_audio(frame).await?;
-        match after {
-            Some(after) => {
-                self.send(Message::Text(after.into()), "failed to send audio chunk")
-                    .await
-            }
-            None => Ok(()),
+        for frame in std::iter::once(frame).chain(after) {
+            self.send(Message::Text(frame.into()), "failed to send audio chunk")
+                .await?;
         }
+        Ok(())
     }
 
     /// Best effort: the connection is ending either way.
@@ -1002,12 +992,12 @@ mod tests {
     }
 
     /// A provider like DeepL: no setup acknowledgement, so `open` returns as the socket opens
-    /// and `stream` is where a Pause is first looked at. Its frame for a chunk tagged 0xff
-    /// cannot be built.
+    /// and `stream` is where a Pause is first looked at.
     struct NoAck;
 
     impl RealtimeProtocol for NoAck {
         const NAME: &'static str = "NoAck";
+        const AUDIO_FRAME: (&'static str, &'static str) = ("", "");
 
         fn origin(&self) -> Origin {
             Origin::Microphone
@@ -1021,11 +1011,6 @@ mod tests {
 
         fn setup_json(&self) -> anyhow::Result<Option<String>> {
             Ok(None)
-        }
-
-        fn audio_json(&self, base64_pcm: String) -> anyhow::Result<String> {
-            anyhow::ensure!(base64_pcm != "/w==", "the frame could not be built");
-            Ok(base64_pcm)
         }
 
         fn handle_message(&mut self, _text: &str, _acc: &mut TurnAccumulator) -> MessageOutcome {
@@ -1092,37 +1077,22 @@ mod tests {
         assert!(matches!(server.next().await, Some(Ok(Message::Close(_)))));
     }
 
-    /// A frame that cannot be sent in the middle of a handover's replay ends the connection
-    /// there: the chunks before it went out, none after it, and nothing is pumped.
+    /// A write the socket refuses during a handover's replay ends the connection there, with
+    /// nothing pumped.
     #[tokio::test]
-    async fn a_failure_in_the_middle_of_the_backlog_replay_ends_the_connection() {
-        let (mut conn, mut server) = connected().await;
-        let mut backlog = Backlog::default();
-        for tag in [1, 0xff, 3] {
-            backlog.push(chunk(tag));
-        }
-        let (end, states) = stream_with(&mut conn, &mut backlog, false).await;
-        let RunEnd::Failed(error) = end else {
-            panic!("expected a failure, got {end:?}");
-        };
-        assert_eq!(error.to_string(), "the frame could not be built");
-        assert_eq!(states, [SessionState::Running]);
-        assert!(backlog.chunks.is_empty(), "the replay took the backlog");
-        drop(conn);
-        assert_eq!(server.next().await.unwrap().unwrap(), Message::text("AQ=="));
-        assert!(!matches!(server.next().await, Some(Ok(Message::Text(_)))));
-
-        // The same for a write the socket refuses.
+    async fn a_failure_in_the_backlog_replay_ends_the_connection() {
         let (mut conn, _server) = connected().await;
         conn.write.close().await.unwrap();
         let mut backlog = Backlog::default();
         backlog.push(chunk(1));
         backlog.push(chunk(2));
-        let (end, _) = stream_with(&mut conn, &mut backlog, false).await;
+        let (end, states) = stream_with(&mut conn, &mut backlog, false).await;
         let RunEnd::Failed(error) = end else {
             panic!("expected a failure, got {end:?}");
         };
         assert_eq!(error.to_string(), "failed to send audio chunk");
+        assert_eq!(states, [SessionState::Running]);
+        assert!(backlog.chunks.is_empty(), "the replay took the backlog");
     }
 
     fn chunk(tag: u8) -> AudioChunk {
@@ -1188,6 +1158,7 @@ mod tests {
 
     impl RealtimeProtocol for IdleFlush {
         const NAME: &'static str = "IdleFlush";
+        const AUDIO_FRAME: (&'static str, &'static str) = ("", "");
 
         fn origin(&self) -> Origin {
             Origin::System
@@ -1201,10 +1172,6 @@ mod tests {
 
         fn setup_json(&self) -> anyhow::Result<Option<String>> {
             Ok(None)
-        }
-
-        fn audio_json(&self, base64_pcm: String) -> anyhow::Result<String> {
-            Ok(base64_pcm)
         }
 
         fn audio_idle_after(&self) -> Option<Duration> {
@@ -1293,6 +1260,7 @@ mod tests {
 
     impl RealtimeProtocol for Paced {
         const NAME: &'static str = "Paced";
+        const AUDIO_FRAME: (&'static str, &'static str) = ("", "");
 
         fn origin(&self) -> Origin {
             Origin::System
@@ -1306,10 +1274,6 @@ mod tests {
 
         fn setup_json(&self) -> anyhow::Result<Option<String>> {
             Ok(None)
-        }
-
-        fn audio_json(&self, base64_pcm: String) -> anyhow::Result<String> {
-            Ok(base64_pcm)
         }
 
         fn backlog_pace(&self) -> Option<Duration> {

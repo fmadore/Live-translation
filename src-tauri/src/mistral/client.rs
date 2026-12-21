@@ -7,7 +7,7 @@ use std::time::Duration;
 use anyhow::Result;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
-use super::protocol::{InputAudioAppend, ServerEvent, SessionUpdate};
+use super::protocol::{ServerEvent, SessionUpdate};
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, ReportedUsage,
     Signal, TurnAccumulator, bearer_request, ends_sentence, idle_keepalive, parse_or_log,
@@ -108,6 +108,8 @@ pub struct MistralClient {
 
 impl RealtimeProtocol for MistralClient {
     const NAME: &'static str = "Mistral";
+    const AUDIO_FRAME: (&'static str, &'static str) =
+        (r#"{"type":"input_audio.append","audio":""#, r#""}"#);
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -139,10 +141,6 @@ impl RealtimeProtocol for MistralClient {
                 .with_turns_and_bias(&self.config.context_bias)
                 .with_language(self.config.language.as_deref()),
         )?))
-    }
-
-    fn audio_json(&self, base64_pcm: String) -> Result<String> {
-        Ok(serde_json::to_string(&InputAudioAppend::pcm16(base64_pcm))?)
     }
 
     fn wait_for_setup_complete(&self) -> bool {
@@ -520,6 +518,10 @@ mod tests {
     /// seconds of that.
     #[test]
     fn a_quiet_source_is_kept_open_with_silence() {
+        assert_eq!(
+            MistralClient::audio_frame(&[0, 0]),
+            r#"{"type":"input_audio.append","audio":"AAA="}"#
+        );
         let keepalive = config("").into_client().keepalive().unwrap();
         assert!(keepalive.after < Duration::from_secs(30));
         assert_eq!(keepalive.silence.pcm_le.len(), 3_200);

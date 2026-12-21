@@ -490,19 +490,21 @@ fn the_handshake_carries_only_the_session_token() {
 #[test]
 fn audio_goes_out_as_source_media_chunks_and_silence_keeps_a_quiet_session() {
     let mut client = config("https://api.deepl.com").into_client();
-    assert_eq!(
-        client.audio_json("AAA=".into()).unwrap(),
-        r#"{"source_media_chunk":{"data":"AAA="}}"#
-    );
     let keepalive = client.keepalive().unwrap();
     assert!(keepalive.after < Duration::from_secs(30));
     assert_eq!(keepalive.silence.pcm_le.len(), 3_200);
     assert!(keepalive.silence.pcm_le.iter().all(|&byte| byte == 0));
 
     assert_eq!(
-        client.audio_frame(&[0, 0, 0]).unwrap(),
+        DeepLClient::audio_frame(&[0, 0, 0]),
         r#"{"source_media_chunk":{"data":"AAAA"}}"#
     );
+    // Encoded straight into the frame, which is sized exactly and never regrown.
+    for pcm in [&[][..], &[1, 0], &[0xff, 0x7f, 0x00, 0x80, 0x12]] {
+        let frame = DeepLClient::audio_frame(pcm);
+        assert_eq!(audio_of(&frame), pcm);
+        assert_eq!(frame.len(), frame.capacity());
+    }
 
     client.resumable = true;
     assert_eq!(

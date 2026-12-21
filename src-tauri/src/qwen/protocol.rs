@@ -102,23 +102,6 @@ impl SessionUpdate {
     }
 }
 
-/// `input_audio_buffer.append` — one base64 PCM-16 (16 kHz mono) chunk.
-#[derive(Debug, Serialize)]
-pub struct InputAudioAppend {
-    #[serde(rename = "type")]
-    pub kind: &'static str,
-    pub audio: String,
-}
-
-impl InputAudioAppend {
-    pub fn pcm16(base64_data: String) -> Self {
-        Self {
-            kind: "input_audio_buffer.append",
-            audio: base64_data,
-        }
-    }
-}
-
 // ---- Incoming ------------------------------------------------------------
 
 /// A server event from `qwen3.8-livetranslate-flash-realtime`. All payload fields are optional
@@ -180,12 +163,5 @@ mod tests {
                 "IWAC": "IWAC"
             })
         );
-    }
-
-    #[test]
-    fn audio_append_carries_base64_and_type() {
-        let v = serde_json::to_value(InputAudioAppend::pcm16("AAA=".into())).unwrap();
-        assert_eq!(v["type"], "input_audio_buffer.append");
-        assert_eq!(v["audio"], "AAA=");
     }
 }

@@ -184,13 +184,6 @@ struct Transcription<'a> {
     languages: Vec<String>,
 }
 
-#[derive(Debug, Serialize)]
-struct AudioAppend {
-    #[serde(rename = "type")]
-    kind: &'static str,
-    audio: String,
-}
-
 // ---- Wire types (incoming) -------------------------------------------------------------
 
 #[derive(Debug, Deserialize)]
@@ -314,6 +307,8 @@ pub struct OpenAiTranscribeClient {
 
 impl RealtimeProtocol for OpenAiTranscribeClient {
     const NAME: &'static str = "OpenAI";
+    const AUDIO_FRAME: (&'static str, &'static str) =
+        (r#"{"type":"input_audio_buffer.append","audio":""#, r#""}"#);
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -325,13 +320,6 @@ impl RealtimeProtocol for OpenAiTranscribeClient {
 
     fn setup_json(&self) -> Result<Option<String>> {
         Ok(Some(serde_json::to_string(&self.config.session_update())?))
-    }
-
-    fn audio_json(&self, base64_pcm: String) -> Result<String> {
-        Ok(serde_json::to_string(&AudioAppend {
-            kind: "input_audio_buffer.append",
-            audio: base64_pcm,
-        })?)
     }
 
     fn after_audio(&mut self, pcm_le: &[u8]) -> Option<String> {
@@ -599,7 +587,7 @@ mod tests {
 
     #[test]
     fn audio_goes_in_append_events() {
-        let frame = config("").into_client().audio_json("AAA=".into()).unwrap();
+        let frame = OpenAiTranscribeClient::audio_frame(&[0, 0]);
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&frame).unwrap(),
             serde_json::json!({ "type": "input_audio_buffer.append", "audio": "AAA=" })
@@ -981,6 +969,7 @@ mod tests {
 
     impl RealtimeProtocol for Loopback {
         const NAME: &'static str = OpenAiTranscribeClient::NAME;
+        const AUDIO_FRAME: (&'static str, &'static str) = OpenAiTranscribeClient::AUDIO_FRAME;
 
         fn origin(&self) -> Origin {
             self.0.origin()
@@ -990,9 +979,6 @@ mod tests {
         }
         fn setup_json(&self) -> Result<Option<String>> {
             self.0.setup_json()
-        }
-        fn audio_json(&self, base64_pcm: String) -> Result<String> {
-            self.0.audio_json(base64_pcm)
         }
         fn after_audio(&mut self, pcm_le: &[u8]) -> Option<String> {
             self.0.after_audio(pcm_le)

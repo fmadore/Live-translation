@@ -330,6 +330,8 @@ pub struct Keepalive {
 
 pub trait RealtimeProtocol {
     const NAME: &'static str;
+    /// The JSON before and after the base64 of an audio frame.
+    const AUDIO_FRAME: (&'static str, &'static str);
 
     fn origin(&self) -> Origin;
 
@@ -345,14 +347,17 @@ pub trait RealtimeProtocol {
     /// The first frame on a new socket, or `None` for a provider whose audio follows the
     /// handshake directly (DeepL: its session was configured over REST in `prepare`).
     fn setup_json(&self) -> anyhow::Result<Option<String>>;
-    fn audio_json(&self, base64_pcm: String) -> anyhow::Result<String>;
-
-    /// One audio frame from the chunk's PCM, which is what the runner sends. By default its
-    /// base64 goes to `audio_json`; a provider whose frame is a fixed text around the base64
-    /// (DeepL) encodes it straight into the frame instead, saving a copy of every chunk.
-    fn audio_frame(&self, pcm_le: &[u8]) -> anyhow::Result<String> {
+    /// One audio frame, which is what the runner sends: the chunk's base64 between the two halves
+    /// of `AUDIO_FRAME`, encoded straight into it. Base64's alphabet needs no JSON escaping.
+    fn audio_frame(pcm_le: &[u8]) -> String {
         use base64::Engine;
-        self.audio_json(base64::engine::general_purpose::STANDARD.encode(pcm_le))
+        let (head, tail) = Self::AUDIO_FRAME;
+        let encoded = base64::encoded_len(pcm_le.len(), true).unwrap_or_default();
+        let mut frame = String::with_capacity(head.len() + encoded + tail.len());
+        frame.push_str(head);
+        base64::engine::general_purpose::STANDARD.encode_string(pcm_le, &mut frame);
+        frame.push_str(tail);
+        frame
     }
 
     /// A frame to send straight after this chunk's audio frame, or `None`. OpenAI's

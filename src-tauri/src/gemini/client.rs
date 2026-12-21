@@ -7,7 +7,7 @@ use std::time::Duration;
 use anyhow::Result;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
-use super::protocol::{AUDIO_STREAM_END, RealtimeInputMessage, ServerMessage, SetupMessage};
+use super::protocol::{AUDIO_FRAME, AUDIO_STREAM_END, ServerMessage, SetupMessage};
 use super::{
     TRANSLATE_INPUT_PER_M, TRANSLATE_OUTPUT_PER_M, UsageTracker, gemini_keepalive, gemini_request,
 };
@@ -62,6 +62,7 @@ pub struct GeminiClient {
 
 impl RealtimeProtocol for GeminiClient {
     const NAME: &'static str = "Gemini";
+    const AUDIO_FRAME: (&'static str, &'static str) = AUDIO_FRAME;
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -78,12 +79,6 @@ impl RealtimeProtocol for GeminiClient {
             &self.config.glossary,
         );
         Ok(Some(serde_json::to_string(&setup)?))
-    }
-
-    fn audio_json(&self, base64_pcm: String) -> Result<String> {
-        Ok(serde_json::to_string(&RealtimeInputMessage::pcm16(
-            base64_pcm,
-        ))?)
     }
 
     fn keepalive(&self) -> Option<Keepalive> {
@@ -217,6 +212,14 @@ mod tests {
              Sec-WebSocket-Version: 13\r\n\
              Sec-WebSocket-Key: <key>\r\n\
              \r\n"
+        );
+    }
+
+    #[test]
+    fn audio_goes_out_in_the_documented_frame() {
+        assert_eq!(
+            GeminiClient::audio_frame(&[0, 0]),
+            r#"{"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":"AAA="}}}"#
         );
     }
 
@@ -362,7 +365,6 @@ mod tests {
 mod live_probe {
     use std::time::Duration;
 
-    use base64::Engine;
     use futures_util::{SinkExt, StreamExt};
     use tokio_tungstenite::connect_async;
     use tokio_tungstenite::tungstenite::Message;
@@ -493,15 +495,13 @@ mod live_probe {
             config.model
         );
 
-        let frames = config.into_client();
         let started = tokio::time::Instant::now();
         let sender = tokio::spawn(async move {
             let mut pcm = Vec::new();
             for chunk in stream.chunks(chunk_samples(RATE)) {
                 pcm.clear();
                 f32_to_pcm16_le(chunk, &mut pcm);
-                let data = base64::engine::general_purpose::STANDARD.encode(&pcm);
-                let frame = frames.audio_json(data).unwrap();
+                let frame = GeminiClient::audio_frame(&pcm);
                 if write.send(Message::Text(frame.into())).await.is_err() {
                     return (write, started.elapsed());
                 }
@@ -583,15 +583,13 @@ mod live_probe {
 
         let en = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-en.wav")).unwrap();
         let stream = [&en[..], &en[..]].concat();
-        let frames = config.into_client();
         let started = tokio::time::Instant::now();
         let sender = tokio::spawn(async move {
             let mut pcm = Vec::new();
             for chunk in stream.chunks(chunk_samples(RATE)) {
                 pcm.clear();
                 f32_to_pcm16_le(chunk, &mut pcm);
-                let data = base64::engine::general_purpose::STANDARD.encode(&pcm);
-                let frame = frames.audio_json(data).unwrap();
+                let frame = GeminiClient::audio_frame(&pcm);
                 if write.send(Message::Text(frame.into())).await.is_err() {
                     return write;
                 }
