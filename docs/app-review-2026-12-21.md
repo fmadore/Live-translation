@@ -15,7 +15,9 @@ languages and up to 225% text.
 
 **Not checked:** nothing ran on Windows or on a Mac, and no provider was called.
 
-**Status values:** *Planned*, *Done*, *Deferred* (with the reason), *Maintainer*.
+**Status:** every item is done except A8 and C7, which were dropped for the reasons their rows
+give, and E5, which needs a Mac. *Done* means changed, with tests, on Linux: see
+[what is left to try](#left-to-try).
 
 ## Summary
 
@@ -95,10 +97,10 @@ copy's whole-file rewrite (4 ms at 5,000 lines).
 | ID | Finding | Severity | Where | Status |
 | --- | --- | --- | --- | --- |
 | E1 | A keychain that was locked, or that refused, read as "no key saved". | Medium | `secrets.rs` | Done |
-| E2 | An application closed before Start or a test gave a generic error with English detail. | Medium | `commands.rs`, `audio/applications.rs` | Planned |
+| E2 | An application closed before Start or a test gave a generic error with English detail. | Medium | `commands.rs`, `audio/applications.rs` | Done |
 | E3 | macOS: Settings… and Quit in the application menu were always in English. | Low | `lifecycle.rs` | Done |
 | E4 | macOS: Quit from the Dock, a log-out or a restart ended the app without asking about an unsaved transcript. | High | `lifecycle.rs` | Done, to try on a Mac |
-| E5 | macOS: with displays at different scales, the overlay's saved place is read in the wrong units. | Medium | `placement.rs` | Planned |
+| E5 | macOS: with displays at different scales, the overlay's saved place is read in the wrong units. | Medium | `placement.rs` | Open: needs a Mac with two displays |
 | E6 | An empty App Store tip list left nothing in the log. | Low | `tips.rs` | Done |
 | E7 | A tip finished at launch could be announced before the window listened. | Low | `tips.rs`, `lib.rs` | Done |
 | E8 | Linux (X11): dictated text could leave the clipboard when the app quit. | Low | `clipboard.rs` | Done |
@@ -111,15 +113,15 @@ copy's whole-file rewrite (4 ms at 5,000 lines).
 
 | ID | Finding | Severity | Where | Status |
 | --- | --- | --- | --- | --- |
-| F1 | Linux: the device watcher stopped for good when the sound server restarted, or if it was not up at launch. | Medium | `audio/devices.rs` | Planned |
-| F2 | Reporting where Whisper decodes waited for the window being decoded, on an async worker. | Low | `whisper/backend.rs` | Planned |
-| F3 | A failure the Vulkan helper answered lost its cause ("out of device memory"). | Low | `whisper/helper.rs` | Planned |
-| F4 | A caught panic in the macOS tap silenced it for good; a refused `systemd-inhibit` was not logged; the Whisper spool used `/tmp`, which is memory on several distributions. | Low | `audio/tap.rs`, `awake.rs`, `whisper/spool.rs` | Planned |
-| F5 | macOS: a tapped output that changes rate mid-session is not noticed. | Medium | `audio/tap.rs` | Planned |
-| F6 | One capture supervisor for the open, wait and reopen logic written twice, which gives system audio on macOS and Linux the recovery Windows has. The ground for [#386](https://github.com/fmadore/Live-translation/issues/386). | Refactor | `audio/` | Planned |
-| F7 | `loopback.rs` split by system. | Refactor | `audio/` | Planned |
-| F8 | The two local helpers share one serve loop. | Refactor | `helper-common/` | Planned |
-| F9 | Small leftovers: names of files and functions that moved, a duplicated `hex` and `truncate`. | Refactor | several | Planned |
+| F1 | Linux: the device watcher stopped for good when the sound server restarted, or if it was not up at launch. | Medium | `audio/devices.rs` | Done |
+| F2 | Reporting where Whisper decodes waited for the window being decoded, on an async worker. | Low | `whisper/backend.rs` | Done |
+| F3 | A failure the Vulkan helper answered lost its cause ("out of device memory"). | Low | `whisper/helper.rs` | Done |
+| F4 | A caught panic in the macOS tap silenced it for good; a refused `systemd-inhibit` was not logged; the Whisper spool used `/tmp`, which is memory on several distributions. | Low | `audio/tap.rs`, `awake.rs`, `whisper/spool.rs` | Done |
+| F5 | macOS: a tapped output that changes rate mid-session is not noticed. | Medium | `audio/tap.rs` | Done, to try on a Mac |
+| F6 | One capture supervisor for the open, wait and reopen logic written twice, which gives system audio on macOS and Linux the recovery Windows has. The ground for [#386](https://github.com/fmadore/Live-translation/issues/386). | Refactor | `audio/` | Done |
+| F7 | `loopback.rs` split by system. | Refactor | `audio/` | Done |
+| F8 | The two local helpers share one serve loop. | Refactor | `helper-common/` | Done |
+| F9 | Small leftovers: names of files and functions that moved, a duplicated `hex` and `truncate`. | Refactor | several | Done |
 
 ## G. CI
 
@@ -129,6 +131,27 @@ copy's whole-file rewrite (4 ms at 5,000 lines).
 | G2 | A pull request that changes nothing Rust reads skips the four Rust lanes. | Done |
 | G3 | The macOS and Linux test builds run for changes to `vite.config.js` and `tsconfig.json`, and not for tests alone. | Done |
 | G4 | Formatting, lint, knip and the audit run on one Node version rather than three. | Done |
+
+## Added during the work
+
+Mistral released Voxtral Realtime 3.1 on 21 December 2026, and the subtitles moved to it
+([notes](mistral-realtime-api.md)). The other engines' models and prices were read again the same
+day on Google's, OpenAI's and Alibaba's pages: the pinned models are still current, none has a
+shutdown date, and the listed rates hold. DeepL's changelog could not be read.
+
+## Left to try
+
+- **On a Mac:** Quit in the Dock and a log-out with something to lose (E4), the translated
+  application menu (E3), an output that changes its sample rate during a session (F5), one
+  unplugged and plugged in again (F6), and tips in the sandboxed build (E7). The steps are in
+  [the macOS checklist](macos.md).
+- **On Windows:** a Bluetooth headset that connects during a session (F6), and an application
+  closed just before Start (E2).
+- **With a provider key:** Voxtral 3.1
+  ([what to check](mistral-realtime-api.md#live-check-pending-on-31)), and the last sentence of a
+  Gemini Live Translate session when it is stopped in mid-speech (A5).
+- **In Edge:** the style snapshots were updated from the difference between two Chromium runs. CI
+  compares them in Edge on the pull request.
 
 ## Open issues
 

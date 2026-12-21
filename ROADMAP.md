@@ -350,8 +350,10 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 
 ### The 21 December review
 
-A review of v2.5.0 and the refactoring roadmap it led to, item by item with its status:
-[21 December app review](docs/app-review-2026-12-21.md).
+A review of v2.5.0 and the refactoring roadmap it led to, implemented but for one item that needs
+a Mac with two displays, and not released yet: [21 December app
+review](docs/app-review-2026-12-21.md), with [what is left to
+try](docs/app-review-2026-12-21.md#left-to-try) on a Mac, on Windows and with provider keys.
 
 ### On main after 1.18.1
 

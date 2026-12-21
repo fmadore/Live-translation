@@ -82,8 +82,12 @@ its date. For What's new and the certification notes of the release that carries
 - **Dictation** carries on after a lost microphone, copies the last words and is settled before
   the app quits.
 - **Reconnection** says that it is reconnecting, and why, from the moment the connection is lost.
+- **Audio:** system audio on macOS and Linux is reopened after a short interruption, as on Windows.
+- **macOS:** Quit in the Dock and a log-out ask about unsaved lines, and the application menu
+  follows the interface language. Neither has been seen on a Mac yet.
 - **Interface:** captions first in a stacked window, a regrouped transcript toolbar and a roomier
-  history. The screenshots that show the transcript toolbar or Settings → History are out of date.
+  history. A credential store that is locked says so instead of asking for the key again. The
+  screenshots that show the transcript toolbar or Settings → History are out of date.
 
 ## What 2.5.0 adds
 
