@@ -22,7 +22,7 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
 | Area | Linux implementation | State |
 | --- | --- | --- |
 | Microphone | cpal's PulseAudio host (PipeWire through pipewire-pulse); ALSA when no server | lists and opens through the server; capture to test on hardware |
-| System audio | the chosen output's `.monitor` source, through the same host (`audio/loopback.rs`) | tested on PulseAudio 16 with null sinks |
+| System audio | the chosen output's `.monitor` source, through the same host (`audio/loopback/linux_impl.rs`) | tested on PulseAudio 16 with null sinks |
 | Application capture | not offered (`applications::list` says unsupported) | to do: a PipeWire node per application |
 | Device changes | a worker lists devices every 2 s and compares (`audio/devices.rs`) | tested in the VM: a new output listed within seconds; an unplugged captured output ends the session with its sentence |
 | Caption overlay | Tauri's always-on-top and click-through; created unfocusable and no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 and under IceWM in the VM; Wayland to test |
@@ -43,7 +43,9 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   app links no `libpulse`; with it, cpal's default host on Linux is PulseAudio when a server
   answers and ALSA otherwise. The output list is the server's outputs; capture opens the chosen
   output's monitor as an input and never follows a later default, as on macOS; Windows has
-  followed one since 2.3.0 ([#386](https://github.com/fmadore/Live-translation/issues/386)).
+  followed one since 2.3.0 ([#386](https://github.com/fmadore/Live-translation/issues/386)). A
+  sound server that restarts is recovered from, on the same output; an output that stays away
+  for about six seconds ends the source with the error that names a disconnected output.
   Monitors are left out of the microphone list (`audio::hidden_input`).
 - **20 ms fragments.** Left to its default, a PulseAudio record stream delivers the server's
   whole buffer at a time, about two seconds, so speech reached the provider late and in bursts.

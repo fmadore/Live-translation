@@ -422,8 +422,12 @@ notifications through a bounded worker queue; COM callbacks never enumerate or e
 webview events. `audioDevices.ts` validates idle selections and migrates unambiguous
 legacy microphone names. An explicitly chosen endpoint stays pinned (retrying briefly on
 transient driver resets such as Bluetooth profile switches); when left on the system default,
-microphone capture and Windows loopback follow a new default endpoint in place and recover
-transient mid-session drops without interrupting the session or the other audio source.
+microphone capture and Windows loopback follow a new default endpoint in place. Every capture
+runs under one supervisor (`audio/supervisor.rs`), which opens a stream lost mid-session again
+for about six seconds without interrupting the session or the other audio source, and gives up
+on one that keeps opening and failing. One application's capture is the exception: its end is
+final. System audio on macOS and Linux recovers on the output it started on and does not follow
+a new default ([#386](https://github.com/fmadore/Live-translation/issues/386)).
 On Windows, default microphone selection resolves to its concrete `IMMDevice` rather than
 cpal's virtual default handle so `default_input_config` never collides with COM STA
 (`RPC_E_CHANGED_MODE`). If a device still cannot recover, the explicit failure recovery

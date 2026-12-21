@@ -50,60 +50,7 @@ impl PresenceCheck {
 }
 
 /// How often a parked capture thread wakes to look at its cancellation token.
-const PARK_STEP: Duration = Duration::from_millis(100);
-
-/// Backoff schedule when reopening an audio endpoint after a mid-session drop (such as a
-/// Bluetooth headset negotiating its Hands-Free Profile): ~6 seconds total, waking early on
-/// cancellation.
-pub(crate) const REOPEN_DELAYS: &[Duration] = &[
-    Duration::from_millis(400),
-    Duration::from_millis(800),
-    Duration::from_millis(1_200),
-    Duration::from_millis(1_600),
-    Duration::from_millis(2_000),
-];
-
-/// Sleep for `duration`, returning `false` as soon as `cancel` fires.
-pub(crate) fn sleep_cancellable(
-    cancel: &tokio_util::sync::CancellationToken,
-    duration: Duration,
-) -> bool {
-    let deadline = Instant::now() + duration;
-    while !cancel.is_cancelled() {
-        let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
-            return true;
-        };
-        if remaining.is_zero() {
-            return true;
-        }
-        std::thread::sleep(remaining.min(PARK_STEP));
-    }
-    false
-}
-
-/// Retry reopening a capture endpoint across `delays` while `cancel` is unset. Returns
-/// `Ok(None)` if `cancel` fired while waiting, `Ok(Some(value))` once `try_open` succeeds, or
-/// the last open error once every retry has failed.
-pub(crate) fn reopen_with_backoff<T>(
-    cancel: &tokio_util::sync::CancellationToken,
-    delays: &[Duration],
-    mut try_open: impl FnMut() -> anyhow::Result<T>,
-) -> anyhow::Result<Option<T>> {
-    let mut last_error = None;
-    for &delay in delays {
-        if !sleep_cancellable(cancel, delay) {
-            return Ok(None);
-        }
-        match try_open() {
-            Ok(opened) => return Ok(Some(opened)),
-            Err(error) => {
-                tracing::debug!("capture reopen attempt failed: {error:#}");
-                last_error = Some(error);
-            }
-        }
-    }
-    Err(last_error.unwrap_or_else(|| anyhow::anyhow!("capture device did not recover")))
-}
+pub(super) const PARK_STEP: Duration = Duration::from_millis(100);
 
 /// Park a capture thread while its stream runs, until `cancel` fires. `check` runs straight
 /// after a device change and otherwise every `fallback` (see [`PresenceCheck`]); the error it
@@ -734,39 +681,5 @@ mod presence_tests {
         check.seen = CHANGES.load(Ordering::Relaxed);
         assert!(check.due());
         assert!(!check.due());
-    }
-
-    #[test]
-    fn reopen_with_backoff_recovers_cancels_and_reports_exhaustion() {
-        let cancel = tokio_util::sync::CancellationToken::new();
-        let mut attempts = 0usize;
-        let recovered = reopen_with_backoff(
-            &cancel,
-            &[Duration::ZERO, Duration::ZERO, Duration::ZERO],
-            || {
-                attempts += 1;
-                if attempts < 3 {
-                    anyhow::bail!("still switching profiles");
-                }
-                Ok("reopened")
-            },
-        )
-        .unwrap();
-        assert_eq!(recovered, Some("reopened"));
-        assert_eq!(attempts, 3);
-
-        let err = reopen_with_backoff(&cancel, &[Duration::ZERO, Duration::ZERO], || {
-            Err::<(), _>(anyhow::anyhow!("device unplugged"))
-        })
-        .unwrap_err();
-        assert_eq!(err.to_string(), "device unplugged");
-
-        cancel.cancel();
-        let cancelled: Option<()> =
-            reopen_with_backoff(&cancel, &[Duration::from_secs(60)], || {
-                panic!("cancelled reopen must not call try_open")
-            })
-            .unwrap();
-        assert_eq!(cancelled, None);
     }
 }

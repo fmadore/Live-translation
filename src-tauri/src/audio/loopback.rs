@@ -32,6 +32,19 @@ fn decodes_samples(float: bool, bits: u16) -> bool {
     matches!((float, bits), (true, 32) | (false, 16 | 32))
 }
 
+/// What to report when an output's capture was lost and could not be opened again, on macOS and
+/// Linux: why it was lost, unless the output has gone meanwhile, which has its own sentence.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn recovery_failure(
+    interruption: Option<anyhow::Error>,
+    reopening: anyhow::Error,
+) -> anyhow::Error {
+    match interruption {
+        Some(interruption) if !reopening.is::<super::CaptureLost>() => interruption,
+        _ => reopening,
+    }
+}
+
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn run_system_loopback(
     _device_id: Option<String>,
@@ -141,6 +154,22 @@ mod format_tests {
         ] {
             assert!(!decodes_samples(float, bits), "float {float}, {bits}-bit");
         }
+    }
+}
+
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+mod recovery_tests {
+    #[test]
+    fn an_output_that_does_not_come_back_is_reported_as_disconnected_or_by_its_error() {
+        use super::recovery_failure;
+        use crate::audio::CaptureLost;
+        let invalidated = || Some(anyhow::anyhow!("system audio stream error: invalidated"));
+        let gone = recovery_failure(invalidated(), CaptureLost::OutputDisconnected.into());
+        assert!(gone.is::<CaptureLost>());
+        let restarting = recovery_failure(invalidated(), anyhow::anyhow!("no sound server"));
+        assert!(restarting.to_string().contains("invalidated"));
+        let rebound = recovery_failure(None, anyhow::anyhow!("no sound server"));
+        assert_eq!(rebound.to_string(), "no sound server");
     }
 }
 

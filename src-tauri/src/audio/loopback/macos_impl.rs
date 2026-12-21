@@ -10,12 +10,16 @@ use tokio_util::sync::CancellationToken;
 use crate::audio::applications::{ProcessGuard, SystemCapture, audio_processes};
 use crate::audio::capture::CaptureState;
 use crate::audio::devices::{output_uids, park_while_present, pick_output};
+use crate::audio::supervisor::Supervisor;
 use crate::audio::tap::{Tap, Target, playing};
 use crate::types::{AudioLevel, Origin};
 
 /// How often the tapped output's presence, or the captured application's processes, are
 /// checked, unless Core Audio reports a device change first.
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);
+
+/// What the log calls this capture.
+const NAME: &str = "Core Audio tap capture";
 
 /// How long `Tap::start` may wait in Core Audio before reporting the System Audio Recording
 /// hint. A granted tap starts in a few milliseconds; waiting several seconds means
@@ -25,6 +29,10 @@ const START_STALL_AFTER: Duration = Duration::from_secs(5);
 /// How often the start-stall watchdog checks cancellation while waiting.
 const START_POLL_STEP: Duration = Duration::from_millis(100);
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "owns the session senders, so that dropping them ends the stream"
+)]
 pub fn run(
     device_id: Option<&str>,
     capture: &SystemCapture,
@@ -34,63 +42,97 @@ pub fn run(
     cancel: &CancellationToken,
 ) -> Result<()> {
     let mut silence = SilenceWatch::new(level_tx.clone());
-    let stall_tx = level_tx.clone();
-    let make_state =
-        |rate| CaptureState::new(Origin::System, rate, target_rate, level_tx, chunk_tx);
+    let start = |target: &Target<'_>| {
+        let make_state = |rate| {
+            CaptureState::new(
+                Origin::System,
+                rate,
+                target_rate,
+                level_tx.clone(),
+                chunk_tx.clone(),
+            )
+        };
+        start_tap_with_stall_hint(target, make_state, &level_tx, cancel)
+    };
     match capture {
         SystemCapture::Output => {
-            let uid = pick_output(device_id)?;
-            let target = Target::Output { device_uid: &uid };
-            let tap = start_tap_with_stall_hint(&target, make_state, &stall_tx, cancel)?;
-            park_while_present(cancel, CHECK_INTERVAL, || {
-                anyhow::ensure!(
-                    output_uids()?.contains(&uid),
-                    crate::audio::CaptureLost::OutputDisconnected
-                );
-                silence.check(tap.take_heard(), || playing(&target), Instant::now());
-                Ok(())
-            })?;
+            // The output this capture stays on once it has opened, the default included: a tap
+            // that is lost is opened again on that output, not on a later default. Following
+            // the default (#386) would leave this out and raise a `Rebind` in the check below.
+            let mut pinned: Option<String> = None;
+            Supervisor::new(NAME, cancel, true).run(
+                || {
+                    let uid = match &pinned {
+                        Some(uid) => {
+                            ensure_present(uid)?;
+                            uid.clone()
+                        }
+                        None => pick_output(device_id)?,
+                    };
+                    let tap = start(&Target::Output { device_uid: &uid })?;
+                    pinned = Some(uid.clone());
+                    Ok((uid, tap))
+                },
+                |(uid, tap)| {
+                    let target = Target::Output { device_uid: &uid };
+                    park_while_present(cancel, CHECK_INTERVAL, || {
+                        ensure_present(&uid)?;
+                        silence.check(tap.take_heard(), || playing(&target), Instant::now());
+                        Ok(())
+                    })
+                },
+                super::recovery_failure,
+            )
         }
         SystemCapture::Application { process } => {
             // Never widened to the output mix: no selection, or an application that has
-            // gone, is a failure.
+            // gone, is a failure, and one that ends the capture.
             let identity = process
                 .as_ref()
                 .context("select an application before starting capture")?;
-            let guard = ProcessGuard::selected(identity)?;
-            let mut objects = audio_processes(identity.pid)?;
-            let mut tap = start_tap_with_stall_hint(
-                &Target::Processes(&objects),
-                make_state,
-                &stall_tx,
-                cancel,
-            )?;
-            tracing::info!(processes = objects.len(), "capturing one application");
-            park_while_present(cancel, CHECK_INTERVAL, || {
-                anyhow::ensure!(
-                    guard.running(),
-                    crate::audio::CaptureLost::ApplicationClosed
-                );
-                // A helper that starts playing later (a browser's audio service) joins.
-                let now = audio_processes(identity.pid)?;
-                if now != objects {
-                    tap.set_processes(&now)?;
-                    tracing::info!(
-                        processes = now.len(),
-                        "captured application's processes changed"
-                    );
-                    objects = now;
-                }
-                silence.check(
-                    tap.take_heard(),
-                    || playing(&Target::Processes(&objects)),
-                    Instant::now(),
-                );
-                Ok(())
-            })?;
+            Supervisor::new(NAME, cancel, false).run(
+                || {
+                    let guard = ProcessGuard::selected(identity)?;
+                    let objects = audio_processes(identity.pid)?;
+                    let tap = start(&Target::Processes(&objects))?;
+                    tracing::info!(processes = objects.len(), "capturing one application");
+                    Ok((guard, objects, tap))
+                },
+                |(guard, mut objects, mut tap)| {
+                    park_while_present(cancel, CHECK_INTERVAL, || {
+                        anyhow::ensure!(
+                            guard.running(),
+                            crate::audio::CaptureLost::ApplicationClosed
+                        );
+                        // A helper that starts playing later (a browser's audio service) joins.
+                        let now = audio_processes(identity.pid)?;
+                        if now != objects {
+                            tap.set_processes(&now)?;
+                            tracing::info!(
+                                processes = now.len(),
+                                "captured application's processes changed"
+                            );
+                            objects = now;
+                        }
+                        silence.check(
+                            tap.take_heard(),
+                            || playing(&Target::Processes(&objects)),
+                            Instant::now(),
+                        );
+                        Ok(())
+                    })
+                },
+                super::recovery_failure,
+            )
         }
     }
-    tracing::info!("Core Audio tap capture stopped");
+}
+
+fn ensure_present(uid: &str) -> Result<()> {
+    anyhow::ensure!(
+        output_uids()?.iter().any(|present| present == uid),
+        crate::audio::CaptureLost::OutputDisconnected
+    );
     Ok(())
 }
 

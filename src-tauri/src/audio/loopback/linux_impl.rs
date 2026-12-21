@@ -3,19 +3,24 @@
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use cpal::traits::{DeviceTrait, StreamTrait};
+use cpal::traits::DeviceTrait;
 use tokio::sync::mpsc::Sender;
 use tokio_util::sync::CancellationToken;
 
 use crate::audio::applications::SystemCapture;
-use crate::audio::capture::{CaptureState, open_stream};
+use crate::audio::capture::{CaptureState, RunningStream};
 use crate::audio::devices::{output_present, park_while_present, pick_monitor};
+use crate::audio::supervisor::Supervisor;
 use crate::types::{AudioLevel, Origin};
 
 /// How often the recorded output's presence is checked, unless the device watcher reports
 /// a change first.
 const CHECK_INTERVAL: Duration = Duration::from_secs(2);
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "owns the session senders, so that dropping them ends the stream"
+)]
 pub fn run(
     device_id: Option<&str>,
     capture: &SystemCapture,
@@ -29,47 +34,40 @@ pub fn run(
     if let SystemCapture::Application { .. } = capture {
         anyhow::bail!("application capture is not available on Linux");
     }
-    let (output, monitor) = pick_monitor(device_id)?;
-    let config = monitor
-        .default_input_config()
-        .context("failed to read the monitor's format")?;
-    let state = CaptureState::new(
-        Origin::System,
-        config.sample_rate(),
-        target_rate,
-        level_tx,
-        chunk_tx,
-    );
-    let stream_cancel = cancel.clone();
-    let (error_tx, error_rx) = std::sync::mpsc::sync_channel(1);
-    let on_error = move |error: cpal::Error| {
-        // An overrun is a quality notice: cpal goes on delivering buffers after it.
-        if matches!(
-            error.kind(),
-            cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied
-        ) {
-            return;
-        }
-        // Never block the stream's callback on reporting, nor emit from it.
-        let _ = error_tx.try_send(anyhow::anyhow!("system audio stream error: {error}"));
-        stream_cancel.cancel();
-    };
-    let stream = open_stream(&monitor, config, state, on_error)?;
-    stream
-        .play()
-        .context("failed to start system audio capture")?;
-    tracing::info!(output = %output, "capturing an output's monitor");
-    park_while_present(cancel, CHECK_INTERVAL, || {
-        anyhow::ensure!(
-            output_present(&output)?,
-            crate::audio::CaptureLost::OutputDisconnected
-        );
-        Ok(())
-    })?;
-    drop(stream);
-    tracing::info!("system audio capture stopped");
-    match error_rx.try_recv() {
-        Ok(error) => Err(error),
-        Err(_) => Ok(()),
-    }
+    // The output this capture stays on once it has opened, the default included: a stream lost to
+    // a server that restarted is opened again on that output, not on a later default.
+    // Following the default (#386) would leave this out and raise a `Rebind` in the check below.
+    let mut pinned: Option<String> = None;
+    Supervisor::new("system audio capture", cancel, true).run(
+        || {
+            let (output, monitor) = pick_monitor(pinned.as_deref().or(device_id))?;
+            let config = monitor
+                .default_input_config()
+                .context("failed to read the monitor's format")?;
+            let state = CaptureState::new(
+                Origin::System,
+                config.sample_rate(),
+                target_rate,
+                level_tx.clone(),
+                chunk_tx.clone(),
+            );
+            let running = RunningStream::start(&monitor, config, state, cancel, |error| {
+                anyhow::anyhow!("system audio stream error: {error}")
+            })?;
+            tracing::info!(output = %output, "capturing an output's monitor");
+            pinned = Some(output.to_string());
+            Ok((output, running))
+        },
+        |(output, running)| {
+            let waited = park_while_present(&running.cancel, CHECK_INTERVAL, || {
+                anyhow::ensure!(
+                    output_present(&output)?,
+                    crate::audio::CaptureLost::OutputDisconnected
+                );
+                Ok(())
+            });
+            running.close(waited)
+        },
+        super::recovery_failure,
+    )
 }
