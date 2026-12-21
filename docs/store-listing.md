@@ -1,14 +1,15 @@
-# Partner Center listing text — 2.4.0
+# Partner Center listing text — 2.5.0
 
-Written for **2.4.0 / MSIX 2.4.0.0**, prepared on 21 December 2026
-([handoff](store-updates.md#release-240-handoff)), rolling in 2.3.1 (15 December 2026) and 2.3.2
-(18 December 2026, neither submitted separately) after 2.3.0, which is live in the Store
-([handoff](store-updates.md#release-230-handoff)). What's new is replaced in all three languages
-with **Quick dictation to clipboard** plus the fixes from 2.3.2 and 2.3.1; the sixth paragraph of
-each description and the fourteenth feature line add quick dictation; and the certification notes'
-first paragraph updates to 2.4.0.0 and describes quick dictation (`write_clipboard`). Short
-descriptions, keywords and the 10-screenshot set stay as 2.2.0 left them. The French and German text
-new in 2.4.0 needs the maintainer's review.
+Written for **2.5.0 / MSIX 2.5.0.0**, prepared on 21 December 2026
+([handoff](store-updates.md#release-250-handoff)), rolling in 2.4.0 (submitted 21 December 2026),
+2.3.2 (18 December 2026) and 2.3.1 (15 December 2026) after 2.3.0, which is live in the Store
+([handoff](store-updates.md#release-230-handoff)). On Windows, 2.5.0 adds consistent compact styling
+for the transcript export-format dropdown (`Markdown (.md)` / `.txt` / `.srt` / `.vtt`) beside the
+Copy-window selector and toolbar buttons; the StoreKit 2 tip jar and macOS System Audio Recording
+stall hint apply only to macOS. Descriptions, feature lines, short descriptions, keywords and the
+10-screenshot set stay as 2.4.0/2.2.0 left them; What's new and the certification notes' first
+paragraph update to 2.5.0 / 2.5.0.0. The French and German text new in 2.4.0–2.5.0 needs the
+maintainer's review.
 
 For 2.3.2 (tagged on GitHub, rolled into 2.4.0 for the Store), What's new covered device-loss
 recovery banners, Zoom echo suppression, OpenAI subtitle metering, frozen history durations and
@@ -145,7 +146,15 @@ Requires Windows 11 and the Microsoft Edge WebView2 Runtime, with native x64 and
 Zoom is a trademark of Zoom Communications, Inc. Live Translation & Subtitles is not affiliated with or endorsed by Zoom.
 ```
 
-### What's new in this version — 2.4.0
+### What's new in this version — 2.5.0
+
+```text
+New: quick dictation to clipboard and a polished transcript toolbar. Press Dictate (Ctrl+Shift+D) beside Rehearse to speak into your microphone with your chosen local engine (Whisper or Cohere Transcribe 2) or cloud engine — including live translation into another language — and copy clean plain text straight to the clipboard on Stop & copy. Dictation stays private in the main window and never appears on the overlay, in Zoom captions, or in your meeting transcript and history. The transcript export-format dropdown now matches the Copy-window dropdown and toolbar buttons.
+
+Also included from 2.3.2 and 2.3.1: when a captured app closes, an output disconnects or a microphone disappears, the recovery banner appears cleanly and the reconnecting status clears once every track recovers. Room-microphone echo is kept out of Zoom captions, OpenAI subtitles meter costs by billed audio and pause/stop cleanly when idle, saved history durations stop ticking after stop, and Latin semicolons no longer split Cohere sentences. Offline Whisper and Cohere keep the last words before pauses and align export times to speech, default microphones no longer reopen repeatedly, mid-session engine switches load the chosen model cleanly, the overlay stays click-through under rapid style changes, and Pashto and Yiddish read right to left.
+```
+
+What's new in 2.4.0, kept for reference:
 
 ```text
 New: quick dictation to clipboard. Press Dictate (Ctrl+Shift+D) beside Rehearse to speak into your microphone with your chosen local engine (Whisper or Cohere Transcribe 2) or cloud engine — including live translation into another language — and copy clean plain text straight to the clipboard on Stop & copy. Dictation stays private in the main window and never appears on the overlay, in Zoom captions, or in your meeting transcript and history.
@@ -302,7 +311,15 @@ Nécessite Windows 11 et Microsoft Edge WebView2 Runtime, avec paquets natifs x6
 Zoom est une marque de Zoom Communications, Inc. Live Translation & Subtitles n'est ni affiliée à Zoom ni approuvée par Zoom.
 ```
 
-### Nouveautés de cette version — 2.4.0
+### Nouveautés de cette version — 2.5.0
+
+```text
+Nouveau : dictée rapide vers le presse-papiers et barre d'outils de transcription harmonisée. Cliquez sur Dicter (Ctrl+Maj+D) à côté de Répéter pour parler au micro avec votre moteur local (Whisper ou Cohere Transcribe 2) ou cloud — y compris en traduction — et copier un texte brut propre avec Arrêter et copier. La dictée reste privée dans la fenêtre principale, hors surimpression, Zoom et historique. Le menu de format d'export s'aligne désormais sur les autres boutons de la barre d'outils.
+
+Inclut aussi les 2.3.2 et 2.3.1 : la bannière de récupération s'affiche proprement si une application se ferme ou qu'un périphérique disparaît, et l'état de reconnexion s'efface au retour. L'écho du micro n'est plus envoyé à Zoom, les sous-titres OpenAI comptent l'audio facturé et se mettent en pause sans attente, la durée dans l'historique se fige après l'arrêt et les points-virgules ne coupent plus les phrases Cohere. Whisper et Cohere gardent les derniers mots avant une pause et calent les temps exportés, le micro par défaut ne se rouvre plus en boucle, la surimpression reste traversable aux clics et le pachto comme le yiddish s'affichent de droite à gauche.
+```
+
+Nouveautés de la 2.4.0, pour mémoire :
 
 ```text
 Nouveau : dictée rapide vers le presse-papiers. Cliquez sur Dicter (Ctrl+Maj+D) à côté de Répéter pour parler au micro avec votre moteur local (Whisper ou Cohere Transcribe 2) ou cloud — y compris en traduction vers une autre langue — et copier directement un texte brut propre avec Arrêter et copier. La dictée reste privée dans la fenêtre principale : rien n'apparaît sur la surimpression, dans Zoom ni dans votre transcription ou historique de réunion.
@@ -459,7 +476,15 @@ Erfordert Windows 11 und die Microsoft Edge WebView2-Runtime, mit nativen Pakete
 Zoom ist eine Marke von Zoom Communications, Inc. Live Translation & Subtitles ist nicht mit Zoom verbunden und wird nicht von Zoom unterstützt.
 ```
 
-### Neu in dieser Version — 2.4.0
+### Neu in dieser Version — 2.5.0
+
+```text
+Neu: Schnelldiktat in die Zwischenablage und einheitliche Transkript-Symbolleiste. Klicken Sie neben Probelauf auf Diktieren (Strg+Umschalt+D), um mit Ihrer lokalen (Whisper oder Cohere Transcribe 2) oder Cloud-Engine – auch mit Live-Übersetzung – ins Mikrofon zu sprechen und reinen Text per Stopp & kopieren direkt in die Zwischenablage zu übernehmen. Das Diktat bleibt privat im Hauptfenster, außerhalb von Overlay, Zoom und Verlauf. Das Auswahlfeld für das Exportformat passt nun einheitlich zu den übrigen Schaltflächen.
+
+Ebenfalls aus 2.3.2 und 2.3.1 enthalten: Schließt sich eine aufgenommene App oder fällt ein Audiogerät aus, erscheint das Wiederherstellungsbanner und der Verbindungsstatus verschwindet nach der Rückkehr. Saalmikrofon-Echo bleibt aus Zoom heraus, OpenAI-Untertitel messen die abgerechnete Audiodauer und pausieren sofort, gespeicherte Sitzungsdauern laufen nicht mehr weiter und lateinische Semikolons trennen keine Cohere-Sätze. Whisper und Cohere behalten die letzten Wörter vor Pausen und richten Exportzeiten an der Sprache aus, Standardmikrofone öffnen sich nicht mehr wiederholt neu, das Overlay bleibt klickdurchlässig und Paschtu sowie Jiddisch laufen von rechts nach links.
+```
+
+Neu in 2.4.0, zur Erinnerung:
 
 ```text
 Neu: Schnelldiktat in die Zwischenablage. Klicken Sie neben Probelauf auf Diktieren (Strg+Umschalt+D), um mit Ihrer gewählten lokalen Engine (Whisper oder Cohere Transcribe 2) oder Cloud-Engine – auch mit Live-Übersetzung in eine andere Sprache – ins Mikrofon zu sprechen und den reinen Text mit Stopp & kopieren direkt in die Zwischenablage zu übernehmen. Das Diktat bleibt privat im Hauptfenster und erscheint weder im Overlay noch in Zoom, im Sitzungstranskript oder im Verlauf.
@@ -636,7 +661,7 @@ Zugriff auf die Audioquelle für Spracherkennung; ein Mikrofon ist nur für Mikr
 ## Notes for certification
 
 ```text
-Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 2.4.0.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 2.3.0 (rolling in 2.3.1 and 2.3.2, which were not submitted separately), this update adds Quick dictation to clipboard and fixes reliability faults. Quick dictation (Dictate button beside Rehearse, or Ctrl+Shift+D) captures the microphone using the chosen local or cloud engine — including translation — routes captions only to the operator window (never to the presentation overlay, Zoom captions, meeting transcript, history or crash recovery), and writes clean plain text to the Windows clipboard on Stop & copy via the operator-only write_clipboard command (Win32 SetClipboardData through arboard with text-only features; never reads the clipboard, simulates typing or installs keyboard hooks). Reliability fixes rolled in from 2.3.1 and 2.3.2: closing a captured app, disconnecting a playback output or losing a microphone shows the recovery banner; a saved output missing at Start reports as a disconnected output consistently; the reconnecting status clears once every track recovers; room-microphone echo is kept out of Zoom captions; OpenAI subtitles meter costs by billed completion audio and close at once when idle; saved history durations stop ticking after stop; Latin semicolons no longer split Cohere Transcribe sentences; local transcription keeps a short final sentence and maps caption times across skipped silence; the default microphone is no longer reopened repeatedly; engine switches load the chosen model cleanly; model removal cannot race a starting session; overlay window styles change only on the main thread; the cost meter keeps its estimate for unreported time; and Pashto and Yiddish captions are laid out right to left. No new network recipient, MSIX capability or product declaration is added, and the privacy policy (effective 14 December 2026) is unchanged. The 10 Store screenshots per language (EN/FR/DE) stay as refreshed in 2.2.0. The test routes below are unchanged.
+Product: Live Translation & Subtitles. Product ID: 9PFB8LR3RR9X. Version: 2.5.0.0, native x64 and ARM64. Windows 11 with Edge WebView2 Runtime. Since 2.3.0 (rolling in 2.3.1, 2.3.2 and 2.4.0), this update adds Quick dictation to clipboard, unifies the compact transcript export-format dropdown with the rest of the toolbar, and fixes reliability faults. Quick dictation (Dictate button beside Rehearse, or Ctrl+Shift+D) captures the microphone using the chosen local or cloud engine — including translation — routes captions only to the operator window (never to the presentation overlay, Zoom captions, meeting transcript, history or crash recovery), and writes clean plain text to the Windows clipboard on Stop & copy via the operator-only write_clipboard command (Win32 SetClipboardData through arboard with text-only features; never reads the clipboard, simulates typing or installs keyboard hooks). Reliability fixes rolled in from 2.3.1 and 2.3.2: closing a captured app, disconnecting a playback output or losing a microphone shows the recovery banner; a saved output missing at Start reports as a disconnected output consistently; the reconnecting status clears once every track recovers; room-microphone echo is kept out of Zoom captions; OpenAI subtitles meter costs by billed completion audio and close at once when idle; saved history durations stop ticking after stop; Latin semicolons no longer split Cohere Transcribe sentences; local transcription keeps a short final sentence and maps caption times across skipped silence; the default microphone is no longer reopened repeatedly; engine switches load the chosen model cleanly; model removal cannot race a starting session; overlay window styles change only on the main thread; the cost meter keeps its estimate for unreported time; and Pashto and Yiddish captions are laid out right to left. No new network recipient, MSIX capability or product declaration is added on Windows (the 21 December 2026 privacy policy addition documents optional Mac App Store StoreKit tips only; Windows keeps the voluntary Buy Me a Coffee link described below). The 10 Store screenshots per language (EN/FR/DE) stay as refreshed in 2.2.0. The test routes below are unchanged.
 
 Optional Captions in Zoom (off until the user starts it): the Zoom captions button in the operator window's toolbar opens a dialog where the user pastes the caption link (API token) that a Zoom meeting's host copies with Show Captions > Set up manual captioner > Copy the API token, and chooses Start sharing. From then until Stop sharing or the app quits, the app posts finished caption text in one caption language over HTTPS directly to that zoom.us or zoomgov.com address, and Zoom shows it in the meeting's caption bar. This includes captions made offline with Whisper or by the built-in demo; no audio, API key or device information is sent, and nothing passes through a developer server. The dialog says that caption text is sent to Zoom above its Start sharing button, and the privacy policy describes the flow. The link is held in memory only and never saved. To exercise it, host a Zoom meeting (a free Basic account is enough) on an account whose settings have Manual captions on and the third-party caption API token allowed, copy the API token in the meeting, paste it, start sharing, choose Send test caption, then run the built-in demo or Whisper: attendees see the captions after choosing Show Captions. Without a Zoom meeting, open the dialog and paste any https address outside Zoom: it is refused locally with an explanation and nothing is sent. The rest of the app works the same whether or not Zoom is used. Zoom is named descriptively only; the app uses no Zoom logo and is not affiliated with Zoom Communications, Inc.
 

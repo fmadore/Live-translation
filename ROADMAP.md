@@ -5,7 +5,19 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 2.4.0 published on GitHub and submitted to both Stores; 2.3.0 live in the Microsoft Store; 1.16.0 live in the Mac App Store
+## Current status — 2.5.0 prepared; 2.4.0 published on GitHub and submitted to both Stores; 2.3.0 live in the Microsoft Store; 1.16.0 live in the Mac App Store
+
+[**2.5.0**](https://github.com/fmadore/Live-translation/releases/tag/v2.5.0), prepared on
+21 December 2026 ([release notes](docs/release-2.5.0.md),
+[handoff](docs/store-updates.md#release-250-handoff),
+[Mac App Store notes](docs/mac-app-store.md)): adds an optional **StoreKit 2 tip jar** for the Mac
+App Store ([#203](https://github.com/fmadore/Live-translation/issues/203),
+[#406](https://github.com/fmadore/Live-translation/pull/406); three consumable tips unlocking
+nothing, verified live on TestFlight build 33 on macOS 27.2), unifies the compact transcript
+export-format selector (`<Select compact>`) with the toolbar buttons and Copy-window dropdown, adds
+a five-second macOS System Audio Recording stall hint (`start_tap_with_stall_hint`), and refreshes
+the 10 Light-theme 1280 × 800 Mac App Store screenshots and EN/FR/DE listings
+([#407](https://github.com/fmadore/Live-translation/pull/407)).
 
 [**2.4.0**](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0), published on GitHub
 and submitted to both the Microsoft Store (`2.4.0.0`) and the Mac App Store (build `30`) on

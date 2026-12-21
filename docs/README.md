@@ -15,9 +15,11 @@ heading, the section being read in the bar under the masthead and an *On this pa
 user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
-These guides describe `main` at **[2.4.0](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0)**
-(21 December 2026), which adds quick dictation to clipboard (`Ctrl+Shift+D` / `⇧⌘D`), automatic
-Homebrew cask updates and the live Mac App Store listing on top of
+These guides describe `main` at **[2.5.0](https://github.com/fmadore/Live-translation/releases/tag/v2.5.0)**
+(21 December 2026), which adds an optional StoreKit 2 tip jar to the Mac App Store build, unifies
+the compact transcript export-format selector, adds a five-second macOS System Audio Recording
+stall hint and refreshes the Mac App Store screenshots and EN/FR/DE listings on top of
+**[2.4.0](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0)** (21 December 2026),
 **[2.3.2](https://github.com/fmadore/Live-translation/releases/tag/v2.3.2)** (18 December 2026),
 **[2.3.1](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1)** (15 December 2026) and
 **[2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0)**
@@ -65,6 +67,18 @@ below for each version's notes and Store handoff, and the
   [release history](release-notes.md).
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
+
+## Release 2.5.0 (21 December 2026)
+
+- [Release notes](release-2.5.0.md): optional StoreKit 2 tip jar for the Mac App Store
+  ([#203](https://github.com/fmadore/Live-translation/issues/203),
+  [#406](https://github.com/fmadore/Live-translation/pull/406)), consistent compact transcript
+  export-format dropdown, five-second macOS System Audio Recording stall hint, and refreshed
+  10-image Mac App Store screenshots and EN/FR/DE listings
+  ([#407](https://github.com/fmadore/Live-translation/pull/407)).
+- [Release handoff](store-updates.md#release-250-handoff),
+  [Microsoft Store copy](store-listing.md) and
+  [Mac App Store submission notes](mac-app-store.md).
 
 ## Release 2.4.0 (21 December 2026)
 

@@ -9,6 +9,66 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 2.5.0 handoff
+
+**Prepared on 21 December 2026** (ready to merge and tag `v2.5.0`). At preparation time, **2.3.0.0**
+is live in the Microsoft Store (with **2.4.0.0** submitted 21 December 2026, awaiting certification)
+and **1.16.0** is live in the Mac App Store (with **2.4.0** build **30** submitted 21 December 2026,
+awaiting review, and **TestFlight build 33** from `main` verified live on macOS 27.2 on 21 December
+2026). Target app version: **2.5.0**, MSIX **2.5.0.0**, in `Live.Translation_2.5.0.msixbundle`,
+with `Live.Translation_2.5.0_aarch64.dmg` (and Homebrew cask update) for the Mac, the **2.5.0**
+Mac App Store upload from tag `v2.5.0`, and Linux's `Live.Translation_2.5.0_amd64.deb`,
+`_x86_64.rpm` and `_amd64.AppImage`.
+
+**Why a minor release.** Adds a new user-facing feature in the Mac App Store build — the optional
+**StoreKit 2 tip jar** (`#203`) — alongside consistent compact transcript export-format dropdown
+styling, a five-second macOS System Audio Recording stall hint, and refreshed Mac App Store
+screenshots and EN/FR/DE listings. Saved setups, profiles and transcripts carry over unchanged.
+
+- [#406](https://github.com/fmadore/Live-translation/pull/406): optional StoreKit 2 tip jar
+  (`#203`) behind the `appstore` Cargo feature (`src-tauri/src/tips.rs`,
+  `src-tauri/macos/StoreKitBridge.swift`, operator-only `list_tips` / `purchase_tip` commands and
+  `tip-completed` event), three consumable IAP products (`io.github.fmadore.live_translation.tip.{small,medium,large}`),
+  and [privacy.md](privacy.md) updated effective 21 December 2026. Verified live on macOS 27.2 via
+  TestFlight build 33 ([run 50811677430](https://github.com/fmadore/Live-translation/actions/runs/50811677430)).
+- [#407](https://github.com/fmadore/Live-translation/pull/407): 10 refreshed Light-theme 1280 × 800
+  Mac App Store screenshots + full 10-step Mac tour on `docs/index.html` + EN/FR/DE listings in
+  [mac-app-store.md](mac-app-store.md); compact `ExportFormatSelect` unified onto `<Select compact>`
+  (with updated Edge computed-style snapshots); and five-second macOS Core Audio `Tap::start` stall
+  watchdog (`start_tap_with_stall_hint` in `src-tauri/src/audio/loopback.rs`).
+
+**Changed under the surface:** two operator-only commands (`list_tips`, `purchase_tip`) and one
+event (`tip-completed`) active only under the `appstore` Cargo feature on macOS; no new MSIX
+capability, App Sandbox entitlement, CSP change, network recipient or Microsoft Store product
+declaration. The [21 December 2026 privacy policy](privacy.md) covers optional StoreKit tips;
+Windows privacy answers are unchanged.
+
+### Preparation
+
+- [ ] The version bump in the 8 files of [the route](#the-route), `CITATION.cff` (21 December 2026),
+  `docs/release-2.5.0.md`, Microsoft Store copy ([store-listing.md](store-listing.md)) and Mac App
+  Store copy ([mac-app-store.md](mac-app-store.md)) merged; local `npm run verify` (non-Edge checks)
+  and `npm run verify:rust` passed, and CI passed on all platforms (including `styles` and
+  `app-store.yml`'s `sandbox` job).
+- [x] TestFlight build 33 (`main`, `0ea755a`) verified StoreKit 2 tip jar (`$1.99` / `$4.99` /
+  `$9.99`, Sandbox purchase) and compact export dropdown live on Apple silicon (macOS 27.2) on
+  21 December 2026.
+- [ ] Store copy reviewed by the maintainer.
+
+### Release and Store acceptance
+
+- [ ] Tag `v2.5.0` (annotated: `"Live Translation & Subtitles v2.5.0"`) pushed on the merged release
+  commit; `release.yml` publishes the release with `docs/release-2.5.0.md`, all nine assets and the
+  `fmadore/homebrew-tap` cask update.
+- [ ] **Mac App Store:** run *Mac App Store* workflow on tag `v2.5.0` with *upload* ticked; in App
+  Store Connect, attach the uploaded 2.5.0 build, the three consumable tip products (with the
+  Settings → App review screenshot), the 10 refreshed 1280 × 800 screenshots, and the 2.5.0 EN/FR/DE
+  copy and review notes from [mac-app-store.md](mac-app-store.md); submit for App Review.
+- [ ] **Microsoft Store** (optional if 2.4.0.0 is already certifying): verify
+  `Live.Translation_2.5.0.msixbundle` at **2.5.0.0** and submit in Partner Center with the 2.5.0
+  copy from [store-listing.md](store-listing.md).
+- [ ] Open checks from the [2.4.0](#release-240-handoff) and earlier handoffs carry over.
+
 ## Release 2.4.0 handoff
 
 **Published on GitHub on 21 December 2026**

@@ -1,6 +1,6 @@
 # Caption languages
 
-Which spoken and translation languages each engine supports (current for 2.4.0). The dated
+Which spoken and translation languages each engine supports (current for 2.5.0). The dated
 verification notes below record the latest live checks rather than fresh endpoint probes.
 
 | Engine | Caption language control |
