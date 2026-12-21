@@ -200,7 +200,7 @@ sandboxed build, is in [store-screenshots/mac/en](store-screenshots/README.md#ma
 
 **Name** (30 characters at most): `Live Translation & Subtitles`
 
-**Subtitle** (30): `Live captions over your slides`
+**Subtitle** (30): `Live captions over any app`
 
 **Category**: Productivity; secondary: Education.
 
@@ -210,10 +210,10 @@ sandboxed build, is in [store-screenshots/mac/en](store-screenshots/README.md#ma
 captions,subtitles,translate,transcribe,whisper,offline,overlay,meeting,lecture,zoom,accessibility
 ```
 
-**Promotional text** (170 characters at most; 168 used):
+**Promotional text** (170 characters at most; 169 used):
 
 ```text
-Live captions over slides, calls and videos. Transcribe offline with Whisper or Cohere on Apple silicon, or use your own Gemini, OpenAI, DeepL or Qwen key to translate.
+Live captions over calls, slides, videos and games. Transcribe offline with Whisper or Cohere on Apple silicon, or translate with your Gemini, OpenAI, DeepL or Qwen key.
 ```
 
 **What's New in This Version — 2.4.0** (4,000 characters at most; covers every release since 1.16.0):
@@ -243,9 +243,9 @@ Cloud engines and reliability:
 ```text
 Follow any meeting, lecture, video call or slide deck with live captions floating right where people look. Live Translation & Subtitles transcribes speech locally on your Mac with Whisper or Cohere Transcribe 2: download a model once and run captions completely offline, with no account or subscription. Whisper also translates into English offline. When your audience reads another language, plug in your own Google Gemini, OpenAI, DeepL or Qwen (Alibaba Cloud) API key for live cloud translation (provider charges may apply; DeepL requires a paid API plan).
 
-Captions float in a transparent, click-through overlay over slides, calls or full-screen presentations across every Space. Save up to six named overlay positions to switch displays in one click. Capture a room microphone, your Mac's system audio, a single application, or microphone and system audio together. In Zoom, send one caption language straight into Zoom's built-in caption bar using the host's API token, so attendees simply turn captions on with nothing to install.
+Captions float in a transparent, click-through overlay over calls, slides, videos, games or full-screen apps across every Space, without injecting anything into the app underneath. Save up to six named positions to switch displays in one click. Capture a room microphone, your Mac's system audio, a single app, or both together. In Zoom, send one language into Zoom's caption bar with the host's API token — nothing for attendees to install.
 
-For offline subtitles, pick a multilingual Whisper model (Tiny 31 MiB, Base 57 MiB, Small 182 MiB or Large v3 Turbo 547 MiB) and one of 99 spoken languages or automatic detection; recognition runs locally on your Mac's GPU via Metal with no account or internet connection. In 14 languages (English, French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese and Arabic), Cohere Transcribe Nano (503 MiB) or 2B (1,340 MiB) runs fast on the CPU with higher accuracy (transcription only). Resumable downloads, a 3-minute model cache and built-in speech detection keep offline sessions responsive and quiet over silence. Whisper translates any of its 99 languages into English (choose Small; Large v3 Turbo only transcribes). For other languages, translate live into 78 languages with Gemini, 60 with Qwen LiveTranslate, 42 with DeepL (experimental) or 13 with OpenAI, showing up to two languages at once. Gemini, Mistral and OpenAI also offer cloud subtitles with your own key. Add up to 1,000 custom names and terms — typed, pasted or imported from text or CSV — for accurate spelling. If a cloud engine stops mid-session, one click switches to offline Whisper or Cohere in the same session.
+For offline subtitles, pick a multilingual Whisper model (Tiny 31 MiB, Base 57 MiB, Small 182 MiB or Large v3 Turbo 547 MiB) and one of 99 languages or auto-detection; recognition runs on your Mac's GPU via Metal with no internet connection. In 14 languages (English, French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese and Arabic), Cohere Transcribe Nano (503 MiB) or 2B (1,340 MiB) runs fast on the CPU with higher accuracy (transcription only). Resumable downloads, a 3-minute cache and built-in speech detection keep offline sessions responsive and quiet over silence. Whisper translates any of its 99 languages into English (choose Small; Large v3 Turbo only transcribes). For other languages, translate live into 78 languages with Gemini, 60 with Qwen LiveTranslate, 42 with DeepL (experimental) or 13 with OpenAI, showing up to two languages at once. Gemini, Mistral and OpenAI also offer cloud subtitles with your own key. Add up to 1,000 custom names and terms — typed, pasted or imported from text or CSV — for accurate spelling. If a cloud engine stops mid-session, one click switches to offline Whisper or Cohere in the same session.
 
 Shape captions to fit the room: adjust typeface, size, colours, backing, hold duration and pace across Fit window, Compact or Stable reading, with right-to-left support. Save meeting profiles, pause during breaks with a notice such as "Back soon", adjust the operator window's text size in Settings, and use optional system-wide shortcuts while slides stay in front. An optional spending guard pauses quiet cloud sessions and alerts you past your chosen limit.
 
@@ -269,7 +269,7 @@ URLs are changed in App Store Connect by hand; the old addresses redirect to the
 
 **Nom** (30 caractères max.) : `Live Translation & Subtitles`
 
-**Sous-titre** (30 caractères max.) : `Sous-titres sur vos diapos`
+**Sous-titre** (30 caractères max.) : `Sous-titres sur vos fenêtres`
 
 **Mots-clés** (100 caractères max., virgules, sans espaces) :
 
@@ -280,7 +280,7 @@ sous-titres,traduction,transcription,whisper,hors-ligne,réunion,conférence,zoo
 **Texte promotionnel** (170 caractères max.) :
 
 ```text
-Sous-titres en direct sur vos diapos, appels et vidéos. Transcrivez hors ligne avec Whisper ou Cohere sur Apple Silicon, ou traduisez avec Gemini, OpenAI, DeepL ou Qwen.
+Sous-titres sur vos appels, diapos, vidéos et jeux. Transcrivez hors ligne avec Whisper ou Cohere sur Apple Silicon, ou traduisez avec Gemini, OpenAI, DeepL ou Qwen.
 ```
 
 **Nouveautés de cette version — 2.4.0** (4 000 caractères max.) :
@@ -310,7 +310,7 @@ Moteurs cloud et fiabilité :
 ```text
 Suivez vos réunions, cours, appels vidéo et diaporamas avec des sous-titres en direct là où porte le regard. Live Translation & Subtitles transcrit la parole sur votre Mac avec Whisper ou Cohere Transcribe 2. Téléchargez un modèle une fois, puis sous-titrez hors ligne, sans compte ni abonnement. Whisper traduit aussi vers l’anglais hors ligne. Pour d’autres langues, utilisez votre clé API Google Gemini, OpenAI, DeepL ou Qwen (Alibaba Cloud) : les fournisseurs facturent leur usage, et DeepL exige un forfait payant.
 
-Les sous-titres flottent dans une surimpression transparente et traversable aux clics sur vos diapos, appels ou présentations plein écran dans tous les Spaces. Enregistrez six positions nommées pour changer d’écran en un clic. Captez un micro, l’audio système du Mac, une application précise ou les deux ensemble. Dans Zoom, envoyez une langue dans la barre intégrée via le jeton d’API de l’organisateur : les participants activent les sous-titres sans rien installer.
+Les sous-titres flottent dans une surimpression transparente et traversable aux clics sur vos appels, diapos, vidéos, jeux ou apps plein écran dans tous les Spaces. Pour suivre le chat vocal d’un jeu en ligne dans une autre langue, la fenêtre reste indépendante et n’injecte rien dans le jeu. Enregistrez six positions nommées pour changer d’écran en un clic. Captez un micro, l’audio système du Mac, une application précise ou les deux ensemble. Dans Zoom, envoyez une langue dans la barre intégrée via le jeton d’API de l’organisateur : les participants activent les sous-titres sans rien installer.
 
 Hors ligne, choisissez un modèle Whisper (Tiny 31 Mio, Base 57 Mio, Small 182 Mio ou Large v3 Turbo 547 Mio) et l’une des 99 langues ou la détection automatique. La reconnaissance tourne sur le GPU via Metal, sans Internet. Dans 14 langues (allemand, anglais, arabe, chinois, coréen, espagnol, français, grec, italien, japonais, néerlandais, polonais, portugais et vietnamien), Cohere Transcribe Nano (503 Mio) ou 2B (1 340 Mio) tourne vite sur le processeur avec une précision accrue, en transcription seule. Reprise des téléchargements, cache de 3 minutes et détection vocale locale évitent le texte parasite pendant les silences. Whisper traduit ses 99 langues vers l’anglais avec Small (Large v3 Turbo transcrit seulement). Sinon, traduisez en direct vers 78 langues avec Gemini, 60 avec Qwen, 42 avec DeepL (expérimental) ou 13 avec OpenAI, jusqu’à deux langues à la fois. Gemini, Mistral et OpenAI offrent aussi des sous-titres cloud. Ajoutez jusqu’à 1 000 noms et termes (saisis, collés ou importés en .txt/.csv) pour les noms propres. Si un moteur cloud s’arrête, un clic bascule sur Whisper ou Cohere hors ligne dans la même séance.
 
@@ -331,7 +331,7 @@ Zoom est une marque de Zoom Communications, Inc. Live Translation & Subtitles n�
 
 **Name** (maximal 30 Zeichen): `Live Translation & Subtitles`
 
-**Untertitel** (maximal 30 Zeichen): `Live-Untertitel über Folien`
+**Untertitel** (maximal 30 Zeichen): `Live-Untertitel über jeder App`
 
 **Schlüsselwörter** (maximal 100 Zeichen, Kommas, keine Leerzeichen):
 
@@ -342,7 +342,7 @@ untertitel,übersetzung,transkription,whisper,offline,overlay,meeting,vortrag,zo
 **Werbetext** (maximal 170 Zeichen):
 
 ```text
-Live-Untertitel über Folien, Anrufen und Videos. Offline mit Whisper oder Cohere auf Apple Silicon, oder per eigenem Gemini-, OpenAI-, DeepL- oder Qwen-Schlüssel.
+Live-Untertitel über Anrufen, Folien, Videos und Spielen. Offline mit Whisper oder Cohere auf Apple Silicon, oder mit Gemini-, OpenAI-, DeepL- oder Qwen-Schlüssel.
 ```
 
 **Neu in dieser Version — 2.4.0** (maximal 4.000 Zeichen):
@@ -372,7 +372,7 @@ Cloud-Engines und Zuverlässigkeit:
 ```text
 Verfolgen Sie Meetings, Vorträge, Videoanrufe und Folien mit Live-Untertiteln direkt im Blickfeld. Live Translation & Subtitles transkribiert lokal auf Ihrem Mac mit Whisper oder Cohere Transcribe 2. Laden Sie einmal ein Modell und untertiteln Sie offline, ohne Konto oder Abo. Whisper übersetzt auch offline ins Englische. Für andere Sprachen nutzen Sie Ihren eigenen API-Schlüssel von Google Gemini, OpenAI, DeepL oder Qwen (Alibaba Cloud); es gelten die Anbietertarife, und DeepL verlangt einen kostenpflichtigen Tarif.
 
-Die Untertitel liegen in einem transparenten, klickdurchlässigen Overlay über Folien, Anrufen oder Vollbildpräsentationen in allen Spaces. Speichern Sie sechs benannte Positionen für den Bildschirmwechsel per Klick. Erfassen Sie Raummikrofon, macOS-Systemaudio, eine einzelne App oder beides zusammen. In Zoom senden Sie eine Sprache über den Host-API-Token direkt in Zooms Untertitelleiste; Teilnehmende schalten Untertitel ein, ohne etwas zu installieren.
+Die Untertitel liegen in einem transparenten, klickdurchlässigen Overlay über Anrufen, Folien, Videos, Spielen oder Vollbild-Apps in allen Spaces. Auch für Sprachchat in Onlinespielen bleibt das Untertitelfenster eigenständig und greift nicht in das Spiel ein. Speichern Sie sechs benannte Positionen für den Bildschirmwechsel per Klick. Erfassen Sie Raummikrofon, macOS-Systemaudio, eine einzelne App oder beides zusammen. In Zoom senden Sie eine Sprache über den Host-API-Token direkt in Zooms Untertitelleiste; Teilnehmende schalten Untertitel ein, ohne etwas zu installieren.
 
 Offline wählen Sie ein Whisper-Modell (Tiny 31 MiB, Base 57 MiB, Small 182 MiB oder Large v3 Turbo 547 MiB) und eine von 99 Sprachen oder die automatische Erkennung. Die Erkennung läuft lokal per Metal auf der Mac-GPU ohne Internet. In 14 Sprachen (Arabisch, Chinesisch, Deutsch, Englisch, Französisch, Griechisch, Italienisch, Japanisch, Koreanisch, Niederländisch, Polnisch, Portugiesisch, Spanisch und Vietnamesisch) liefert Cohere Transcribe Nano (503 MiB) oder 2B (1.340 MiB) auf der CPU höhere Genauigkeit, nur zur Transkription. Fortsetzbare Downloads, 3-Minuten-Cache und lokale Spracherkennung halten Sitzungen reaktionsschnell und unterdrücken Text in Pausen. Whisper übersetzt alle 99 Sprachen ins Englische mit Small (Large v3 Turbo transkribiert nur). Sonst übersetzen Sie live in 78 Sprachen mit Gemini, 60 mit Qwen, 42 mit DeepL (experimentell) oder 13 mit OpenAI, bis zu zwei Sprachen gleichzeitig. Gemini, Mistral und OpenAI bieten auch Cloud-Untertitel. Bis zu 1.000 eigene Namen und Begriffe (.txt/.csv-Import) sichern Eigennamen. Stoppt eine Cloud-Engine, wechselt ein Klick in derselben Sitzung zu Offline-Whisper oder Cohere.
 
