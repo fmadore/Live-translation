@@ -755,6 +755,20 @@ export const fr: Messages = {
 		madeBy: (name: string) => `Conçu par ${name}`
 	},
 
+	tips: {
+		creditAction: 'Laisser un pourboire…',
+		billingNote:
+			'Géré par l’App Store\u00a0; l’application ne reçoit aucune donnée de paiement et les frais des fournisseurs cloud restent distincts.',
+		tier: {
+			small: 'Petit pourboire',
+			medium: 'Pourboire moyen',
+			large: 'Gros pourboire'
+		},
+		opening: 'Ouverture de l’App Store…',
+		thanks: 'Merci de soutenir Live Translation & Subtitles.',
+		pending: 'En attente d’approbation — votre pourboire sera finalisé une fois approuvé.'
+	},
+
 	updates: {
 		heading: 'Mises à jour',
 		available: (version: string) => `La version ${version} est disponible`,
@@ -1228,6 +1242,7 @@ export const fr: Messages = {
 		zoomRefused:
 			'Zoom a refusé le lien de sous-titrage : il a peut-être expiré, été révoqué ou été copié de façon incomplète. Copiez un nouveau jeton d’API',
 		zoomNotSharing: 'Les sous-titres ne sont pas partagés avec Zoom',
-		clipboardWrite: 'Le texte n’a pas pu être copié dans le presse-papiers'
+		clipboardWrite: 'Le texte n’a pas pu être copié dans le presse-papiers',
+		tipPurchase: 'L’App Store n’a pas pu finaliser le pourboire'
 	}
 };

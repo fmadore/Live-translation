@@ -623,6 +623,28 @@ export interface ZoomStatus {
 	httpStatus?: number;
 }
 
+/** The three Mac App Store consumable tip tiers, in display order (`tips.rs`, issue #203). */
+export const TIP_TIERS = ['small', 'medium', 'large'] as const;
+export type TipTier = (typeof TIP_TIERS)[number];
+
+/** One loaded consumable tip product with its localized StoreKit price. */
+export interface TipProduct {
+	tier: TipTier;
+	productId: string;
+	displayPrice: string;
+}
+
+/** Available tip jar products (`list_tips`). `available` is true only in the Mac App Store build
+ *  when StoreKit can make payments and returned at least one tip product. */
+export interface TipCatalog {
+	available: boolean;
+	products: TipProduct[];
+}
+
+/** Outcome of `purchase_tip`. Mirrors `TipPurchaseOutcome` in `src-tauri/src/tips.rs`. */
+export const TIP_PURCHASE_OUTCOMES = ['purchased', 'cancelled', 'pending'] as const;
+export type TipPurchaseOutcome = (typeof TIP_PURCHASE_OUTCOMES)[number];
+
 /** Event names. Rust→front-end: caption/level/status/closeRequested/trayCommand/zoomCaptions.
  *  Operator→overlay: overlayConfig. Overlay→operator: overlayState, which the core sends on
  *  the overlay's behalf (`report_overlay_state`): the overlay may listen but not emit. */
@@ -641,5 +663,6 @@ export const EVT = {
 	overlayState: 'overlay-state',
 	textScale: 'text-scale',
 	displaysChanged: 'displays-changed',
-	zoomCaptions: 'zoom-captions'
+	zoomCaptions: 'zoom-captions',
+	tipCompleted: 'tip-completed'
 } as const;

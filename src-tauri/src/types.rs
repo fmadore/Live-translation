@@ -607,4 +607,8 @@ pub mod events {
     /// each caption delivered or given up, and each one dropped. Payload is
     /// `zoom::ZoomStatus`.
     pub const ZOOM_CAPTIONS: &str = "zoom-captions";
+    /// A Mac App Store tip transaction finished out of band (for example, Ask to Buy approved
+    /// later or an interrupted purchase drained at startup). Payload is `tips::TipTier`.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub const TIP_COMPLETED: &str = "tip-completed";
 }

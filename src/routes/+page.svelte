@@ -37,6 +37,7 @@
 	import { createRecoveryOffer } from '#lib/recoveryOffer.svelte.js';
 	import { createZoomCaptions } from '#lib/zoomCaptions.svelte.js';
 	import { createUpdateCheck } from '#lib/updateCheck.svelte.js';
+	import { createTipJar } from '#lib/tipJarController.svelte.js';
 	import UpdateNotice from '#lib/UpdateNotice.svelte';
 	import { syncNative } from '#lib/nativeSync.svelte.js';
 	import { createSpendingGuard } from '#lib/spendingGuard.svelte.js';
@@ -149,6 +150,17 @@
 	const updates = createUpdateCheck();
 	onDestroy(() => updates.dispose());
 
+	// Optional Mac App Store tip jar (issue #203); stays hidden outside the Mac App Store build
+	// or whenever StoreKit is unavailable.
+	const tipJar = createTipJar();
+	onDestroy(() => tipJar.dispose());
+	let settingsFocusTips = $state(false);
+	function openTipJar() {
+		settingsTab = 'app';
+		settingsFocusTips = true;
+		settingsOpen = true;
+	}
+
 	// Start, Rehearse and the start shortcut: what blocks them, and the launch they share.
 	// Created before the meter gates below, which depend on whether a rehearsal is running.
 	// It also asks before audio first goes to a cloud provider (`launch.consentAsk`).
@@ -238,6 +250,7 @@
 		void recoveryOffer.load();
 		// A few seconds after launch, and not while a session runs.
 		void updates.load().then(() => updates.schedule(() => $isRunning));
+		void tipJar.load();
 		overlay.initialize();
 		// Where the overlay was last placed on these displays. It paints nothing until there are
 		// captions or move mode, so moving it now shows no jump from where it was created.
@@ -278,6 +291,7 @@
 				device.noteStatus(s);
 				fallback.noteStatus(s);
 			}),
+			on.tipCompleted((tier) => tipJar.noteCompleted(tier)),
 			on.devicesChanged(() => void preflight.refresh()),
 			// A test is not a session, so it reports on its own channel and never touches the
 			// session state machine. Rust is authoritative: it also ends the test when a
@@ -571,7 +585,7 @@
 				{#if !$isRunning}
 					<LaunchNotes />
 					<UpdateNotice {updates} />
-					<AppCredit />
+					<AppCredit {tipJar} onOpenTips={openTipJar} />
 				{/if}
 			</div>
 		</main>
@@ -583,8 +597,14 @@
 		{browserMode}
 		bind:tab={settingsTab}
 		onHideWindow={quit.hideWindow}
-		onClose={() => (settingsOpen = false)}
+		onClose={() => {
+			settingsOpen = false;
+			settingsFocusTips = false;
+		}}
 		{updates}
+		{tipJar}
+		sessionRunning={$isRunning}
+		focusTips={settingsFocusTips}
 	/>
 {/if}
 

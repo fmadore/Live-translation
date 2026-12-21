@@ -780,6 +780,23 @@ export const en = {
 		madeBy: (name: string) => `Made by ${name}`
 	},
 
+	/** Optional Mac App Store tip jar (issue #203): consumable tips handled by Apple. */
+	tips: {
+		/** Inline button in the idle credit line (`AppCredit.svelte`) opening Settings › App. */
+		creditAction: 'Leave a tip…',
+		/** Quiet billing note under `support.note` in Settings › App. */
+		billingNote:
+			'Handled by the App Store; the app receives no payment details, and cloud provider charges stay separate.',
+		tier: {
+			small: 'Small tip',
+			medium: 'Medium tip',
+			large: 'Large tip'
+		},
+		opening: 'Opening App Store…',
+		thanks: 'Thank you for supporting Live Translation & Subtitles.',
+		pending: 'Waiting for approval — your tip will finish once it is approved.'
+	},
+
 	/** The new-version notice for copies installed from GitHub (issue #217): one line on the
 	 *  start screen and a section of Settings › App. Never a dialog, a badge or a reminder. */
 	updates: {
@@ -1265,7 +1282,8 @@ export const en = {
 		zoomRefused:
 			'Zoom refused the caption link: it may have expired, been revoked or been copied incompletely. Copy a new API token',
 		zoomNotSharing: 'Captions are not being shared with Zoom',
-		clipboardWrite: 'The text could not be copied to the clipboard'
+		clipboardWrite: 'The text could not be copied to the clipboard',
+		tipPurchase: 'The App Store could not complete the tip'
 	}
 };
 

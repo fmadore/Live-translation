@@ -27,6 +27,9 @@ import type {
 	TrayCommand,
 	Lane,
 	Origin,
+	TipCatalog,
+	TipPurchaseOutcome,
+	TipTier,
 	UpdateStatus,
 	UsageUpdate,
 	ZoomStatus
@@ -201,6 +204,11 @@ export const api = {
 	/** Whether the support link may be shown: false only in the Mac App Store build. */
 	supportLinkAllowed: () => invoke<boolean>('support_link_allowed'),
 
+	/** Available Mac App Store tip jar products; `available: false` everywhere else (`tips.rs`). */
+	listTips: () => invoke<TipCatalog>('list_tips'),
+	/** Start a StoreKit consumable purchase for one of the fixed tip tiers (`tips.rs`). */
+	purchaseTip: (tier: TipTier) => invoke<TipPurchaseOutcome>('purchase_tip', { tier }),
+
 	// Captions in Zoom (`zoom.rs`): one caption language from the chosen sources, posted to the
 	// meeting's third-party caption URL. Independent of the caption session, so it outlives Stop
 	// and Start until it is stopped here or the app quits.
@@ -272,5 +280,7 @@ export const on = {
 	 *  overlay left on a display that has gone. */
 	displaysChanged: (h: (layout: string) => void) => listen<string>(EVT.displaysChanged, h),
 	/** Sharing captions with Zoom changed state, or a caption was delivered or given up on. */
-	zoomCaptions: (h: (s: ZoomStatus) => void) => listen<ZoomStatus>(EVT.zoomCaptions, h)
+	zoomCaptions: (h: (s: ZoomStatus) => void) => listen<ZoomStatus>(EVT.zoomCaptions, h),
+	/** A StoreKit tip transaction finished out of band (e.g. Ask to Buy approved later). */
+	tipCompleted: (h: (tier: TipTier) => void) => listen<TipTier>(EVT.tipCompleted, h)
 };

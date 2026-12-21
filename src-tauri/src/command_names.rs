@@ -65,6 +65,8 @@ pub const COMMANDS: &[&str] = &[
     "set_tray_state",
     "open_support_page",
     "support_link_allowed",
+    "list_tips",
+    "purchase_tip",
     "start_zoom_captions",
     "stop_zoom_captions",
     "send_zoom_test_caption",

@@ -400,7 +400,7 @@ glossaries, live corrections and offline text translation are not planned.
   meeting on 27 October 2026. The finer live meeting checks listed in the guide are still to be
   recorded.
 
-- **macOS ([#195](https://github.com/fmadore/Live-translation/issues/195)):** implemented for
+- **macOS ([#195](https://github.com/fmadore/Live-translation/issues/195), closed):** implemented for
   Apple silicon, macOS 15 and later: system audio and one-application capture through Core Audio
   taps, device notifications, the overlay by window level, the Save panel, the Keychain, ⌘Q and
   the Dock, macOS wording and ⌘ shortcuts in all three languages, a macOS CI lane, a test build
@@ -410,7 +410,9 @@ glossaries, live corrections and offline text translation are not planned.
   was withdrawn after twelve days in App Review, and 1.16.0 (build 9) was submitted on 23 November 2026 and **accepted on 21 December 2026** ([Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)); **2.4.0 (build 30)** was submitted the same day as the first Mac App Store update (*Waiting for Review*). First run on a real Mac (an M2 Mac mini on macOS 26, direct and sandboxed builds) on
   10–11 November 2026, whose fixes shipped in 1.13.1
   ([macOS notes](docs/macos.md#first-run-1011-november-2026)). The paid trial proposed in the issue was dropped: the Mac version is
-  free.
+  free, with an optional StoreKit 2 tip jar ([#203](https://github.com/fmadore/Live-translation/issues/203))
+  implemented for the next Mac App Store submission (pending Paid Applications Agreement, Small
+  Business Program enrolment, App Store Connect consumable products and TestFlight sandbox check).
 
 - **DeepL Voice as a fourth cloud translation engine** (merged in
   [#220](https://github.com/fmadore/Live-translation/pull/220), in 1.14.0, marked experimental

@@ -37,6 +37,7 @@ mod support;
 mod sync;
 mod textscale;
 mod timing;
+mod tips;
 mod tray;
 mod types;
 mod update;
@@ -207,6 +208,7 @@ pub fn run() {
         .manage(update::Updates::default())
         .manage(hotkeys::Hotkeys::default())
         .manage(clipboard::ClipboardState::default())
+        .manage(tips::Tips::default())
         // Registers nothing by itself: the opt-in system-wide keys are asked for by
         // `hotkeys::set_global_shortcuts`, and no window is granted the plugin's own commands.
         .plugin(hotkeys::plugin())
@@ -262,6 +264,8 @@ pub fn run() {
             tray::set_tray_state,
             support::open_support_page,
             support::support_link_allowed,
+            tips::list_tips,
+            tips::purchase_tip,
             zoom::start_zoom_captions,
             zoom::stop_zoom_captions,
             zoom::send_zoom_test_caption,
@@ -371,6 +375,8 @@ pub fn run() {
             // Windows' accessibility text size does not reach WebView2 content on its own,
             // so the core reads it and the operator window applies it. See `textscale`.
             textscale::watch(app.handle());
+            // Mac App Store build only: finish any pending/interrupted StoreKit 2 tip transactions.
+            tips::watch(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())

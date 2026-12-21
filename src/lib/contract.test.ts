@@ -8,6 +8,8 @@ import {
 	OUTPUT_MODES,
 	PROVIDERS,
 	SESSION_STATES,
+	TIP_PURCHASE_OUTCOMES,
+	TIP_TIERS,
 	TRAY_COMMANDS,
 	UPDATE_CHECKS,
 	WHISPER_MODELS,
@@ -138,6 +140,8 @@ describe('shared enums', () => {
 		['TrayCommand', rust('tray.rs'), TRAY_COMMANDS],
 		['GlobalShortcut', rust('hotkeys.rs'), GLOBAL_SHORTCUTS],
 		['UpdateChecks', rust('update.rs'), UPDATE_CHECKS],
+		['TipTier', rust('tips.rs'), TIP_TIERS],
+		['TipPurchaseOutcome', rust('tips.rs'), TIP_PURCHASE_OUTCOMES],
 		// The model picker's ids, which the model commands and the start options carry.
 		['ModelId', rust('whisper/models.rs'), WHISPER_MODELS]
 	] as const)('%s has the same values on both sides', (name, source, values) => {

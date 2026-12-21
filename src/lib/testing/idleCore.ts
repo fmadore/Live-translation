@@ -14,6 +14,8 @@ import type {
 	GlobalShortcutStatus,
 	OnDeviceReadiness,
 	StoredRecovery,
+	TipCatalog,
+	TipPurchaseOutcome,
 	UpdateStatus,
 	WhisperCpuSupport,
 	WhisperModelInfo,
@@ -53,6 +55,8 @@ export const IDLE_CORE: Readonly<Record<string, CommandHandler>> = {
 	}),
 	text_scale_factor: () => 1,
 	support_link_allowed: () => true,
+	list_tips: (): TipCatalog => ({ available: false, products: [] }),
+	purchase_tip: (): TipPurchaseOutcome => 'cancelled',
 	// A copy that does not check for new versions, as every store build and this test machine
 	// are: the start screen and Settings show nothing of it (issue #217).
 	update_status: (): UpdateStatus => INELIGIBLE_UPDATES,
