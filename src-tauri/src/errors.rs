@@ -147,6 +147,8 @@ pub mod id {
     pub const ZOOM_REFUSED: &str = "error.zoomRefused";
     /// A test caption was asked for with no caption link being shared.
     pub const ZOOM_NOT_SHARING: &str = "error.zoomNotSharing";
+    /// Writing dictated text to the system clipboard failed.
+    pub const CLIPBOARD_WRITE: &str = "error.clipboardWrite";
 }
 
 #[cfg(test)]

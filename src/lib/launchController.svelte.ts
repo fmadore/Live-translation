@@ -2,6 +2,7 @@ import { fromStore, type Readable } from 'svelte/store';
 import { locale, t } from './i18n';
 import { captionLanguageError, type DemoLanguage } from './languages';
 import { aiConsent, grantAiConsent, needsAiConsent } from './aiConsent';
+import { buildDictationOptions } from './dictation';
 import { spokenLanguageFor } from './providers';
 import { isRunning, options, sessionStartedAt, statusMessage } from './stores';
 import type { Provider, StartOptions } from './types';
@@ -22,6 +23,9 @@ export interface LaunchPort {
 	applicationReady: (options: StartOptions) => boolean;
 	/** Called as a launch goes ahead, before the start: the capture-failure banner goes. */
 	launching: () => void;
+	/** Called when a quick dictation run begins (before start) and if starting fails. */
+	onDictateBegin?: () => void;
+	onDictateAbort?: () => void;
 }
 
 /** Start, Rehearse and the start shortcut: what keeps a session from starting, and the one
@@ -59,6 +63,8 @@ export class LaunchController {
 	 *  receives from the session it replaces, can take the rehearsal's rail from it while it
 	 *  runs (review U1). */
 	rehearsing = $state(false);
+	/** Whether the last launch was a quick dictation to clipboard (`buildDictationOptions`). */
+	dictating = $state(false);
 
 	/** The provider the operator is being asked about before audio first goes to it (App Review
 	 *  Guideline 5.1.2(i); `aiConsent.ts`), or null. The page shows the question while it is
@@ -96,6 +102,10 @@ export class LaunchController {
 
 	get rehearsalRunning(): boolean {
 		return this.rehearsing && this.#running.current;
+	}
+
+	get dictationRunning(): boolean {
+		return this.dictating && this.#running.current;
 	}
 
 	/** Which language the sample recording should be spoken in. Translation rehearses on the
@@ -152,6 +162,13 @@ export class LaunchController {
 		return !b.busy && !b.language && !b.engine && this.#options.current.provider !== 'ondevice';
 	}
 
+	/** Quick dictation uses the microphone directly (never an application), so an unstarted
+	 *  capture application does not block it. Needs a real speech engine, not the demo. */
+	get canDictate(): boolean {
+		const b = this.blockers;
+		return !b.busy && !b.language && !b.engine && this.#options.current.provider !== 'ondevice';
+	}
+
 	/** Start and Rehearse share one launch path; a rehearsal differs only by the extra field.
 	 *  The buttons are already disabled for every blocker. The shortcut is not, so the two
 	 *  blockers an operator can act on from here say why rather than doing nothing — worded
@@ -168,9 +185,31 @@ export class LaunchController {
 		// A rehearsal sends the sample recording to the same provider, so it asks too.
 		if (!(await this.#consent(this.#options.current.provider))) return;
 		this.rehearsing = rehearsal !== undefined;
+		this.dictating = false;
 		this.#port.launching();
 		const setup = this.#options.current;
 		await this.#port.start(rehearsal === undefined ? setup : { ...setup, rehearsal });
+	};
+
+	/** Start a microphone-only quick dictation that copies to the clipboard on Stop. */
+	dictate = async (): Promise<void> => {
+		const blockers = this.blockers;
+		if (!this.canDictate) {
+			if (blockers.busy || blockers.engine) return;
+			const setup = this.#options.current;
+			if (blockers.language) statusMessage.set((m, tag) => captionLanguageError(setup, m, tag));
+			return;
+		}
+		if (!(await this.#consent(this.#options.current.provider))) return;
+		this.rehearsing = false;
+		this.dictating = true;
+		this.#port.launching();
+		this.#port.onDictateBegin?.();
+		const started = await this.#port.start(buildDictationOptions(this.#options.current));
+		if (!started) {
+			this.dictating = false;
+			this.#port.onDictateAbort?.();
+		}
 	};
 
 	start = (): Promise<void> => this.launch();

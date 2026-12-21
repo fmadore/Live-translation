@@ -54,6 +54,24 @@ pub(super) fn validate_start(options: &StartOptions) -> Result<()> {
     if options.provider == Provider::OnDevice && options.rehearsal.is_some() {
         anyhow::bail!("The built-in demonstration already uses bundled content")
     }
+    if options.dictate {
+        anyhow::ensure!(
+            options.provider != Provider::OnDevice,
+            "Dictation requires a speech engine, not the built-in demonstration"
+        );
+        anyhow::ensure!(
+            options.rehearsal.is_none(),
+            "Dictation cannot be combined with a rehearsal"
+        );
+        anyhow::ensure!(
+            options.source == AudioSource::Microphone,
+            "Dictation captures the microphone only"
+        );
+        anyhow::ensure!(
+            options.second_target_language.is_none(),
+            "Dictation writes one language only"
+        );
+    }
     if let Some(second) = options.second_target_language {
         anyhow::ensure!(
             options.mode == OutputMode::Translate,
@@ -99,10 +117,11 @@ pub(super) fn live_origins(source: AudioSource) -> Vec<Origin> {
 }
 
 /// Whether the session captions people in the room or on the call: neither a rehearsal, which
-/// plays a bundled recording, nor the built-in demonstration, which plays a bundled script.
+/// plays a bundled recording, nor the built-in demonstration, which plays a bundled script, nor
+/// quick dictation, which stays private for the clipboard.
 /// Only a live session's captions may leave the machine for an audience (a Zoom share).
 pub(super) fn is_live(options: &StartOptions) -> bool {
-    options.rehearsal.is_none() && options.provider != Provider::OnDevice
+    options.rehearsal.is_none() && options.provider != Provider::OnDevice && !options.dictate
 }
 
 /// The sources a session runs. A rehearsal runs exactly one origin, System, off the bundled
@@ -388,5 +407,34 @@ mod tests {
                 [Origin::System]
             );
         }
+    }
+
+    #[test]
+    fn dictation_requires_a_real_engine_microphone_and_single_language_and_is_not_live() {
+        let mut dict = local("whisper", "transcribe", "en");
+        dict.dictate = true;
+        assert!(validate_start(&dict).is_ok());
+        assert!(!is_live(&dict));
+
+        let mut system_dict = dict.clone();
+        system_dict.source = AudioSource::System;
+        assert!(validate_start(&system_dict).is_err());
+
+        let mut demo_dict: StartOptions = serde_json::from_value(serde_json::json!({
+            "source": "microphone",
+            "targetLanguage": "en",
+            "provider": "ondevice",
+            "mode": "transcribe",
+            "dictate": true,
+        }))
+        .unwrap();
+        assert!(validate_start(&demo_dict).is_err());
+
+        demo_dict.provider = Provider::Gemini;
+        demo_dict.mode = OutputMode::Translate;
+        demo_dict.second_target_language = Some(TargetLanguage::Fr);
+        assert!(validate_start(&demo_dict).is_err());
+        demo_dict.second_target_language = None;
+        assert!(validate_start(&demo_dict).is_ok());
     }
 }

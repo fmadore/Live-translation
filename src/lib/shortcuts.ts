@@ -2,6 +2,7 @@ import { isMac } from './platform';
 
 export type Shortcut =
 	| 'toggleSession'
+	| 'toggleDictate'
 	| 'togglePause'
 	| 'toggleOverlay'
 	| 'larger'
@@ -12,12 +13,14 @@ export type Shortcut =
 
 /** A key as the interface names it. The words come from the catalog (`$t.keys`), because a
  *  German keyboard says Strg and a French one says Maj. */
-export type KeyName = 'ctrl' | 'shift' | 'space' | 'p' | 'o' | 'm' | 'f' | 'up' | 'down' | 'f2';
+export type KeyName =
+	'ctrl' | 'shift' | 'space' | 'd' | 'p' | 'o' | 'm' | 'f' | 'up' | 'down' | 'f2';
 
 /** Every shortcut, once: what the listener matches, what `aria-keyshortcuts` announces and
  *  what the window prints are all read from here, so the three cannot drift apart. */
 export const SHORTCUT_KEYS: Record<Shortcut, readonly KeyName[]> = {
 	toggleSession: ['ctrl', 'shift', 'space'],
+	toggleDictate: ['ctrl', 'shift', 'd'],
 	togglePause: ['ctrl', 'shift', 'p'],
 	toggleOverlay: ['ctrl', 'shift', 'o'],
 	larger: ['ctrl', 'shift', 'up'],
@@ -39,6 +42,7 @@ const KEY: Record<
 	{ code: string; key?: string; aria: string }
 > = {
 	space: { code: 'Space', aria: 'Space' },
+	d: { code: 'KeyD', aria: 'D' },
 	p: { code: 'KeyP', aria: 'P' },
 	o: { code: 'KeyO', aria: 'O' },
 	m: { code: 'KeyM', aria: 'M' },

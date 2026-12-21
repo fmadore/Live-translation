@@ -9,6 +9,7 @@
 mod atomic_file;
 mod audio;
 mod awake;
+mod clipboard;
 // Compiled in for the tests that keep the handler, the generated permissions and the two
 // capability files in step; `build.rs` reads the same file to generate the permissions.
 pub mod command_names;
@@ -205,6 +206,7 @@ pub fn run() {
         .manage(echo::EchoGuard::default())
         .manage(update::Updates::default())
         .manage(hotkeys::Hotkeys::default())
+        .manage(clipboard::ClipboardState::default())
         // Registers nothing by itself: the opt-in system-wide keys are asked for by
         // `hotkeys::set_global_shortcuts`, and no window is granted the plugin's own commands.
         .plugin(hotkeys::plugin())
@@ -271,6 +273,7 @@ pub fn run() {
             update::skip_update_version,
             update::open_release_page,
             hotkeys::set_global_shortcuts,
+            clipboard::write_clipboard,
         ])
         .on_window_event(|window, event| {
             match event {

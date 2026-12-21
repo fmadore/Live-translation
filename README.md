@@ -83,6 +83,10 @@ English, French and German interface · MIT licence**
 - **Meeting controls.** Pause and resume without splitting the transcript, save named meeting
   profiles, search or pin caption languages, and edit the overlay's filler-word filter while
   keeping the raw transcript intact.
+- **Quick dictation to clipboard.** Press **Dictate** (or `Ctrl+Shift+D` / `⇧⌘D`) to speak into
+  your microphone using your chosen local or cloud engine — including live translation into another
+  language — and copy clean plain text straight to the clipboard on **Stop & copy**, without
+  showing anything on the overlay, sharing with Zoom or touching your meeting transcript.
 - **A transcript you can keep.** Follow the full transcript in its own tab during a session, copy
   the last 5, 10 or 30 minutes as plain text, and export to text, Markdown, SRT or WebVTT. Optional
   local history adds session titles, search and reopening; optional crash recovery protects unsaved

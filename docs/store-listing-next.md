@@ -53,6 +53,18 @@ controls. New installations open on Whisper / Base / automatic detection, and ex
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
 
+## Next release (on `main` after 2.3.2)
+
+- **Quick dictation to clipboard:** Adds a Store-safe **Dictate** button (`Ctrl+Shift+D` / `⇧⌘D`)
+  beside Rehearse. Captures the microphone only using the chosen local (Whisper / Cohere
+  Transcribe 2) or cloud engine — including translation into another language — and writes clean
+  plain text directly to the system clipboard on **Stop & copy** (`write_clipboard`, operator
+  window only, no synthetic typing, no keyboard hook and no Accessibility permission). Captions
+  are routed to the operator window alone so dictation never reaches the presentation overlay,
+  Zoom sharing, meeting transcript or history.
+- **Privacy policy & Store capabilities:** Unchanged. No new network recipient, MSIX capability,
+  App Sandbox entitlement or product declaration.
+
 ## What 2.3.2 changes
 
 - **Fixes only**, on top of 2.3.1 ([#394](https://github.com/fmadore/Live-translation/pull/394),

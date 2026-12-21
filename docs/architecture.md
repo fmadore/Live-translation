@@ -51,6 +51,13 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
    processor if it failed, is sent to the interface on `whisper-engine` (`whisper::Engine`). See [local Whisper](local-whisper.md).
 5. **Render/export.** Both windows receive caption events. Pending turns are keyed by
    `(origin, turnId)` and finalised lines remain available for plain-text or Markdown export.
+6. **Quick dictation to clipboard.** When a start carries `dictate: true`, `SessionManager`
+   validates microphone-only, single-language input with a real engine, marks the run non-live for
+   Zoom, and routes `events::CAPTION` only to the operator window (`emit_to("operator", …)`) until
+   drain finishes, so dictated speech never reaches the overlay or a Zoom share. On Stop, the
+   operator window writes clean plain text through the operator-only `write_clipboard` command
+   (`clipboard.rs`, backed by `arboard` with text-only features), keeping meeting transcripts,
+   history and crash recovery untouched and requiring no synthetic input or Accessibility access.
 
 Every caption carries an interval — `startMs`/`endMs`, milliseconds since the session started —
 stamped in the core by `timing::SessionClock` and shared by every source, so a document that

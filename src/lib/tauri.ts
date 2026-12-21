@@ -183,6 +183,10 @@ export const api = {
 	setGlobalShortcuts: (enabled: boolean, sessionActive: boolean) =>
 		invoke<GlobalShortcutStatus>('set_global_shortcuts', { enabled, sessionActive }),
 
+	/** Write plain UTF-8 text to the system clipboard (`clipboard.rs`). Operator window only;
+	 *  works even when the window is unfocused. */
+	writeClipboard: (text: string) => invoke<void>('write_clipboard', { text }),
+
 	/** Put the window away without ending anything — session, overlay and transcript all
 	 *  carry on, and the tray is how they come back. */
 	hideToTray: () => invoke<void>('hide_to_tray'),

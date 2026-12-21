@@ -310,6 +310,11 @@ export interface StartOptions {
 	 *  Absent or empty means none. Within the limits in `glossary.ts`, which the core checks
 	 *  again at Start. */
 	glossary?: string[];
+	/** Quick dictation to clipboard: captures the microphone alone, skips the caption overlay
+	 *  and Zoom sharing, and leaves the meeting transcript untouched. Per-launch only: never
+	 *  persisted into the options store. Keep in sync with `StartOptions` in
+	 *  `src-tauri/src/types.rs`. */
+	dictate?: boolean;
 }
 
 /** Continue one source of the running session with another engine, from the fallback banner

@@ -342,6 +342,10 @@ pub struct StartOptions {
     /// the engine, so switching away and back does not lose it.
     #[serde(default)]
     pub glossary: Vec<String>,
+    /// Quick dictation to clipboard: captures the microphone alone, skips the caption overlay
+    /// and Zoom sharing, and never alters the meeting transcript or history. Per-launch only.
+    #[serde(default)]
+    pub dictate: bool,
 }
 
 fn graphics_by_default() -> bool {

@@ -98,6 +98,7 @@ export const fr: Messages = {
 		shortcutHint:
 			'Lorsque la fenêtre principale est active, hors des champs de saisie et des boîtes de dialogue.',
 		shortcutStart: 'Démarrer / arrêter la session',
+		shortcutDictate: 'Dicter dans le presse-papiers / arrêter et copier',
 		shortcutOverlay: 'Afficher / masquer la surimpression',
 		shortcutSize: 'Agrandir / réduire les sous-titres',
 		shortcutDirection: 'Permuter les deux premiers favoris avant de démarrer avec F2',
@@ -158,6 +159,7 @@ export const fr: Messages = {
 		alt: 'Alt',
 		shift: 'Maj',
 		space: 'Espace',
+		d: 'D',
 		o: 'O',
 		m: 'M',
 		f: 'F',
@@ -175,7 +177,8 @@ export const fr: Messages = {
 		paused: 'En pause',
 		error: 'Erreur',
 		/** Shown in place of "Live" while the bundled demonstration is playing. */
-		demo: 'Démo'
+		demo: 'Démo',
+		dictating: 'Dictée'
 	},
 
 	/** Spoken by the status region on a state change. Never drawn. */
@@ -436,6 +439,8 @@ export const fr: Messages = {
 			'Une démonstration intégrée est en cours — ni le microphone ni l’audio système ne sont captés.',
 		rehearsalNote:
 			'Un enregistrement d’échantillon est en cours — rien de ce qui se dit dans la salle n’est capté.',
+		dictationNote:
+			'Dictée rapide : capture uniquement le microphone et copie dans le presse-papiers à l’arrêt. La surimpression, le partage Zoom et la transcription ne sont pas modifiés.',
 		chip: {
 			mode: 'Mode',
 			source: 'Source',
@@ -1153,6 +1158,25 @@ export const fr: Messages = {
 		}
 	},
 
+	dictation: {
+		action: 'Dicter',
+		stopAndCopy: 'Arrêter et copier',
+		cancel: 'Annuler',
+		hint: 'Parlez dans votre microphone et copiez le texte dans le presse-papiers à l’arrêt — jamais affiché en surimpression ni ajouté à la transcription.',
+		demoHint:
+			'Choisissez un moteur local ou cloud pour dicter — la démonstration intégrée n’utilise pas de microphone.',
+		kicker: 'Dictée',
+		listening: 'À l’écoute — parlez dans votre microphone, puis choisissez Arrêter et copier.',
+		copied: 'Copié dans le presse-papiers — collez avec Ctrl+V',
+		nothingHeard: 'Aucune parole détectée — rien n’a été copié dans le presse-papiers.',
+		copyFailed:
+			'Impossible de copier dans le presse-papiers — copiez le texte ci-dessous manuellement.',
+		copyAgain: 'Copier à nouveau',
+		copiedAgain: 'Copié',
+		dismiss: 'Fermer',
+		translatingNote: (language: string) => `Traduction en ${language}`
+	},
+
 	// One sentence per failure the core can name (`src-tauri/src/errors.rs`). The technical
 	// detail is appended in parentheses by `describeError`, so none of these end in a full
 	// stop. Keep the ids and the keys in step: `errors.test.ts` reads the Rust file and fails
@@ -1203,6 +1227,7 @@ export const fr: Messages = {
 			'Ce n’est pas un lien de sous-titrage Zoom. Pendant la réunion, choisissez Configurer le sous-titreur manuel et copiez de nouveau le jeton d’API',
 		zoomRefused:
 			'Zoom a refusé le lien de sous-titrage : il a peut-être expiré, été révoqué ou été copié de façon incomplète. Copiez un nouveau jeton d’API',
-		zoomNotSharing: 'Les sous-titres ne sont pas partagés avec Zoom'
+		zoomNotSharing: 'Les sous-titres ne sont pas partagés avec Zoom',
+		clipboardWrite: 'Le texte n’a pas pu être copié dans le presse-papiers'
 	}
 };

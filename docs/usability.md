@@ -8,13 +8,35 @@ overlay from the keyboard.
 
 Start and Stop sit in a persistent action bar right below the app header, staying visible while
 either column scrolls — including in the single-column layout at narrow widths or enlarged text
-sizes. Rehearse sits beside Start; setup, live captions and the transcript stay below.
+sizes. Rehearse and Dictate sit beside Start; setup, live captions and the transcript stay below.
 
-Start, Rehearse and Ctrl+Shift+Space share one rule: nothing starts while another start, stop or
-profile load is in progress, while the selected caption language is unsupported by the engine, or
-before the engine is ready (API key saved, Whisper model installed or demo selected). Start also
-requires a chosen application to be running; Rehearse plays the bundled sample instead, and the
-built-in demo has no rehearsal.
+Start, Rehearse, Dictate and their shortcuts share one rule: nothing starts while another start,
+stop or profile load is in progress, while the selected caption language is unsupported by the
+engine, or before the engine is ready (API key saved, Whisper model installed or demo selected).
+Start also requires a chosen application to be running; Rehearse plays the bundled sample instead,
+Dictate always captures the microphone directly, and the built-in demo has neither rehearsal nor
+dictation.
+
+### Quick dictation to clipboard
+
+**Dictate** (beside Rehearse, or `Ctrl+Shift+D` / `⇧⌘D`) turns your existing local (Whisper or
+Cohere Transcribe 2) or cloud engine into a quick voice-to-clipboard note, including translating
+what you speak into another language when Translation mode is selected.
+
+- **Microphone only, single language.** Dictation always opens your chosen microphone in one
+  language, even if your meeting setup captures system audio, an application or two caption
+  languages.
+- **Private and isolated.** While dictating, captions are routed to the operator window alone:
+  nothing appears on the presentation overlay, nothing is sent to Zoom, and any meeting transcript,
+  crash-recovery spool or saved history stays untouched.
+- **Stop & copy, or Cancel.** Clicking **Stop & copy** (or pressing `Ctrl+Shift+D` / `⇧⌘D` again)
+  waits for the engine to finish draining your final words, joins them into plain text (honouring
+  your **Hide filler words** setting when enabled) and writes the result directly to the system
+  clipboard so you can paste it anywhere with `Ctrl+V` / `⌘V` — even if you already switched to
+  another window while Whisper finished decoding. Clicking **Cancel** discards the dictation
+  without touching your clipboard.
+- **Store-safe by design.** Dictation writes only plain text to the system clipboard; it never
+  simulates keystrokes, hooks the keyboard or requests macOS Accessibility permissions.
 
 A cloud engine's API key is pasted once, in its row of the pre-flight checklist, and kept in
 Windows Credential Manager (the Keychain on a Mac, or the desktop's keyring on Linux), never in a profile, export or log. **Remove**
@@ -199,6 +221,7 @@ them have an opt-in system-wide twin ([below](#system-wide-pause-and-overlay-key
 | Shortcut | Action |
 | --- | --- |
 | Ctrl+Shift+Space | Start / stop; follows the same rule as Start, and says why when an unsupported language or a missing application stops it |
+| Ctrl+Shift+D | Quick dictation to clipboard / stop and copy |
 | Ctrl+Shift+P | Pause / resume a running session |
 | Ctrl+Shift+O | Show / hide the overlay |
 | Ctrl+Shift+Up / Down | Increase / decrease caption size |
