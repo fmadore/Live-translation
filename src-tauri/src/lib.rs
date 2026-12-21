@@ -380,8 +380,6 @@ pub fn run() {
             // Windows' accessibility text size does not reach WebView2 content on its own,
             // so the core reads it and the operator window applies it. See `textscale`.
             textscale::watch(app.handle());
-            // Mac App Store build only: finish any pending/interrupted StoreKit 2 tip transactions.
-            tips::watch(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())
