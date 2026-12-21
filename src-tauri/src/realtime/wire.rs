@@ -44,6 +44,17 @@ pub fn idle_keepalive_at(after: Duration, sample_rate: u32, duration_ms: usize) 
     }
 }
 
+/// `wss://{host}{path}`, or plain `ws` in the tests for the loopback servers they run, which speak
+/// no TLS. Never in a build that ships: the key goes in the handshake.
+pub fn ws_url(host: &str, path: &str) -> String {
+    let scheme = if cfg!(test) && host.starts_with("127.0.0.1:") {
+        "ws"
+    } else {
+        "wss"
+    };
+    format!("{scheme}://{host}{path}")
+}
+
 /// A WebSocket handshake authenticated with an `Authorization: Bearer` header, as OpenAI and
 /// Mistral both require. `provider` names it in the errors, which the operator reads as the
 /// detail of a reconnecting status.
@@ -535,6 +546,16 @@ mod tests {
             let value: serde_json::Value = serde_json::from_str(error).unwrap();
             assert_eq!(classify_json(&value), verdict, "{error}");
         }
+    }
+
+    #[test]
+    fn only_a_loopback_address_is_dialled_without_tls() {
+        assert_eq!(ws_url("api.example", "/v1"), "wss://api.example/v1");
+        assert_eq!(ws_url("127.0.0.1:80", "/v1"), "ws://127.0.0.1:80/v1");
+        assert_eq!(
+            ws_url("127.0.0.1.example:80", ""),
+            "wss://127.0.0.1.example:80"
+        );
     }
 
     #[test]

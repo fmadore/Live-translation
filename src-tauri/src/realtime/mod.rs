@@ -37,7 +37,7 @@ use socket::{Backlog, SocketIo};
 pub(crate) use turn_timer::MAX_HOLD;
 pub use wire::{
     CLOSING_MARKS, SENTENCE_ENDERS, Verdict, bearer_request, classify, ends_sentence,
-    idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log, provider_error,
+    idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log, provider_error, ws_url,
 };
 
 /// Whether the operator has paused the session. One sender per session, a receiver per client.

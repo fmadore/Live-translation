@@ -313,8 +313,6 @@ impl ProviderSettings {
                     target,
                     glossary: glossary.clone(),
                     origin,
-                    #[cfg(test)]
-                    ws_url_override: None,
                 }
                 .into_client(),
             ),

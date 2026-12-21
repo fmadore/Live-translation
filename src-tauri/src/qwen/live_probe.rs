@@ -49,7 +49,6 @@ async fn live_probe_singapore_rehearsal() -> anyhow::Result<()> {
         target: TargetLanguage::En,
         glossary: vec!["Bayreuth".to_string()],
         origin: Origin::System,
-        ws_url_override: None,
     };
 
     println!("Connecting to: {}", config.ws_url());
@@ -242,7 +241,6 @@ async fn live_session_shows_each_sentence_once_after_a_pause() -> anyhow::Result
         target: TargetLanguage::En,
         glossary: Vec::new(),
         origin: Origin::System,
-        ws_url_override: None,
     };
 
     let finals = Finals::default();

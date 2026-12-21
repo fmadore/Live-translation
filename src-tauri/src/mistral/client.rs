@@ -11,7 +11,7 @@ use super::protocol::{ServerEvent, SessionUpdate};
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, ReportedUsage,
     Signal, TurnAccumulator, bearer_request, ends_sentence, idle_keepalive, parse_or_log,
-    provider_error,
+    provider_error, ws_url,
 };
 use crate::types::Origin;
 
@@ -81,9 +81,9 @@ impl MistralConfig {
     }
 
     fn ws_url(&self) -> String {
-        format!(
-            "wss://{}/v1/audio/transcriptions/realtime?model={}",
-            self.host, self.model
+        ws_url(
+            &self.host,
+            &format!("/v1/audio/transcriptions/realtime?model={}", self.model),
         )
     }
 }

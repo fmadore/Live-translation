@@ -19,7 +19,7 @@ use super::protocol::NoiseReduction;
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, ReportedUsage,
     TurnAccumulator, bearer_request, ends_sentence, idle_keepalive_at, parse_or_log,
-    provider_error,
+    provider_error, ws_url,
 };
 use crate::types::Origin;
 
@@ -70,7 +70,7 @@ impl OpenAiTranscribeConfig {
     fn ws_url(&self) -> String {
         // No `model` in the URL: with one, OpenAI opens a conversation session, which refuses
         // the transcription update.
-        format!("wss://{}/v1/realtime?intent=transcription", self.host)
+        ws_url(&self.host, "/v1/realtime?intent=transcription")
     }
 
     fn session_update(&self) -> SessionUpdate<'_> {
@@ -964,57 +964,6 @@ mod tests {
         }
     }
 
-    /// The client over plain `ws://` to a loopback address; everything else is its own.
-    struct Loopback(OpenAiTranscribeClient, String);
-
-    impl RealtimeProtocol for Loopback {
-        const NAME: &'static str = OpenAiTranscribeClient::NAME;
-        const AUDIO_FRAME: (&'static str, &'static str) = OpenAiTranscribeClient::AUDIO_FRAME;
-
-        fn origin(&self) -> Origin {
-            self.0.origin()
-        }
-        fn connect_request(&self) -> Result<Request> {
-            bearer_request(Self::NAME, &self.1, &self.0.config.api_key)
-        }
-        fn setup_json(&self) -> Result<Option<String>> {
-            self.0.setup_json()
-        }
-        fn after_audio(&mut self, pcm_le: &[u8]) -> Option<String> {
-            self.0.after_audio(pcm_le)
-        }
-        fn keepalive(&self) -> Option<Keepalive> {
-            self.0.keepalive()
-        }
-        fn audio_idle_after(&self) -> Option<Duration> {
-            self.0.audio_idle_after()
-        }
-        fn on_audio_idle(&mut self) -> Result<Vec<String>> {
-            self.0.on_audio_idle()
-        }
-        fn wait_for_setup_complete(&self) -> bool {
-            self.0.wait_for_setup_complete()
-        }
-        fn closing_json(&mut self) -> Result<Vec<String>> {
-            self.0.closing_json()
-        }
-        fn drain_complete(&self, outcome: &MessageOutcome) -> bool {
-            self.0.drain_complete(outcome)
-        }
-        fn handle_message(&mut self, text: &str, acc: &mut TurnAccumulator) -> MessageOutcome {
-            self.0.handle_message(text, acc)
-        }
-        fn finalize_after(&self) -> Option<Duration> {
-            self.0.finalize_after()
-        }
-        fn keeps_turn_open(&self, acc: &TurnAccumulator) -> bool {
-            self.0.keeps_turn_open(acc)
-        }
-        fn expects_more_on_close(&self, acc: &TurnAccumulator) -> bool {
-            self.0.expects_more_on_close(acc)
-        }
-    }
-
     /// The type of the next text frame the client sent; `None` once it has closed.
     async fn next_frame(
         ws: &mut tokio_tungstenite::WebSocketStream<tokio::net::TcpStream>,
@@ -1058,10 +1007,8 @@ mod tests {
         use tokio_tungstenite::tungstenite::Message;
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!(
-            "ws://{}/v1/realtime?intent=transcription",
-            listener.local_addr().unwrap()
-        );
+        let mut config = config("sk-test");
+        config.host = listener.local_addr().unwrap().to_string();
         let server = tokio::spawn(async move {
             let (stream, _) = listener.accept().await.unwrap();
             let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
@@ -1095,7 +1042,7 @@ mod tests {
         let cancel = tokio_util::sync::CancellationToken::new();
         let session = tokio::spawn(crate::realtime::run_session(
             Record(events),
-            Loopback(config("sk-test").into_client(), url),
+            config.into_client(),
             audio_rx,
             cancel.clone(),
             crate::timing::SessionClock::start(),

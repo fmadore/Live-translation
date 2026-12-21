@@ -14,7 +14,7 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 use super::protocol::{ServerEvent, SessionUpdate};
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
-    bearer_request, ends_sentence, idle_keepalive_after, parse_or_log, provider_error,
+    bearer_request, ends_sentence, idle_keepalive_after, parse_or_log, provider_error, ws_url,
 };
 use crate::types::{Origin, TargetLanguage};
 
@@ -39,9 +39,6 @@ pub struct QwenConfig {
     pub target: TargetLanguage,
     pub glossary: Vec<String>,
     pub origin: Origin,
-    /// Loopback test override so contract tests can talk to a local `ws://127.0.0.1:...` server.
-    #[cfg(test)]
-    pub ws_url_override: Option<String>,
 }
 
 impl QwenConfig {
@@ -59,13 +56,9 @@ impl QwenConfig {
     }
 
     pub(crate) fn ws_url(&self) -> String {
-        #[cfg(test)]
-        if let Some(url) = &self.ws_url_override {
-            return url.clone();
-        }
-        format!(
-            "wss://{}/api-ws/v1/realtime?model={}",
-            self.host, self.model
+        ws_url(
+            &self.host,
+            &format!("/api-ws/v1/realtime?model={}", self.model),
         )
     }
 }
@@ -284,7 +277,6 @@ mod tests {
             target: TargetLanguage::En,
             glossary: Vec::new(),
             origin: Origin::System,
-            ws_url_override: None,
         }
     }
 
@@ -639,9 +631,7 @@ mod tests {
         });
 
         let mut cfg = config("sk-loopback");
-        cfg.ws_url_override = Some(format!(
-            "ws://{addr}/api-ws/v1/realtime?model={DEFAULT_QWEN_MODEL}"
-        ));
+        cfg.host = addr.to_string();
 
         let events = Recorder::default();
         let (audio_tx, audio_rx) = mpsc::channel(4);

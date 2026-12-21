@@ -15,7 +15,7 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 use super::protocol::{NoiseReduction, ServerEvent, SessionUpdate};
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
-    bearer_request, idle_keepalive_at, parse_or_log, provider_error,
+    bearer_request, idle_keepalive_at, parse_or_log, provider_error, ws_url,
 };
 use crate::types::Origin;
 
@@ -57,9 +57,9 @@ pub struct OpenAiConfig {
 
 impl OpenAiConfig {
     fn ws_url(&self) -> String {
-        format!(
-            "wss://{}/v1/realtime/translations?model={}",
-            self.host, self.model
+        ws_url(
+            &self.host,
+            &format!("/v1/realtime/translations?model={}", self.model),
         )
     }
 }
