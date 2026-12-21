@@ -346,6 +346,11 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 
 ## Next
 
+### The 21 December review
+
+A review of v2.5.0 and the refactoring roadmap it led to, item by item with its status:
+[21 December app review](docs/app-review-2026-12-21.md).
+
 ### On main after 1.18.1
 
 - **Linux beta, attached to each release from 1.18.2** ([Linux notes](docs/linux.md);

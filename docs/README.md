@@ -26,7 +26,7 @@ stall hint and refreshes the Mac App Store screenshots and EN/FR/DE listings on 
 (published on 14 December 2026 and live in the Microsoft Store; 1.16.0 is live in the Mac App
 Store). See the release sections
 below for each version's notes and Store handoff, and the
-[app reviews](app-review-2026-11-16.md) and [archive](archive/) for earlier audits.
+[app reviews](app-review-2026-12-21.md) and [archive](archive/) for earlier audits.
 
 ## Using the app
 
