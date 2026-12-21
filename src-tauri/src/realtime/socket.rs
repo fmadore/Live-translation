@@ -530,7 +530,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
     loop {
         tokio::select! {
             _ = cancel.cancelled() => {
-                graceful_close(events, proto, conn, acc, last_caption).await;
+                graceful_close(events, proto, conn, acc, last_caption, pending_backlog).await;
                 return RunEnd::Stopped;
             }
 
@@ -538,7 +538,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
             // drop one that goes quiet, and Gemini's session cap keeps counting.
             Ok(()) = pause.changed() => {
                 if *pause.borrow_and_update() {
-                    graceful_close(events, proto, conn, acc, last_caption).await;
+                    graceful_close(events, proto, conn, acc, last_caption, pending_backlog).await;
                     return RunEnd::Paused;
                 }
             }
@@ -568,7 +568,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                         }
                     }
                     None => {
-                        graceful_close(events, proto, conn, acc, last_caption).await;
+                        graceful_close(events, proto, conn, acc, last_caption, pending_backlog).await;
                         return RunEnd::Stopped;
                     }
                 }
@@ -642,6 +642,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                     // it first, within the time the provider says it has left, holding the
                     // speech that goes on meanwhile for the next socket.
                     MessageControl::Handover { time_left } => {
+                        backlog.chunks = pending_backlog;
                         let limit = time_left
                             .map_or(CLOSE_DRAIN_TIMEOUT, |left| left.min(CLOSE_DRAIN_TIMEOUT));
                         let queue = Queue {
@@ -663,7 +664,10 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                     // the source to a new session like `goAway` does, with nothing left to
                     // drain. The policy turns one straight after connecting into an ordinary
                     // backoff.
-                    MessageControl::Closed => return RunEnd::Handover,
+                    MessageControl::Closed => {
+                        backlog.chunks = pending_backlog;
+                        return RunEnd::Handover;
+                    }
                     MessageControl::Fatal(message) => return RunEnd::Fatal(message),
                 }
             }
@@ -825,24 +829,39 @@ async fn stopped(cancel: Option<&CancellationToken>) {
     }
 }
 
-/// Close on a Pause or Stop, within `CLOSE_DRAIN_TIMEOUT`.
+/// Close on a Pause or Stop, within `CLOSE_DRAIN_TIMEOUT`. A paced replay still under way first
+/// sends what it holds, at the provider's pace, for up to half of that: the rest of the time is
+/// the provider's to caption it.
 async fn graceful_close<P: RealtimeProtocol, E: Events>(
     events: &E,
     proto: &mut P,
     conn: &mut Connection,
     acc: &mut TurnAccumulator,
-    last_caption: Instant,
+    mut last_caption: Instant,
+    mut held: VecDeque<AudioChunk>,
 ) {
-    drain(
-        events,
-        proto,
-        conn,
-        acc,
-        last_caption,
-        CLOSE_DRAIN_TIMEOUT,
-        None,
-    )
-    .await;
+    let closing = Instant::now();
+    if let Some(pace) = proto.backlog_pace() {
+        while closing.elapsed() < CLOSE_DRAIN_TIMEOUT / 2
+            && let Some(chunk) = held.pop_front()
+        {
+            sleep(pace).await;
+            if conn.send_chunk(proto, &chunk.pcm_le).await.is_err() {
+                return;
+            }
+            // Its caption is still to come, however quiet the connection has been.
+            last_caption = Instant::now();
+        }
+    }
+    if !held.is_empty() {
+        tracing::warn!(
+            provider = P::NAME,
+            dropped = held.len(),
+            "closed before a handover's backlog was all sent"
+        );
+    }
+    let limit = CLOSE_DRAIN_TIMEOUT.saturating_sub(closing.elapsed());
+    drain(events, proto, conn, acc, last_caption, limit, None).await;
 }
 
 /// Flush what the provider still holds, then close. Ends on the provider's own signal that it

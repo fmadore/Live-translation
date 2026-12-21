@@ -143,6 +143,8 @@ struct Fake {
     /// A final caption does not end a close drain; this long without caption text does, as for
     /// Gemini Live Translate.
     drain_quiet_after: Option<Duration>,
+    /// Replays a handover's gap one chunk per this long, as DeepL's input speed limit asks.
+    backlog_pace: Option<Duration>,
 }
 
 #[derive(Clone, Copy)]
@@ -168,6 +170,7 @@ impl Fake {
             no_close_frame: false,
             usage_on_close: false,
             drain_quiet_after: None,
+            backlog_pace: None,
         }
     }
 }
@@ -207,6 +210,10 @@ impl RealtimeProtocol for Fake {
             after,
             silence: AudioChunk { pcm_le: vec![0] },
         })
+    }
+
+    fn backlog_pace(&self) -> Option<Duration> {
+        self.backlog_pace
     }
 
     fn setup_json(&self) -> anyhow::Result<Option<String>> {
@@ -883,6 +890,108 @@ async fn a_frame_after_a_chunk_follows_its_audio_live_and_in_a_replay() {
     assert_eq!(next.recv().await, Frame::Audio(COMMIT));
     assert_eq!(next.recv().await, Frame::Text("commit".into()));
     assert_eq!(next.recv().await, Frame::Audio(3));
+
+    drop(next);
+    client.cancel.cancel();
+    client.finished().await;
+}
+
+/// DeepL's own replay pace.
+const PACE: Duration = Duration::from_millis(60);
+
+/// Connect, hand over with chunks 1 to `last` spoken in the gap, and return as the first of them
+/// reaches the new socket: a paced replay under way, with the rest still held.
+async fn replaying(server: &Server, last: u8, pace: Duration) -> (Client, Peer) {
+    let mut client = Client::start_with(Fake {
+        backlog_pace: Some(pace),
+        ..Fake::new(&server.url)
+    });
+    client.expect(status(SessionState::Connecting)).await;
+    let mut peer = server.accept().await;
+    peer.ready().await;
+    client.expect(status(SessionState::Running)).await;
+    peer.listen_for(STABLE_CONNECTION).await;
+    peer.send("goaway").await;
+    // Nothing captioned lately, so the old socket closes at once.
+    assert_eq!(peer.recv().await, Frame::Text("end".into()));
+    assert_eq!(peer.recv().await, Frame::Close);
+    let mut next = server.accept().await;
+    for tag in 1..=last {
+        client.speak(tag);
+        sleep(Duration::from_millis(20)).await;
+    }
+    next.ready().await;
+    client.expect(status(SessionState::Running)).await;
+    assert_eq!(next.recv().await, Frame::Audio(1));
+    (client, next)
+}
+
+/// Speech still waiting in a paced replay is sent before the socket closes for a Pause or Stop,
+/// and its caption waited for; it used to be dropped.
+#[tokio::test(start_paused = true)]
+async fn a_pause_during_a_paced_replay_sends_the_rest_first() {
+    tick_clock();
+    let server = Server::bind().await;
+    let (mut client, mut peer) = replaying(&server, 10, PACE).await;
+    let paused_at = Instant::now();
+    client.pause.send_replace(true);
+    for tag in 2..=10 {
+        assert_eq!(peer.recv().await, Frame::Audio(tag));
+    }
+    assert!(Instant::now() - paused_at >= PACE * 9);
+    assert_eq!(peer.recv().await, Frame::Text("end".into()));
+    peer.send("text:the gap").await;
+    peer.send("final").await;
+    client.expect(interim("the gap")).await;
+    client.expect(final_("the gap")).await;
+    assert_eq!(peer.recv().await, Frame::Close);
+    client.expect(status(SessionState::Paused)).await;
+
+    client.cancel.cancel();
+    client.finished().await;
+}
+
+/// However much is held, sending it leaves the provider half the drain to caption it in, and a
+/// close takes no longer than ever.
+#[tokio::test(start_paused = true)]
+async fn a_long_paced_replay_does_not_lengthen_a_close() {
+    tick_clock();
+    let server = Server::bind().await;
+    let (mut client, mut peer) = replaying(&server, 60, PACE).await;
+    let paused_at = Instant::now();
+    client.pause.send_replace(true);
+    while let Frame::Audio(_) = peer.recv().await {}
+    let sent = Instant::now() - paused_at;
+    assert!(
+        sent >= CLOSE_DRAIN_TIMEOUT / 2
+            && sent < CLOSE_DRAIN_TIMEOUT / 2 + Duration::from_millis(100),
+        "sent for {sent:?}"
+    );
+    assert_eq!(peer.recv().await, Frame::Close);
+    let at = client.expect(status(SessionState::Paused)).await;
+    assert!(at - paused_at < CLOSE_DRAIN_TIMEOUT + Duration::from_millis(100));
+
+    client.cancel.cancel();
+    client.finished().await;
+}
+
+/// A second handover during a paced replay takes what is left of it to the next socket, ahead of
+/// what is spoken since.
+#[tokio::test(start_paused = true)]
+async fn a_handover_during_a_paced_replay_keeps_the_rest() {
+    tick_clock();
+    let server = Server::bind().await;
+    // Slow enough that the replay outlasts `STABLE_CONNECTION`, so the move is a planned one.
+    let (mut client, mut peer) = replaying(&server, 10, Duration::from_secs(7)).await;
+    let mut sent = vec![1];
+    sent.extend(peer.listen_for(STABLE_CONNECTION).await);
+    peer.send("closed").await;
+    let mut next = server.accept().await;
+    client.speak(11);
+    next.ready().await;
+    client.expect(status(SessionState::Running)).await;
+    sent.extend(next.listen_for(STABLE_CONNECTION * 2).await);
+    assert_eq!(sent, (1..=11).collect::<Vec<u8>>());
 
     drop(next);
     client.cancel.cancel();
