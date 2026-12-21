@@ -456,7 +456,7 @@ fn transient_errors_reconnect_and_the_rest_stop_the_source() {
         let control = h.send(&frame).control;
         assert!(!h.proto.resumable, "{code}");
         if reconnects {
-            assert!(matches!(control, MessageControl::Reconnect), "{code}");
+            assert!(matches!(control, MessageControl::Reconnect(_)), "{code}");
         } else {
             let MessageControl::Fatal(detail) = control else {
                 panic!("{code} should stop the source");
@@ -490,19 +490,21 @@ fn the_handshake_carries_only_the_session_token() {
 #[test]
 fn audio_goes_out_as_source_media_chunks_and_silence_keeps_a_quiet_session() {
     let mut client = config("https://api.deepl.com").into_client();
-    assert_eq!(
-        client.audio_json("AAA=".into()).unwrap(),
-        r#"{"source_media_chunk":{"data":"AAA="}}"#
-    );
     let keepalive = client.keepalive().unwrap();
     assert!(keepalive.after < Duration::from_secs(30));
     assert_eq!(keepalive.silence.pcm_le.len(), 3_200);
     assert!(keepalive.silence.pcm_le.iter().all(|&byte| byte == 0));
 
     assert_eq!(
-        client.audio_frame(&[0, 0, 0]).unwrap(),
+        DeepLClient::audio_frame(&[0, 0, 0]),
         r#"{"source_media_chunk":{"data":"AAAA"}}"#
     );
+    // Encoded straight into the frame, which is sized exactly and never regrown.
+    for pcm in [&[][..], &[1, 0], &[0xff, 0x7f, 0x00, 0x80, 0x12]] {
+        let frame = DeepLClient::audio_frame(pcm);
+        assert_eq!(audio_of(&frame), pcm);
+        assert_eq!(frame.len(), frame.capacity());
+    }
 
     client.resumable = true;
     assert_eq!(
@@ -544,15 +546,11 @@ fn status(state: SessionState) -> Event {
     Event::Status(state, None)
 }
 
-/// A socket DeepL closed as soon as it opened, before sending anything: with no setup
-/// acknowledgement to wait for, that counts as a failed setup, and says so.
-fn closed_at_once() -> Event {
+/// The Reconnecting reported as the connection was lost, before the backoff.
+fn lost(reason: &str) -> Event {
     Event::Status(
         SessionState::Reconnecting,
-        Some((
-            id::PROVIDER_RECONNECTING,
-            "DeepL closed the connection as soon as it opened".into(),
-        )),
+        Some((id::PROVIDER_RECONNECTING, reason.into())),
     )
 }
 
@@ -816,6 +814,7 @@ async fn a_session_is_requested_resumed_after_a_drop_and_drained_on_stop() {
     // The socket goes, the session does not: it is resumed with the latest token.
     peer.0.close(None).await.unwrap();
     drop(peer);
+    client.expect(lost("DeepL closed the connection")).await;
     client.expect(status(SessionState::Reconnecting)).await;
     let request = rest.answer("200 OK", &stream.ticket("second")).await;
     assert_eq!(
@@ -907,6 +906,11 @@ async fn an_ended_session_is_replaced_and_a_refusal_stops_the_source() {
         r#"{"error":{"request_type":"source_media_chunk","error_code":503,"reason_code":5030000,"error_message":"Temporarily unavailable"}}"#,
     )
     .await;
+    client
+        .expect(lost(
+            "DeepL — Temporarily unavailable (error 503, reason 5030000)",
+        ))
+        .await;
     client.expect(status(SessionState::Reconnecting)).await;
     let request = rest.answer("200 OK", &stream.ticket("two")).await;
     assert_eq!(request.line, "POST /v3/voice/realtime HTTP/1.1");
@@ -917,7 +921,7 @@ async fn an_ended_session_is_replaced_and_a_refusal_stops_the_source() {
 
     peer.0.close(None).await.unwrap();
     drop(peer);
-    client.expect(closed_at_once()).await;
+    client.expect(lost("DeepL closed the connection")).await;
     client.expect(status(SessionState::Reconnecting)).await;
     let request = rest
         .answer("400 Bad Request", r#"{"message":"Token outdated"}"#)
@@ -1023,7 +1027,7 @@ async fn a_failed_resume_never_shows_or_logs_the_token() {
 
     peer.0.close(None).await.unwrap();
     drop(peer);
-    client.expect(closed_at_once()).await;
+    client.expect(lost("DeepL closed the connection")).await;
     client.expect(status(SessionState::Reconnecting)).await;
     let request = rest.hang_up().await;
     assert_eq!(

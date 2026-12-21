@@ -2,6 +2,7 @@ import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	RECONNECT_OFFER_MS,
+	RECOVERED_MS,
 	createSourceFallback,
 	whisperOffer,
 	type FallbackContext
@@ -308,6 +309,36 @@ describe('the fallback controller', () => {
 			expect(get(statusMessage)).toEqual(error);
 		}
 	);
+
+	it('counts an outage through brief spells of running, and offers only while it reconnects', () => {
+		vi.useFakeTimers();
+		const { fallback, report } = controller();
+		// Accepted and failed again a second later, with the core's backoff in between.
+		for (const backoff of [1, 2, 4, 8]) {
+			report({ state: 'reconnecting', origin: 'system' });
+			vi.advanceTimersByTime(backoff * 1_000);
+			report({ state: 'running', origin: 'system' });
+			vi.advanceTimersByTime(1_000);
+		}
+		report({ state: 'reconnecting', origin: 'system' });
+		vi.advanceTimersByTime(10_999);
+		expect(fallback.offer).toBeNull();
+		vi.advanceTimersByTime(1);
+		expect(fallback.origins).toEqual(['system']);
+
+		report({ state: 'running', origin: 'system' });
+		expect(fallback.offer).toBeNull();
+		vi.advanceTimersByTime(1_000);
+		report({ state: 'reconnecting', origin: 'system' });
+		expect(fallback.origins).toEqual(['system']);
+
+		// Running for long enough ends it: the next outage starts from nothing.
+		report({ state: 'running', origin: 'system' });
+		vi.advanceTimersByTime(RECOVERED_MS);
+		report({ state: 'reconnecting', origin: 'system' });
+		vi.advanceTimersByTime(RECONNECT_OFFER_MS - 1);
+		expect(fallback.offer).toBeNull();
+	});
 
 	it('withdraws the reconnect offer when the source comes back, and starts again on the next outage', () => {
 		vi.useFakeTimers();

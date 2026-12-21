@@ -19,7 +19,7 @@ use super::protocol::NoiseReduction;
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, ReportedUsage,
     TurnAccumulator, bearer_request, ends_sentence, idle_keepalive_at, parse_or_log,
-    provider_error,
+    provider_error, ws_url,
 };
 use crate::types::Origin;
 
@@ -38,8 +38,7 @@ const FINALIZE_AFTER: Duration = Duration::from_millis(900);
 const COMMIT: &str = r#"{"type":"input_audio_buffer.commit"}"#;
 
 /// Published list rate in USD an hour: $0.017 per minute of realtime audio (OpenAI's model and
-/// pricing pages, checked 2026-11-23). Keep in step with `hourlyEstimate` for
-/// `openai-transcribe` in `src/lib/providers.ts`.
+/// pricing pages, checked 2026-11-23). `src/lib/contract.test.ts` holds it to `providers.ts`.
 const RATE_PER_HOUR: f64 = 1.02;
 
 #[derive(Clone)]
@@ -70,7 +69,7 @@ impl OpenAiTranscribeConfig {
     fn ws_url(&self) -> String {
         // No `model` in the URL: with one, OpenAI opens a conversation session, which refuses
         // the transcription update.
-        format!("wss://{}/v1/realtime?intent=transcription", self.host)
+        ws_url(&self.host, "/v1/realtime?intent=transcription")
     }
 
     fn session_update(&self) -> SessionUpdate<'_> {
@@ -184,13 +183,6 @@ struct Transcription<'a> {
     languages: Vec<String>,
 }
 
-#[derive(Debug, Serialize)]
-struct AudioAppend {
-    #[serde(rename = "type")]
-    kind: &'static str,
-    audio: String,
-}
-
 // ---- Wire types (incoming) -------------------------------------------------------------
 
 #[derive(Debug, Deserialize)]
@@ -221,16 +213,7 @@ fn billed_usage(usage: Option<&serde_json::Value>) -> Option<ReportedUsage> {
     if usage.get("type")?.as_str()? != "duration" {
         return None;
     }
-    let seconds = usage
-        .get("seconds")?
-        .as_f64()
-        .filter(|seconds| seconds.is_finite() && *seconds > 0.0)?;
-    Some(ReportedUsage {
-        cost_usd: seconds * RATE_PER_HOUR / 3_600.0,
-        input_tokens: None,
-        output_tokens: None,
-        audio_seconds: Some(seconds),
-    })
+    ReportedUsage::for_audio(usage.get("seconds")?.as_f64()?, RATE_PER_HOUR)
 }
 
 // ---- Turns ------------------------------------------------------------------------------
@@ -314,6 +297,8 @@ pub struct OpenAiTranscribeClient {
 
 impl RealtimeProtocol for OpenAiTranscribeClient {
     const NAME: &'static str = "OpenAI";
+    const AUDIO_FRAME: (&'static str, &'static str) =
+        (r#"{"type":"input_audio_buffer.append","audio":""#, r#""}"#);
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -325,13 +310,6 @@ impl RealtimeProtocol for OpenAiTranscribeClient {
 
     fn setup_json(&self) -> Result<Option<String>> {
         Ok(Some(serde_json::to_string(&self.config.session_update())?))
-    }
-
-    fn audio_json(&self, base64_pcm: String) -> Result<String> {
-        Ok(serde_json::to_string(&AudioAppend {
-            kind: "input_audio_buffer.append",
-            audio: base64_pcm,
-        })?)
     }
 
     fn after_audio(&mut self, pcm_le: &[u8]) -> Option<String> {
@@ -477,10 +455,14 @@ impl RealtimeProtocol for OpenAiTranscribeClient {
 
     /// With no turn events to go by, an unfinished sentence is the sign the speaker is still
     /// talking: its line stays open at the idle boundary, for up to the runner's `MAX_HOLD`.
-    /// Pending commits or buffered speech also hold the turn open so Pause/Stop drains for them
-    /// even after a quiet spell before the last utterance.
     fn keeps_turn_open(&self, acc: &TurnAccumulator) -> bool {
-        self.pending > 0 || self.turn.heard || (!acc.text.is_empty() && !ends_sentence(&acc.text))
+        !acc.text.is_empty() && !ends_sentence(&acc.text)
+    }
+
+    /// A commit in flight, or speech not committed yet, has words to come, even after a quiet
+    /// spell before the last utterance.
+    fn expects_more_on_close(&self, acc: &TurnAccumulator) -> bool {
+        self.pending > 0 || self.turn.heard || self.keeps_turn_open(acc)
     }
 }
 
@@ -595,7 +577,7 @@ mod tests {
 
     #[test]
     fn audio_goes_in_append_events() {
-        let frame = config("").into_client().audio_json("AAA=".into()).unwrap();
+        let frame = OpenAiTranscribeClient::audio_frame(&[0, 0]);
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&frame).unwrap(),
             serde_json::json!({ "type": "input_audio_buffer.append", "audio": "AAA=" })
@@ -657,6 +639,23 @@ mod tests {
                 Emitted::interim(1, "Next", ""),
             ]
         );
+    }
+
+    /// Speech after a finished sentence, committed or not, is still to be captioned, but on a
+    /// line of its own: a steady speaker otherwise got one growing line, closed only by
+    /// `MAX_HOLD`.
+    #[test]
+    fn a_finished_sentence_closes_while_the_speaker_goes_on() {
+        let mut h = harness();
+        h.proto.after_audio(&chunk(3_000));
+        h.send(r#"{"type":"conversation.item.input_audio_transcription.delta","item_id":"i1","delta":" A sentence."}"#);
+        assert!(!h.proto.keeps_turn_open(&h.acc), "speech buffered");
+        assert!(h.proto.expects_more_on_close(&h.acc));
+
+        h.proto.turn = Turn::default();
+        h.proto.pending = 1;
+        assert!(!h.proto.keeps_turn_open(&h.acc), "a commit in flight");
+        assert!(h.proto.expects_more_on_close(&h.acc));
     }
 
     #[test]
@@ -772,7 +771,7 @@ mod tests {
             let frame = format!(r#"{{"type":"error","error":{error}}}"#);
             let got = match h.send(&frame).control {
                 MessageControl::Handover { .. } => "handover",
-                MessageControl::Reconnect => "reconnect",
+                MessageControl::Reconnect(_) => "reconnect",
                 MessageControl::Fatal(_) => "fatal",
                 _ => "other",
             };
@@ -845,15 +844,15 @@ mod tests {
     }
 
     /// #338: when `after_audio` just committed a turn (buffer empty, commit in flight) or
-    /// speech is buffered with no deltas yet, `keeps_turn_open` reports pending work and
+    /// speech is buffered with no deltas yet, `expects_more_on_close` reports pending work and
     /// `closing_json` arms `drain_complete` even without emitting a second commit.
     #[test]
     fn closing_drains_a_just_committed_turn_and_newly_buffered_speech() {
         let mut h = harness();
-        // Speech buffered, no delta yet: keeps_turn_open prevents the quiet-close shortcut.
+        // Speech buffered, no delta yet: expects_more_on_close prevents the quiet-close shortcut.
         h.proto.after_audio(&chunk(3_000));
         assert!(h.acc.is_empty());
-        assert!(h.proto.keeps_turn_open(&h.acc));
+        assert!(h.proto.expects_more_on_close(&h.acc));
 
         // Finish the turn so `after_audio` commits it and empties the buffer.
         let mut committed = false;
@@ -865,7 +864,7 @@ mod tests {
         assert!(committed);
         assert!(h.proto.turn.buffered.is_zero());
         assert_eq!(h.proto.pending, 1);
-        assert!(h.proto.keeps_turn_open(&h.acc));
+        assert!(h.proto.expects_more_on_close(&h.acc));
 
         // No new commit frame is emitted, yet draining is armed until `.completed` arrives.
         assert!(h.proto.closing_json().unwrap().is_empty());
@@ -955,56 +954,6 @@ mod tests {
         }
     }
 
-    /// The client over plain `ws://` to a loopback address; everything else is its own.
-    struct Loopback(OpenAiTranscribeClient, String);
-
-    impl RealtimeProtocol for Loopback {
-        const NAME: &'static str = OpenAiTranscribeClient::NAME;
-
-        fn origin(&self) -> Origin {
-            self.0.origin()
-        }
-        fn connect_request(&self) -> Result<Request> {
-            bearer_request(Self::NAME, &self.1, &self.0.config.api_key)
-        }
-        fn setup_json(&self) -> Result<Option<String>> {
-            self.0.setup_json()
-        }
-        fn audio_json(&self, base64_pcm: String) -> Result<String> {
-            self.0.audio_json(base64_pcm)
-        }
-        fn after_audio(&mut self, pcm_le: &[u8]) -> Option<String> {
-            self.0.after_audio(pcm_le)
-        }
-        fn keepalive(&self) -> Option<Keepalive> {
-            self.0.keepalive()
-        }
-        fn audio_idle_after(&self) -> Option<Duration> {
-            self.0.audio_idle_after()
-        }
-        fn on_audio_idle(&mut self) -> Result<Vec<String>> {
-            self.0.on_audio_idle()
-        }
-        fn wait_for_setup_complete(&self) -> bool {
-            self.0.wait_for_setup_complete()
-        }
-        fn closing_json(&mut self) -> Result<Vec<String>> {
-            self.0.closing_json()
-        }
-        fn drain_complete(&self, outcome: &MessageOutcome) -> bool {
-            self.0.drain_complete(outcome)
-        }
-        fn handle_message(&mut self, text: &str, acc: &mut TurnAccumulator) -> MessageOutcome {
-            self.0.handle_message(text, acc)
-        }
-        fn finalize_after(&self) -> Option<Duration> {
-            self.0.finalize_after()
-        }
-        fn keeps_turn_open(&self, acc: &TurnAccumulator) -> bool {
-            self.0.keeps_turn_open(acc)
-        }
-    }
-
     /// The type of the next text frame the client sent; `None` once it has closed.
     async fn next_frame(
         ws: &mut tokio_tungstenite::WebSocketStream<tokio::net::TcpStream>,
@@ -1048,10 +997,8 @@ mod tests {
         use tokio_tungstenite::tungstenite::Message;
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!(
-            "ws://{}/v1/realtime?intent=transcription",
-            listener.local_addr().unwrap()
-        );
+        let mut config = config("sk-test");
+        config.host = listener.local_addr().unwrap().to_string();
         let server = tokio::spawn(async move {
             let (stream, _) = listener.accept().await.unwrap();
             let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
@@ -1085,7 +1032,7 @@ mod tests {
         let cancel = tokio_util::sync::CancellationToken::new();
         let session = tokio::spawn(crate::realtime::run_session(
             Record(events),
-            Loopback(config("sk-test").into_client(), url),
+            config.into_client(),
             audio_rx,
             cancel.clone(),
             crate::timing::SessionClock::start(),

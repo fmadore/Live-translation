@@ -14,12 +14,11 @@
 
 use std::time::Duration;
 
-use base64::Engine;
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 
-use super::protocol::{InputAudioAppend, NoiseReduction, SessionUpdate};
+use super::protocol::{NoiseReduction, SessionUpdate};
 use super::{
     DEFAULT_OPENAI_HOST, DEFAULT_OPENAI_TRANSCRIBE_MODEL, DEFAULT_OPENAI_TRANSLATE_MODEL,
     OpenAiConfig,
@@ -97,8 +96,7 @@ async fn translate_fixture(noise_reduction: Option<NoiseReduction>) -> anyhow::R
         for chunk in resampled.chunks(crate::audio::chunk_samples(RATE)) {
             pcm.clear();
             f32_to_pcm16_le(chunk, &mut pcm);
-            let data = base64::engine::general_purpose::STANDARD.encode(&pcm);
-            let frame = serde_json::to_string(&InputAudioAppend::pcm16(data)).unwrap();
+            let frame = OpenAiConfig::audio_frame(&pcm);
             if write.send(Message::Text(frame.into())).await.is_err() {
                 return write;
             }

@@ -53,24 +53,6 @@ pub struct TranslationConfig {
     pub echo_target_language: bool,
 }
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RealtimeInputMessage {
-    pub realtime_input: RealtimeInput,
-}
-
-#[derive(Debug, Serialize)]
-pub struct RealtimeInput {
-    pub audio: AudioBlob,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AudioBlob {
-    pub mime_type: &'static str,
-    pub data: String,
-}
-
 /// Build `setup.systemInstruction` from the operator's **Names and terms** list.
 ///
 /// Omitted when the list has no non-empty entries so a glossary-free session sends the exact
@@ -195,18 +177,11 @@ impl TranscribeSetupMessage {
 /// still arrive during the shared runner's close drain.
 pub const AUDIO_STREAM_END: &str = r#"{"realtimeInput":{"audioStreamEnd":true}}"#;
 
-impl RealtimeInputMessage {
-    pub fn pcm16(base64_data: String) -> Self {
-        Self {
-            realtime_input: RealtimeInput {
-                audio: AudioBlob {
-                    mime_type: "audio/pcm;rate=16000",
-                    data: base64_data,
-                },
-            },
-        }
-    }
-}
+/// One audio chunk, of 16 kHz mono PCM16; see `RealtimeProtocol::AUDIO_FRAME`.
+pub const AUDIO_FRAME: (&str, &str) = (
+    r#"{"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":""#,
+    r#""}}}"#,
+);
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -434,16 +409,6 @@ mod tests {
         assert!(content.generation_complete.is_none());
         assert!(content.turn_complete.is_none());
         assert!(content.interim_input_transcription.is_none());
-    }
-
-    #[test]
-    fn realtime_input_uses_current_audio_blob_shape() {
-        let value = serde_json::to_value(RealtimeInputMessage::pcm16("AAA=".into())).unwrap();
-        assert_eq!(
-            value["realtimeInput"]["audio"]["mimeType"],
-            "audio/pcm;rate=16000"
-        );
-        assert_eq!(value["realtimeInput"]["audio"]["data"], "AAA=");
     }
 
     #[test]

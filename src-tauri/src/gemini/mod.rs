@@ -13,7 +13,7 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use crate::realtime::{
     Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, ReportedUsage,
-    idle_keepalive_after, provider_error,
+    idle_keepalive_after, provider_error, ws_url,
 };
 use protocol::{ServerMessage, UsageMetadata};
 
@@ -99,8 +99,9 @@ fn gemini_keepalive() -> Keepalive {
 /// rather than a header; the model is named in the setup message. `provider` names the client
 /// in the error, which the operator reads as the detail of a reconnecting status.
 fn gemini_request(provider: &str, host: &str, api_key: &str) -> Result<Request> {
-    format!(
-        "wss://{host}/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key={api_key}"
+    ws_url(
+        host,
+        &format!("/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key={api_key}"),
     )
     .into_client_request()
     .with_context(|| format!("failed to build {provider} request"))
@@ -250,7 +251,7 @@ mod tests {
             r#"{"error":{"code":500,"message":"Internal error encountered.","status":"INTERNAL"}}"#,
         ] {
             assert!(
-                matches!(transcribe.send(frame).control, MessageControl::Reconnect),
+                matches!(transcribe.send(frame).control, MessageControl::Reconnect(_)),
                 "{frame}"
             );
         }

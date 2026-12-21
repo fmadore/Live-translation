@@ -84,41 +84,28 @@ impl Connection {
         match timeout(SEND_TIMEOUT, self.write.send(message)).await {
             Ok(Ok(())) => Ok(()),
             Ok(Err(error)) => Err(anyhow::Error::from(error).context(what).into()),
-            Err(_) => {
-                tracing::warn!(
-                    "{what}: no progress for {} seconds; reconnecting",
-                    SEND_TIMEOUT.as_secs()
-                );
-                Err(RunEnd::Reconnect)
-            }
+            Err(_) => Err(RunEnd::Failed(anyhow::anyhow!(
+                "{what}: no progress for {} seconds",
+                SEND_TIMEOUT.as_secs()
+            ))),
         }
     }
 
-    /// Takes the frame already built: a borrow of the protocol held across the send would
-    /// make every client future require a `Sync` protocol.
-    async fn send_audio(&mut self, frame: anyhow::Result<String>) -> Result<(), RunEnd> {
-        self.send(Message::Text(frame?.into()), "failed to send audio chunk")
-            .await
-    }
-
     /// One chunk's audio frame, then whatever the provider sends after it
-    /// (`RealtimeProtocol::after_audio`). Both are built before either is sent, for the reason
-    /// `send_audio` gives.
+    /// (`RealtimeProtocol::after_audio`). Both are built before either is sent: a borrow of the
+    /// protocol held across a send would make every client future require a `Sync` protocol.
     async fn send_chunk<P: RealtimeProtocol>(
         &mut self,
         proto: &mut P,
         pcm_le: &[u8],
     ) -> Result<(), RunEnd> {
-        let frame = proto.audio_frame(pcm_le);
+        let frame = P::audio_frame(pcm_le);
         let after = proto.after_audio(pcm_le);
-        self.send_audio(frame).await?;
-        match after {
-            Some(after) => {
-                self.send(Message::Text(after.into()), "failed to send audio chunk")
-                    .await
-            }
-            None => Ok(()),
+        for frame in std::iter::once(frame).chain(after) {
+            self.send(Message::Text(frame.into()), "failed to send audio chunk")
+                .await?;
         }
+        Ok(())
     }
 
     /// Best effort: the connection is ending either way.
@@ -294,7 +281,14 @@ async fn open<P: RealtimeProtocol, E: Events>(
     };
     if let Some(setup) = setup {
         conn.send(Message::Text(setup.into()), "failed to send setup")
-            .await?;
+            .await
+            .map_err(|end| match end {
+                RunEnd::Failed(error) => RunEnd::SetupFailed {
+                    reason: format!("{error:#}"),
+                    close_code: None,
+                },
+                end => end,
+            })?;
     }
 
     let origin = proto.origin();
@@ -338,16 +332,25 @@ async fn open<P: RealtimeProtocol, E: Events>(
             message = conn.read.next() => message,
         };
 
-        let Some(message) = message else {
-            return Err(RunEnd::SetupFailed {
-                reason: format!(
-                    "{} closed the connection before accepting session setup",
-                    P::NAME
-                ),
-                close_code: None,
-            });
+        // A socket dropped without a closing handshake is a read error, not the stream's end.
+        let message = match message {
+            Some(Ok(message)) => message,
+            Some(Err(error)) => {
+                return Err(RunEnd::SetupFailed {
+                    reason: format!("WebSocket read error during setup: {error}"),
+                    close_code: None,
+                });
+            }
+            None => {
+                return Err(RunEnd::SetupFailed {
+                    reason: format!(
+                        "{} closed the connection before accepting session setup",
+                        P::NAME
+                    ),
+                    close_code: None,
+                });
+            }
         };
-        let message = message.context("WebSocket read error during setup")?;
         conn.last_inbound = Instant::now();
         match &message {
             Message::Close(frame) => return Err(setup_closed::<P>(frame.as_ref())),
@@ -360,10 +363,16 @@ async fn open<P: RealtimeProtocol, E: Events>(
             MessageControl::Continue if outcome.signal == Signal::SetupComplete => return Ok(conn),
             MessageControl::Continue => {}
             MessageControl::Fatal(message) => return Err(RunEnd::Fatal(message)),
-            // The provider's own transient error, or its session ending before it began.
-            MessageControl::Reconnect
-            | MessageControl::Handover { .. }
-            | MessageControl::Closed => {
+            // The provider's own transient error.
+            MessageControl::Reconnect(reason) => {
+                conn.close().await;
+                return Err(RunEnd::SetupFailed {
+                    reason,
+                    close_code: None,
+                });
+            }
+            // Its session ending before it began.
+            MessageControl::Handover { .. } | MessageControl::Closed => {
                 conn.close().await;
                 return Err(RunEnd::SetupFailed {
                     reason: format!(
@@ -436,18 +445,18 @@ pub(super) fn setup_closed<P: RealtimeProtocol>(frame: Option<&CloseFrame>) -> R
 
 /// A Close frame once streaming, read the same way as during setup. A refusal ends the source
 /// with the provider's reason; any other close reconnects with backoff, and the code and reason
-/// it carried are the Reconnecting detail, so a provider that keeps closing says why. A Close
-/// with neither says no more than the socket ending, and reconnects as that does.
+/// it carried are the Reconnecting detail, so a provider that keeps closing says why.
 pub(super) fn stream_closed<P: RealtimeProtocol>(frame: Option<&CloseFrame>) -> RunEnd {
     let close = Close::of(frame);
     let detail = close_detail(&close);
     match close.verdict() {
         Verdict::Fatal => RunEnd::Fatal(format!("{} closed the session{detail}", P::NAME)),
-        Verdict::Retry | Verdict::Handover if detail.is_empty() => RunEnd::Reconnect,
-        Verdict::Retry | Verdict::Handover => {
-            RunEnd::Failed(anyhow::anyhow!("{} closed the connection{detail}", P::NAME))
-        }
+        Verdict::Retry | Verdict::Handover => connection_closed::<P>(&detail),
     }
+}
+
+fn connection_closed<P: RealtimeProtocol>(detail: &str) -> RunEnd {
+    RunEnd::Failed(anyhow::anyhow!("{} closed the connection{detail}", P::NAME))
 }
 
 async fn pump<P: RealtimeProtocol, E: Events>(
@@ -511,7 +520,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
     loop {
         tokio::select! {
             _ = cancel.cancelled() => {
-                graceful_close(events, proto, conn, acc, last_caption).await;
+                graceful_close(events, proto, conn, acc, last_caption, pending_backlog).await;
                 return RunEnd::Stopped;
             }
 
@@ -519,7 +528,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
             // drop one that goes quiet, and Gemini's session cap keeps counting.
             Ok(()) = pause.changed() => {
                 if *pause.borrow_and_update() {
-                    graceful_close(events, proto, conn, acc, last_caption).await;
+                    graceful_close(events, proto, conn, acc, last_caption, pending_backlog).await;
                     return RunEnd::Paused;
                 }
             }
@@ -549,7 +558,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                         }
                     }
                     None => {
-                        graceful_close(events, proto, conn, acc, last_caption).await;
+                        graceful_close(events, proto, conn, acc, last_caption, pending_backlog).await;
                         return RunEnd::Stopped;
                     }
                 }
@@ -579,7 +588,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
 
             maybe_message = conn.read.next() => {
                 let message = match maybe_message {
-                    None => return RunEnd::Reconnect,
+                    None => return connection_closed::<P>(""),
                     Some(Err(error)) => {
                         return anyhow::Error::from(error).context("WebSocket read error").into();
                     }
@@ -615,12 +624,15 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                 }
                 match outcome.control {
                     MessageControl::Continue => {}
-                    MessageControl::Reconnect => return RunEnd::Reconnect,
+                    MessageControl::Reconnect(reason) => {
+                        return RunEnd::Failed(anyhow::anyhow!("{} — {reason}", P::NAME));
+                    }
                     // The last one to three seconds of audio sent are still being worked on,
                     // and dropping the socket now lost them as text once per handover. Drain
                     // it first, within the time the provider says it has left, holding the
                     // speech that goes on meanwhile for the next socket.
                     MessageControl::Handover { time_left } => {
+                        backlog.chunks = pending_backlog;
                         let limit = time_left
                             .map_or(CLOSE_DRAIN_TIMEOUT, |left| left.min(CLOSE_DRAIN_TIMEOUT));
                         let queue = Queue {
@@ -642,7 +654,10 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                     // the source to a new session like `goAway` does, with nothing left to
                     // drain. The policy turns one straight after connecting into an ordinary
                     // backoff.
-                    MessageControl::Closed => return RunEnd::Handover,
+                    MessageControl::Closed => {
+                        backlog.chunks = pending_backlog;
+                        return RunEnd::Handover;
+                    }
                     MessageControl::Fatal(message) => return RunEnd::Fatal(message),
                 }
             }
@@ -659,13 +674,11 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                 if deadline > Instant::now() {
                     silence.as_mut().reset(deadline);
                 } else {
-                    tracing::warn!(
-                        ?origin,
-                        "{} sent nothing, not even a pong, for {} seconds; reconnecting",
+                    return RunEnd::Failed(anyhow::anyhow!(
+                        "{} sent nothing, not even a pong, for {} seconds",
                         P::NAME,
                         INBOUND_TIMEOUT.as_secs()
-                    );
-                    return RunEnd::Reconnect;
+                    ));
                 }
             }
 
@@ -748,7 +761,8 @@ fn handle_socket_message<P: RealtimeProtocol, E: Events>(
         Message::Binary(bytes) => std::str::from_utf8(&bytes)
             .map(|text| proto.handle_message(text, acc))
             .unwrap_or_default(),
-        Message::Close(_) => MessageOutcome::control(MessageControl::Reconnect),
+        // Only during a drain, which it ends: setup and streaming read a Close themselves.
+        Message::Close(_) => MessageOutcome::control(MessageControl::Closed),
         _ => MessageOutcome::default(),
     };
     if let Some(usage) = outcome.usage
@@ -805,31 +819,47 @@ async fn stopped(cancel: Option<&CancellationToken>) {
     }
 }
 
-/// Close on a Pause or Stop, within `CLOSE_DRAIN_TIMEOUT`.
+/// Close on a Pause or Stop, within `CLOSE_DRAIN_TIMEOUT`. A paced replay still under way first
+/// sends what it holds, at the provider's pace, for up to half of that: the rest of the time is
+/// the provider's to caption it.
 async fn graceful_close<P: RealtimeProtocol, E: Events>(
     events: &E,
     proto: &mut P,
     conn: &mut Connection,
     acc: &mut TurnAccumulator,
-    last_caption: Instant,
+    mut last_caption: Instant,
+    mut held: VecDeque<AudioChunk>,
 ) {
-    drain(
-        events,
-        proto,
-        conn,
-        acc,
-        last_caption,
-        CLOSE_DRAIN_TIMEOUT,
-        None,
-    )
-    .await;
+    let closing = Instant::now();
+    if let Some(pace) = proto.backlog_pace() {
+        while closing.elapsed() < CLOSE_DRAIN_TIMEOUT / 2
+            && let Some(chunk) = held.pop_front()
+        {
+            sleep(pace).await;
+            if conn.send_chunk(proto, &chunk.pcm_le).await.is_err() {
+                return;
+            }
+            // Its caption is still to come, however quiet the connection has been.
+            last_caption = Instant::now();
+        }
+    }
+    if !held.is_empty() {
+        tracing::warn!(
+            provider = P::NAME,
+            dropped = held.len(),
+            "closed before a handover's backlog was all sent"
+        );
+    }
+    let limit = CLOSE_DRAIN_TIMEOUT.saturating_sub(closing.elapsed());
+    drain(events, proto, conn, acc, last_caption, limit, None).await;
 }
 
 /// Flush what the provider still holds, then close. Ends on the provider's own signal that it
-/// has finished (`drain_complete`, or `Closed`), on its close or error, or after `limit` —
-/// or does not wait at all when the turn is empty, the provider holds nothing still to come
-/// (`keeps_turn_open`), and nothing has been captioned for `QUIET_BEFORE_CLOSE`. A provider that
-/// reports its usage only at the end is then still waited for, for `USAGE_DRAIN_TIMEOUT`.
+/// has finished (`drain_complete`, or `Closed`), on its close or error, once its caption text
+/// has stopped (`drain_quiet_after`, for one that may send no signal), or after `limit` — or does not wait at all when the turn is empty, the provider holds nothing still to come
+/// (`expects_more_on_close`), and nothing has been captioned for `QUIET_BEFORE_CLOSE`. A
+/// provider that reports its usage only at the end is then still waited for, for
+/// `USAGE_DRAIN_TIMEOUT`.
 /// Whatever happens here is reported as the Pause, Stop or handover that started it: a provider
 /// that rejects a closing frame must not turn a clean stop into an
 /// error, and the accumulated turn is finalized by the runner either way. A handover passes a
@@ -848,8 +878,8 @@ async fn drain<P: RealtimeProtocol, E: Events>(
     // subtitles can hold a just-committed turn or buffered speech: the accumulator may be empty,
     // and the drain lets the provider conclude those words (were it cut short, DeepL's runner
     // close would show tentative words as they stand via `before_finalize`).
-    let keeps_open = proto.keeps_turn_open(acc);
-    let quiet = acc.is_empty() && !keeps_open && last_caption.elapsed() >= QUIET_BEFORE_CLOSE;
+    let expects_more = proto.expects_more_on_close(acc);
+    let quiet = acc.is_empty() && !expects_more && last_caption.elapsed() >= QUIET_BEFORE_CLOSE;
     let frames = match proto.closing_json() {
         Ok(frames) => frames,
         Err(error) => {
@@ -858,7 +888,7 @@ async fn drain<P: RealtimeProtocol, E: Events>(
         }
     };
 
-    if frames.is_empty() && !keeps_open {
+    if frames.is_empty() && !expects_more {
         conn.close().await;
         return;
     }
@@ -886,10 +916,14 @@ async fn drain<P: RealtimeProtocol, E: Events>(
         limit
     });
     tokio::pin!(deadline);
+    let quiet_after = proto.drain_quiet_after();
+    let flushed = sleep(super::turn_timer::IDLE);
+    tokio::pin!(flushed);
     let cancel = queue.as_ref().map(|queue| queue.cancel);
     loop {
         tokio::select! {
             _ = &mut deadline => break,
+            () = &mut flushed, if quiet_after.is_some() => break,
             () = stopped(cancel) => break,
             Some(chunk) = next_queued(&mut queue) => {
                 if let Some(queue) = &mut queue {
@@ -907,10 +941,18 @@ async fn drain<P: RealtimeProtocol, E: Events>(
                 if proto.drain_complete(&outcome) {
                     break;
                 }
+                if let Some(after) = quiet_after
+                    && outcome.caption != CaptionUpdate::None
+                {
+                    let captioned = outcome.caption == CaptionUpdate::Final
+                        || outcome.signal == Signal::TranscriptActivity;
+                    let wait = if captioned { after } else { super::turn_timer::IDLE };
+                    flushed.as_mut().reset(Instant::now() + wait);
+                }
                 match outcome.control {
                     // A `goAway` now changes nothing: the socket is closing anyway.
                     MessageControl::Continue | MessageControl::Handover { .. } => {}
-                    MessageControl::Closed | MessageControl::Reconnect => break,
+                    MessageControl::Closed | MessageControl::Reconnect(_) => break,
                     MessageControl::Fatal(message) => {
                         tracing::info!(
                             provider = P::NAME,
@@ -950,12 +992,12 @@ mod tests {
     }
 
     /// A provider like DeepL: no setup acknowledgement, so `open` returns as the socket opens
-    /// and `stream` is where a Pause is first looked at. Its frame for a chunk tagged 0xff
-    /// cannot be built.
+    /// and `stream` is where a Pause is first looked at.
     struct NoAck;
 
     impl RealtimeProtocol for NoAck {
         const NAME: &'static str = "NoAck";
+        const AUDIO_FRAME: (&'static str, &'static str) = ("", "");
 
         fn origin(&self) -> Origin {
             Origin::Microphone
@@ -969,11 +1011,6 @@ mod tests {
 
         fn setup_json(&self) -> anyhow::Result<Option<String>> {
             Ok(None)
-        }
-
-        fn audio_json(&self, base64_pcm: String) -> anyhow::Result<String> {
-            anyhow::ensure!(base64_pcm != "/w==", "the frame could not be built");
-            Ok(base64_pcm)
         }
 
         fn handle_message(&mut self, _text: &str, _acc: &mut TurnAccumulator) -> MessageOutcome {
@@ -1040,37 +1077,22 @@ mod tests {
         assert!(matches!(server.next().await, Some(Ok(Message::Close(_)))));
     }
 
-    /// A frame that cannot be sent in the middle of a handover's replay ends the connection
-    /// there: the chunks before it went out, none after it, and nothing is pumped.
+    /// A write the socket refuses during a handover's replay ends the connection there, with
+    /// nothing pumped.
     #[tokio::test]
-    async fn a_failure_in_the_middle_of_the_backlog_replay_ends_the_connection() {
-        let (mut conn, mut server) = connected().await;
-        let mut backlog = Backlog::default();
-        for tag in [1, 0xff, 3] {
-            backlog.push(chunk(tag));
-        }
-        let (end, states) = stream_with(&mut conn, &mut backlog, false).await;
-        let RunEnd::Failed(error) = end else {
-            panic!("expected a failure, got {end:?}");
-        };
-        assert_eq!(error.to_string(), "the frame could not be built");
-        assert_eq!(states, [SessionState::Running]);
-        assert!(backlog.chunks.is_empty(), "the replay took the backlog");
-        drop(conn);
-        assert_eq!(server.next().await.unwrap().unwrap(), Message::text("AQ=="));
-        assert!(!matches!(server.next().await, Some(Ok(Message::Text(_)))));
-
-        // The same for a write the socket refuses.
+    async fn a_failure_in_the_backlog_replay_ends_the_connection() {
         let (mut conn, _server) = connected().await;
         conn.write.close().await.unwrap();
         let mut backlog = Backlog::default();
         backlog.push(chunk(1));
         backlog.push(chunk(2));
-        let (end, _) = stream_with(&mut conn, &mut backlog, false).await;
+        let (end, states) = stream_with(&mut conn, &mut backlog, false).await;
         let RunEnd::Failed(error) = end else {
             panic!("expected a failure, got {end:?}");
         };
         assert_eq!(error.to_string(), "failed to send audio chunk");
+        assert_eq!(states, [SessionState::Running]);
+        assert!(backlog.chunks.is_empty(), "the replay took the backlog");
     }
 
     fn chunk(tag: u8) -> AudioChunk {
@@ -1136,6 +1158,7 @@ mod tests {
 
     impl RealtimeProtocol for IdleFlush {
         const NAME: &'static str = "IdleFlush";
+        const AUDIO_FRAME: (&'static str, &'static str) = ("", "");
 
         fn origin(&self) -> Origin {
             Origin::System
@@ -1149,10 +1172,6 @@ mod tests {
 
         fn setup_json(&self) -> anyhow::Result<Option<String>> {
             Ok(None)
-        }
-
-        fn audio_json(&self, base64_pcm: String) -> anyhow::Result<String> {
-            Ok(base64_pcm)
         }
 
         fn audio_idle_after(&self) -> Option<Duration> {
@@ -1241,6 +1260,7 @@ mod tests {
 
     impl RealtimeProtocol for Paced {
         const NAME: &'static str = "Paced";
+        const AUDIO_FRAME: (&'static str, &'static str) = ("", "");
 
         fn origin(&self) -> Origin {
             Origin::System
@@ -1254,10 +1274,6 @@ mod tests {
 
         fn setup_json(&self) -> anyhow::Result<Option<String>> {
             Ok(None)
-        }
-
-        fn audio_json(&self, base64_pcm: String) -> anyhow::Result<String> {
-            Ok(base64_pcm)
         }
 
         fn backlog_pace(&self) -> Option<Duration> {

@@ -254,7 +254,9 @@ which the app does not do.
   handover the runner paces the backlog replay at 60 ms per 100 ms chunk (~1.67× real time,
   `backlog_pace`) while keeping arriving live chunks in order behind it, staying below the 2×
   ceiling while still catching up cleanly; a planned handover only follows a mid-stream
-  `end_of_stream` after at least 30 seconds of a healthy session.
+  `end_of_stream` after at least 30 seconds of a healthy session. A Pause or Stop during the
+  replay first sends what is still held, at the same pace, for up to two of the close's four
+  seconds; another handover passes it on to the next socket.
 - **Session length and concurrency:** DeepL states no maximum for either.
 
 ## What is unverified

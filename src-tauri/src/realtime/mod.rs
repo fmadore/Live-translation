@@ -37,7 +37,7 @@ use socket::{Backlog, SocketIo};
 pub(crate) use turn_timer::MAX_HOLD;
 pub use wire::{
     CLOSING_MARKS, SENTENCE_ENDERS, Verdict, bearer_request, classify, ends_sentence,
-    idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log, provider_error,
+    idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log, provider_error, ws_url,
 };
 
 /// Whether the operator has paused the session. One sender per session, a receiver per client.
@@ -197,7 +197,9 @@ impl TurnAccumulator {
 pub enum MessageControl {
     #[default]
     Continue,
-    Reconnect,
+    /// The provider reported a failure a new connection can get past, worded as for `Fatal`:
+    /// reconnect with backoff, with that as the Reconnecting detail.
+    Reconnect(String),
     /// The provider announced that it is about to close a healthy connection (Gemini's
     /// `goAway` ahead of its session cap). A planned move rather than a failure: drain the old
     /// connection for its last captions, within `time_left` when the provider says how long it
@@ -251,6 +253,18 @@ pub struct ReportedUsage {
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
     pub audio_seconds: Option<f64>,
+}
+
+impl ReportedUsage {
+    /// Billed audio at a list rate in USD an hour. `None` for a duration that is not one.
+    pub fn for_audio(seconds: f64, hourly_rate: f64) -> Option<Self> {
+        (seconds.is_finite() && seconds > 0.0).then_some(Self {
+            cost_usd: seconds * hourly_rate / 3_600.0,
+            input_tokens: None,
+            output_tokens: None,
+            audio_seconds: Some(seconds),
+        })
+    }
 }
 
 #[derive(Debug, Default)]
@@ -328,6 +342,8 @@ pub struct Keepalive {
 
 pub trait RealtimeProtocol {
     const NAME: &'static str;
+    /// The JSON before and after the base64 of an audio frame.
+    const AUDIO_FRAME: (&'static str, &'static str);
 
     fn origin(&self) -> Origin;
 
@@ -343,14 +359,17 @@ pub trait RealtimeProtocol {
     /// The first frame on a new socket, or `None` for a provider whose audio follows the
     /// handshake directly (DeepL: its session was configured over REST in `prepare`).
     fn setup_json(&self) -> anyhow::Result<Option<String>>;
-    fn audio_json(&self, base64_pcm: String) -> anyhow::Result<String>;
-
-    /// One audio frame from the chunk's PCM, which is what the runner sends. By default its
-    /// base64 goes to `audio_json`; a provider whose frame is a fixed text around the base64
-    /// (DeepL) encodes it straight into the frame instead, saving a copy of every chunk.
-    fn audio_frame(&self, pcm_le: &[u8]) -> anyhow::Result<String> {
+    /// One audio frame, which is what the runner sends: the chunk's base64 between the two halves
+    /// of `AUDIO_FRAME`, encoded straight into it. Base64's alphabet needs no JSON escaping.
+    fn audio_frame(pcm_le: &[u8]) -> String {
         use base64::Engine;
-        self.audio_json(base64::engine::general_purpose::STANDARD.encode(pcm_le))
+        let (head, tail) = Self::AUDIO_FRAME;
+        let encoded = base64::encoded_len(pcm_le.len(), true).unwrap_or_default();
+        let mut frame = String::with_capacity(head.len() + encoded + tail.len());
+        frame.push_str(head);
+        base64::engine::general_purpose::STANDARD.encode_string(pcm_le, &mut frame);
+        frame.push_str(tail);
+        frame
     }
 
     /// A frame to send straight after this chunk's audio frame, or `None`. OpenAI's
@@ -412,6 +431,13 @@ pub trait RealtimeProtocol {
         false
     }
 
+    /// For a provider that may send no such signal: how long after its last caption text a close
+    /// drain takes it to have finished. Source text alone means a caption still to come, so it
+    /// is waited for, up to the safety timeout.
+    fn drain_quiet_after(&self) -> Option<Duration> {
+        None
+    }
+
     /// Whether the provider says what the session used only as it ends (Mistral's
     /// `transcription.done`). A Pause or Stop in a quiet room then waits for that, for up to
     /// `USAGE_DRAIN_TIMEOUT`, rather than closing at once.
@@ -429,11 +455,17 @@ pub trait RealtimeProtocol {
 
     /// Whether the idle boundary should leave the turn open for now, because the provider
     /// says the speaker is in the middle of a sentence. Asked each time the boundary passes,
-    /// and no longer once the text has been still for `MAX_HOLD`. Also asked by a Pause or
-    /// Stop: while it holds, there is speech still to come, and the close drains for it even
-    /// when the accumulator is empty and the connection has been quiet.
+    /// and no longer once the text has been still for `MAX_HOLD`.
     fn keeps_turn_open(&self, _acc: &TurnAccumulator) -> bool {
         false
+    }
+
+    /// Whether a close has words still to wait for: it then drains even when the accumulator is
+    /// empty and the connection has been quiet. An open turn's, by default; a provider that
+    /// knows of audio still being worked on says so here rather than in `keeps_turn_open`, where
+    /// it would hold finished sentences open for as long as the speaker goes on.
+    fn expects_more_on_close(&self, acc: &TurnAccumulator) -> bool {
+        self.keeps_turn_open(acc)
     }
 
     /// Called just before the runner closes the open turn on its own (`close_turn`): at the
@@ -458,7 +490,7 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
     // also finalize text before reporting that the source has ended.
     let _capture_guard = cancel.clone().drop_guard();
     let origin = proto.origin();
-    let mut policy = Reconnect::new(origin);
+    let mut policy = Reconnect::new(origin, lane);
     // Outside the connect loop, so turn ids and turn start times both survive a reconnect.
     // Guarded: a client Stop cuts off for draining too long still finalizes its open turn.
     let mut acc = FinalizeOnDrop {
@@ -470,6 +502,16 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
     // replays it.
     let mut backlog = Backlog::default();
     let mut terminal_error = None;
+    // Said as soon as a connection is lost, before the backoff, so the windows never show a
+    // source Running while it waits to reconnect.
+    let reconnecting = |detail: &dyn std::fmt::Display| {
+        events.status(StatusUpdate::lane(
+            origin,
+            lane,
+            SessionState::Reconnecting,
+            Some(AppError::with(id::PROVIDER_RECONNECTING, detail)),
+        ));
+    };
 
     'connections: while !cancel.is_cancelled() {
         // Paused before connecting: at the start, or after a connection closed for it.
@@ -530,16 +572,19 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
                     format!("{} — {error:#}", P::NAME),
                 ));
             }
-            RunEnd::Reconnect => {
-                tracing::warn!(?origin, "{} stream closed; reconnecting", P::NAME);
-            }
-            RunEnd::Handover => {
+            RunEnd::Handover if next == After::Now => {
                 tracing::info!(
                     ?origin,
-                    planned = next == After::Now,
                     "{} asked to move the session; reconnecting",
                     P::NAME
                 );
+            }
+            RunEnd::Handover => {
+                tracing::warn!(?origin, "{} ended a new session; reconnecting", P::NAME);
+                reconnecting(&format!(
+                    "{} ended the session soon after it opened",
+                    P::NAME
+                ));
             }
             // Too many in a row: the provider is refusing this setup, so say so as it would.
             RunEnd::SetupFailed { reason, close_code } if next == After::Stop => {
@@ -551,23 +596,13 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
             }
             RunEnd::SetupFailed { reason, close_code } => {
                 tracing::warn!(?origin, ?close_code, %reason, "{} setup failed; retrying", P::NAME);
-                events.status(StatusUpdate::lane(
-                    origin,
-                    lane,
-                    SessionState::Reconnecting,
-                    Some(AppError::with(id::PROVIDER_RECONNECTING, reason)),
-                ));
+                reconnecting(&reason);
             }
             RunEnd::Failed(error) => {
                 tracing::error!(?origin, "{} stream error: {error:#}", P::NAME);
-                events.status(StatusUpdate::lane(
-                    origin,
-                    lane,
-                    SessionState::Reconnecting,
-                    // The whole chain: "WebSocket connect failed" alone hides whether it was
-                    // DNS, TLS, a proxy or a refused handshake.
-                    Some(AppError::with(id::PROVIDER_RECONNECTING, error)),
-                ));
+                // The whole chain: "WebSocket connect failed" alone hides whether it was DNS,
+                // TLS, a proxy or a refused handshake.
+                reconnecting(&error);
             }
             RunEnd::RateLimited { error, retry_after } => {
                 tracing::warn!(
@@ -576,12 +611,7 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
                     "{} rate-limited; waiting before reconnect: {error:#}",
                     P::NAME
                 );
-                events.status(StatusUpdate::lane(
-                    origin,
-                    lane,
-                    SessionState::Reconnecting,
-                    Some(AppError::with(id::PROVIDER_RECONNECTING, error)),
-                ));
+                reconnecting(&error);
             }
         }
         if next == After::Stop {
