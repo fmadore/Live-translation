@@ -55,8 +55,10 @@ those runs, not a real meeting.
   - **The output mode** taps every process playing to the chosen output. The stream stays on
     that output: it never follows a new default. An output that disappears for more than about
     six seconds, or a saved one that is missing at Start, ends the source with the error that
-    names a disconnected output; one that comes back sooner is tapped again, as on Windows (not
-    yet tried on a Mac).
+    names a disconnected output; one that comes back sooner is tapped again, as on Windows. So
+    is one whose format changes, checked every second: a headset taken to its call profile
+    changes its sample rate, and the tap would go on at the wrong speed. Neither has been tried
+    on a Mac.
     Windows has followed a new default since 2.3.0, when no output was chosen; doing the same
     here is [#386](https://github.com/fmadore/Live-translation/issues/386).
   - **The application mode** taps a stereo mix of the selected application's own process and
@@ -238,6 +240,9 @@ The speech samples ship inside the app:
       (expected: silence, as the interface warns).
 - [ ] **Device change:** with a session running on the speakers, plug or unplug an output
       (or create one in Audio MIDI Setup). The device lists refresh without pressing Refresh.
+- [ ] **Rate change:** with a session on the speakers, change their format in Audio MIDI Setup:
+      the log says the tap's format changed, and the captions go on. The same with AirPods as
+      the output when a call opens their microphone.
 - [ ] **Microphone path:** with no input device, starting a microphone session fails with an
       error rather than running silent. With BlackHole installed, macOS asks for the
       microphone once with the description text, and captions follow what is played into it.

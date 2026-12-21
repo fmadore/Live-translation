@@ -54,6 +54,7 @@ use objc2_core_foundation::{
 use objc2_foundation::{NSArray, NSNumber, NSString};
 
 use super::capture::CaptureState;
+use super::loopback::TapFormat;
 use crate::sync::{lock, try_lock};
 
 /// What a tap copies.
@@ -77,6 +78,8 @@ static NEXT_DEVICE: AtomicU32 = AtomicU32::new(0);
 pub struct Tap {
     /// Always `Some` until `Drop` hands it to the teardown thread.
     inner: Option<Inner>,
+    /// What the tap delivered when it was opened, which the capture state is built for.
+    format: TapFormat,
 }
 
 /// The Core Audio objects behind a [`Tap`], destroyed together when this is dropped.
@@ -142,9 +145,12 @@ impl Tap {
             context: std::ptr::null_mut(),
         };
 
-        let format: AudioStreamBasicDescription = get_property(tap_id, kAudioTapPropertyFormat)
-            .context("could not read the tap's format")?;
-        let (rate, channels, interleaved) = check_format(&format)?;
+        let format = read_format(tap_id)?;
+        let TapFormat {
+            rate,
+            channels,
+            interleaved,
+        } = format;
         tracing::info!(rate, channels, interleaved, "Core Audio tap created");
 
         // SAFETY: the tap's UUID is a plain property of a live description.
@@ -196,7 +202,23 @@ impl Tap {
             "could not start reading the tap",
         )?;
         tap.started = true;
-        Ok(Self { inner: Some(tap) })
+        Ok(Self {
+            inner: Some(tap),
+            format,
+        })
+    }
+
+    /// Whether the tap delivers another format now than when it was opened, as when the output's
+    /// sample rate changes. A format that cannot be read is no change.
+    pub fn format_changed(&self) -> bool {
+        self.inner.as_ref().is_some_and(|inner| {
+            let now = read_format(inner.tap_id).ok();
+            let changed = self.format.differs(now);
+            if changed {
+                tracing::info!(opened = ?self.format, ?now, "the tap's format changed");
+            }
+            changed
+        })
     }
 
     /// Whether anything but digital silence has arrived since the last call.
@@ -392,9 +414,16 @@ unsafe fn description_uid(description: &CATapDescription) -> Retained<NSString> 
     unsafe { description.UUID().UUIDString() }
 }
 
+/// What the tap delivers now.
+fn read_format(tap_id: AudioObjectID) -> Result<TapFormat> {
+    let format: AudioStreamBasicDescription =
+        get_property(tap_id, kAudioTapPropertyFormat).context("could not read the tap's format")?;
+    check_format(&format)
+}
+
 /// Sample rate, channel count and layout, if the tap delivers what the callback reads: 32-bit
 /// float linear PCM, the format Core Audio gives taps.
-fn check_format(format: &AudioStreamBasicDescription) -> Result<(u32, usize, bool)> {
+fn check_format(format: &AudioStreamBasicDescription) -> Result<TapFormat> {
     let float32 = format.mFormatID == kAudioFormatLinearPCM
         && format.mFormatFlags & kAudioFormatFlagIsFloat != 0
         && format.mBitsPerChannel == 32;
@@ -418,7 +447,11 @@ fn check_format(format: &AudioStreamBasicDescription) -> Result<(u32, usize, boo
     let rate = rate as u32;
     let channels = usize::try_from(format.mChannelsPerFrame)?;
     let interleaved = format.mFormatFlags & kAudioFormatFlagIsNonInterleaved == 0;
-    Ok((rate, channels, interleaved))
+    Ok(TapFormat {
+        rate,
+        channels,
+        interleaved,
+    })
 }
 
 /// Core Audio's I/O callback for the aggregate device: hand the tap's buffers to the capture
@@ -752,7 +785,11 @@ mod tests {
     fn a_float_tap_is_read_and_anything_else_refused() {
         assert_eq!(
             check_format(&format(kAudioFormatFlagIsFloat, 32, 2, 48_000.0)).unwrap(),
-            (48_000, 2, true)
+            TapFormat {
+                rate: 48_000,
+                channels: 2,
+                interleaved: true
+            }
         );
         assert_eq!(
             check_format(&format(
@@ -762,7 +799,11 @@ mod tests {
                 44_100.0
             ))
             .unwrap(),
-            (44_100, 2, false)
+            TapFormat {
+                rate: 44_100,
+                channels: 2,
+                interleaved: false
+            }
         );
         assert!(check_format(&format(0, 16, 2, 48_000.0)).is_err());
         assert!(check_format(&format(kAudioFormatFlagIsFloat, 32, 0, 48_000.0)).is_err());

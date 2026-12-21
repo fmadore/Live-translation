@@ -45,6 +45,25 @@ fn recovery_failure(
     }
 }
 
+/// What a tap delivers: its sample rate, how many channels and whether they are interleaved.
+#[cfg(any(target_os = "macos", test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct TapFormat {
+    pub(super) rate: u32,
+    pub(super) channels: usize,
+    pub(super) interleaved: bool,
+}
+
+#[cfg(any(target_os = "macos", test))]
+impl TapFormat {
+    /// Whether a tap opened with this format delivers another now, so that what it feeds the
+    /// resampler would be read at the wrong speed. `None`, a format that could not be read, is
+    /// not a change.
+    pub(super) fn differs(self, now: Option<Self>) -> bool {
+        now.is_some_and(|now| now != self)
+    }
+}
+
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn run_system_loopback(
     _device_id: Option<String>,
@@ -157,8 +176,39 @@ mod format_tests {
     }
 }
 
-#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+#[cfg(test)]
 mod recovery_tests {
+    use super::TapFormat;
+
+    /// A headset taken from 48 kHz to its call profile's 24 kHz mid-session.
+    #[test]
+    fn a_tap_is_reopened_for_another_format_and_not_for_one_that_cannot_be_read() {
+        let opened = TapFormat {
+            rate: 48_000,
+            channels: 2,
+            interleaved: true,
+        };
+        assert!(!opened.differs(Some(opened)));
+        assert!(!opened.differs(None));
+        for now in [
+            TapFormat {
+                rate: 24_000,
+                ..opened
+            },
+            TapFormat {
+                channels: 1,
+                ..opened
+            },
+            TapFormat {
+                interleaved: false,
+                ..opened
+            },
+        ] {
+            assert!(opened.differs(Some(now)), "{now:?}");
+        }
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
     fn an_output_that_does_not_come_back_is_reported_as_disconnected_or_by_its_error() {
         use super::recovery_failure;

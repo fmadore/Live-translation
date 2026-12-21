@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 use crate::audio::applications::{ProcessGuard, SystemCapture, audio_processes};
 use crate::audio::capture::CaptureState;
 use crate::audio::devices::{output_uids, park_while_present, pick_output};
-use crate::audio::supervisor::Supervisor;
+use crate::audio::supervisor::{Rebind, Supervisor};
 use crate::audio::tap::{Tap, Target, playing};
 use crate::types::{AudioLevel, Origin};
 
@@ -20,6 +20,9 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(1);
 
 /// What the log calls this capture.
 const NAME: &str = "Core Audio tap capture";
+
+/// See [`ensure_same_format`]: more than a session sees, few enough to end a loop.
+const MAX_FORMAT_CHANGES: u32 = 20;
 
 /// How long `Tap::start` may wait in Core Audio before reporting the System Audio Recording
 /// hint. A granted tap starts in a few milliseconds; waiting several seconds means
@@ -42,6 +45,8 @@ pub fn run(
     cancel: &CancellationToken,
 ) -> Result<()> {
     let mut silence = SilenceWatch::new(level_tx.clone());
+    // How many more times a tap may be reopened for a format that changed under it.
+    let mut format_changes = MAX_FORMAT_CHANGES;
     let start = |target: &Target<'_>| {
         let make_state = |rate| {
             CaptureState::new(
@@ -77,6 +82,7 @@ pub fn run(
                     let target = Target::Output { device_uid: &uid };
                     park_while_present(cancel, CHECK_INTERVAL, || {
                         ensure_present(&uid)?;
+                        ensure_same_format(&tap, &mut format_changes)?;
                         silence.check(tap.take_heard(), || playing(&target), Instant::now());
                         Ok(())
                     })
@@ -104,6 +110,7 @@ pub fn run(
                             guard.running(),
                             crate::audio::CaptureLost::ApplicationClosed
                         );
+                        ensure_same_format(&tap, &mut format_changes)?;
                         // A helper that starts playing later (a browser's audio service) joins.
                         let now = audio_processes(identity.pid)?;
                         if now != objects {
@@ -133,6 +140,18 @@ fn ensure_present(uid: &str) -> Result<()> {
         output_uids()?.iter().any(|present| present == uid),
         crate::audio::CaptureLost::OutputDisconnected
     );
+    Ok(())
+}
+
+/// Ask for a [`Rebind`] when the tap's format is no longer the one it was opened with: a headset
+/// taken to its call profile, or a rate set in Audio MIDI Setup. Its samples would be resampled
+/// at the wrong speed. `left` bounds how often: should a tap ever settle on a format other than
+/// the one it opens with, reopening it every second would be worse than the wrong speed.
+fn ensure_same_format(tap: &Tap, left: &mut u32) -> Result<()> {
+    if *left > 0 && tap.format_changed() {
+        *left -= 1;
+        return Err(Rebind("the tapped audio's format changed").into());
+    }
     Ok(())
 }
 
