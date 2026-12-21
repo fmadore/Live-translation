@@ -574,6 +574,13 @@ input {
 	pointer-events: none;
 	color: var(--text-muted);
 }
+.ui-select.compact {
+	width: auto;
+}
+.ui-select.compact select {
+	min-height: var(--control-sm);
+	background: var(--surface-0);
+}
 /* A checkbox preference with a title and an optional note under it (`ui/Preference.svelte`):
    the only checkbox row in the app. */
 .ui-pref {

@@ -26,9 +26,10 @@ it('offers the four formats and keeps the choice in the shared preference', asyn
 		'WebVTT (.vtt)',
 		'SubRip (.srt)'
 	]);
-	// The history view's is the form field, with its chevron; the toolbar's is the small one.
+	// Both render the shared styled Select; the toolbar variant adds `compact` for small height.
 	expect(field.closest('.ui-select')).not.toBeNull();
-	expect(small.closest('.ui-select')).toBeNull();
+	expect(field.closest('.ui-select.compact')).toBeNull();
+	expect(small.closest('.ui-select.compact')).not.toBeNull();
 
 	await fireEvent.change(small, { target: { value: 'srt' } });
 	expect(get(exportFormat)).toBe('srt');

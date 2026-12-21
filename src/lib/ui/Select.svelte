@@ -1,9 +1,17 @@
 <script lang="ts">
 	import type { HTMLSelectAttributes } from 'svelte/elements';
-	let { children, value = $bindable(), ...props }: HTMLSelectAttributes = $props();
+	let {
+		children,
+		value = $bindable(),
+		compact = false,
+		...props
+	}: HTMLSelectAttributes & {
+		/** Smaller toolbar height (`--control-sm`) and natural width, beside toolbar buttons. */
+		compact?: boolean;
+	} = $props();
 </script>
 
-<span class="ui-select">
+<span class="ui-select" class:compact>
 	<select bind:value {...props}>{@render children?.()}</select>
 	<svg
 		width="0.75rem"

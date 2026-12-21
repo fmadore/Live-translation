@@ -20,14 +20,14 @@ those runs, not a real meeting.
 | --- | --- | --- |
 | Microphone | cpal (Core Audio), as on Windows | error paths tested (no microphone); capture to test |
 | System audio | Core Audio process tap on the chosen output (`audio/tap.rs`) | tested, direct and sandboxed |
-| Application capture | a tap of the application's process and its helpers | tested (direct, notarised) |
+| Application capture | a tap of the application's process and its helpers | tested (direct, notarised and sandboxed) |
 | Device changes | Core Audio notifications, as Windows' endpoint notifications | tested |
 | Caption overlay | screen-saver window level, every Space, beside full-screen apps; not key while click-through | level, transparency, move mode, click-through, full screen tested; Spaces to test |
 | Transcript export | native Save panel (`NSSavePanel`, through rfd); atomic write | tested, direct and sandboxed |
 | External links | `NSWorkspace` opens the support page and the Zoom guide | tested (notarised) |
 | API keys | login Keychain (keyring's Apple backend) | tested, direct and sandboxed |
 | Local Whisper | Metal on the graphics processor (switch in the setup), CPU fallback with ARMv8.2 dot-product and FP16, and Accelerate's BLAS | tested (Metal, Base model) |
-| Cohere Transcribe | `transcribe-helper` in `Contents/MacOS`, on the processor; signed by the bundler, and into the inherited sandbox (`macos/Helper.plist`) in the store build | built, started and smoke-tested in CI; not tried on a Mac |
+| Cohere Transcribe | `transcribe-helper` in `Contents/MacOS`, on the processor; signed by the bundler, and into the inherited sandbox (`macos/Helper.plist`) in the store build | tested on Apple silicon (sandboxed, Cohere Nano) |
 | Quit and Dock | ⌘Q runs the tray's Quit (stop, finalise, ask); Dock icon reopens the window | tested |
 | Interface | macOS's words in EN/FR/DE (`i18n/mac.ts`); ⌘ shortcuts written ⇧⌘P | tested |
 | Packaging | `.app` and `.dmg`, ad hoc in CI; signed and notarised in each release | built locally; notarised 1.18.0 tested |
@@ -460,6 +460,46 @@ restart.
 
 **Not done in that run:** Spaces (one desktop), cloud engines and the spending guard, the
 microphone, the sandboxed build.
+
+## Third run (21 December 2026, 2.4.0 sandboxed)
+
+An Apple silicon Mac Studio, macOS 27.2, Mac Studio Speakers and a 1920 × 1080 display, no
+microphone; the **2.4.0 sandboxed build** (`Live Translation (sandbox).app`, ad hoc signed with
+`Sandbox.plist` and `Helper.plist`), driven through the accessibility interface while refreshing
+the 10 Mac App Store screenshots ([store-screenshots/mac/en](store-screenshots/README.md#mac-app-store-english)).
+
+**Passed inside the App Sandbox:** startup in `~/Library/Containers/io.github.fmadore.live-translation/`
+with `overlay is a non-activating panel`, `Settings…` in the application menu, Light theme, Mac
+wording across all views and no support link or update checks; Whisper Base downloaded into the
+container, loaded on Metal (`device=metal`), reused from the 3-minute cache and captioned
+`rehearsal-en.wav`; **Cohere Transcribe 2 (`transcribe-helper`)** downloaded Cohere Nano (503 MiB)
+into the container, launched inside the inherited sandbox (`Cohere model loaded in its helper`),
+and captioned both `rehearsal-en.wav` and live system audio (`afplay`); **one-application capture
+inside the sandbox** listed QuickTime Player via `proc_pidinfo`, captioned it live with Cohere
+Nano, and quitting QuickTime stopped the source cleanly with the application-closed error and
+recovery banner without widening to all audio; `.csv` Names and terms import via the native Open
+panel; Markdown export via the native Save panel (`no access beside the export (App Sandbox);
+writing it in place`, speaker label `Remote`); `Dictate` no-microphone error path; full-screen
+overlay floating above both full-screen Safari and full-screen Preview Slideshow; Gemini first-use
+consent dialog (`Send audio to Google Gemini?`), Keychain storage surviving restart with no prompt,
+live bilingual translation (`English + German` from French speech) with actual billed usage
+reporting, saved overlay positions, transcript search, timestamped markers, break-notice form,
+Captions in Zoom dialog and titled transcript history.
+
+**Observed / fixed:**
+
+- *System Audio Recording consent prompt did not appear automatically* on macOS 27.2 (with another
+  user also logged in and an ad-hoc sandboxed build), leaving `AudioDeviceStart` waiting in
+  `coreaudiod` until Stop abandoned it after three seconds (and teardown logged a 90 s wait).
+  Once `Live Translation (sandbox).app` was added under *System Settings → Privacy & Security →
+  Screen & System Audio Recording → System Audio Recording Only*, both all-output and
+  one-application taps worked immediately. Fixed in `audio/loopback.rs` (`start_tap_with_stall_hint`):
+  if `Tap::start` is still waiting after five seconds, a watchdog emits `silenced` meter events so
+  the interface immediately names the System Settings pane instead of sitting on "Listening…".
+- *Compact export-format dropdown styling on WebKit*: `ExportFormatSelect` (`compact`) used a raw
+  `<select>` without `appearance: none`, so WebKit drew a smaller native macOS Aqua popup pill
+  beside the custom-styled `Last 10 minutes` `<Select>` and buttons in `TranscriptActions`. Fixed
+  by using `<Select compact>` so both dropdowns share `.ui-select.compact`.
 
 ## Not done yet
 
