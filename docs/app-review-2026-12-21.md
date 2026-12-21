@@ -15,8 +15,8 @@ languages and up to 225% text.
 
 **Not checked:** nothing ran on Windows or on a Mac, and no provider was called.
 
-**Status:** every item is done except A8 and C7, which were dropped for the reasons their rows
-give, and E5, which needs a Mac. *Done* means changed, with tests, on Linux: see
+**Status:** every item is done except A8, which was dropped for the reason its row gives, and
+E5, which needs a Mac. *Done* means changed, with tests, on Linux: see
 [what is left to try](#left-to-try).
 
 ## Summary
@@ -73,7 +73,7 @@ that stop the same logic from being written twice.
 | C4 | The recovery preference and its explanation took room under the captions for the whole session; it is in Settings already. | Done |
 | C5 | The system-audio hint showed while only the room microphone was chosen. | Done |
 | C6 | The line under the toolbar stayed green while the session was in error. | Done |
-| C7 | Reading tab: hints in body text rather than the muted hint style. | Not a fault: the rule in the component is already the hint style |
+| C7 | Reading tab: hints in body text rather than the muted hint style. | Done |
 | C8 | Tip jar: its live region was `display: none` while empty, so a thank-you could go unspoken. | Done |
 | C9 | Focus fell to the page after Cancel in dictation, saving or replacing a key, showing or clearing a notice, removing a preset, dismissing a dictation and buying a tip. | Done |
 | C10 | A source continued with offline Whisper never said that the graphics processor had failed: the listener was mounted after the event. | Done |
