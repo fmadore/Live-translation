@@ -414,6 +414,13 @@ pub trait RealtimeProtocol {
         false
     }
 
+    /// For a provider that may send no such signal: how long after its last caption text a close
+    /// drain takes it to have finished. Source text alone means a caption still to come, so it
+    /// is waited for, up to the safety timeout.
+    fn drain_quiet_after(&self) -> Option<Duration> {
+        None
+    }
+
     /// Whether the provider says what the session used only as it ends (Mistral's
     /// `transcription.done`). A Pause or Stop in a quiet room then waits for that, for up to
     /// `USAGE_DRAIN_TIMEOUT`, rather than closing at once.

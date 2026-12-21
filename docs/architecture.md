@@ -190,15 +190,17 @@ See [Mistral's API notes](mistral-realtime-api.md#how-a-subtitle-line-closes) an
 [DeepL's](deepl-voice-api.md#how-a-caption-line-closes).
 
 A drain ends on the provider's own signal (`RealtimeProtocol::drain_complete`, or
-`MessageControl::Closed`), on its close or error, or after four seconds. When no turn is open,
-the provider holds nothing still to come (`expects_more_on_close`: DeepL's tentative start of a
-sentence that is not on screen yet, OpenAI subtitles' uncommitted speech or commit in flight)
-and the connection has produced no caption for three seconds (`QUIET_BEFORE_CLOSE`), the
-closing frames are still sent but not waited on, so a Pause in a quiet room takes effect at
-once. Mistral is the exception (`wait_for_usage_on_close`): it reports what it bills only in
-its last message, so its quiet close waits up to 1.5 seconds (`USAGE_DRAIN_TIMEOUT`). Whatever
-ends a drain, the source reports the Pause or Stop that started it, and the runner finalizes
-the turn so far, so a provider that rejects a closing frame costs at most the drain.
+`MessageControl::Closed`), on its close or error, once its caption text has stopped
+(`drain_quiet_after`, for Gemini Live Translate, which sends no signal), or after four seconds.
+When no turn is open, the provider holds nothing still to come (`expects_more_on_close`:
+DeepL's tentative start of a sentence that is not on screen yet, OpenAI subtitles' uncommitted
+speech or commit in flight) and the connection has produced no caption for three seconds
+(`QUIET_BEFORE_CLOSE`), the closing frames are still sent but not waited on, so a Pause in a
+quiet room takes effect at once. Mistral is the exception (`wait_for_usage_on_close`): it
+reports what it bills only in its last message, so its quiet close waits up to 1.5 seconds
+(`USAGE_DRAIN_TIMEOUT`). Whatever ends a drain, the source reports the Pause or Stop that
+started it, and the runner finalizes the turn so far, so a provider that rejects a closing
+frame costs at most the drain.
 
 Every provider's `error` event goes through one classifier (`realtime::wire::classify`), so the
 providers cannot drift apart. A Close frame, during setup or mid-stream, is read by

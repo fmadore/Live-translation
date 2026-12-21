@@ -124,8 +124,9 @@ Both placements are pinned by `python-genai`'s converter tests (`tests/live/test
 
 ### Closing
 
-Pause and Stop send `{"realtimeInput":{"audioStreamEnd":true}}`, then drain until the
-`turnComplete` that follows it (at most four seconds) before closing — unless no turn is open
+Pause and Stop send `{"realtimeInput":{"audioStreamEnd":true}}`, then drain until a
+`turnComplete`, or until the translation has been still for 1.5 seconds with no source text
+waiting for its own (at most four seconds), before closing — unless no turn is open
 and nothing has been captioned for three seconds, when they close at once. Closing at once, as the
 client did through 1.6.1, discards whatever translation of the last one to three seconds of
 speech is still in flight. **Live check, 11 December 2026** (`continuous_speech_turn_boundaries`,

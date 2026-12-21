@@ -140,6 +140,9 @@ struct Fake {
     no_close_frame: bool,
     /// Usage comes only with the session's end, as Mistral's does.
     usage_on_close: bool,
+    /// A final caption does not end a close drain; this long without caption text does, as for
+    /// Gemini Live Translate.
+    drain_quiet_after: Option<Duration>,
 }
 
 #[derive(Clone, Copy)]
@@ -164,6 +167,7 @@ impl Fake {
             unshown: String::new(),
             no_close_frame: false,
             usage_on_close: false,
+            drain_quiet_after: None,
         }
     }
 }
@@ -236,7 +240,11 @@ impl RealtimeProtocol for Fake {
     }
 
     fn drain_complete(&self, outcome: &MessageOutcome) -> bool {
-        outcome.caption == CaptionUpdate::Final
+        self.drain_quiet_after.is_none() && outcome.caption == CaptionUpdate::Final
+    }
+
+    fn drain_quiet_after(&self) -> Option<Duration> {
+        self.drain_quiet_after
     }
 
     fn handle_message(&mut self, text: &str, acc: &mut TurnAccumulator) -> MessageOutcome {
@@ -660,6 +668,49 @@ async fn a_resume_during_the_close_does_not_skip_the_next_backoff() {
         at - failed_at >= INITIAL_BACKOFF,
         "reconnected after {:?}",
         at - failed_at
+    );
+
+    client.cancel.cancel();
+    client.finished().await;
+}
+
+/// Gemini Live Translate closes a caption at every sentence and may never say it has finished:
+/// the drain goes on past the first sentence, waits for the translation of source text already
+/// shown, and ends once the translation has been still, well before its four seconds.
+#[tokio::test(start_paused = true)]
+async fn a_drain_without_a_signal_ends_once_the_caption_text_is_still() {
+    const QUIET_AFTER: Duration = Duration::from_millis(500);
+    tick_clock();
+    let server = Server::bind().await;
+    let mut client = Client::start_with(Fake {
+        drain_quiet_after: Some(QUIET_AFTER),
+        ..Fake::new(&server.url)
+    });
+    client.expect(status(SessionState::Connecting)).await;
+    let mut peer = server.accept().await;
+    peer.ready().await;
+    client.expect(status(SessionState::Running)).await;
+    peer.send("more:First").await;
+    client.expect(interim("First")).await;
+
+    let paused_at = Instant::now();
+    client.pause.send_replace(true);
+    assert_eq!(peer.recv().await, Frame::Text("end".into()));
+    peer.send("final").await;
+    client.expect(final_("First")).await;
+    peer.send("source:seconde").await;
+    client.expect(interim("")).await;
+    sleep(QUIET_AFTER * 2).await;
+    peer.send("more:Second").await;
+    let last = client.expect(interim("Second")).await;
+    assert_eq!(peer.recv().await, Frame::Close);
+    client.expect(final_("Second")).await;
+    let at = client.expect(status(SessionState::Paused)).await;
+    assert!(
+        at - last >= QUIET_AFTER && at - paused_at < CLOSE_DRAIN_TIMEOUT,
+        "took {:?}, {:?} after the last text",
+        at - paused_at,
+        at - last
     );
 
     client.cancel.cancel();

@@ -846,8 +846,8 @@ async fn graceful_close<P: RealtimeProtocol, E: Events>(
 }
 
 /// Flush what the provider still holds, then close. Ends on the provider's own signal that it
-/// has finished (`drain_complete`, or `Closed`), on its close or error, or after `limit` —
-/// or does not wait at all when the turn is empty, the provider holds nothing still to come
+/// has finished (`drain_complete`, or `Closed`), on its close or error, once its caption text
+/// has stopped (`drain_quiet_after`, for one that may send no signal), or after `limit` — or does not wait at all when the turn is empty, the provider holds nothing still to come
 /// (`expects_more_on_close`), and nothing has been captioned for `QUIET_BEFORE_CLOSE`. A
 /// provider that reports its usage only at the end is then still waited for, for
 /// `USAGE_DRAIN_TIMEOUT`.
@@ -907,10 +907,14 @@ async fn drain<P: RealtimeProtocol, E: Events>(
         limit
     });
     tokio::pin!(deadline);
+    let quiet_after = proto.drain_quiet_after();
+    let flushed = sleep(super::turn_timer::IDLE);
+    tokio::pin!(flushed);
     let cancel = queue.as_ref().map(|queue| queue.cancel);
     loop {
         tokio::select! {
             _ = &mut deadline => break,
+            () = &mut flushed, if quiet_after.is_some() => break,
             () = stopped(cancel) => break,
             Some(chunk) = next_queued(&mut queue) => {
                 if let Some(queue) = &mut queue {
@@ -927,6 +931,14 @@ async fn drain<P: RealtimeProtocol, E: Events>(
                 let outcome = handle_socket_message(events, proto, message, acc);
                 if proto.drain_complete(&outcome) {
                     break;
+                }
+                if let Some(after) = quiet_after
+                    && outcome.caption != CaptionUpdate::None
+                {
+                    let captioned = outcome.caption == CaptionUpdate::Final
+                        || outcome.signal == Signal::TranscriptActivity;
+                    let wait = if captioned { after } else { super::turn_timer::IDLE };
+                    flushed.as_mut().reset(Instant::now() + wait);
                 }
                 match outcome.control {
                     // A `goAway` now changes nothing: the socket is closing anyway.
