@@ -41,6 +41,7 @@ pub fn verify_file(path: &Path, bytes: u64, sha256: &str, family: &str) -> Resul
     Ok(())
 }
 
+/// Lowercase hex, the form the pinned digests are written in.
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }

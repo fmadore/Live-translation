@@ -90,7 +90,7 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   (`whisper-vulkan`) builds on Linux with the distribution's Vulkan headers and `glslc` (Ubuntu
   23.04 and later package it; the test build, on 22.04, takes LunarG's Linux SDK through the
   same `vulkan-sdk` action as Windows), and the
-  packages install it beside the app, in `/usr/bin`, where `gpu::helper_path` already looks on
+  packages install it beside the app, in `/usr/bin`, where `helper::helper_path` already looks on
   every system but macOS. The packages only recommend the Vulkan loader (`libvulkan1`,
   `vulkan-loader`): without it the helper cannot start and Whisper runs on the processor, as on
   a Windows PC without one. The device rules are the same; Mesa's names (`AMD Radeon RX 6600

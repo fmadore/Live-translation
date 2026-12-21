@@ -150,7 +150,7 @@ impl ProviderSettings {
     /// Add the session's glossary for the realtime clients that send it: Gemini Live Translate as
     /// `systemInstruction`, Mistral as `context_bias`, Gemini Transcribe as `customVocabulary`,
     /// OpenAI's transcription as `keywords`, Qwen as `translation.corpus.phrases`. Local Whisper
-    /// takes it from the start options (`SessionBuilder::add_local_source`); OpenAI translation
+    /// takes it from the start options (`SessionBuilder::build_local_source`); OpenAI translation
     /// and DeepL ignore it. Each is sent the list's first terms, as many as it takes
     /// (`glossary::engine_limit`).
     pub(super) fn with_glossary(mut self, glossary: &[String]) -> Self {

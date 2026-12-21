@@ -15,6 +15,7 @@ use std::time::Duration;
 use crate::sync::lock;
 
 use anyhow::{Context, Result, ensure};
+use helper_common::verify::hex;
 use reqwest::StatusCode;
 use reqwest::header::{CONTENT_RANGE, RANGE};
 use serde::{Deserialize, Serialize};
@@ -297,8 +298,9 @@ impl Partial {
     async fn create(dir: &Path, id: ModelId) -> Result<Self> {
         let dir = dir.to_owned();
         tokio::task::spawn_blocking(move || {
-            let mut partial = Self::open(&dir, id)?;
-            partial.truncate_now()?;
+            let partial = Self::open(&dir, id)?;
+            let file = partial.handle()?;
+            empty(&file)?;
             Ok(partial)
         })
         .await?
@@ -336,24 +338,11 @@ impl Partial {
         .await?
     }
 
-    fn truncate_now(&mut self) -> Result<()> {
-        self.pending.clear();
-        let file = self.handle()?;
-        file.set_len(0)?;
-        (&*file).seek(SeekFrom::Start(0))?;
-        Ok(())
-    }
-
     /// Empties the part, to receive the file from its start.
     async fn truncate(&mut self) -> Result<()> {
         self.pending.clear();
         let file = self.handle()?;
-        tokio::task::spawn_blocking(move || {
-            file.set_len(0)?;
-            (&*file).seek(SeekFrom::Start(0))?;
-            Ok::<_, anyhow::Error>(())
-        })
-        .await?
+        tokio::task::spawn_blocking(move || empty(&file)).await?
     }
 
     async fn write(&mut self, bytes: &[u8]) -> Result<()> {
@@ -402,10 +391,11 @@ impl Partial {
     }
 }
 
-impl Drop for Partial {
-    fn drop(&mut self) {
-        drop(self.file.take());
-    }
+/// Nothing in `file`, and the next write at its start.
+fn empty(mut file: &File) -> Result<()> {
+    file.set_len(0)?;
+    file.seek(SeekFrom::Start(0))?;
+    Ok(())
 }
 
 impl ModelManager {
@@ -813,11 +803,6 @@ pub(super) fn read_verified(path: &Path, id: ModelId) -> Result<Vec<u8>> {
     let data = fs::read(path)?;
     verify_digest(id, data.len() as u64, &hex(&Sha256::digest(&data)))?;
     Ok(data)
-}
-
-/// Lowercase hex, the form the pinned digests are written in.
-fn hex(digest: &[u8]) -> String {
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn verify_digest(id: ModelId, bytes: u64, digest: &str) -> Result<()> {
