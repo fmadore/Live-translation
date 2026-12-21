@@ -141,7 +141,7 @@ const TRANSIENT_WORDING: [&str; 11] = [
 /// Error names that a new connection can get past: OpenAI's, Mistral's and DashScope's
 /// `type`/`code` names, and the transient statuses of Google's `google.rpc.Code`, compared in
 /// lower case.
-const TRANSIENT_NAMES: [&str; 15] = [
+const TRANSIENT_NAMES: [&str; 14] = [
     "server_error",
     "rate_limit_error",
     "rate_limit_exceeded",
@@ -153,11 +153,22 @@ const TRANSIENT_NAMES: [&str; 15] = [
     "idle_timeout",
     "gateway:idle_timeout",
     "request_timeout",
-    "throttling",
     "unavailable",
     "internal",
     "deadline_exceeded",
 ];
+
+/// Whether the names are of DashScope's `Throttling` family, whose members are all "try again
+/// later" though some are spelled with a quota (`Throttling.RateQuota`). The exception is
+/// `Throttling.AllocationQuota`, a quota to be raised, as `insufficient_quota` is.
+fn throttled(names: &[String]) -> bool {
+    let spent =
+        |name: &String| name == "throttling.allocationquota" || name.contains("insufficient_quota");
+    names
+        .iter()
+        .any(|name| name == "throttling" || name.starts_with("throttling."))
+        && !names.iter().any(spent)
+}
 
 /// Classify one provider failure. `code` is numeric: an HTTP status, a WebSocket close code
 /// (1000–4999, which no HTTP status shares), or a provider's own internal code, which matches
@@ -165,6 +176,7 @@ const TRANSIENT_NAMES: [&str; 15] = [
 /// wording. In order:
 ///
 /// - `session_expired` is a session cap — OpenAI's 60 minutes — so it hands over.
+/// - DashScope's throttling is retried, whatever its wording says about a quota.
 /// - Quota, billing and authentication wording is fatal, whatever the code says.
 /// - A provider backend failing to reach its own services is retried, whatever the code says.
 /// - Timeouts, rate limits and server errors, as HTTP statuses, close codes 1001 (going away),
@@ -183,6 +195,8 @@ pub fn classify(code: Option<u64>, names: &[&str], message: &str) -> Verdict {
     };
     if names.iter().any(|name| name == "session_expired") {
         Verdict::Handover
+    } else if throttled(&names) {
+        Verdict::Retry
     } else if says(&FATAL_WORDING) {
         Verdict::Fatal
     } else if TRANSIENT_WORDING.iter().any(|word| message.contains(word))
@@ -493,6 +507,29 @@ mod tests {
             (
                 r#"{"code":"Throttling","message":"Requests rate limit exceeded"}"#,
                 Verdict::Retry,
+            ),
+            (
+                r#"{"code":"Throttling.RateQuota","message":"Requests rate limit exceeded, please try again later."}"#,
+                Verdict::Retry,
+            ),
+            (
+                r#"{"code":"Throttling.Concurrency","message":"Too many concurrent requests, check your quota"}"#,
+                Verdict::Retry,
+            ),
+            (r#"{"code":"Throttling.BurstRate"}"#, Verdict::Retry),
+            (r#"{"code":"Throttling.ServiceOverloaded"}"#, Verdict::Retry),
+            (r#"{"code":"Throttling.ResourceExhausted"}"#, Verdict::Retry),
+            (
+                r#"{"code":"Throttling.AllocationQuota","message":"Allocated quota exceeded, please increase your quota limit."}"#,
+                Verdict::Fatal,
+            ),
+            (
+                r#"{"type":"Throttling","code":"Throttling.AllocationQuota"}"#,
+                Verdict::Fatal,
+            ),
+            (
+                r#"{"type":"insufficient_quota","code":"Throttling"}"#,
+                Verdict::Fatal,
             ),
         ] {
             let value: serde_json::Value = serde_json::from_str(error).unwrap();

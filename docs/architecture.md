@@ -206,7 +206,8 @@ providers cannot drift apart. A Close frame, during setup or mid-stream, is read
 any other close, a bare 1000 included, is retried, and its code and reason are the
 Reconnecting detail. For `error` events: authentication, permission, quota, billing and credit
 wording stop the source with the provider's message, whatever code
-it comes under; a backend failure (gRPC UNAVAILABLE), HTTP 408, 429 or 5xx, close codes 1001,
+it comes under, except in DashScope's `Throttling` codes, which are rate limits even where they
+are named after a quota (`Throttling.AllocationQuota` alone stops it); a backend failure (gRPC UNAVAILABLE), HTTP 408, 429 or 5xx, close codes 1001,
 1011, 1012 and 1013, and Google's transient names reconnect with backoff; an expired session
 (OpenAI's or Mistral's cap) is a planned handover; anything unrecognized stays fatal, 1007 and
 1008 included, so a persistent failure reports itself instead of looping. A setup that times

@@ -37,6 +37,9 @@ and [Server events](https://www.alibabacloud.com/help/en/model-studio/live-trans
    for 15 seconds, the runner sends a 100 ms 16 kHz silence keepalive to stay within DashScope's
    gateway idle timeout (server-side VAD skips silence for billing); `Gateway:IDLE_TIMEOUT`,
    `idle_timeout` and `Throttling` errors reconnect with backoff rather than ending the source.
+   So does every `Throttling.*` code Alibaba lists under 429 as "try again later" (`RateQuota`,
+   `BurstRate`, `Concurrency`, `ServiceOverloaded`, `ResourceExhausted`);
+   `Throttling.AllocationQuota`, a quota to be raised, ends it.
 5. Receive `conversation.item.input_audio_transcription.delta` / `.completed` into `acc.source`,
    and `response.text.delta` into `acc.text`. Because continuous speech keeps one response open
    until 2.5 s of silence or `session.finish`, the client closes a caption line on
