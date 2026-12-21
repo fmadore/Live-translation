@@ -39,6 +39,7 @@ use crate::types::{
 use crate::whisper::models::ModelId;
 use crate::whisper::{self, LoadedModel};
 use builder::SessionBuilder;
+pub(crate) use capture::capture_lost;
 use capture::{CaptureTarget, join_threads, spawn_level_forwarder};
 use options::{caption_languages, is_live, session_origins, validate_start};
 use preflight::ActiveTest;
