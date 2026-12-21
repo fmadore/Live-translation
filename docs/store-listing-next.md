@@ -1,14 +1,22 @@
-# Next Store submission — 2.4.0
+# Next Store submission — 2.5.0
 
-**2.4.0 was published on GitHub and submitted to both Stores on 21 December 2026** (awaiting
-Microsoft Store certification for **2.4.0.0** and Apple App Review for **2.4.0**, build **30**).
-Microsoft Store submission used
-`https://github.com/fmadore/Live-translation/releases/download/v2.4.0/Live.Translation_2.4.0.msixbundle`
-(MSIX 2.4.0.0, native x64 and ARM64); Mac App Store build **30** was uploaded from tag `v2.4.0`
-via *Mac App Store*
-[run 50755969233](https://github.com/fmadore/Live-translation/actions/runs/50755969233)
-([Mac App Store notes](mac-app-store.md)).
-For Microsoft Store users upgrading from **2.3.0**, 2.4.0 rolls in **2.3.1** (15 December 2026) and
+**2.5.0 is prepared on 21 December 2026** for GitHub release and Mac App Store submission
+(superseding or following **2.4.0**, which was published on GitHub and submitted to both Stores on
+21 December 2026: Microsoft Store **2.4.0.0** awaiting certification, Mac App Store **2.4.0** build
+**30** awaiting review). On 21 December 2026, **TestFlight build 33**
+([run 50811677430](https://github.com/fmadore/Live-translation/actions/runs/50811677430)) verified
+2.5.0's optional **StoreKit 2 tip jar** (`$1.99` / `$4.99` / `$9.99`, Sandbox purchase) and compact
+transcript export-format dropdown live on macOS 27.2. Microsoft Store packages, if submitted, will
+use `https://github.com/fmadore/Live-translation/releases/download/v2.5.0/Live.Translation_2.5.0.msixbundle`
+(MSIX 2.5.0.0, native x64 and ARM64). What's new (all three languages) and the certification notes'
+first paragraph are updated in [store-listing.md](store-listing.md) and
+[mac-app-store.md](mac-app-store.md) ([release notes](release-2.5.0.md)).
+
+For **2.4.0** (published and submitted to both Stores on 21 December 2026), Microsoft Store used
+`Live.Translation_2.4.0.msixbundle` (MSIX 2.4.0.0) and Mac App Store build **30** was uploaded from
+tag `v2.4.0` via *Mac App Store*
+[run 50755969233](https://github.com/fmadore/Live-translation/actions/runs/50755969233).
+For Microsoft Store users upgrading from **2.3.0**, 2.4.0/2.5.0 roll in **2.3.1** (15 December 2026) and
 **2.3.2** (18 December 2026, neither submitted separately). What's new (all three languages), the
 sixth description paragraph, the fourteenth feature line and the certification notes' first
 paragraph updated for quick dictation ([store-listing.md](store-listing.md),
@@ -61,6 +69,25 @@ overlay and optional cloud translation; the scripted demo is a secondary way to 
 controls. New installations open on Whisper / Base / automatic detection, and existing saved
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
+
+## What 2.5.0 adds
+
+- **Optional StoreKit 2 tip jar for Mac App Store ([#203](https://github.com/fmadore/Live-translation/issues/203), [#406](https://github.com/fmadore/Live-translation/pull/406)):**
+  Adds three voluntary consumable in-app purchases (`io.github.fmadore.live_translation.tip.small`,
+  `.medium`, `.large`) under *Settings → App → Support development* (plus the idle footer link
+  *Leave a tip…*, hidden during sessions) exclusively in the `appstore` macOS build. Verified live
+  on TestFlight build 33 on macOS 27.2. Does not affect Windows, Linux or the notarised macOS disk
+  image.
+- **Consistent compact transcript export-format dropdown & macOS tap-start stall hint ([#407](https://github.com/fmadore/Live-translation/pull/407)):**
+  Unifies `ExportFormatSelect` (`compact`) onto `<Select compact>` so the export-format dropdown
+  matches `Last 10 minutes` and the toolbar buttons on every platform (fixing WebKit's smaller
+  native popup pill on macOS), adds a five-second Core Audio `Tap::start` stall watchdog on macOS,
+  and refreshes all 10 Mac App Store screenshots (`1280 × 800`, Light theme) plus EN/FR/DE Mac App
+  Store listings.
+- **Privacy policy & Store capabilities:** [privacy.md](privacy.md) updated effective 21 December
+  2026 for optional Mac App Store StoreKit tips (processed strictly by Apple with no developer
+  server or analytics). No new Windows/MSIX capability, App Sandbox entitlement, network recipient
+  or Microsoft Store product declaration.
 
 ## What 2.4.0 adds
 

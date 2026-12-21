@@ -31,7 +31,7 @@ those runs, not a real meeting.
 | Quit and Dock | ⌘Q runs the tray's Quit (stop, finalise, ask); Dock icon reopens the window | tested |
 | Interface | macOS's words in EN/FR/DE (`i18n/mac.ts`); ⌘ shortcuts written ⇧⌘P | tested |
 | Packaging | `.app` and `.dmg`, ad hoc in CI; signed and notarised in each release | built locally; notarised 1.18.0 tested |
-| Mac App Store | free; sandboxed build, signing and upload workflow; no support link | **1.16.0 live** ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)); **2.4.0 (build 30)** submitted 21 December 2026, awaiting review |
+| Mac App Store | free; sandboxed build, signing and upload workflow; optional StoreKit 2 tip jar (no external support link) | **1.16.0 live** ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)); **2.4.0 (build 30)** submitted 21 December 2026; **TestFlight build 33** verified StoreKit 2 tip jar on macOS 27.2; **2.5.0** prepared |
 
 ## Decisions
 
@@ -501,12 +501,20 @@ Captions in Zoom dialog and titled transcript history.
   beside the custom-styled `Last 10 minutes` `<Select>` and buttons in `TranscriptActions`. Fixed
   by using `<Select compact>` so both dropdowns share `.ui-select.compact`.
 
+**TestFlight build 33 (21 December 2026, `app-store.yml` run `50811677430`):** installed from
+TestFlight to `/Applications/Live Translation.app` on the same Mac Studio (macOS 27.2). Verified
+live: StoreKit 2 loaded all three consumable tip products from Apple's servers (`Small tip $1.99`,
+`Medium tip $4.99`, `Large tip $9.99`), the idle start-screen footer showed `Leave a tip…` (no Buy
+Me a Coffee link), clicked through to *Settings → App → Support development*, hid while a session
+ran, and completed a Sandbox purchase; the compact `ExportFormatSelect` dropdown matched
+`Last 10 minutes` and the toolbar buttons in both running and idle transcript views.
+
 ## Not done yet
 
 1. **The rest of the first-run checklist** (above); then the decisions the issue leaves to
    evidence: the oldest macOS supported (14.6 if it runs there), and Whisper's speed on Metal,
    now on by default, measured against the CPU with the setup's graphics-processor switch.
-2. **Mac App Store 2.4.0 review and TestFlight**: 1.16.0 went live on 21 December 2026
-   ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)), and 2.4.0
-   (build 30) was submitted the same day; answer App Review if needed and run a TestFlight check of
-   the sandboxed Cohere helper, file import and quick dictation ([mac-app-store.md](mac-app-store.md)).
+2. **Mac App Store 2.5.0 review**: 1.16.0 went live on 21 December 2026
+   ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)); upload
+   2.5.0 from tag `v2.5.0`, attach the three consumable tip products and the 10 refreshed
+   screenshots in App Store Connect, and submit for App Review ([mac-app-store.md](mac-app-store.md)).

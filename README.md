@@ -32,10 +32,11 @@ English, French and German interface · MIT licence**
 | **Linux** (x64) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
 - **Latest release:**
-  **[2.4.0](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0)** (21 December
-  2026): quick dictation to clipboard (`Ctrl+Shift+D` / `⇧⌘D`) with any local or cloud engine,
-  automatic Homebrew cask updates on release, and the live Mac App Store listing
-  ([release notes](docs/release-2.4.0.md)).
+  **[2.5.0](https://github.com/fmadore/Live-translation/releases/tag/v2.5.0)** (21 December
+  2026): optional StoreKit 2 tip jar for the Mac App Store, consistent compact transcript
+  export-format dropdown, five-second macOS System Audio Recording stall hint, and refreshed
+  Mac App Store screenshots and EN/FR/DE listings
+  ([release notes](docs/release-2.5.0.md)).
 - **In the Microsoft Store:**
   **[2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0)** (14 December
   2026): resumable local model downloads with a free-space check,
@@ -46,7 +47,7 @@ English, French and German interface · MIT licence**
   [earlier releases](docs/release-notes.md)).
 - **In the Mac App Store:**
   **[1.16.0](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)** (live;
-  **2.4.0** in Apple's review, [submission notes](docs/mac-app-store.md)).
+  **2.5.0** prepared for submission, [submission notes](docs/mac-app-store.md)).
 
 ## What it does
 
