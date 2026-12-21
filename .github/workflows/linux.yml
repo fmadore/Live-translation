@@ -30,6 +30,10 @@ on:
       - scripts/build-transcribe-helper.mjs
       - scripts/build-whisper-vulkan.mjs
       - src/**
+      # Unit tests are not in the build; ci.yml runs them.
+      - "!src/**/*.test.ts"
+      - vite.config.js
+      - tsconfig.json
       - package.json
       - package-lock.json
 

@@ -39,6 +39,10 @@ jobs:
   # No branch rule requires these checks today. If one is added, a skipped job reports success
   # to it, though a skipped matrix job reports under its unexpanded name ("rust"), not as
   # "rust (windows-latest)".
+  # `rust` is narrower: whether it changes anything the Rust lanes read. A pull request that
+  # only touches the interface skips those four lanes, and still runs styles and e2e, which
+  # build the app. A file outside src-tauri/ that a crate or its tests start to read must be
+  # added to the pattern below.
   # Any doubt runs everything: another event, a merge commit without two parents, a failed
   # git command.
   changes:
@@ -46,6 +50,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      rust: ${{ steps.diff.outputs.rust }}
     steps:
       # The pull request's merge commit and its first parent, the base it merges into: their
       # difference is exactly what the pull request changes.
@@ -55,12 +60,13 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
 
-      - name: Decide whether only prose changed
+      - name: Decide what the pull request changes
         id: diff
         env:
           EVENT: ${{ github.event_name }}
         run: |
           code=true
+          rust=true
           if [ "$EVENT" = pull_request ] &&
             git rev-parse --verify --quiet 'HEAD^2' > /dev/null &&
             files=$(git diff --name-only 'HEAD^1' HEAD) && [ -n "$files" ]; then
@@ -71,8 +77,17 @@ jobs:
               code=false
               echo "Only prose changed: rust, styles and e2e are skipped."
             fi
+            # What the Rust lanes read: the crates, the toolchain and compiler settings, this
+            # workflow and its actions, and the interface's files that Rust includes or checks
+            # itself against (the language lists, support.ts, zoomCaptions.svelte.ts).
+            if ! printf '%s\n' "$files" | grep -Ev '\.md$' | grep -E \
+              '^(src-tauri/|\.cargo/|rust-toolchain\.toml$|\.github/(workflows/ci\.yml$|actions/)|src/lib/([^/]+\.json|support\.ts|zoomCaptions\.svelte\.ts)$)' > /dev/null; then
+              rust=false
+              echo "Nothing the Rust lanes read changed: rust is skipped."
+            fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"
 
   frontend:
     runs-on: ubuntu-latest
@@ -96,8 +111,11 @@ jobs:
 
       - run: npm ci
 
+      # Formatting, lint, unused code, the generated lists and the audit read the source, not the
+      # Node version that runs them: one lane says it all.
       # The Rust job below runs `cargo fmt --check`; this is the frontend's half of that.
       - name: prettier
+        if: matrix.node == 24
         run: npm run format:check
 
       - name: svelte-check
@@ -106,14 +124,17 @@ jobs:
       # What svelte-check cannot see: unhandled promises, unkeyed lists, reactive loops, a
       # switch that misses a case of a union, a stale svelte-ignore, {@html}.
       - name: eslint
+        if: matrix.node == 24
         run: npm run lint
 
       - name: unused files, exports and dependencies (knip)
+        if: matrix.node == 24
         run: npm run knip
 
       # The generated language enums (`languageCodes.ts`, `language_codes.rs`) against
       # `languages.json`, as `npm run verify` checks them.
       - name: generated language lists
+        if: matrix.node == 24
         run: npm run check:languages
 
       - name: unit tests
@@ -138,11 +159,12 @@ jobs:
       # cannot reach a user (14 of 26 failed runs from August to early October); audit.yml runs
       # it weekly instead.
       - name: dependency audit (shipped packages, moderate and above)
+        if: matrix.node == 24
         run: npm audit --omit=dev --audit-level=moderate
 
   rust:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.rust == 'true'
     # No `needs: frontend`: waiting for the frontend checks only delayed the slow Windows lanes,
     # and nothing here uses their output.
     # The Windows lane is essential: the WASAPI loopback implementation is behind
