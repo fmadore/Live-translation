@@ -206,7 +206,8 @@ mod macos_impl {
 
 #[cfg(target_os = "linux")]
 mod linux_impl {
-    use std::process::{Child, Command, ExitStatus, Stdio};
+    use std::io::{BufRead, BufReader, Read};
+    use std::process::{Child, ChildStderr, Command, ExitStatus, Stdio};
     use std::thread::JoinHandle;
     use std::time::{Duration, Instant};
 
@@ -230,16 +231,43 @@ mod linux_impl {
                 ])
                 .stdin(Stdio::piped())
                 .stdout(Stdio::null())
-                .stderr(Stdio::null())
+                .stderr(Stdio::piped())
                 .spawn()
             {
-                Ok(child) => Some(Self(Some(child))),
+                Ok(mut child) => {
+                    if let Some(stderr) = child.stderr.take() {
+                        log_refusal(stderr);
+                    }
+                    Some(Self(Some(child)))
+                }
                 Err(error) => {
                     tracing::warn!(%error, "the computer may sleep while a session runs");
                     None
                 }
             }
         }
+    }
+
+    /// Log what `systemd-inhibit` says when it is refused (no logind, a policy), which it does
+    /// once it has started: it then ends, and there is no lock. Granted, it says nothing for as
+    /// long as it runs, so the thread sleeps until the hold ends.
+    fn log_refusal(stderr: ChildStderr) {
+        let _ = std::thread::Builder::new()
+            .name("awake-refusal".into())
+            .spawn(move || {
+                if let Some(reason) = refusal(stderr) {
+                    tracing::warn!(reason, "the computer may sleep while a session runs");
+                }
+            });
+    }
+
+    /// The first line `systemd-inhibit` writes on standard error, if any before it ends.
+    pub(super) fn refusal(stderr: impl Read) -> Option<String> {
+        let mut lines = BufReader::new(stderr).lines().map_while(Result::ok);
+        let first = lines.find(|line| !line.trim().is_empty());
+        // Read to the end, so that it never writes to a closed pipe.
+        lines.for_each(drop);
+        first
     }
 
     impl Drop for Hold {
@@ -340,6 +368,32 @@ mod tests {
             .unwrap();
         let status = linux_impl::end(child).unwrap().join().unwrap().unwrap();
         assert_eq!(status.code(), Some(7), "ended by itself, not killed");
+    }
+
+    /// `systemd-inhibit` starts, then is refused: that said nothing anywhere.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_refused_inhibitor_says_why_and_a_granted_one_says_nothing() {
+        use std::process::{Command, Stdio};
+        for (script, expected) in [
+            (
+                "echo 'Failed to inhibit: Access denied' >&2; exit 1",
+                Some("Failed to inhibit: Access denied"),
+            ),
+            ("cat", None),
+        ] {
+            let mut child = Command::new("sh")
+                .args(["-c", script])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let stderr = child.stderr.take().unwrap();
+            let reaper = linux_impl::end(child).unwrap();
+            assert_eq!(linux_impl::refusal(stderr).as_deref(), expected);
+            reaper.join().unwrap();
+        }
     }
 
     #[cfg(windows)]

@@ -349,7 +349,8 @@ starts, and again if the graphics processor fails mid-session. The log names the
 Capture produces about 100 ms of 16 kHz mono PCM16 per frame. A bounded queue gives the disk
 writer 30 seconds of scheduling slack. The inference worker reads an anonymous local temporary
 file rather than the cloud clients’ low-latency queues, so delayed recognition does not
-trigger their stale-audio discard. Buffering is limited to 2 GiB per source (roughly 18 hours
+trigger their stale-audio discard. On Linux the file is in the app's cache directory, since `/tmp`
+is memory on several distributions. Buffering is limited to 2 GiB per source (roughly 18 hours
 of audio without the reader catching up and resetting the file); disk-full, I/O failure and
 writer overflow stop the source and report that its transcript may be incomplete. Memory does
 not grow with the audio backlog.

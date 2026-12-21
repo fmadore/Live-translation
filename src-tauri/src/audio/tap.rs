@@ -54,7 +54,7 @@ use objc2_core_foundation::{
 use objc2_foundation::{NSArray, NSNumber, NSString};
 
 use super::capture::CaptureState;
-use crate::sync::lock;
+use crate::sync::{lock, try_lock};
 
 /// What a tap copies.
 pub enum Target<'a> {
@@ -438,7 +438,7 @@ unsafe extern "C-unwind" fn io_proc(
         // is destroyed; `input` is a buffer list Core Audio owns for the length of the call.
         let (context, buffers) = unsafe { (&*client.cast::<Context>(), buffers(input)) };
         // Uncontended: only this callback locks it. Skip a buffer rather than wait.
-        let Ok(mut sink) = context.sink.try_lock() else {
+        let Some(mut sink) = try_lock(&context.sink) else {
             return;
         };
         // Detached: the tap is being taken down.

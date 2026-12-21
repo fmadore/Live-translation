@@ -172,7 +172,7 @@ impl SessionBuilder<'_> {
         // Thirty seconds of scheduling slack for the disk writer. Inference never consumes
         // this queue; it reads its own spool and may lag by much longer without losing audio.
         let (sender, input) = channel(300);
-        let spool = Arc::new(Spool::new()?);
+        let spool = Arc::new(Spool::for_session(self.app)?);
         let cancel = slot.cancel.clone();
         let sink = AudioSink::Local {
             sender,

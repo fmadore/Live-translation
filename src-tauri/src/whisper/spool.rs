@@ -49,14 +49,44 @@ pub struct Spool {
 }
 
 impl Spool {
-    pub fn new() -> Result<Self> {
-        Self::with_limit(MAX_BYTES)
+    /// The spool of one source of a session, on a disk: on several Linux distributions the
+    /// temporary directory is memory, which hours of backlog would fill, so there it goes in the
+    /// app's cache directory.
+    pub fn for_session(app: &tauri::AppHandle) -> Result<Self> {
+        #[cfg(target_os = "linux")]
+        {
+            use tauri::Manager;
+            let cached = app
+                .path()
+                .app_cache_dir()
+                .map_err(anyhow::Error::from)
+                .and_then(|dir| Self::in_dir(&dir));
+            match cached {
+                Ok(spool) => return Ok(spool),
+                Err(error) => {
+                    tracing::warn!("the audio backlog goes in the temporary directory: {error:#}");
+                }
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = app;
+        Self::new()
     }
 
-    fn with_limit(max_bytes: u64) -> Result<Self> {
-        Ok(Self {
+    pub fn new() -> Result<Self> {
+        Ok(Self::over(tempfile::tempfile()?, MAX_BYTES))
+    }
+
+    #[cfg(target_os = "linux")]
+    fn in_dir(dir: &std::path::Path) -> Result<Self> {
+        std::fs::create_dir_all(dir)?;
+        Ok(Self::over(tempfile::tempfile_in(dir)?, MAX_BYTES))
+    }
+
+    fn over(file: File, max_bytes: u64) -> Self {
+        Self {
             data: Mutex::new(Data {
-                file: tempfile::tempfile()?,
+                file,
                 written: 0,
                 read: 0,
                 ended: false,
@@ -67,7 +97,7 @@ impl Spool {
             overflowed: AtomicBool::new(false),
             finalizing: AtomicBool::new(false),
             capture_error: Mutex::new(None),
-        })
+        }
     }
 
     pub fn push(&self, chunk: &TimedChunk) -> Result<()> {
@@ -170,6 +200,26 @@ impl Spool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A directory of its own on a disk, made if need be, where the file shows no name.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_spool_in_a_missing_directory_makes_it_and_leaves_no_file_to_see() {
+        let home = tempfile::tempdir().unwrap();
+        let dir = home.path().join("cache/live-translation");
+        let spool = Spool::in_dir(&dir).unwrap();
+        spool
+            .push(&TimedChunk {
+                start_ms: 7,
+                pcm: vec![1, 0],
+            })
+            .unwrap();
+        assert!(matches!(
+            spool.next_timeout(Duration::from_secs(5)).unwrap(),
+            Next::Chunk(TimedChunk { start_ms: 7, .. })
+        ));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+    }
     use std::sync::Arc;
 
     fn chunk(start_ms: u64) -> TimedChunk {
@@ -258,7 +308,7 @@ mod tests {
     #[test]
     fn the_size_limit_is_a_visible_failure_and_frees_up_once_the_reader_catches_up() {
         // Room for exactly two frames of header plus 3200 bytes.
-        let spool = Spool::with_limit(2 * (12 + 3200)).unwrap();
+        let spool = Spool::over(tempfile::tempfile().unwrap(), 2 * (12 + 3200));
         spool.push(&chunk(0)).unwrap();
         spool.push(&chunk(100)).unwrap();
         let error = spool.push(&chunk(200)).unwrap_err();
