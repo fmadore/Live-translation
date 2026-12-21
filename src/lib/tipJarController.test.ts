@@ -5,17 +5,17 @@ import type { TipProduct, TipPurchaseOutcome, TipTier } from './types';
 const SAMPLE_PRODUCTS: TipProduct[] = [
 	{
 		tier: 'small',
-		productId: 'io.github.fmadore.live-translation.tip.small',
+		productId: 'io.github.fmadore.live_translation.tip.small',
 		displayPrice: '$1.99'
 	},
 	{
 		tier: 'medium',
-		productId: 'io.github.fmadore.live-translation.tip.medium',
+		productId: 'io.github.fmadore.live_translation.tip.medium',
 		displayPrice: '$4.99'
 	},
 	{
 		tier: 'large',
-		productId: 'io.github.fmadore.live-translation.tip.large',
+		productId: 'io.github.fmadore.live_translation.tip.large',
 		displayPrice: '$9.99'
 	}
 ];

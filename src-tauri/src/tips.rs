@@ -40,11 +40,13 @@ impl TipTier {
     pub const ALL: [Self; 3] = [Self::Small, Self::Medium, Self::Large];
 
     /// The permanent App Store Connect consumable product identifier for this tier.
+    /// App Store Connect forbids hyphens in IAP product IDs, so the app segment uses an
+    /// underscore (`live_translation`) rather than the bundle ID's hyphen.
     pub const fn product_id(self) -> &'static str {
         match self {
-            Self::Small => "io.github.fmadore.live-translation.tip.small",
-            Self::Medium => "io.github.fmadore.live-translation.tip.medium",
-            Self::Large => "io.github.fmadore.live-translation.tip.large",
+            Self::Small => "io.github.fmadore.live_translation.tip.small",
+            Self::Medium => "io.github.fmadore.live_translation.tip.medium",
+            Self::Large => "io.github.fmadore.live_translation.tip.large",
         }
     }
 
@@ -523,9 +525,9 @@ mod tests {
         assert_eq!(
             TipTier::all_product_ids(),
             [
-                "io.github.fmadore.live-translation.tip.small",
-                "io.github.fmadore.live-translation.tip.medium",
-                "io.github.fmadore.live-translation.tip.large",
+                "io.github.fmadore.live_translation.tip.small",
+                "io.github.fmadore.live_translation.tip.medium",
+                "io.github.fmadore.live_translation.tip.large",
             ]
         );
         for tier in TipTier::ALL {
@@ -556,7 +558,7 @@ mod tests {
                 display_price: " 9,99 € ".to_owned(),
             },
             RawStoreProduct {
-                product_id: "io.github.fmadore.live-translation.tip.unknown".to_owned(),
+                product_id: "io.github.fmadore.live_translation.tip.unknown".to_owned(),
                 display_price: "$99.00".to_owned(),
             },
             RawStoreProduct {

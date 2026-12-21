@@ -121,18 +121,22 @@ requires:
    so Apple's commission is 15% rather than 30%. Apple acts as merchant of record, handles VAT
    and sales tax, and pays out monthly.
 8. **App → Monetization → In-App Purchases**: create three **Consumable** products (no extra
-   entitlement is needed; In-App Purchase is enabled by default on explicit macOS App IDs):
+   entitlement is needed; In-App Purchase is enabled by default on explicit macOS App IDs; App
+   Store Connect allows only alphanumerics, periods and underscores in product IDs, so
+   `live_translation` uses an underscore). All three were created in App Store Connect on
+   21 December 2026:
 
-   | Tier | Product ID (permanent) | Reference Name | Suggested price tier |
-   | --- | --- | --- | --- |
-   | Small | `io.github.fmadore.live-translation.tip.small` | Small tip | US$1.99 |
-   | Medium | `io.github.fmadore.live-translation.tip.medium` | Medium tip | US$4.99 |
-   | Large | `io.github.fmadore.live-translation.tip.large` | Large tip | US$9.99 |
+   | Tier | Product ID (permanent) | Apple ID | Reference Name | Base price |
+   | --- | --- | --- | --- | --- |
+   | Small | `io.github.fmadore.live_translation.tip.small` | `6850151942` | Small tip | US$1.99 |
+   | Medium | `io.github.fmadore.live_translation.tip.medium` | `6850152843` | Medium tip | US$4.99 |
+   | Large | `io.github.fmadore.live_translation.tip.large` | `6850153740` | Large tip | US$9.99 |
 
-   Add English (and optionally French and German) display names and descriptions saying the tip
-   is optional and unlocks nothing, attach an App Review screenshot of Settings → App showing the
-   tip jar for each product, and attach all three products to the app version when submitting for
-   review (Apple reviews the first in-app purchases together with the app version).
+   Each product carries English (U.K.), French and German display names and descriptions stating
+   the tip is optional and unlocks nothing; attach an App Review screenshot of Settings → App
+   showing the tip jar (from TestFlight) to each product and attach all three products to the next
+   app version when submitting for review (Apple reviews the first in-app purchases together with
+   the app version).
 
 ## Once: on GitHub
 

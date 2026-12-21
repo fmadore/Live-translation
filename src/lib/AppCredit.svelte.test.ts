@@ -33,7 +33,7 @@ import SettingsDialog from './SettingsDialog.svelte';
 const SAMPLE_PRODUCTS: TipProduct[] = [
 	{
 		tier: 'small',
-		productId: 'io.github.fmadore.live-translation.tip.small',
+		productId: 'io.github.fmadore.live_translation.tip.small',
 		displayPrice: '$1.99'
 	}
 ];
