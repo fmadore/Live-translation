@@ -1,8 +1,8 @@
 //! Live Translation's Whisper on a graphics processor, through Vulkan.
 //!
-//! The app starts this program beside itself when a local Whisper session begins on Windows,
-//! sends it the model to load, then each window to decode, over standard input and output
-//! (`engine.rs` has the messages). It answers each request in turn and ends when the app closes
+//! The app starts this program beside itself when a local Whisper session begins on Windows or
+//! Linux, sends it the model to load, then each window to decode, over standard input and output
+//! (`helper_common` has the messages and the loop that answers them). It ends when the app closes
 //! its input. Anything that goes wrong here — no Vulkan loader on the PC, so this program cannot
 //! even start; no usable graphics processor; the device running out of memory; a driver fault —
 //! ends this program, or fails the request, and the app decodes on the processor instead.

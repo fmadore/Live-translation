@@ -80,7 +80,7 @@ enum Backend {
     /// The Vulkan helper, on the graphics processor it chose.
     Helper(Box<helper::Worker>),
     /// The Cohere helper, on the processor: a Cohere model's only engine, so it has no fallback.
-    /// `program` is kept to start it again once, should it fail mid-session.
+    /// `program` is kept to start it again, once for each window it fails on.
     Cohere {
         worker: Box<helper::Worker>,
         program: PathBuf,
