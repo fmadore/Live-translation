@@ -10,7 +10,7 @@ transcription locally with **Whisper** or **Cohere Transcribe**, or translate in
 and into dozens of other languages with your own **Google Gemini**, **OpenAI**, **DeepL** or
 **Qwen** (Alibaba Cloud) API key, all in a transparent overlay.
 
-<a href="https://apps.microsoft.com/detail/9PFB8LR3RR9X?referrer=appbadge&mode=direct"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" height="48"></a>&nbsp;&nbsp;<a href="https://buymeacoffee.com/fmadore"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="48"></a>
+<a href="https://apps.microsoft.com/detail/9PFB8LR3RR9X?referrer=appbadge&mode=direct"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" height="48"></a>&nbsp;&nbsp;<a href="https://apps.apple.com/us/app/live-translation-subtitles/id6831243754"><img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-mac-app-store/black/en-us" alt="Download on the Mac App Store" height="48"></a>&nbsp;&nbsp;<a href="https://buymeacoffee.com/fmadore"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="48"></a>
 
 Free, with every feature included. If the app is useful to you, you can
 [support its development](#support-development).
@@ -20,7 +20,7 @@ Free, with every feature included. If the app is useful to you, you can
 [GitHub releases](https://github.com/fmadore/Live-translation/releases) ·
 [Privacy](docs/privacy.md) · [Documentation](docs/README.md)
 
-**Windows 11, native x64 and ARM64 · macOS 15+ on Apple silicon (in testing) · Linux x64 ·
+**Windows 11, native x64 and ARM64 · macOS 15+ on Apple silicon · Linux x64 ·
 English, French and German interface · MIT licence**
 
 ## Download
@@ -28,14 +28,14 @@ English, French and German interface · MIT licence**
 | Platform | How to install | Notes |
 | --- | --- | --- |
 | **Windows 11** (x64, ARM64) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) · `winget install 9PFB8LR3RR9X` · [EXE / MSI on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Store builds are signed and update automatically; GitHub installers are unsigned with an opt-in daily version check. |
-| **macOS 15+** (Apple silicon) | `brew install --cask fmadore/tap/live-translation` · [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Signed and notarised, tested on M1 and M2 Mac minis ([macOS notes](docs/macos.md)). Free Mac App Store build (1.16.0) is in Apple's review ([submission notes](docs/mac-app-store.md)). |
+| **macOS 15+** (Apple silicon) | [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754) · `brew install --cask fmadore/tap/live-translation` · [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Free Mac App Store build updates automatically ([submission notes](docs/mac-app-store.md)); signed and notarised disk image also available via Homebrew or GitHub ([macOS notes](docs/macos.md)). |
 | **Linux** (x64) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
 - **Latest release:**
-  **[2.3.2](https://github.com/fmadore/Live-translation/releases/tag/v2.3.2)** (18 December
-  2026): recovery banners for lost devices/apps, cleared reconnecting status, Zoom echo
-  suppression, OpenAI subtitle metering, frozen history durations, quiet `whisper.cpp` logging and
-  Node 26 support ([release notes](docs/release-2.3.2.md)).
+  **[2.4.0](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0)** (21 December
+  2026): quick dictation to clipboard (`Ctrl+Shift+D` / `⇧⌘D`) with any local or cloud engine,
+  automatic Homebrew cask updates on release, and the live Mac App Store listing
+  ([release notes](docs/release-2.4.0.md)).
 - **In the Microsoft Store:**
   **[2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0)** (14 December
   2026): resumable local model downloads with a free-space check,
@@ -44,6 +44,9 @@ English, French and German interface · MIT licence**
   hints, real Gemini/Mistral usage metering, Gemini detected-language chips with RTL rendering,
   and server `Retry-After` backoff ([release notes](docs/release-2.3.0.md),
   [earlier releases](docs/release-notes.md)).
+- **In the Mac App Store:**
+  **[1.16.0](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)** (live;
+  **2.4.0** submission prepared, [submission notes](docs/mac-app-store.md)).
 
 ## What it does
 

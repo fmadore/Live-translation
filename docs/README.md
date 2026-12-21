@@ -15,16 +15,14 @@ heading, the section being read in the bar under the masthead and an *On this pa
 user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
-These guides describe `main` at **[2.3.2](https://github.com/fmadore/Live-translation/releases/tag/v2.3.2)**
-(18 December 2026), which follows **[2.3.1](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1)**
-(15 December 2026) with recovery banners, Zoom echo suppression, OpenAI subtitle metering, quiet
-`whisper.cpp` logging, a shared `helper-common` crate and Node 26 support on top of
+These guides describe `main` at **[2.4.0](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0)**
+(21 December 2026), which adds quick dictation to clipboard (`Ctrl+Shift+D` / `⇧⌘D`), automatic
+Homebrew cask updates and the live Mac App Store listing on top of
+**[2.3.2](https://github.com/fmadore/Live-translation/releases/tag/v2.3.2)** (18 December 2026),
+**[2.3.1](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1)** (15 December 2026) and
 **[2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0)**
-(published on 14 December 2026 and live in the Microsoft Store): resumable local model
-downloads, multi-stretch Silero speech detection, session keep-awake, a 180 s idle local model
-cache, mid-session Bluetooth and default-device recovery (fixing Windows `RPC_E_CHANGED_MODE`),
-Mistral spoken-language hints, real Gemini/Mistral usage metering, Gemini detected-language badges
-with RTL rendering, and server `Retry-After` backoff. See the release sections
+(published on 14 December 2026 and live in the Microsoft Store; 1.16.0 is live in the Mac App
+Store). See the release sections
 below for each version's notes and Store handoff, and the
 [app reviews](app-review-2026-11-16.md) and [archive](archive/) for earlier audits.
 
@@ -67,6 +65,17 @@ below for each version's notes and Store handoff, and the
   [release history](release-notes.md).
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
+
+## Release 2.4.0 (21 December 2026)
+
+- [Release notes](release-2.4.0.md): quick dictation to clipboard (`Ctrl+Shift+D` / `⇧⌘D`) using
+  any local or cloud engine without touching the overlay, Zoom or meeting transcript
+  ([#404](https://github.com/fmadore/Live-translation/pull/404)); automatic Homebrew cask updates on
+  release ([#400](https://github.com/fmadore/Live-translation/pull/400)); and the live Mac App Store
+  listing and badge.
+- [Release handoff](store-updates.md#release-240-handoff),
+  [Microsoft Store copy](store-listing.md) and
+  [Mac App Store submission notes](mac-app-store.md).
 
 ## Release 2.3.2 (18 December 2026)
 
