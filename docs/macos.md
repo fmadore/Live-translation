@@ -86,11 +86,25 @@ those runs, not a real meeting.
   crate (rfd). Inside the App Sandbox the panel grants the chosen file and nothing beside it, so
   the staging file cannot be made in that folder; only then is the file written in place
   (`export::write_export`). Outside the sandbox nothing changes.
-- **⌘Q is the app's own Quit.** Tauri's default macOS menu is kept for its Edit shortcuts (⌘V
-  to paste a key), with Quit replaced by one that runs the tray's Quit: the system's would end
-  the process at once, without stopping the session cleanly or asking about an unsaved
-  transcript. Closing the operator window behaves as on Windows (the app quits, or hides to the
+- **⌘Q is the app's own Quit.** The application menu (`app_menu.rs`) is Tauri's default one,
+  kept for its Edit shortcuts (⌘V to paste a key), with Quit replaced by one that runs the
+  tray's Quit: the system's would end the process at once, without stopping the session cleanly
+  or asking about an unsaved transcript. Its labels follow the interface language (not yet seen
+  on a Mac). Closing the operator window behaves as on Windows (the app quits, or hides to the
   menu bar if the operator asked for that); the Dock icon brings a hidden window back.
+- **Quit in the Dock and a log-out ask too.** These, and a restart or a shutdown, skip the
+  menu: AppKit asks the application delegate `applicationShouldTerminate:`, which tao does not
+  implement, so the app ended at once and an unsaved transcript went with it.
+  `lifecycle::guard_termination` adds the method to tao's delegate. With nothing to lose, or once
+  the operator has answered, the app ends straight away. With a live session or unsaved lines the
+  request is refused and the tray's Quit runs instead: the window comes to the front and asks.
+  For a **log-out, restart or shutdown** that means macOS stops it and says that Live Translation
+  interrupted it, as it does for any application with an unsaved document; once the question is
+  answered the app quits by itself, and the log-out has to be asked for again. A window that has
+  stopped answering is given up on after three seconds and the app quits, so it can hold up one
+  log-out and not the next; Force Quit always works. The answer is refused rather than deferred
+  (`NSTerminateLater`) because a deferred one holds the run loop that the question's page needs.
+  **Not tried on a Mac yet**: only type-checked and covered by tests of the decision itself.
 - **The interface speaks macOS where it differs.** `src/lib/platform.ts` is the interface's one
   test of the system. `src/lib/i18n/mac.ts` replaces, in all three languages, every message that
   names a Windows place: the Keychain for Credential Manager, the menu bar for the notification
@@ -255,6 +269,11 @@ The speech samples ship inside the app:
 - [ ] **Quit:** with unsaved lines, ⌘Q asks about them; with a live session, it stops it first.
       With *Keep running in the menu bar when I close this window* on, the red button hides the
       window; the menu-bar icon and the Dock icon bring it back.
+- [ ] **Quit from outside the app:** Quit in the Dock icon's menu, `osascript -e 'quit app "Live
+      Translation"'` and Apple menu → Log Out, each with nothing to lose (the app ends at once),
+      with unsaved lines and with a live session (the window comes forward and asks; macOS says
+      the log-out was interrupted). After Save or Discard the app quits, and the log-out then
+      goes through. Cancel keeps the app and its transcript.
 - [ ] **Sleep:** with a session running, sleep the Mac (Apple menu → Sleep) and wake it over
       VNC. Note what the source does.
 - [ ] **WebKit:** make the operator window narrow and then full screen; nothing scrolls

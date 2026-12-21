@@ -19,10 +19,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 use crate::errors::{AppError, id};
 use crate::support::app_store_build;
+use crate::types::events;
 
 /// The three consumable tip tiers, in display order (smallest to largest).
 ///
@@ -90,6 +91,15 @@ impl TipCatalog {
             products: Vec::new(),
         }
     }
+
+    /// The configured products StoreKit gave nothing usable for.
+    fn missing(&self) -> Vec<&'static str> {
+        TipTier::ALL
+            .into_iter()
+            .filter(|tier| self.products.iter().all(|product| product.tier != *tier))
+            .map(TipTier::product_id)
+            .collect()
+    }
 }
 
 /// Outcome of a `purchase_tip` call. Mirrors `TIP_PURCHASE_OUTCOMES` in `src/lib/types.ts`.
@@ -122,11 +132,18 @@ pub(crate) enum LoadFailure {
     Error(String),
 }
 
+/// Told of each tip that completed outside a `purchase_tip` call.
+pub(crate) type Announce = Box<dyn Fn(TipTier) + Send + Sync>;
+
 type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
 /// Abstraction over StoreKit 2 so the domain logic, ordering, concurrency guard and error
 /// handling are tested deterministically on every operating system without a real App Store.
 pub(crate) trait TipStore: Send + Sync {
+    /// Finish the tips left unfinished by an earlier run and those approved from now on, calling
+    /// `announce` for each. Only the first call starts anything.
+    fn observe(&self, announce: Announce);
+
     fn load_products(
         &self,
         product_ids: Vec<&'static str>,
@@ -171,13 +188,33 @@ impl Tips {
         }
     }
 
+    /// See [`TipStore::observe`]; nothing to observe outside the Mac App Store build.
+    pub fn observe(&self, announce: Announce) {
+        if self.app_store {
+            self.store.observe(announce);
+        }
+    }
+
     pub async fn catalog(&self) -> TipCatalog {
         if !self.app_store {
             return TipCatalog::unavailable();
         }
         let ids = TipTier::all_product_ids().to_vec();
         match self.store.load_products(ids).await {
-            Ok(raw) => normalize_catalog(raw),
+            Ok(raw) => {
+                let catalog = normalize_catalog(raw);
+                let missing = catalog.missing();
+                if !missing.is_empty() {
+                    // StoreKit answers an unknown product, or one whose agreements are not
+                    // signed yet, by leaving it out, not with an error.
+                    tracing::warn!(
+                        "StoreKit returned no price for {}; check the products and the paid-apps \
+                         agreement in App Store Connect",
+                        missing.join(", ")
+                    );
+                }
+                catalog
+            }
             Err(LoadFailure::Unavailable) => {
                 tracing::info!("StoreKit payments are unavailable on this Mac; hiding tip jar");
                 TipCatalog::unavailable()
@@ -245,8 +282,17 @@ fn normalize_catalog(raw: Vec<RawStoreProduct>) -> TipCatalog {
 
 /// List available tip products from StoreKit (Mac App Store build only). Never fails to the UI:
 /// returns `available: false` when offline, restricted, or not a Mac App Store build.
+///
+/// Also what starts the observer, rather than the app's start: the window asks for the tips once
+/// it listens for `tip-completed`, which is sent once and never replayed, so a tip an earlier run
+/// left unfinished is announced to a window that can thank for it.
 #[tauri::command]
-pub async fn list_tips(tips: State<'_, Tips>) -> Result<TipCatalog, AppError> {
+pub async fn list_tips(app: AppHandle, tips: State<'_, Tips>) -> Result<TipCatalog, AppError> {
+    tips.observe(Box::new(move |tier| {
+        if let Err(error) = app.emit(events::TIP_COMPLETED, tier) {
+            tracing::warn!("could not emit tip-completed event: {error}");
+        }
+    }));
     Ok(tips.catalog().await)
 }
 
@@ -257,19 +303,6 @@ pub async fn purchase_tip(
     tips: State<'_, Tips>,
 ) -> Result<TipPurchaseOutcome, AppError> {
     tips.purchase(tier).await
-}
-
-/// Start observing StoreKit 2 `Transaction.unfinished` and `Transaction.updates` in the Mac App
-/// Store build, so Ask to Buy approvals and interrupted transactions always finish and notify the
-/// operator window. No-op on Windows, Linux and the direct macOS disk image.
-pub fn watch(app: &tauri::AppHandle) {
-    if !app_store_build() {
-        return;
-    }
-    #[cfg(target_os = "macos")]
-    storekit_impl::start_observer(app.clone());
-    #[cfg(not(target_os = "macos"))]
-    let _ = app;
 }
 
 #[cfg(target_os = "macos")]
@@ -287,6 +320,8 @@ struct UnsupportedStore;
 
 #[cfg(not(target_os = "macos"))]
 impl TipStore for UnsupportedStore {
+    fn observe(&self, _announce: Announce) {}
+
     fn load_products(
         &self,
         _product_ids: Vec<&'static str>,
@@ -304,11 +339,11 @@ mod storekit_impl {
     use std::ffi::{CStr, CString, c_char, c_void};
     use std::sync::OnceLock;
 
-    use tauri::{AppHandle, Emitter};
     use tokio::sync::oneshot;
 
-    use super::{BoxFuture, LoadFailure, RawStoreProduct, TipPurchaseOutcome, TipStore, TipTier};
-    use crate::types::events;
+    use super::{
+        Announce, BoxFuture, LoadFailure, RawStoreProduct, TipPurchaseOutcome, TipStore, TipTier,
+    };
 
     type StoreCallback = extern "C" fn(*mut c_void, i32, *const c_char);
     type ObserverCallback = extern "C" fn(*const c_char);
@@ -327,7 +362,7 @@ mod storekit_impl {
         fn lt_storekit_start_observer(ids_json: *const c_char, callback: ObserverCallback);
     }
 
-    static OBSERVER_APP: OnceLock<AppHandle> = OnceLock::new();
+    static ANNOUNCE: OnceLock<Announce> = OnceLock::new();
 
     /// Read a nullable C string into an owned Rust `String`.
     ///
@@ -344,7 +379,8 @@ mod storekit_impl {
             .into_owned()
     }
 
-    extern "C" fn on_load_products(ctx: *mut c_void, status: i32, payload: *const c_char) {
+    /// Hands a completed call's status and payload to the future waiting in `answer`.
+    extern "C" fn on_completed(ctx: *mut c_void, status: i32, payload: *const c_char) {
         if ctx.is_null() {
             return;
         }
@@ -356,16 +392,26 @@ mod storekit_impl {
         let _ = tx.send((status, text));
     }
 
-    extern "C" fn on_purchase(ctx: *mut c_void, status: i32, payload: *const c_char) {
-        if ctx.is_null() {
-            return;
-        }
-        // SAFETY: `ctx` was created with `Box::into_raw` for this exact oneshot sender, and
-        // Swift invokes this completion callback exactly once.
-        let tx = unsafe { Box::from_raw(ctx.cast::<oneshot::Sender<(i32, String)>>()) };
-        // SAFETY: Swift passes a valid NUL-terminated string via `withCString`.
-        let text = unsafe { cstr_to_string(payload) };
-        let _ = tx.send((status, text));
+    /// Call one of the bridge's functions with `argument` and wait for its status and payload.
+    ///
+    /// # Safety
+    /// `call` must copy the string it is given before it returns, and invoke its callback
+    /// exactly once with the context it is given.
+    async unsafe fn answer(
+        call: unsafe extern "C" fn(*const c_char, StoreCallback, *mut c_void),
+        argument: String,
+    ) -> Result<(i32, String), String> {
+        let rx = {
+            let argument = CString::new(argument).map_err(|e| e.to_string())?;
+            let (tx, rx) = oneshot::channel::<(i32, String)>();
+            let ctx = Box::into_raw(Box::new(tx)).cast::<c_void>();
+            // SAFETY: `argument` is NUL-terminated and copied before `call` returns; `ctx` is
+            // reclaimed once, inside `on_completed`.
+            unsafe { call(argument.as_ptr(), on_completed, ctx) };
+            rx
+        };
+        rx.await
+            .map_err(|_| "the StoreKit callback was dropped".to_owned())
     }
 
     extern "C" fn on_transaction_finished(product_id: *const c_char) {
@@ -374,51 +420,41 @@ mod storekit_impl {
         let Some(tier) = TipTier::from_product_id(&id) else {
             return;
         };
-        if let Some(app) = OBSERVER_APP.get()
-            && let Err(error) = app.emit(events::TIP_COMPLETED, tier)
-        {
-            tracing::warn!("could not emit tip-completed event: {error}");
-        }
-    }
-
-    pub(super) fn start_observer(app: AppHandle) {
-        let _ = OBSERVER_APP.set(app);
-        let Ok(json) = serde_json::to_string(&TipTier::all_product_ids()) else {
-            return;
-        };
-        let Ok(c_json) = CString::new(json) else {
-            return;
-        };
-        // SAFETY: `c_json` is NUL-terminated and Swift copies it synchronously before spawning
-        // its detached observer task.
-        unsafe {
-            lt_storekit_start_observer(c_json.as_ptr(), on_transaction_finished);
+        if let Some(announce) = ANNOUNCE.get() {
+            announce(tier);
         }
     }
 
     pub(super) struct StoreKit2Store;
 
     impl TipStore for StoreKit2Store {
+        fn observe(&self, announce: Announce) {
+            if ANNOUNCE.set(announce).is_err() {
+                return;
+            }
+            let ids = serde_json::to_string(&TipTier::all_product_ids()).ok();
+            let Some(ids) = ids.and_then(|json| CString::new(json).ok()) else {
+                return;
+            };
+            // SAFETY: `ids` is NUL-terminated and Swift copies it synchronously before spawning
+            // its detached observer task.
+            unsafe {
+                lt_storekit_start_observer(ids.as_ptr(), on_transaction_finished);
+            }
+        }
+
         fn load_products(
             &self,
             product_ids: Vec<&'static str>,
         ) -> BoxFuture<Result<Vec<RawStoreProduct>, LoadFailure>> {
             Box::pin(async move {
-                let json = serde_json::to_string(&product_ids)
+                let ids = serde_json::to_string(&product_ids)
                     .map_err(|e| LoadFailure::Error(e.to_string()))?;
-                let c_json = CString::new(json).map_err(|e| LoadFailure::Error(e.to_string()))?;
-                let (tx, rx) = oneshot::channel::<(i32, String)>();
-                let ctx = Box::into_raw(Box::new(tx)).cast::<c_void>();
-
-                // SAFETY: `c_json` is NUL-terminated and read synchronously by Swift before
-                // spawning its `Task`; `ctx` is reclaimed once inside `on_load_products`.
-                unsafe {
-                    lt_storekit_load_products(c_json.as_ptr(), on_load_products, ctx);
-                }
-
-                let (status, payload) = rx
+                // SAFETY: `StoreKitBridge.swift` copies the string before spawning its `Task`,
+                // which completes exactly once.
+                let (status, payload) = unsafe { answer(lt_storekit_load_products, ids) }
                     .await
-                    .map_err(|_| LoadFailure::Error("StoreKit callback dropped".to_owned()))?;
+                    .map_err(LoadFailure::Error)?;
                 match status {
                     0 => serde_json::from_str::<Vec<RawStoreProduct>>(&payload)
                         .map_err(|e| LoadFailure::Error(format!("invalid StoreKit payload: {e}"))),
@@ -433,19 +469,9 @@ mod storekit_impl {
             product_id: &'static str,
         ) -> BoxFuture<Result<TipPurchaseOutcome, String>> {
             Box::pin(async move {
-                let c_id = CString::new(product_id).map_err(|e| e.to_string())?;
-                let (tx, rx) = oneshot::channel::<(i32, String)>();
-                let ctx = Box::into_raw(Box::new(tx)).cast::<c_void>();
-
-                // SAFETY: `c_id` is NUL-terminated and copied synchronously by Swift before
-                // spawning its `Task`; `ctx` is reclaimed once inside `on_purchase`.
-                unsafe {
-                    lt_storekit_purchase(c_id.as_ptr(), on_purchase, ctx);
-                }
-
-                let (status, payload) = rx
-                    .await
-                    .map_err(|_| "StoreKit purchase callback dropped".to_owned())?;
+                // SAFETY: as in `load_products`.
+                let (status, payload) =
+                    unsafe { answer(lt_storekit_purchase, product_id.to_owned()) }.await?;
                 match status {
                     0 => Ok(TipPurchaseOutcome::Purchased),
                     1 => Ok(TipPurchaseOutcome::Cancelled),
@@ -473,6 +499,7 @@ mod tests {
         purchase_result: Mutex<Result<TipPurchaseOutcome, String>>,
         purchased_ids: Mutex<Vec<&'static str>>,
         gate: Option<Arc<Notify>>,
+        announce: Mutex<Option<Announce>>,
     }
 
     impl FakeStore {
@@ -482,6 +509,7 @@ mod tests {
                 purchase_result: Mutex::new(Ok(TipPurchaseOutcome::Purchased)),
                 purchased_ids: Mutex::new(Vec::new()),
                 gate: None,
+                announce: Mutex::new(None),
             })
         }
 
@@ -491,11 +519,16 @@ mod tests {
                 purchase_result: Mutex::new(Ok(TipPurchaseOutcome::Purchased)),
                 purchased_ids: Mutex::new(Vec::new()),
                 gate: None,
+                announce: Mutex::new(None),
             })
         }
     }
 
     impl TipStore for FakeStore {
+        fn observe(&self, announce: Announce) {
+            *self.announce.lock().unwrap() = Some(announce);
+        }
+
         fn load_products(
             &self,
             _product_ids: Vec<&'static str>,
@@ -608,6 +641,131 @@ mod tests {
         assert_eq!(empty.catalog().await, TipCatalog::unavailable());
     }
 
+    /// StoreKit leaves out what it does not know, so the log is the only place that says why the
+    /// section is missing or short.
+    #[test]
+    fn a_catalog_names_the_products_storekit_left_out() {
+        let ids = TipTier::all_product_ids();
+        assert_eq!(normalize_catalog(vec![]).missing(), ids);
+        let small = RawStoreProduct {
+            product_id: ids[0].to_owned(),
+            display_price: "$1.99".to_owned(),
+        };
+        assert_eq!(normalize_catalog(vec![small]).missing(), ids[1..]);
+    }
+
+    #[test]
+    fn only_the_app_store_build_observes_completed_tips() {
+        let store = FakeStore::with_products(vec![]);
+        Tips::with_store(false, store.clone()).observe(Box::new(|_| {}));
+        assert!(store.announce.lock().unwrap().is_none());
+
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let hears = Arc::clone(&heard);
+        Tips::with_store(true, store.clone())
+            .observe(Box::new(move |tier| hears.lock().unwrap().push(tier)));
+        store.announce.lock().unwrap().as_ref().unwrap()(TipTier::Medium);
+        assert_eq!(*heard.lock().unwrap(), [TipTier::Medium]);
+    }
+
+    /// The Swift bridge and this file agree on names, statuses and JSON keys only by
+    /// convention: the linker sees the symbols on macOS alone, and nothing sees the rest. Read
+    /// from both sources here, on every system.
+    mod bridge {
+        const SWIFT: &str = include_str!("../macos/StoreKitBridge.swift");
+
+        /// This file without its tests, whose own expectations would otherwise be found in it.
+        fn rust() -> &'static str {
+            include_str!("tips.rs")
+                .split("#[cfg(test)]\nmod tests")
+                .next()
+                .unwrap()
+        }
+
+        /// The text of `source` from `start` up to `end`.
+        fn part<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
+            let from = source
+                .find(start)
+                .unwrap_or_else(|| panic!("{start} not found"));
+            let rest = &source[from..];
+            &rest[..rest[start.len()..].find(end).unwrap() + start.len()]
+        }
+
+        /// What follows each `marker` in `source`, up to `stop`, in order of name.
+        fn after<'a>(source: &'a str, marker: &str, stop: char) -> Vec<&'a str> {
+            let mut found: Vec<&str> = source
+                .split(marker)
+                .skip(1)
+                .map(|rest| rest.split(stop).next().unwrap().trim())
+                .collect();
+            found.sort_unstable();
+            found.dedup();
+            found
+        }
+
+        #[test]
+        fn exports_the_functions_this_file_declares() {
+            let declared = after(
+                part(rust(), "unsafe extern \"C\" {", "\n    }\n"),
+                "fn ",
+                '(',
+            );
+            assert_eq!(declared.len(), 3);
+            assert_eq!(after(SWIFT, "@_cdecl(\"", '"'), declared);
+        }
+
+        #[test]
+        fn sends_a_product_with_the_keys_this_file_reads() {
+            let sent = after(
+                part(SWIFT, "private struct LoadedProduct", "\n}"),
+                "let ",
+                ':',
+            );
+            let product = super::RawStoreProduct {
+                product_id: "id".into(),
+                display_price: "price".into(),
+            };
+            let json = format!(r#"{{"{}":"price","{}":"id"}}"#, sent[0], sent[1]);
+            assert_eq!(
+                serde_json::from_str::<super::RawStoreProduct>(&json).unwrap(),
+                product
+            );
+        }
+
+        /// Each status the bridge delivers is one its function here handles: the arms below 0
+        /// to 2 by number, and the errors by `_`.
+        #[test]
+        fn delivers_the_statuses_this_file_expects() {
+            let statuses = |function: &str| {
+                after(
+                    part(SWIFT, function, "\n}\n"),
+                    "deliver(callback, box.raw, ",
+                    ',',
+                )
+            };
+            assert_eq!(statuses("func ltStoreKitLoadProducts("), ["0", "1", "2"]);
+            assert_eq!(statuses("func ltStoreKitPurchase("), ["0", "1", "2", "3"]);
+
+            let purchase = part(SWIFT, "func ltStoreKitPurchase(", "\n}\n");
+            for (case, status, outcome) in [
+                ("case .verified(", 0, "Purchased"),
+                ("case .userCancelled", 1, "Cancelled"),
+                ("case .pending", 2, "Pending"),
+            ] {
+                let delivered = part(purchase, case, ", \"\")");
+                assert!(
+                    delivered.ends_with(&format!("box.raw, {status}")),
+                    "{case}: {delivered}"
+                );
+                assert!(rust().contains(&format!("{status} => Ok(TipPurchaseOutcome::{outcome})")));
+            }
+            assert!(
+                part(SWIFT, "guard AppStore.canMakePayments", "\"\")").ends_with("box.raw, 1, ")
+            );
+            assert!(rust().contains("1 => Err(LoadFailure::Unavailable)"));
+        }
+    }
+
     #[tokio::test]
     async fn purchase_returns_each_outcome_and_maps_errors() {
         let store = FakeStore::with_products(vec![]);
@@ -644,6 +802,7 @@ mod tests {
             purchase_result: Mutex::new(Ok(TipPurchaseOutcome::Purchased)),
             purchased_ids: Mutex::new(Vec::new()),
             gate: Some(Arc::clone(&gate)),
+            announce: Mutex::new(None),
         });
         let tips = Arc::new(Tips::with_store(true, store));
 

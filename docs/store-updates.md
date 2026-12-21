@@ -26,7 +26,8 @@ styling, a five-second macOS System Audio Recording stall hint, and refreshed Ma
 screenshots and EN/FR/DE listings. Saved setups, profiles and transcripts carry over unchanged.
 
 - [#406](https://github.com/fmadore/Live-translation/pull/406): optional StoreKit 2 tip jar
-  (`#203`) behind the `appstore` Cargo feature (`src-tauri/src/tips.rs`,
+  (`#203`), offered only in the Mac App Store build, which the app recognises as it runs by its
+  sandbox (`support::app_store_build`; `src-tauri/src/tips.rs`,
   `src-tauri/macos/StoreKitBridge.swift`, operator-only `list_tips` / `purchase_tip` commands and
   `tip-completed` event), three consumable IAP products (`io.github.fmadore.live_translation.tip.{small,medium,large}`),
   and [privacy.md](privacy.md) updated effective 21 December 2026. Verified live on macOS 27.2 via
@@ -38,7 +39,7 @@ screenshots and EN/FR/DE listings. Saved setups, profiles and transcripts carry 
   watchdog (`start_tap_with_stall_hint` in `src-tauri/src/audio/loopback.rs`).
 
 **Changed under the surface:** two operator-only commands (`list_tips`, `purchase_tip`) and one
-event (`tip-completed`) active only under the `appstore` Cargo feature on macOS; no new MSIX
+event (`tip-completed`) active only in the Mac App Store build, checked as the app runs; no new MSIX
 capability, App Sandbox entitlement, CSP change, network recipient or Microsoft Store product
 declaration. The [21 December 2026 privacy policy](privacy.md) covers optional StoreKit tips;
 Windows privacy answers are unchanged.

@@ -51,6 +51,7 @@
     "allow-show-operator",
     "allow-confirm-close",
     "allow-set-tray-state",
+    "allow-set-app-menu-labels",
     "allow-open-support-page",
     "allow-support-link-allowed",
     "allow-list-tips",

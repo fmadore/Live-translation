@@ -263,7 +263,6 @@
 		void recoveryOffer.load();
 		// A few seconds after launch, and not while a session runs.
 		void updates.load().then(() => updates.schedule(() => $isRunning));
-		void tipJar.load();
 		overlay.initialize();
 		// Where the overlay was last placed on these displays. It paints nothing until there are
 		// captions or move mode, so moving it now shows no jump from where it was created.
@@ -327,6 +326,9 @@
 			// layout last had it, once the core has made sure it is on a display at all.
 			on.displaysChanged((layout) => void overlay.handleDisplaysChanged(layout))
 		]);
+		// Once `tip-completed` is heard: asking for the tips also has the core finish a tip an
+		// earlier run left behind, and announce it.
+		void events.ready.then(() => tipJar.load());
 
 		return () => {
 			preflight.dispose();

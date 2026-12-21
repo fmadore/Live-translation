@@ -94,18 +94,18 @@ copy's whole-file rewrite (4 ms at 5,000 lines).
 
 | ID | Finding | Severity | Where | Status |
 | --- | --- | --- | --- | --- |
-| E1 | A keychain that was locked, or that refused, read as "no key saved". | Medium | `secrets.rs` | Planned |
+| E1 | A keychain that was locked, or that refused, read as "no key saved". | Medium | `secrets.rs` | Done |
 | E2 | An application closed before Start or a test gave a generic error with English detail. | Medium | `commands.rs`, `audio/applications.rs` | Planned |
-| E3 | macOS: Settings… and Quit in the application menu were always in English. | Low | `lifecycle.rs` | Planned |
-| E4 | macOS: Quit from the Dock, a log-out or a restart ended the app without asking about an unsaved transcript. | High | `lifecycle.rs` | Planned |
+| E3 | macOS: Settings… and Quit in the application menu were always in English. | Low | `lifecycle.rs` | Done |
+| E4 | macOS: Quit from the Dock, a log-out or a restart ended the app without asking about an unsaved transcript. | High | `lifecycle.rs` | Done, to try on a Mac |
 | E5 | macOS: with displays at different scales, the overlay's saved place is read in the wrong units. | Medium | `placement.rs` | Planned |
-| E6 | An empty App Store tip list left nothing in the log. | Low | `tips.rs` | Planned |
-| E7 | A tip finished at launch could be announced before the window listened. | Low | `tips.rs`, `lib.rs` | Planned |
-| E8 | Linux (X11): dictated text could leave the clipboard when the app quit. | Low | `clipboard.rs` | Planned |
-| E9 | Three documents name an `appstore` Cargo feature that does not exist: the check is made at run time. | Docs | `docs/` | Planned |
-| E10 | A test that the Swift bridge and `tips.rs` agree on symbols, status codes and JSON keys. | Test | `tips.rs` | Planned |
-| E11 | One helper for the 26 blocking commands. | Refactor | `commands.rs`, `history.rs`, `recovery.rs`, `update.rs` | Planned |
-| E12 | Exit cleanup and the tip callbacks written once. | Refactor | `lifecycle.rs`, `lib.rs`, `tips.rs` | Planned |
+| E6 | An empty App Store tip list left nothing in the log. | Low | `tips.rs` | Done |
+| E7 | A tip finished at launch could be announced before the window listened. | Low | `tips.rs`, `lib.rs` | Done |
+| E8 | Linux (X11): dictated text could leave the clipboard when the app quit. | Low | `clipboard.rs` | Done |
+| E9 | Three documents name an `appstore` Cargo feature that does not exist: the check is made at run time. | Docs | `docs/` | Done |
+| E10 | A test that the Swift bridge and `tips.rs` agree on symbols, status codes and JSON keys. | Test | `tips.rs` | Done |
+| E11 | One helper for the 26 blocking commands. | Refactor | `commands.rs`, `history.rs`, `recovery.rs`, `update.rs` | Done |
+| E12 | Exit cleanup and the tip callbacks written once. | Refactor | `lifecycle.rs`, `lib.rs`, `tips.rs` | Done |
 
 ## F. Audio and local engines
 
