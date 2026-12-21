@@ -687,12 +687,15 @@ them is a cheap path that skips a step:
 5. **Finalize.** The in-flight turn is committed, then unsaved text gets Save / Discard /
    Cancel. A save that fails keeps the app open.
 6. **Exit.** `confirm_close` stops the session again, so releasing the capture devices does not
-   depend on the renderer having got that far, then calls `app.exit(0)`.
+   depend on the renderer having got that far, then calls `app.exit(0)`. Every way out reaches
+   `RunEvent::Exit`, where `lifecycle::release_everything` gives back the rest: the system-wide
+   keys, the loaded models and helpers, the keep-awake request and, on Linux, the clipboard.
 
 `CloseGuard` intercepts a close only while the front-end reports unsaved text, a live session,
 or the tray preference. Two rules stop it from ever producing a window that refuses to close:
 it is off by default, and an interception that nothing acknowledges within `ACK_TIMEOUT` is
-released.
+released. On macOS the same guard answers Quit in the Dock and a log-out, which no window or menu
+sees ([macOS](macos.md)).
 `WindowEvent::Destroyed` on the operator window exits the process, so the undecorated
 always-on-top overlay cannot outlive its controls. Hiding to the tray never reaches it: that
 window is hidden, never destroyed. Closing the overlay itself (Alt+F4 in move mode, Task View's

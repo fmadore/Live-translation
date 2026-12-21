@@ -1,6 +1,6 @@
 //! Window close and application quit.
 //!
-//! Everything that decides what clicking X, or Quit in the tray, actually does. It started
+//! Everything that decides what clicking X, Quit in the tray, or a log-out actually does. It started
 //! in `recovery.rs` as the guard that protected an unsaved transcript (issue #25); with a
 //! tray in the picture (issue #22) closing can also mean *keep running*, and that decision
 //! belongs next to the rest of it rather than inside the recovery spool.
@@ -22,6 +22,9 @@ use crate::session::SessionManager;
 /// controls, so it is never the window an answer is wanted from.
 pub const OPERATOR_LABEL: &str = "operator";
 
+/// How long an exit waits for a session still running to give back its devices.
+const EXIT_STOP_TIMEOUT: Duration = Duration::from_secs(2);
+
 /// What a close request — the window's X, Alt+F4, Task View's X — does to a window.
 #[derive(Debug, PartialEq, Eq)]
 pub enum OnClose {
@@ -31,6 +34,17 @@ pub enum OnClose {
     Ask,
     /// Hide it instead of closing it.
     Hide,
+}
+
+/// What macOS is told when it asks the application to end: Quit in the Dock or from another
+/// application, a log-out, a restart, a shutdown.
+#[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub enum OnTerminate {
+    /// End now: nothing would be lost, or the operator has already answered.
+    End,
+    /// Refuse, and run the app's own quit, which stops the session and asks first.
+    Ask,
 }
 
 /// How long an intercepted close waits for the front-end to say it is on it. Generous next to
@@ -89,6 +103,17 @@ impl CloseGuard {
         }
     }
 
+    /// What to answer when the system asks the application to end. Keeping the app in the tray
+    /// is what closing the window means, never a reason to refuse a log-out.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn on_terminate_requested(&self) -> OnTerminate {
+        if self.guard.load(Ordering::Relaxed) && !self.confirmed.load(Ordering::Relaxed) {
+            OnTerminate::Ask
+        } else {
+            OnTerminate::End
+        }
+    }
+
     /// Record an interception and return its number, for the watchdog to check against.
     pub fn begin_attempt(&self) -> u64 {
         self.attempts.fetch_add(1, Ordering::Relaxed) + 1
@@ -127,16 +152,121 @@ pub fn show_operator_window(app: &AppHandle) {
     let _ = window.set_focus();
 }
 
+#[cfg(target_os = "macos")]
+pub use macos_impl::guard_termination;
+
+#[cfg(target_os = "macos")]
+mod macos_impl {
+    use std::sync::OnceLock;
+
+    use objc2::runtime::{AnyObject, Imp, Sel};
+    use objc2::{MainThreadMarker, sel};
+    use objc2_app_kit::{NSApplication, NSApplicationTerminateReply};
+    use tauri::{AppHandle, Manager};
+
+    use super::{CloseGuard, OnTerminate, show_operator_window};
+
+    /// The app, for a callback AppKit gives nothing of ours to.
+    static APP: OnceLock<AppHandle> = OnceLock::new();
+
+    /// Have macOS ask before it ends the application. Main thread, from `setup`.
+    ///
+    /// Quit in the Dock, a log-out and a restart do not go through the application menu: AppKit
+    /// asks its delegate `applicationShouldTerminate:` and, tao's having no such method, ended
+    /// the process at once with an unsaved transcript still in the window. The method is added
+    /// to tao's delegate class, which AppKit then finds like any other.
+    pub fn guard_termination(app: &AppHandle) {
+        let Some(main) = MainThreadMarker::new() else {
+            tracing::warn!("quitting from the Dock is not guarded: not on the main thread");
+            return;
+        };
+        let Some(delegate) = NSApplication::sharedApplication(main).delegate() else {
+            tracing::warn!("quitting from the Dock is not guarded: no application delegate");
+            return;
+        };
+        let _ = APP.set(app.clone());
+        let delegate: &AnyObject = delegate.as_ref();
+        let class = std::ptr::from_ref(delegate.class()).cast_mut();
+        // SAFETY: `should_terminate` has the signature AppKit calls this method with (`self`,
+        // the selector and the sender in, an `NSUInteger` out), which the encoding states;
+        // `Imp` is only the type the runtime stores every implementation under.
+        let added = unsafe {
+            let implementation = std::mem::transmute::<
+                extern "C-unwind" fn(
+                    *mut AnyObject,
+                    Sel,
+                    *mut AnyObject,
+                ) -> NSApplicationTerminateReply,
+                Imp,
+            >(should_terminate);
+            objc2::ffi::class_addMethod(
+                class,
+                sel!(applicationShouldTerminate:),
+                implementation,
+                c"Q@:@".as_ptr(),
+            )
+        };
+        if !added.as_bool() {
+            tracing::warn!("quitting from the Dock is not guarded: the delegate already answers");
+        }
+    }
+
+    /// `applicationShouldTerminate:`. Refused rather than deferred (`NSTerminateLater`), which
+    /// holds the run loop in a mode of its own until answered, with the question to ask on a
+    /// page that needs that run loop. macOS then says that the app interrupted the log-out; once
+    /// the question is answered the app quits, and the log-out can be asked for again. A window
+    /// that does not answer is given up on after `ACK_TIMEOUT`, by `tray::request_quit`.
+    extern "C-unwind" fn should_terminate(
+        _delegate: *mut AnyObject,
+        _selector: Sel,
+        _sender: *mut AnyObject,
+    ) -> NSApplicationTerminateReply {
+        let Some(app) = APP.get() else {
+            return NSApplicationTerminateReply::TerminateNow;
+        };
+        match app.state::<CloseGuard>().on_terminate_requested() {
+            OnTerminate::End => NSApplicationTerminateReply::TerminateNow,
+            OnTerminate::Ask => {
+                // Off this callback, so AppKit has its answer before any window is touched.
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    show_operator_window(&app);
+                    crate::tray::request_quit(&app);
+                });
+                NSApplicationTerminateReply::TerminateCancel
+            }
+        }
+    }
+}
+
 /// What the process does with an application event outside any window. On macOS a click on the
 /// Dock icon, or opening the app again from Finder, brings back an operator window that was
 /// hidden to the menu bar.
 pub fn on_run_event(app: &AppHandle, event: &tauri::RunEvent) {
-    #[cfg(target_os = "macos")]
-    if let tauri::RunEvent::Reopen { .. } = event {
-        show_operator_window(app);
+    match event {
+        tauri::RunEvent::Exit => release_everything(app),
+        #[cfg(target_os = "macos")]
+        tauri::RunEvent::Reopen { .. } => show_operator_window(app),
+        _ => {}
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = (app, event);
+}
+
+/// Give back what outlives the windows or holds a device, whichever way the app ends: every one
+/// of them, `app.exit` included, comes through `RunEvent::Exit`.
+fn release_everything(app: &AppHandle) {
+    crate::hotkeys::release(app);
+    let manager = app.state::<SessionManager>();
+    manager.discard_local_pending();
+    if manager.is_active() {
+        let _ = tauri::async_runtime::block_on(tokio::time::timeout(
+            EXIT_STOP_TIMEOUT,
+            manager.stop(app),
+        ));
+    }
+    app.state::<crate::whisper::ModelCache>().clear();
+    crate::whisper::end_all_helpers();
+    crate::awake::release();
+    app.state::<crate::clipboard::ClipboardState>().release();
 }
 
 /// Sent the moment the front-end receives a close or quit request, before it starts stopping
@@ -205,9 +335,7 @@ pub async fn confirm_close(
     close_guard.confirm();
     manager.discard_local_pending();
     manager.stop(&app).await;
-    app.state::<crate::whisper::ModelCache>().clear();
-    crate::whisper::end_all_helpers();
-    crate::awake::release();
+    // The rest is given back by `release_everything`, on the way out.
     app.exit(0);
     Ok(())
 }
@@ -250,6 +378,23 @@ mod tests {
         guard.set_close_to_tray(true);
         guard.confirm();
         assert!(!guard.should_intercept());
+    }
+
+    /// Quit in the Dock and a log-out are refused only while something would be lost, and never
+    /// again once the operator has answered or the watchdog has given up on the window.
+    #[test]
+    fn the_system_may_end_the_app_unless_something_would_be_lost() {
+        let guard = CloseGuard::default();
+        guard.set_close_to_tray(true);
+        assert_eq!(guard.on_terminate_requested(), OnTerminate::End);
+
+        guard.set(true);
+        assert_eq!(guard.on_terminate_requested(), OnTerminate::Ask);
+        // Asked again while the question is on screen: still refused.
+        assert_eq!(guard.on_terminate_requested(), OnTerminate::Ask);
+
+        guard.release();
+        assert_eq!(guard.on_terminate_requested(), OnTerminate::End);
     }
 
     /// The watchdog exists for a renderer that wedged while something was unsaved: nothing

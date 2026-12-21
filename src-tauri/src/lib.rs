@@ -348,7 +348,10 @@ pub fn run() {
         })
         .setup(|app| {
             #[cfg(target_os = "macos")]
-            app_menu::install(app)?;
+            {
+                app_menu::install(app)?;
+                lifecycle::guard_termination(app.handle());
+            }
             audio::devices::watch(app.handle().clone());
             // Before anything else: once a session is live, the tray is the only surface that
             // can stop it with the window hidden.
@@ -384,20 +387,6 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building the Live Translation app")
         .run(|app, event| {
-            if let tauri::RunEvent::Exit = event {
-                hotkeys::release(app);
-                let manager = app.state::<SessionManager>();
-                manager.discard_local_pending();
-                if manager.is_active() {
-                    let _ = tauri::async_runtime::block_on(tokio::time::timeout(
-                        std::time::Duration::from_secs(2),
-                        manager.stop(app),
-                    ));
-                }
-                app.state::<whisper::ModelCache>().clear();
-                whisper::end_all_helpers();
-                awake::release();
-            }
             lifecycle::on_run_event(app, &event);
         });
 }
