@@ -94,6 +94,12 @@ export function syncNative({
 			.catch(() => {});
 	});
 
+	// The macOS application menu follows the interface language; the core ignores this on the
+	// other systems.
+	$effect(() => {
+		void api.setAppMenuLabels(messages.current.appMenu).catch(() => {});
+	});
+
 	// The opt-in crash spool (issue #25): only the unsaved part of the transcript, and only
 	// while the operator has asked for it.
 	$effect(() => {

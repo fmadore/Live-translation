@@ -22,6 +22,29 @@
 import type { Messages } from './en';
 
 export const fr: Messages = {
+	appMenu: {
+		about: 'À propos de Live Translation',
+		settings: 'Réglages…',
+		services: 'Services',
+		hide: 'Masquer Live Translation',
+		hideOthers: 'Masquer les autres',
+		quit: 'Quitter Live Translation',
+		file: 'Fichier',
+		closeWindow: 'Fermer la fenêtre',
+		edit: 'Édition',
+		undo: 'Annuler',
+		redo: 'Rétablir',
+		cut: 'Couper',
+		copy: 'Copier',
+		paste: 'Coller',
+		selectAll: 'Tout sélectionner',
+		view: 'Présentation',
+		fullScreen: 'Activer ou quitter le mode plein écran',
+		window: 'Fenêtre',
+		minimize: 'Placer dans le Dock',
+		zoom: 'Réduire/agrandir',
+		help: 'Aide'
+	},
 	design: {
 		geminiTranscribeSummary: 'Écrit la parole mot pour mot, hésitations comprises.',
 		captions: 'Sous-titres',

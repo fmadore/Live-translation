@@ -9,6 +9,7 @@ import { syncNative } from './nativeSync.svelte';
 import type { SessionClock } from './sessionClock.svelte';
 import { applyStatus, options, trackEngines } from './stores';
 import { on } from './tauri';
+import { de, en, setLocale } from './i18n';
 import type { OverlayConfig } from './types';
 
 let core: TauriMock;
@@ -152,5 +153,19 @@ it('tells the tray how long the session has run once a minute, not every second'
 		await expect.poll(lastTray).toMatchObject({ labels: { status: 'Live · 1 h 01 min' } });
 	} finally {
 		applyStatus({ state: 'idle' });
+	}
+});
+
+// The macOS application menu (the core ignores it elsewhere): Tauri writes it in English.
+it('sends the application menu in the interface language, again when it changes', async () => {
+	const menus = () => core.callsTo('set_app_menu_labels');
+	await mount();
+	await expect.poll(menus).toEqual([{ labels: en.appMenu }]);
+	try {
+		setLocale('de');
+		flushSync();
+		await expect.poll(menus).toEqual([{ labels: en.appMenu }, { labels: de.appMenu }]);
+	} finally {
+		setLocale('en');
 	}
 });

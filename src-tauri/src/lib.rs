@@ -6,6 +6,7 @@
 //! WebSocket, Whisper locally on the CPU, or the bundled keyless demonstration. The captions
 //! reach the operator's transcript and a transparent, always-on-top, click-through overlay.
 
+mod app_menu;
 mod atomic_file;
 mod audio;
 mod awake;
@@ -262,6 +263,7 @@ pub fn run() {
             lifecycle::show_operator,
             lifecycle::confirm_close,
             tray::set_tray_state,
+            app_menu::set_app_menu_labels,
             support::open_support_page,
             support::support_link_allowed,
             tips::list_tips,
@@ -346,7 +348,7 @@ pub fn run() {
         })
         .setup(|app| {
             #[cfg(target_os = "macos")]
-            lifecycle::install_app_menu(app)?;
+            app_menu::install(app)?;
             audio::devices::watch(app.handle().clone());
             // Before anything else: once a session is live, the tray is the only surface that
             // can stop it with the window hidden.

@@ -23,7 +23,10 @@ Components read `$t.some.key`. Anything with a parameter is a function — `line
 being frozen into a `{0}` placeholder by English.
 
 User-entered profile names and session titles are not translated. Tray labels follow the
-interface through `TrayLabels` sent to the Rust core.
+interface through `TrayLabels` sent to the Rust core, and the macOS application menu through
+`AppMenuLabels` (`appMenu` in the catalogues, `src-tauri/src/app_menu.rs`). Every entry of that
+menu is there, since Tauri's defaults are in English whatever the language; what macOS adds to
+it by itself (the Services, *Start Dictation…*, the window list) macOS also words.
 
 ## What the core does and does not say
 

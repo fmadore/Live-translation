@@ -86,10 +86,11 @@ those runs, not a real meeting.
   crate (rfd). Inside the App Sandbox the panel grants the chosen file and nothing beside it, so
   the staging file cannot be made in that folder; only then is the file written in place
   (`export::write_export`). Outside the sandbox nothing changes.
-- **⌘Q is the app's own Quit.** Tauri's default macOS menu is kept for its Edit shortcuts (⌘V
-  to paste a key), with Quit replaced by one that runs the tray's Quit: the system's would end
-  the process at once, without stopping the session cleanly or asking about an unsaved
-  transcript. Closing the operator window behaves as on Windows (the app quits, or hides to the
+- **⌘Q is the app's own Quit.** The application menu (`app_menu.rs`) is Tauri's default one,
+  kept for its Edit shortcuts (⌘V to paste a key), with Quit replaced by one that runs the
+  tray's Quit: the system's would end the process at once, without stopping the session cleanly
+  or asking about an unsaved transcript. Its labels follow the interface language (not yet seen
+  on a Mac). Closing the operator window behaves as on Windows (the app quits, or hides to the
   menu bar if the operator asked for that); the Dock icon brings a hidden window back.
 - **The interface speaks macOS where it differs.** `src/lib/platform.ts` is the interface's one
   test of the system. `src/lib/i18n/mac.ts` replaces, in all three languages, every message that
