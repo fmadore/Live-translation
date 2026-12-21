@@ -22,7 +22,7 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
 | Area | Linux implementation | State |
 | --- | --- | --- |
 | Microphone | cpal's PulseAudio host (PipeWire through pipewire-pulse); ALSA when no server | lists and opens through the server; capture to test on hardware |
-| System audio | the chosen output's `.monitor` source, through the same host (`audio/loopback.rs`) | tested on PulseAudio 16 with null sinks |
+| System audio | the chosen output's `.monitor` source, through the same host (`audio/loopback/linux_impl.rs`) | tested on PulseAudio 16 with null sinks |
 | Application capture | not offered (`applications::list` says unsupported) | to do: a PipeWire node per application |
 | Device changes | a worker lists devices every 2 s and compares (`audio/devices.rs`) | tested in the VM: a new output listed within seconds; an unplugged captured output ends the session with its sentence |
 | Caption overlay | Tauri's always-on-top and click-through; created unfocusable and no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 and under IceWM in the VM; Wayland to test |
@@ -43,7 +43,9 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   app links no `libpulse`; with it, cpal's default host on Linux is PulseAudio when a server
   answers and ALSA otherwise. The output list is the server's outputs; capture opens the chosen
   output's monitor as an input and never follows a later default, as on macOS; Windows has
-  followed one since 2.3.0 ([#386](https://github.com/fmadore/Live-translation/issues/386)).
+  followed one since 2.3.0 ([#386](https://github.com/fmadore/Live-translation/issues/386)). A
+  sound server that restarts is recovered from, on the same output; an output that stays away
+  for about six seconds ends the source with the error that names a disconnected output.
   Monitors are left out of the microphone list (`audio::hidden_input`).
 - **20 ms fragments.** Left to its default, a PulseAudio record stream delivers the server's
   whole buffer at a time, about two seconds, so speech reached the provider late and in bursts.
@@ -58,7 +60,8 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
 - **Devices are polled, not watched.** cpal's PulseAudio host does not pass the server's
   subscription events on, so a worker lists the devices every two seconds over one connection
   and, when an id, a name or a default has changed, does what the Windows and macOS watchers do:
-  it bumps the presence counter and tells the interface.
+  it bumps the presence counter and tells the interface. The connection dies with the server, so
+  the worker opens another when the server restarts, or starts after the app.
 - **Dialogs through the desktop portal.** rfd's default Linux backend asks the XDG desktop
   portal over D-Bus, which works from any thread and leaves GTK's main loop, which Tauri runs,
   alone. GNOME, KDE Plasma and most other desktops ship a portal; a bare window manager may
@@ -229,9 +232,10 @@ controls on the screen.
 
 Also seen on that first run: whisper.cpp wrote its progress to standard error, which a desktop
 session sends to the user's journal, several lines a second while captioning. Both the in-process
-Whisper/VAD path and `whisper-vulkan` now call `whisper_rs::install_logging_hooks()`, routing
-in-process messages through `tracing` (silenced below `warn` by default; opt in with
-`RUST_LOG=whisper_rs=debug`) and silencing the Vulkan helper like `transcribe-helper`.
+Whisper/VAD path now calls `whisper_rs::install_logging_hooks()`, routing its messages through
+`tracing` (silenced below `warn` by default; opt in with `RUST_LOG=whisper_rs=debug`).
+`transcribe-helper` is silenced, and `whisper-vulkan` writes only warnings and errors, which the
+app reads to say why the graphics processor failed.
 
 ## Still to do
 

@@ -9,12 +9,12 @@
 //! program with whisper.cpp's, so Cohere never runs in the app itself; a fault here ends this
 //! program, and the app reports it.
 
-use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use helper_common::protocol::{self, Decode, RawSegment, Request, Response};
+use helper_common::protocol::{Decode, RawSegment};
 use helper_common::sentence::ends_sentence;
+use helper_common::serve::{self, Engine};
 use helper_common::verify;
 use transcribe_cpp::{
     Backend, Model, ModelOptions, RunOptions, Session, SessionOptions, TimestampKind, Transcript,
@@ -31,71 +31,13 @@ const NO_LANGUAGE: i32 = -1;
 fn main() -> ExitCode {
     // transcribe.cpp's own log is for its developers; the app reads only what fails.
     transcribe_cpp::disable_logging();
-    let mut input = io::stdin().lock();
-    let mut output = io::stdout().lock();
-    match serve(&mut input, &mut output) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("transcribe-helper: {error}");
-            ExitCode::FAILURE
-        }
-    }
+    serve::run::<Loaded>("transcribe-helper")
 }
 
 struct Loaded {
     model: Model,
     /// Made on the first window, and again if the app asks for another number of threads.
     session: Option<(i32, Session)>,
-}
-
-/// Answer requests until the input ends. An error here is the stream itself breaking; a request
-/// that fails is answered with `Failed`.
-fn serve(input: &mut impl Read, output: &mut impl Write) -> io::Result<()> {
-    let mut loaded: Option<Loaded> = None;
-    while let Some(request) = protocol::receive::<Request>(input)? {
-        let response = match request {
-            Request::Load {
-                path,
-                bytes,
-                sha256,
-                ..
-            } => {
-                loaded = None;
-                match load(&path, bytes, &sha256) {
-                    Ok(model) => {
-                        loaded = Some(model);
-                        Response::Loaded {
-                            device: "cpu".into(),
-                            // No prompt: Cohere takes neither a context nor a vocabulary.
-                            text_context: 0,
-                        }
-                    }
-                    Err(message) => Response::Failed { message },
-                }
-            }
-            Request::Tokenize { .. } => Response::Tokens { tokens: None },
-            Request::Decode(decode) => {
-                let samples = protocol::read_frame(input)?.ok_or_else(|| {
-                    io::Error::new(io::ErrorKind::UnexpectedEof, "a window without samples")
-                })?;
-                let samples = protocol::bytes_to_samples(&samples)?;
-                match loaded.as_mut() {
-                    None => Response::Failed {
-                        message: "No model is loaded".into(),
-                    },
-                    Some(model) => match model.decode(&decode, &samples) {
-                        Ok(segments) => Response::Decoded {
-                            segments,
-                            language: NO_LANGUAGE,
-                        },
-                        Err(message) => Response::Failed { message },
-                    },
-                }
-            }
-        };
-        protocol::send(output, &response)?;
-    }
-    Ok(())
 }
 
 /// The model at `path`, provided it is the pinned file.
@@ -120,9 +62,30 @@ fn load(path: &Path, bytes: u64, sha256: &str) -> Result<Loaded, String> {
     })
 }
 
-impl Loaded {
+impl Engine for Loaded {
+    fn load(path: &Path, bytes: u64, sha256: &str, _: bool) -> Result<Self, String> {
+        load(path, bytes, sha256)
+    }
+
+    fn device(&self) -> &'static str {
+        "cpu"
+    }
+
+    /// No prompt: Cohere takes neither a context nor a vocabulary.
+    fn text_context(&self) -> i32 {
+        0
+    }
+
+    fn tokenize(&self, _: &str) -> Option<Vec<i32>> {
+        None
+    }
+
     /// One window as segments in the Vulkan helper's terms.
-    fn decode(&mut self, decode: &Decode, samples: &[f32]) -> Result<Vec<RawSegment>, String> {
+    fn decode(
+        &mut self,
+        decode: &Decode,
+        samples: &[f32],
+    ) -> Result<(Vec<RawSegment>, i32), String> {
         if decode.translate {
             return Err("Cohere Transcribe does not translate".into());
         }
@@ -153,7 +116,7 @@ impl Loaded {
                 },
             )
             .map_err(|e| format!("Cohere failed: {e}"))?;
-        Ok(segments(&transcript, samples.len()))
+        Ok((segments(&transcript, samples.len()), NO_LANGUAGE))
     }
 }
 
@@ -230,34 +193,6 @@ mod tests {
     use sha2::{Digest, Sha256};
 
     use super::*;
-
-    /// Requests that need no model, through the real loop: decoding before any model is loaded
-    /// fails and leaves the helper running for the next request, and the prompt is refused.
-    #[test]
-    fn requests_before_a_model_is_loaded_are_answered_not_fatal() {
-        let mut input = Vec::new();
-        protocol::send(&mut input, &Request::Decode(Decode::default())).unwrap();
-        protocol::write_frame(&mut input, &protocol::samples_to_bytes(&[0.0; 16])).unwrap();
-        protocol::send(
-            &mut input,
-            &Request::Tokenize {
-                text: "IWAC".into(),
-            },
-        )
-        .unwrap();
-        let mut output = Vec::new();
-        serve(&mut input.as_slice(), &mut output).unwrap();
-        let mut answers = output.as_slice();
-        assert!(matches!(
-            protocol::receive::<Response>(&mut answers).unwrap(),
-            Some(Response::Failed { .. })
-        ));
-        assert_eq!(
-            protocol::receive::<Response>(&mut answers).unwrap(),
-            Some(Response::Tokens { tokens: None })
-        );
-        assert_eq!(protocol::receive::<Response>(&mut answers).unwrap(), None);
-    }
 
     #[test]
     fn a_model_that_is_not_the_pinned_file_is_refused_before_transcribe_reads_it() {
@@ -367,7 +302,7 @@ mod tests {
             threads: 4,
             ..Decode::default()
         };
-        let segments = loaded
+        let (segments, _) = loaded
             .decode(&decode, &samples[..samples.len().min(16_000 * 10)])
             .unwrap();
         eprintln!("{segments:?}");

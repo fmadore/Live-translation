@@ -16,7 +16,7 @@ use crate::errors::{AppError, id};
 use crate::ondevice::{self, OnDeviceReadiness};
 use crate::overlay::{self, OVERLAY_LABEL};
 use crate::secrets;
-use crate::session::SessionManager;
+use crate::session::{SessionManager, capture_lost};
 use crate::textscale;
 use crate::types::{AudioDevice, AudioSource, Provider, SourceSwitch, StartOptions, events};
 
@@ -93,8 +93,9 @@ fn paid_plan_required() -> AppError {
     AppError::complete(id::DEEPL_PAID_PLAN)
 }
 
-/// The failures at Start that no retry fixes get a sentence of their own: "the session could
-/// not be started" would not say that this PC, or this key's plan, can never run it.
+/// The failures at Start that need the operator to change something get a sentence of their
+/// own: "the session could not be started" would not say that this PC, or this key's plan, can
+/// never run it, nor that the application to caption has closed.
 fn start_error(error: &anyhow::Error) -> AppError {
     if let Some(unsupported) = error.downcast_ref::<crate::whisper::cpu::Unsupported>() {
         return AppError::with(id::WHISPER_CPU, unsupported);
@@ -102,7 +103,12 @@ fn start_error(error: &anyhow::Error) -> AppError {
     if error.downcast_ref::<secrets::FreePlanKey>().is_some() {
         return paid_plan_required();
     }
-    AppError::with(id::SESSION_START, error)
+    capture_lost(error).unwrap_or_else(|| AppError::with(id::SESSION_START, error))
+}
+
+/// Likewise for the audio test.
+fn audio_test_error(error: &anyhow::Error) -> AppError {
+    capture_lost(error).unwrap_or_else(|| AppError::with(id::AUDIO_TEST_START, error))
 }
 
 /// Continue one source of the running session with offline Whisper, from the operator's
@@ -248,7 +254,7 @@ pub async fn start_audio_test(
             system_capture.unwrap_or_default(),
         )
         .await
-        .map_err(|error| AppError::with(id::AUDIO_TEST_START, &error))
+        .map_err(|error| audio_test_error(&error))
 }
 
 #[tauri::command]
@@ -379,6 +385,21 @@ mod tests {
         assert_eq!(
             start_error(&anyhow::anyhow!("no device")).id,
             id::SESSION_START
+        );
+    }
+
+    /// An application that closed between being chosen and Start used to give a generic
+    /// sentence with English detail, though the capture's own failure had the right one.
+    #[test]
+    fn an_application_that_closed_before_start_gets_its_own_sentence() {
+        let closed = anyhow::Error::new(crate::audio::CaptureLost::ApplicationClosed)
+            .context("invalid options");
+        let expected = AppError::complete(id::APPLICATION_CLOSED);
+        assert_eq!(start_error(&closed), expected);
+        assert_eq!(audio_test_error(&closed), expected);
+        assert_eq!(
+            audio_test_error(&anyhow::anyhow!("no device")),
+            AppError::with(id::AUDIO_TEST_START, "no device")
         );
     }
 

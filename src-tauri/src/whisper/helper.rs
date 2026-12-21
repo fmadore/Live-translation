@@ -80,6 +80,9 @@ const POLL: Duration = Duration::from_millis(100);
 const RECENT_LINES: usize = 40;
 /// How long to wait for the last of those lines once the helper has ended.
 const LAST_WORDS: Duration = Duration::from_millis(300);
+/// How long the lines written before an answer may take to be read, once the answer has been:
+/// they come through another pipe, on another thread.
+const LOG_LAG: Duration = Duration::from_millis(100);
 /// The longest reason shown to the operator.
 const MAX_REASON: usize = 240;
 
@@ -125,7 +128,8 @@ pub struct Worker {
     serial: u64,
     /// What the helper answers, read on a thread of its own so every wait can time out.
     answers: Receiver<io::Result<Response>>,
-    /// Its last lines on standard error, and the thread reading them.
+    /// Its last lines on standard error since the last request was sent, and the thread
+    /// reading them.
     recent: Arc<Mutex<VecDeque<String>>>,
     log: Option<JoinHandle<()>>,
     helper: Helper,
@@ -315,7 +319,7 @@ impl Worker {
                 self.text_context = text_context;
                 Ok(())
             }
-            Ok(Response::Failed { message }) => Err(anyhow!(message)),
+            Ok(Response::Failed { message }) => Err(self.answered_failure(message)),
             Ok(other) => bail!(
                 "Unexpected answer from the {}: {other:?}",
                 self.helper.label
@@ -363,6 +367,14 @@ impl Worker {
         }
     }
 
+    /// The failure a helper still running answered with, with the reason it gave on standard
+    /// error in front of it: "Could not load the model" is all whisper.cpp hands back when the
+    /// device is out of memory, which ggml only writes there.
+    fn answered_failure(&mut self, message: String) -> anyhow::Error {
+        std::thread::sleep(LOG_LAG);
+        self.explained(anyhow!(message))
+    }
+
     /// Send `request` (and `samples`, for a window) and wait for its answer. The timeout and
     /// `abort` run from the start of the write, not from its end. The helper is stopped when
     /// the wait times out, its answer is unreadable or `abort` fires, so it can never answer
@@ -380,6 +392,11 @@ impl Worker {
         engine::send(&mut framed, request)?;
         self.serial += 1;
         let serial = self.serial;
+        // What it wrote about an earlier request explains nothing about this one. What it wrote
+        // as it started may explain the first.
+        if serial > 1 {
+            lock(&self.recent).clear();
+        }
         let queued = self.outgoing.as_ref().is_some_and(|outgoing| {
             outgoing
                 .send(Outgoing {
@@ -488,7 +505,9 @@ impl Worker {
         let request = Request::Decode(decode.clone());
         match self.ask(&request, Some(samples), self.timeouts.decode, Some(abort)) {
             Ok(Response::Decoded { segments, language }) => Ok(Ok((segments, language))),
-            Ok(Response::Failed { message }) => Ok(Err(message)),
+            Ok(Response::Failed { message }) => {
+                Ok(Err(format!("{:#}", self.answered_failure(message))))
+            }
             Ok(other) => {
                 // Answers out of step with the requests: the helper cannot be trusted further.
                 self.end();
@@ -958,6 +977,8 @@ mod tests {
     /// What the tests' helper does with each request it reads, in order.
     enum Reply {
         Answer(Response),
+        /// The same, after writing a line on standard error.
+        Log(&'static str, Response),
         /// A frame that is not a message.
         Garbage,
         /// Read on and never answer, as a helper stuck in a driver call.
@@ -983,7 +1004,7 @@ mod tests {
         let asked = Arc::new(Mutex::new(0));
         let counted = asked.clone();
         std::thread::spawn(move || {
-            let _log = log_out;
+            let mut log = log_out;
             for reply in script {
                 let Ok(Some(request)) = engine::receive::<Request>(&mut requests) else {
                     return;
@@ -996,6 +1017,10 @@ mod tests {
                 *counted.lock().unwrap() += 1;
                 match reply {
                     Reply::Answer(response) => engine::send(&mut answers, &response).unwrap(),
+                    Reply::Log(line, response) => {
+                        writeln!(log, "{line}").unwrap();
+                        engine::send(&mut answers, &response).unwrap();
+                    }
                     Reply::Garbage => engine::write_frame(&mut answers, b"{not json").unwrap(),
                     Reply::Silence => {
                         while let Ok(Some(_)) = engine::read_frame(&mut requests) {}
@@ -1084,6 +1109,59 @@ mod tests {
         assert!(error.contains("failed twice"), "{error}");
         assert!(error.contains("Whisper failed: -6"), "{error}");
         assert_eq!(*asked.lock().unwrap(), 2);
+    }
+
+    /// A failure the helper answers says nothing but whisper.cpp's code: the reason is what
+    /// ggml wrote on standard error meanwhile.
+    #[test]
+    fn a_failure_the_helper_answers_carries_its_reason() {
+        const FULL: &str = "ggml_vulkan: Device memory allocation of size 574000000 failed.";
+        let (mut worker, _) = scripted(
+            vec![Reply::Log(
+                FULL,
+                Response::Failed {
+                    message: "Could not load the model".into(),
+                },
+            )],
+            QUICK,
+        );
+        let error = worker
+            .load(&load_request(), &CancellationToken::new())
+            .unwrap_err();
+        assert_eq!(
+            format!("{error:#}"),
+            format!("{FULL}: Could not load the model")
+        );
+
+        let (mut worker, _) = scripted(
+            vec![Reply::Answer(failed()), Reply::Log(FULL, failed())],
+            QUICK,
+        );
+        let error = format!("{:#}", window(&mut worker).unwrap_err());
+        assert!(error.contains(FULL), "{error}");
+        assert!(error.contains("Whisper failed: -6"), "{error}");
+    }
+
+    /// A line about an earlier window, which the helper got over, is not why a later one failed.
+    #[test]
+    fn a_line_about_an_earlier_request_explains_no_later_failure() {
+        let (mut worker, _) = scripted(
+            vec![
+                Reply::Log("ggml_vulkan: an earlier error", decoded("first")),
+                Reply::Answer(failed()),
+                Reply::Answer(failed()),
+            ],
+            QUICK,
+        );
+        window(&mut worker).unwrap();
+        // Until the line has been read, or it would be too late to be the wrong answer.
+        let said = Instant::now() + Duration::from_secs(10);
+        while lock(&worker.recent).is_empty() && Instant::now() < said {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let error = format!("{:#}", window(&mut worker).unwrap_err());
+        assert!(error.contains("failed twice"), "{error}");
+        assert!(!error.contains("earlier"), "{error}");
     }
 
     /// The helper itself failing is never retried: the caller moves to the processor at once.

@@ -226,7 +226,7 @@ mod mac {
 mod platform {
     use super::*;
     use windows_sys::Win32::Foundation::{
-        CloseHandle, FILETIME, HANDLE, HWND, LPARAM, WAIT_TIMEOUT,
+        CloseHandle, ERROR_INVALID_PARAMETER, FILETIME, HANDLE, HWND, LPARAM, WAIT_TIMEOUT,
     };
     use windows_sys::Win32::System::Threading::{
         GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
@@ -257,7 +257,18 @@ mod platform {
                     pid,
                 )
             };
-            anyhow::ensure!(!handle.is_null(), "selected application is unavailable");
+            if handle.is_null() {
+                let error = std::io::Error::last_os_error();
+                // How Windows says that no process has this id (any longer).
+                let gone = error
+                    .raw_os_error()
+                    .and_then(|code| u32::try_from(code).ok())
+                    == Some(ERROR_INVALID_PARAMETER);
+                anyhow::ensure!(!gone, crate::audio::CaptureLost::ApplicationClosed);
+                return Err(
+                    anyhow::Error::new(error).context("selected application is unavailable")
+                );
+            }
             Ok(Self(handle))
         }
         fn identity(&self, pid: u32) -> anyhow::Result<ProcessIdentity> {
