@@ -10,6 +10,7 @@ mod app_menu;
 mod atomic_file;
 mod audio;
 mod awake;
+mod blocking;
 mod clipboard;
 // Compiled in for the tests that keep the handler, the generated permissions and the two
 // capability files in step; `build.rs` reads the same file to generate the permissions.

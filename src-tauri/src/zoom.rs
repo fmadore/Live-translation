@@ -30,6 +30,7 @@ use tauri::{AppHandle, Emitter, State};
 use tokio::sync::{Mutex as AsyncMutex, mpsc};
 use tokio_util::sync::CancellationToken;
 
+use crate::blocking;
 use crate::errors::{AppError, id};
 use crate::sync::lock;
 use crate::types::{Caption, Origin, Provider, events};
@@ -440,9 +441,7 @@ pub async fn zoom_captions_status(zoom: State<'_, ZoomCaptions>) -> Result<ZoomS
 /// `open_support_page` takes none: the interface must not be able to hand the shell a URL.
 #[tauri::command]
 pub async fn open_zoom_guide() -> Result<(), AppError> {
-    tauri::async_runtime::spawn_blocking(|| crate::support::open(GUIDE_URL))
-        .await
-        .map_err(|e| AppError::with(id::TASK_FAILED, e))?
+    blocking::run(|| crate::support::open(GUIDE_URL)).await?
 }
 
 #[cfg(test)]

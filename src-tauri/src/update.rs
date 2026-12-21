@@ -35,6 +35,7 @@ use tauri::{AppHandle, Manager, State};
 use tokio::sync::Mutex as AsyncMutex;
 
 use crate::atomic_file;
+use crate::blocking;
 use crate::errors::{AppError, id};
 use crate::session::SessionManager;
 use crate::sync::lock;
@@ -265,9 +266,7 @@ impl Updates {
     ) -> Result<T, AppError> {
         let io = Arc::clone(&self.io);
         let path = cx.path.clone();
-        tauri::async_runtime::spawn_blocking(move || step(&io, &path))
-            .await
-            .map_err(|e| AppError::with(id::TASK_FAILED, e))
+        blocking::run(move || step(&io, &path)).await
     }
 
     /// The status, counting this process's launch the first time it is asked for, until the
@@ -551,9 +550,7 @@ async fn blocking<T: Send + 'static>(
     app: AppHandle,
     step: impl FnOnce(&Updates, &Context) -> T + Send + 'static,
 ) -> Result<T, AppError> {
-    tauri::async_runtime::spawn_blocking(move || step(&app.state::<Updates>(), &context(&app)))
-        .await
-        .map_err(|e| AppError::with(id::TASK_FAILED, e))
+    blocking::run(move || step(&app.state::<Updates>(), &context(&app))).await
 }
 
 /// Where the check stands, for the start screen and Settings › App. The first call of a
@@ -599,7 +596,5 @@ pub async fn open_release_page(app: AppHandle) -> Result<(), AppError> {
             "no newer version is on offer",
         ));
     };
-    tauri::async_runtime::spawn_blocking(move || crate::support::open(&page))
-        .await
-        .map_err(|e| AppError::with(id::TASK_FAILED, e))?
+    blocking::run(move || crate::support::open(&page)).await?
 }
