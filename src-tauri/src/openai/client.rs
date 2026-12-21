@@ -342,7 +342,7 @@ mod tests {
             let control = h.send(&frame).control;
             let got = match control {
                 MessageControl::Handover { .. } => "handover",
-                MessageControl::Reconnect => "reconnect",
+                MessageControl::Reconnect(_) => "reconnect",
                 MessageControl::Fatal(_) => "fatal",
                 _ => "other",
             };

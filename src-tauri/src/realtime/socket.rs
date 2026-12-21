@@ -84,13 +84,10 @@ impl Connection {
         match timeout(SEND_TIMEOUT, self.write.send(message)).await {
             Ok(Ok(())) => Ok(()),
             Ok(Err(error)) => Err(anyhow::Error::from(error).context(what).into()),
-            Err(_) => {
-                tracing::warn!(
-                    "{what}: no progress for {} seconds; reconnecting",
-                    SEND_TIMEOUT.as_secs()
-                );
-                Err(RunEnd::Reconnect)
-            }
+            Err(_) => Err(RunEnd::Failed(anyhow::anyhow!(
+                "{what}: no progress for {} seconds",
+                SEND_TIMEOUT.as_secs()
+            ))),
         }
     }
 
@@ -376,10 +373,16 @@ async fn open<P: RealtimeProtocol, E: Events>(
             MessageControl::Continue if outcome.signal == Signal::SetupComplete => return Ok(conn),
             MessageControl::Continue => {}
             MessageControl::Fatal(message) => return Err(RunEnd::Fatal(message)),
-            // The provider's own transient error, or its session ending before it began.
-            MessageControl::Reconnect
-            | MessageControl::Handover { .. }
-            | MessageControl::Closed => {
+            // The provider's own transient error.
+            MessageControl::Reconnect(reason) => {
+                conn.close().await;
+                return Err(RunEnd::SetupFailed {
+                    reason,
+                    close_code: None,
+                });
+            }
+            // Its session ending before it began.
+            MessageControl::Handover { .. } | MessageControl::Closed => {
                 conn.close().await;
                 return Err(RunEnd::SetupFailed {
                     reason: format!(
@@ -452,18 +455,18 @@ pub(super) fn setup_closed<P: RealtimeProtocol>(frame: Option<&CloseFrame>) -> R
 
 /// A Close frame once streaming, read the same way as during setup. A refusal ends the source
 /// with the provider's reason; any other close reconnects with backoff, and the code and reason
-/// it carried are the Reconnecting detail, so a provider that keeps closing says why. A Close
-/// with neither says no more than the socket ending, and reconnects as that does.
+/// it carried are the Reconnecting detail, so a provider that keeps closing says why.
 pub(super) fn stream_closed<P: RealtimeProtocol>(frame: Option<&CloseFrame>) -> RunEnd {
     let close = Close::of(frame);
     let detail = close_detail(&close);
     match close.verdict() {
         Verdict::Fatal => RunEnd::Fatal(format!("{} closed the session{detail}", P::NAME)),
-        Verdict::Retry | Verdict::Handover if detail.is_empty() => RunEnd::Reconnect,
-        Verdict::Retry | Verdict::Handover => {
-            RunEnd::Failed(anyhow::anyhow!("{} closed the connection{detail}", P::NAME))
-        }
+        Verdict::Retry | Verdict::Handover => connection_closed::<P>(&detail),
     }
+}
+
+fn connection_closed<P: RealtimeProtocol>(detail: &str) -> RunEnd {
+    RunEnd::Failed(anyhow::anyhow!("{} closed the connection{detail}", P::NAME))
 }
 
 async fn pump<P: RealtimeProtocol, E: Events>(
@@ -595,7 +598,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
 
             maybe_message = conn.read.next() => {
                 let message = match maybe_message {
-                    None => return RunEnd::Reconnect,
+                    None => return connection_closed::<P>(""),
                     Some(Err(error)) => {
                         return anyhow::Error::from(error).context("WebSocket read error").into();
                     }
@@ -631,7 +634,9 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                 }
                 match outcome.control {
                     MessageControl::Continue => {}
-                    MessageControl::Reconnect => return RunEnd::Reconnect,
+                    MessageControl::Reconnect(reason) => {
+                        return RunEnd::Failed(anyhow::anyhow!("{} — {reason}", P::NAME));
+                    }
                     // The last one to three seconds of audio sent are still being worked on,
                     // and dropping the socket now lost them as text once per handover. Drain
                     // it first, within the time the provider says it has left, holding the
@@ -675,13 +680,11 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                 if deadline > Instant::now() {
                     silence.as_mut().reset(deadline);
                 } else {
-                    tracing::warn!(
-                        ?origin,
-                        "{} sent nothing, not even a pong, for {} seconds; reconnecting",
+                    return RunEnd::Failed(anyhow::anyhow!(
+                        "{} sent nothing, not even a pong, for {} seconds",
                         P::NAME,
                         INBOUND_TIMEOUT.as_secs()
-                    );
-                    return RunEnd::Reconnect;
+                    ));
                 }
             }
 
@@ -764,7 +767,8 @@ fn handle_socket_message<P: RealtimeProtocol, E: Events>(
         Message::Binary(bytes) => std::str::from_utf8(&bytes)
             .map(|text| proto.handle_message(text, acc))
             .unwrap_or_default(),
-        Message::Close(_) => MessageOutcome::control(MessageControl::Reconnect),
+        // Only during a drain, which it ends: setup and streaming read a Close themselves.
+        Message::Close(_) => MessageOutcome::control(MessageControl::Closed),
         _ => MessageOutcome::default(),
     };
     if let Some(usage) = outcome.usage
@@ -927,7 +931,7 @@ async fn drain<P: RealtimeProtocol, E: Events>(
                 match outcome.control {
                     // A `goAway` now changes nothing: the socket is closing anyway.
                     MessageControl::Continue | MessageControl::Handover { .. } => {}
-                    MessageControl::Closed | MessageControl::Reconnect => break,
+                    MessageControl::Closed | MessageControl::Reconnect(_) => break,
                     MessageControl::Fatal(message) => {
                         tracing::info!(
                             provider = P::NAME,

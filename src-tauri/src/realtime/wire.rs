@@ -88,12 +88,13 @@ pub enum Verdict {
 }
 
 impl Verdict {
-    /// As a message's control. `fatal` is the operator's detail, built only when it is needed.
-    pub fn control(self, fatal: impl FnOnce() -> String) -> MessageControl {
+    /// As a message's control. `detail` words the failure for the operator, who reads it whether
+    /// it ends the source or only reconnects it.
+    pub fn control(self, detail: impl FnOnce() -> String) -> MessageControl {
         match self {
             Self::Handover => MessageControl::Handover { time_left: None },
-            Self::Retry => MessageControl::Reconnect,
-            Self::Fatal => MessageControl::Fatal(fatal()),
+            Self::Retry => MessageControl::Reconnect(detail()),
+            Self::Fatal => MessageControl::Fatal(detail()),
         }
     }
 }
@@ -214,10 +215,9 @@ pub fn classify(code: Option<u64>, names: &[&str], message: &str) -> Verdict {
     }
 }
 
-/// A provider's `error` event as every client acts on it: read by `classify_json`; when it ends
-/// the source, worded `"{label}: {error}"` (the error alone without a label) for the operator,
-/// who reads it after the provider's name; otherwise logged, since the operator sees only the
-/// Reconnecting or the handover it causes.
+/// A provider's `error` event as every client acts on it: read by `classify_json`, and worded
+/// `"{label}: {error}"` (the error alone without a label) for the operator, who reads it after
+/// the provider's name. One that does not end the source is logged here too.
 pub fn provider_error<P: RealtimeProtocol>(
     proto: &P,
     label: Option<&str>,
@@ -543,10 +543,10 @@ mod tests {
             Verdict::Handover.control(String::new),
             MessageControl::Handover { time_left: None }
         ));
-        assert!(matches!(
-            Verdict::Retry.control(|| unreachable!("only a fatal verdict words its detail")),
-            MessageControl::Reconnect
-        ));
+        let MessageControl::Reconnect(reason) = Verdict::Retry.control(|| "busy".into()) else {
+            panic!("expected a reconnect");
+        };
+        assert_eq!(reason, "busy");
         let MessageControl::Fatal(detail) = Verdict::Fatal.control(|| "refused".into()) else {
             panic!("expected a fatal control");
         };

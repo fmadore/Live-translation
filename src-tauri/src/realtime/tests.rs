@@ -75,7 +75,10 @@ fn final_(text: &str) -> Event {
 /// Every final caption's turn id and start, in the order they were emitted.
 type Finals = std::sync::Arc<std::sync::Mutex<Vec<(u64, u64)>>>;
 
-struct Recorder(mpsc::UnboundedSender<(Instant, Event)>, Finals);
+/// The detail of every status that carried one, in the order they were reported.
+type Details = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
+
+struct Recorder(mpsc::UnboundedSender<(Instant, Event)>, Finals, Details);
 
 impl Events for Recorder {
     fn caption(&self, caption: Caption<'_>) {
@@ -93,7 +96,10 @@ impl Events for Recorder {
     }
 
     fn status(&self, update: StatusUpdate) {
-        let event = Event::Status(update.state, update.message.map(|message| message.id));
+        let message = update.message;
+        let detail = message.as_ref().and_then(|message| message.detail.clone());
+        self.2.lock().unwrap().extend(detail);
+        let event = Event::Status(update.state, message.map(|message| message.id));
         let _ = self.0.send((Instant::now(), event));
     }
 
@@ -245,7 +251,7 @@ impl RealtimeProtocol for Fake {
             "goaway" => MessageOutcome::control(MessageControl::Handover { time_left: None }),
             "closed" => MessageOutcome::control(MessageControl::Closed),
             "fatal" => MessageOutcome::control(MessageControl::Fatal("refused".into())),
-            "retry" => MessageOutcome::control(MessageControl::Reconnect),
+            "retry" => MessageOutcome::control(MessageControl::Reconnect("busy".into())),
             _ => {
                 if let Some(text) = text.strip_prefix("text:") {
                     acc.text = text.into();
@@ -312,6 +318,7 @@ struct Client {
     cancel: CancellationToken,
     task: JoinHandle<()>,
     finals: Finals,
+    details: Details,
 }
 
 impl Client {
@@ -327,13 +334,14 @@ impl Client {
     /// one when a source starts, or is continued by another engine.
     fn start_on(fake: Fake, clock: SessionClock, turns: TurnCounter) -> Self {
         let finals = Finals::default();
+        let details = Details::default();
         let (recorder, events) = mpsc::unbounded_channel();
         // The producer queue's real size: what a handover can hold without the runner's help.
         let (audio, audio_rx) = mpsc::channel(5);
         let (pause, pause_rx) = watch::channel(false);
         let cancel = CancellationToken::new();
         let task = tokio::spawn(run_session(
-            Recorder(recorder, finals.clone()),
+            Recorder(recorder, finals.clone(), details.clone()),
             fake,
             audio_rx,
             cancel.clone(),
@@ -348,6 +356,7 @@ impl Client {
             cancel,
             task,
             finals,
+            details,
         }
     }
 
@@ -358,6 +367,15 @@ impl Client {
             .unwrap_or_else(|_| panic!("still waiting for {expected:?}"))
             .unwrap_or_else(|| panic!("the runner ended before {expected:?}"));
         assert_eq!(event, expected);
+        at
+    }
+
+    /// The Reconnecting reported as the connection was lost, whose detail must be `reason`;
+    /// returns when it was reported.
+    async fn expect_lost(&mut self, reason: &str) -> Instant {
+        let lost = Event::Status(SessionState::Reconnecting, Some(id::PROVIDER_RECONNECTING));
+        let at = self.expect(lost).await;
+        assert_eq!(self.details.lock().unwrap().last().unwrap(), reason);
         at
     }
 
@@ -899,11 +917,13 @@ async fn a_handover_straight_after_connecting_backs_off() {
     let (mut client, mut peer, _) = running(&server).await;
     peer.listen_for(Duration::from_secs(2)).await;
 
-    let moved_at = Instant::now();
     peer.send("goaway").await;
+    let lost_at = client
+        .expect_lost("Fake ended the session soon after it opened")
+        .await;
     client.expect(status(SessionState::Reconnecting)).await;
     let _next = server.accept().await;
-    assert!(Instant::now() - moved_at >= INITIAL_BACKOFF);
+    assert!(Instant::now() - lost_at >= INITIAL_BACKOFF);
 
     client.cancel.cancel();
     client.finished().await;
@@ -938,12 +958,32 @@ async fn a_server_close_mid_stream_reconnects() {
     let (mut client, mut peer, _) = running(&server).await;
     peer.0.close(None).await.unwrap();
 
+    client.expect_lost("Fake closed the connection").await;
     client.expect(status(SessionState::Reconnecting)).await;
     let mut next = server.accept().await;
     next.ready().await;
     client.expect(status(SessionState::Running)).await;
 
     drop(next);
+    client.cancel.cancel();
+    client.finished().await;
+}
+
+/// A transient error is said as it happens, with the provider's words: the source used to keep
+/// showing Running through the whole backoff, up to 16 seconds without captions, and then
+/// reconnect without a reason.
+#[tokio::test(start_paused = true)]
+async fn a_transient_error_mid_stream_is_reported_before_the_backoff() {
+    tick_clock();
+    let server = Server::bind().await;
+    let (mut client, mut peer, _) = running(&server).await;
+    let failed_at = Instant::now();
+    peer.send("retry").await;
+    let at = client.expect_lost("Fake — busy").await;
+    assert!(at - failed_at < INITIAL_BACKOFF);
+    let at = client.expect(status(SessionState::Reconnecting)).await;
+    assert!(at - failed_at >= INITIAL_BACKOFF);
+
     client.cancel.cancel();
     client.finished().await;
 }
@@ -1077,10 +1117,10 @@ fn a_close_is_reported_with_its_code_and_reason() {
         error.to_string(),
         "Fake closed the connection (close code 1011: Busy.)"
     );
-    assert!(matches!(
-        socket::stream_closed::<Fake>(None),
-        RunEnd::Reconnect
-    ));
+    let RunEnd::Failed(error) = socket::stream_closed::<Fake>(None) else {
+        panic!("a bare close reconnects");
+    };
+    assert_eq!(error.to_string(), "Fake closed the connection");
     let RunEnd::Fatal(message) = socket::stream_closed::<Fake>(Some(&frame(1008, "No."))) else {
         panic!("a policy close ends the source");
     };
@@ -1171,30 +1211,21 @@ async fn a_transient_error_during_setup_is_retried_and_an_accepted_setup_resets_
     for _ in 1..MAX_SETUP_FAILURES {
         let mut peer = server.accept().await;
         peer.send("retry").await;
-        client
-            .expect(Event::Status(
-                SessionState::Reconnecting,
-                Some(id::PROVIDER_RECONNECTING),
-            ))
-            .await;
+        client.expect_lost("busy").await;
         client.expect(status(SessionState::Reconnecting)).await;
     }
     let mut accepted = server.accept().await;
     accepted.ready().await;
     client.expect(status(SessionState::Running)).await;
     accepted.0.close(None).await.unwrap();
+    client.expect_lost("Fake closed the connection").await;
     client.expect(status(SessionState::Reconnecting)).await;
 
     // As many failures again, and still retrying: the count started over.
     for _ in 1..MAX_SETUP_FAILURES {
         let mut peer = server.accept().await;
         peer.send("retry").await;
-        client
-            .expect(Event::Status(
-                SessionState::Reconnecting,
-                Some(id::PROVIDER_RECONNECTING),
-            ))
-            .await;
+        client.expect_lost("busy").await;
         client.expect(status(SessionState::Reconnecting)).await;
     }
 
@@ -1283,12 +1314,15 @@ async fn a_peer_that_goes_silent_is_abandoned_for_a_new_connection() {
     let server = Server::bind().await;
     let (mut client, _silent, running_at) = running(&server).await;
 
-    let at = client.expect(status(SessionState::Reconnecting)).await;
+    let at = client
+        .expect_lost("Fake sent nothing, not even a pong, for 30 seconds")
+        .await;
     let waited = at - running_at;
     assert!(
         waited >= INBOUND_TIMEOUT && waited < INBOUND_TIMEOUT + Duration::from_secs(5),
         "reconnected after {waited:?}"
     );
+    client.expect(status(SessionState::Reconnecting)).await;
     let mut next = server.accept().await;
     next.ready().await;
     client.expect(status(SessionState::Running)).await;
@@ -1316,7 +1350,9 @@ async fn a_send_that_cannot_complete_reconnects() {
         }
     });
 
-    let at = client.expect(status(SessionState::Reconnecting)).await;
+    let at = client
+        .expect_lost("failed to send audio chunk: no progress for 3 seconds")
+        .await;
     assert!(
         at - running_at < INBOUND_TIMEOUT,
         "took {:?}",
@@ -1439,6 +1475,7 @@ async fn the_runner_closes_a_turn_with_what_the_provider_holds_unshown() {
 
     peer.send("unshown:Hoy").await;
     peer.send("retry").await;
+    client.expect_lost("Fake — busy").await;
     client.expect(final_("Hoy")).await;
     client.expect(status(SessionState::Reconnecting)).await;
     client.cancel.cancel();
@@ -1696,10 +1733,12 @@ async fn a_quiet_socket_that_stays_open_or_one_that_spoke_is_not_a_failed_setup(
         if attempt % 2 == 0 {
             assert!(peer.listen_for(UNCONFIRMED_OPEN).await.is_empty());
             peer.0.close(None).await.unwrap();
+            client.expect_lost("Fake closed the connection").await;
         } else {
             peer.send("text:hola").await;
             peer.0.close(None).await.unwrap();
             client.expect(interim("hola")).await;
+            client.expect_lost("Fake closed the connection").await;
             client.expect(final_("hola")).await;
         }
         client.expect(status(SessionState::Reconnecting)).await;
@@ -1942,6 +1981,9 @@ async fn slow_prepare_and_setup_do_not_count_as_stable_streaming_uptime() {
     peer.listen_for(Duration::from_secs(5)).await;
     let moved_at = Instant::now();
     peer.send("goaway").await;
+    client
+        .expect_lost("Fake ended the session soon after it opened")
+        .await;
     client.expect(status(SessionState::Reconnecting)).await;
     let _next = server.accept().await;
     assert!(

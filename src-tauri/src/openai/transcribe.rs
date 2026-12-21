@@ -793,7 +793,7 @@ mod tests {
             let frame = format!(r#"{{"type":"error","error":{error}}}"#);
             let got = match h.send(&frame).control {
                 MessageControl::Handover { .. } => "handover",
-                MessageControl::Reconnect => "reconnect",
+                MessageControl::Reconnect(_) => "reconnect",
                 MessageControl::Fatal(_) => "fatal",
                 _ => "other",
             };

@@ -27,8 +27,6 @@ const RETRY_AFTER_MARGIN: Duration = Duration::from_secs(1);
 pub(super) enum RunEnd {
     /// Stop, or the producer finished: the source is over.
     Stopped,
-    /// The connection was lost, or the provider reported a failure a new one can recover from.
-    Reconnect,
     /// The provider is ending a healthy connection: Gemini's `goAway` ahead of its session cap,
     /// or a session that ended mid-stream.
     Handover,
@@ -50,7 +48,8 @@ pub(super) enum RunEnd {
     /// stored key that is not a valid header value, say) or the setup message. Every retry
     /// would build the same thing, so none is made.
     Malformed(anyhow::Error),
-    /// A connect, read or send failed. Retried with backoff, and shown to the operator.
+    /// The connection could not be made or was lost, or the provider reported a failure a new one
+    /// can recover from. Retried with backoff, and shown to the operator.
     Failed(anyhow::Error),
     /// A handshake or REST session request answered 429 or 503 with a `Retry-After` header.
     /// Waits at least `retry_after` (plus per-source jitter) before reconnecting.
@@ -247,7 +246,7 @@ impl Reconnect {
                 self.backoff = (self.backoff * 2).min(MAX_BACKOFF);
                 After::Backoff(wait)
             }
-            RunEnd::Handover | RunEnd::Reconnect | RunEnd::Failed(_) => self.back_off(),
+            RunEnd::Handover | RunEnd::Failed(_) => self.back_off(),
         }
     }
 
@@ -278,7 +277,6 @@ pub(super) fn unconfirmed_end(
         return end;
     }
     let reason = match &end {
-        RunEnd::Reconnect => format!("{provider} closed the connection as soon as it opened"),
         RunEnd::Handover => format!("{provider} ended the session as soon as it opened"),
         RunEnd::Failed(error) => format!("{error:#}"),
         _ => return end,
@@ -303,6 +301,10 @@ mod tests {
     const SHORT: Duration = Duration::from_secs(2);
     const LONG: Duration = Duration::from_secs(600);
 
+    fn lost() -> RunEnd {
+        RunEnd::Failed(anyhow::anyhow!("DeepL closed the connection"))
+    }
+
     fn connecting() -> Connect {
         Connect {
             status: Some(SessionState::Connecting),
@@ -324,7 +326,7 @@ mod tests {
         let mut policy = Reconnect::new(Origin::Microphone);
         assert_eq!(policy.connect(), connecting());
         assert_eq!(
-            policy.after(&RunEnd::Reconnect, SHORT),
+            policy.after(&lost(), SHORT),
             After::Backoff(INITIAL_BACKOFF)
         );
         assert_eq!(policy.connect(), reconnecting());
@@ -334,9 +336,7 @@ mod tests {
     fn failures_back_off_exponentially_up_to_a_cap_and_a_stable_connection_resets_it() {
         let mut policy = Reconnect::new(Origin::Microphone);
         policy.connect();
-        let waits: Vec<_> = (0..7)
-            .map(|_| policy.after(&RunEnd::Reconnect, SHORT))
-            .collect();
+        let waits: Vec<_> = (0..7).map(|_| policy.after(&lost(), SHORT)).collect();
         let secs = |s| After::Backoff(Duration::from_secs(s));
         assert_eq!(
             waits,
@@ -350,16 +350,14 @@ mod tests {
                 secs(16)
             ]
         );
-        // A connection error is retried the same way.
-        let failed = RunEnd::Failed(anyhow::anyhow!("connect failed"));
-        assert_eq!(policy.after(&failed, LONG), secs(1));
+        assert_eq!(policy.after(&lost(), LONG), secs(1));
     }
 
     #[test]
     fn the_system_source_reconnects_slightly_after_the_microphone() {
         let mut policy = Reconnect::new(Origin::System);
         assert_eq!(
-            policy.after(&RunEnd::Reconnect, SHORT),
+            policy.after(&lost(), SHORT),
             After::Backoff(INITIAL_BACKOFF + Duration::from_millis(173))
         );
     }
@@ -381,7 +379,7 @@ mod tests {
             }
         );
         // Only the connection straight after the handover catches up.
-        policy.after(&RunEnd::Reconnect, SHORT);
+        policy.after(&lost(), SHORT);
         assert_eq!(policy.connect(), reconnecting());
     }
 
@@ -400,7 +398,7 @@ mod tests {
     fn a_pause_resumes_as_a_fresh_start_without_backoff() {
         let mut policy = Reconnect::new(Origin::Microphone);
         policy.connect();
-        policy.after(&RunEnd::Reconnect, SHORT);
+        policy.after(&lost(), SHORT);
         policy.connect();
         assert_eq!(policy.after(&RunEnd::Paused, SHORT), After::Now);
         policy.resumed();
@@ -449,7 +447,7 @@ mod tests {
             assert_ne!(policy.after(&setup_failed(), SHORT), After::Stop);
         }
         policy.established();
-        policy.after(&RunEnd::Reconnect, LONG);
+        policy.after(&lost(), LONG);
         for _ in 1..MAX_SETUP_FAILURES {
             assert_ne!(policy.after(&setup_failed(), SHORT), After::Stop);
         }
@@ -467,7 +465,6 @@ mod tests {
     fn a_connection_ended_at_once_without_a_word_counts_as_a_failed_setup() {
         let early = Duration::from_millis(300);
         for end in [
-            RunEnd::Reconnect,
             RunEnd::Handover,
             RunEnd::Failed(anyhow::anyhow!(
                 "DeepL closed the connection (close code 1011)"
@@ -483,7 +480,7 @@ mod tests {
         }
         let mut policy = Reconnect::new(Origin::Microphone);
         for attempt in 1..=MAX_SETUP_FAILURES {
-            let end = unconfirmed_end(RunEnd::Reconnect, early, false, "DeepL");
+            let end = unconfirmed_end(lost(), early, false, "DeepL");
             let after = policy.after(&end, early);
             assert_eq!(after == After::Stop, attempt == MAX_SETUP_FAILURES);
         }
@@ -495,8 +492,8 @@ mod tests {
     fn a_quiet_connection_that_stays_open_or_one_that_spoke_is_untouched() {
         let reconnect = |open_for, heard| {
             matches!(
-                unconfirmed_end(RunEnd::Reconnect, open_for, heard, "DeepL"),
-                RunEnd::Reconnect
+                unconfirmed_end(lost(), open_for, heard, "DeepL"),
+                RunEnd::Failed(_)
             )
         };
         assert!(reconnect(UNCONFIRMED_OPEN, false));

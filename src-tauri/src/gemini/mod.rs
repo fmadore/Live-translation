@@ -250,7 +250,7 @@ mod tests {
             r#"{"error":{"code":500,"message":"Internal error encountered.","status":"INTERNAL"}}"#,
         ] {
             assert!(
-                matches!(transcribe.send(frame).control, MessageControl::Reconnect),
+                matches!(transcribe.send(frame).control, MessageControl::Reconnect(_)),
                 "{frame}"
             );
         }

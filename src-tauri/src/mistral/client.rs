@@ -664,7 +664,7 @@ mod tests {
             let frame = format!(r#"{{"type":"error","error":{error}}}"#);
             let control = h.send(&frame).control;
             assert_eq!(
-                matches!(control, MessageControl::Reconnect),
+                matches!(control, MessageControl::Reconnect(_)),
                 reconnects,
                 "{error} -> {control:?}"
             );

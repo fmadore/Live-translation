@@ -197,7 +197,9 @@ impl TurnAccumulator {
 pub enum MessageControl {
     #[default]
     Continue,
-    Reconnect,
+    /// The provider reported a failure a new connection can get past, worded as for `Fatal`:
+    /// reconnect with backoff, with that as the Reconnecting detail.
+    Reconnect(String),
     /// The provider announced that it is about to close a healthy connection (Gemini's
     /// `goAway` ahead of its session cap). A planned move rather than a failure: drain the old
     /// connection for its last captions, within `time_left` when the provider says how long it
@@ -476,6 +478,16 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
     // replays it.
     let mut backlog = Backlog::default();
     let mut terminal_error = None;
+    // Said as soon as a connection is lost, before the backoff, so the windows never show a
+    // source Running while it waits to reconnect.
+    let reconnecting = |detail: &dyn std::fmt::Display| {
+        events.status(StatusUpdate::lane(
+            origin,
+            lane,
+            SessionState::Reconnecting,
+            Some(AppError::with(id::PROVIDER_RECONNECTING, detail)),
+        ));
+    };
 
     'connections: while !cancel.is_cancelled() {
         // Paused before connecting: at the start, or after a connection closed for it.
@@ -536,16 +548,19 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
                     format!("{} — {error:#}", P::NAME),
                 ));
             }
-            RunEnd::Reconnect => {
-                tracing::warn!(?origin, "{} stream closed; reconnecting", P::NAME);
-            }
-            RunEnd::Handover => {
+            RunEnd::Handover if next == After::Now => {
                 tracing::info!(
                     ?origin,
-                    planned = next == After::Now,
                     "{} asked to move the session; reconnecting",
                     P::NAME
                 );
+            }
+            RunEnd::Handover => {
+                tracing::warn!(?origin, "{} ended a new session; reconnecting", P::NAME);
+                reconnecting(&format!(
+                    "{} ended the session soon after it opened",
+                    P::NAME
+                ));
             }
             // Too many in a row: the provider is refusing this setup, so say so as it would.
             RunEnd::SetupFailed { reason, close_code } if next == After::Stop => {
@@ -557,23 +572,13 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
             }
             RunEnd::SetupFailed { reason, close_code } => {
                 tracing::warn!(?origin, ?close_code, %reason, "{} setup failed; retrying", P::NAME);
-                events.status(StatusUpdate::lane(
-                    origin,
-                    lane,
-                    SessionState::Reconnecting,
-                    Some(AppError::with(id::PROVIDER_RECONNECTING, reason)),
-                ));
+                reconnecting(&reason);
             }
             RunEnd::Failed(error) => {
                 tracing::error!(?origin, "{} stream error: {error:#}", P::NAME);
-                events.status(StatusUpdate::lane(
-                    origin,
-                    lane,
-                    SessionState::Reconnecting,
-                    // The whole chain: "WebSocket connect failed" alone hides whether it was
-                    // DNS, TLS, a proxy or a refused handshake.
-                    Some(AppError::with(id::PROVIDER_RECONNECTING, error)),
-                ));
+                // The whole chain: "WebSocket connect failed" alone hides whether it was DNS,
+                // TLS, a proxy or a refused handshake.
+                reconnecting(&error);
             }
             RunEnd::RateLimited { error, retry_after } => {
                 tracing::warn!(
@@ -582,12 +587,7 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
                     "{} rate-limited; waiting before reconnect: {error:#}",
                     P::NAME
                 );
-                events.status(StatusUpdate::lane(
-                    origin,
-                    lane,
-                    SessionState::Reconnecting,
-                    Some(AppError::with(id::PROVIDER_RECONNECTING, error)),
-                ));
+                reconnecting(&error);
             }
         }
         if next == After::Stop {
