@@ -211,7 +211,7 @@ are named after a quota (`Throttling.AllocationQuota` alone stops it); a backend
 1011, 1012 and 1013, and Google's transient names reconnect with backoff; an expired session
 (OpenAI's or Mistral's cap) is a planned handover; anything unrecognized stays fatal, 1007 and
 1008 included, so a persistent failure reports itself instead of looping. A setup that times
-out, hits EOF or is closed with a retryable code is retried the same way, as Reconnecting, and
+out, loses its socket or is closed with a retryable code is retried the same way, as Reconnecting, and
 the fifth such failure in a row ends the source; an accepted setup resets the count. When a
 WebSocket handshake or DeepL REST session request answers HTTP 429 or 503 with a numeric
 `Retry-After` header, the reconnect policy waits at least that many seconds (plus a 1 s margin

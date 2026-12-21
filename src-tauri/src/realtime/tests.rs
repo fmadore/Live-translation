@@ -1032,6 +1032,37 @@ async fn a_bare_normal_closure_during_setup_is_retried() {
     client.finished().await;
 }
 
+/// A socket the server drops mid-setup, with no closing handshake, arrives as a read error. It
+/// is a failed setup like any other, so it counts towards the cap instead of reconnecting every
+/// 16 seconds for the rest of the event.
+#[tokio::test(start_paused = true)]
+async fn a_socket_dropped_during_setup_counts_towards_the_setup_cap() {
+    tick_clock();
+    let server = Server::bind().await;
+    let mut client = Client::start(&server.url);
+    client.expect(status(SessionState::Connecting)).await;
+    for attempt in 1..=MAX_SETUP_FAILURES {
+        drop(server.accept().await);
+        if attempt < MAX_SETUP_FAILURES {
+            client
+                .expect(Event::Status(
+                    SessionState::Reconnecting,
+                    Some(id::PROVIDER_RECONNECTING),
+                ))
+                .await;
+            client.expect(status(SessionState::Reconnecting)).await;
+        } else {
+            client
+                .expect(Event::Status(
+                    SessionState::Error,
+                    Some(id::PROVIDER_STOPPED),
+                ))
+                .await;
+        }
+    }
+    client.finished().await;
+}
+
 /// The operator's detail and the log name the close's code and reason, in setup and after.
 #[test]
 fn a_close_is_reported_with_its_code_and_reason() {

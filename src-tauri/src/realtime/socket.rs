@@ -294,7 +294,14 @@ async fn open<P: RealtimeProtocol, E: Events>(
     };
     if let Some(setup) = setup {
         conn.send(Message::Text(setup.into()), "failed to send setup")
-            .await?;
+            .await
+            .map_err(|end| match end {
+                RunEnd::Failed(error) => RunEnd::SetupFailed {
+                    reason: format!("{error:#}"),
+                    close_code: None,
+                },
+                end => end,
+            })?;
     }
 
     let origin = proto.origin();
@@ -338,16 +345,25 @@ async fn open<P: RealtimeProtocol, E: Events>(
             message = conn.read.next() => message,
         };
 
-        let Some(message) = message else {
-            return Err(RunEnd::SetupFailed {
-                reason: format!(
-                    "{} closed the connection before accepting session setup",
-                    P::NAME
-                ),
-                close_code: None,
-            });
+        // A socket dropped without a closing handshake is a read error, not the stream's end.
+        let message = match message {
+            Some(Ok(message)) => message,
+            Some(Err(error)) => {
+                return Err(RunEnd::SetupFailed {
+                    reason: format!("WebSocket read error during setup: {error}"),
+                    close_code: None,
+                });
+            }
+            None => {
+                return Err(RunEnd::SetupFailed {
+                    reason: format!(
+                        "{} closed the connection before accepting session setup",
+                        P::NAME
+                    ),
+                    close_code: None,
+                });
+            }
         };
-        let message = message.context("WebSocket read error during setup")?;
         conn.last_inbound = Instant::now();
         match &message {
             Message::Close(frame) => return Err(setup_closed::<P>(frame.as_ref())),
