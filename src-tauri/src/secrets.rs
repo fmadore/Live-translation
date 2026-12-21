@@ -66,24 +66,40 @@ fn entry(provider: Provider) -> Result<keyring::Entry> {
     entry_in(SERVICE, provider)
 }
 
+/// The key saved under `service`, `None` when there is none (or a blank one). Anything else the
+/// keychain says — locked, access refused, no keyring running — is an error, not "no key": the
+/// operator who is asked to paste a key they saved would go looking for it on the provider's
+/// page, when the keychain is what needs unlocking.
+fn read_key(service: &str, provider: Provider) -> Result<Option<String>> {
+    match entry_in(service, provider)?.get_password() {
+        Ok(key) if key.trim().is_empty() => Ok(None),
+        Ok(key) => Ok(Some(key)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(error).context("failed to read key from keychain"),
+    }
+}
+
 /// Move a key saved under the pre-1.2.0 service name across, and hand it back.
 ///
-/// Only reached when the current name holds nothing, so a migrated key is written once and
-/// never looked for again. An update must not cost the operator their provider key: finding
-/// out it is gone happens at the moment they press Start, which is five minutes before an
-/// event rather than five days.
-fn take_legacy_key(provider: Provider) -> Option<String> {
-    let legacy = entry_in(LEGACY_SERVICE, provider).ok()?;
-    let key = legacy.get_password().ok()?;
-    if key.trim().is_empty() {
-        return None;
+/// Only reached when the current name is known to hold nothing (never when it could not be
+/// read), so a migrated key is written once, never looked for again and never written over a
+/// newer one. An update must not cost the operator their provider key: finding out it is gone
+/// happens at the moment they press Start, which is five minutes before an event rather than
+/// five days.
+fn take_legacy_key(provider: Provider) -> Result<Option<String>> {
+    let Some(key) = read_key(LEGACY_SERVICE, provider)? else {
+        return Ok(None);
+    };
+    // A write that fails leaves the old entry untouched, so the next read tries again; the key
+    // itself is in hand and works. A delete that fails is not worth surfacing: the key has
+    // already moved, and the worst case is a stale duplicate rather than a lost credential.
+    match entry(provider)?.set_password(&key) {
+        Ok(()) => {
+            let _ = entry_in(LEGACY_SERVICE, provider)?.delete_credential();
+        }
+        Err(error) => tracing::warn!("could not move a key to its current name: {error}"),
     }
-    // A write that fails leaves the old entry untouched, so the next launch tries again. A
-    // delete that fails is not worth surfacing: the key has already moved, and the worst case
-    // is a stale duplicate rather than a lost credential.
-    entry(provider).ok()?.set_password(&key).ok()?;
-    let _ = legacy.delete_credential();
-    Some(key)
+    Ok(Some(key))
 }
 
 /// A character in a pasted key that no provider issues, and where it is. Its `Display` is the
@@ -182,34 +198,58 @@ pub fn clear_api_key(provider: Provider) -> Result<()> {
     }
 }
 
+/// Which key to use, from the three places one can be: the keychain, then the entry under the
+/// legacy name, then the environment. Only a keychain that says it holds nothing is followed by
+/// the legacy entry. One that could not be read is not, or the migration could write an old key
+/// over the current one; the environment's key, if set, is used instead, and without it the
+/// keychain's failure is the answer.
+fn choose_key(
+    current: Result<Option<String>>,
+    legacy: impl FnOnce() -> Result<Option<String>>,
+    environment: impl FnOnce() -> Option<String>,
+) -> Result<Option<String>> {
+    let stored = match current {
+        Ok(None) => legacy(),
+        answered => answered,
+    };
+    match stored {
+        Ok(Some(key)) => Ok(Some(key)),
+        Ok(None) => Ok(environment()),
+        Err(error) => environment().map(Some).ok_or(error),
+    }
+}
+
+/// The provider's key, or `None` when none is saved or set.
+fn find_api_key(provider: Provider, env_var: &str) -> Result<Option<String>> {
+    choose_key(
+        read_key(SERVICE, provider),
+        || take_legacy_key(provider),
+        || {
+            std::env::var(env_var)
+                .ok()
+                .filter(|key| !key.trim().is_empty())
+        },
+    )
+}
+
 /// Resolve the provider's key for use: keychain first, then the environment/.env fallback.
 pub fn resolve_api_key(provider: Provider) -> Result<String> {
     let Some(Credential { env_var, label, .. }) = credential(provider) else {
         return Err(needs_no_key(provider));
     };
-    if let Ok(pw) = entry(provider).and_then(|e| e.get_password().map_err(Into::into))
-        && !pw.trim().is_empty()
-    {
-        return Ok(pw);
-    }
-    if let Some(migrated) = take_legacy_key(provider) {
-        return Ok(migrated);
-    }
-    if let Ok(env_key) = std::env::var(env_var)
-        && !env_key.trim().is_empty()
-    {
-        return Ok(env_key);
-    }
-    anyhow::bail!("No {label} API key found. Save one in the operator window or set {env_var}.")
+    find_api_key(provider, env_var)?.with_context(|| {
+        format!("No {label} API key found. Save one in the operator window or set {env_var}.")
+    })
 }
 
 /// True once this provider is ready to start a session. Backends that need no credential
-/// are always ready, so the operator's Start button is never gated on a key for them.
-pub fn has_api_key(provider: Provider) -> bool {
-    if !provider.requires_api_key() {
-        return true;
+/// are always ready, so the operator's Start button is never gated on a key for them. An error
+/// when the keychain could not say, which is not the same as "no key".
+pub fn has_api_key(provider: Provider) -> Result<bool> {
+    match credential(provider) {
+        Some(Credential { env_var, .. }) => Ok(find_api_key(provider, env_var)?.is_some()),
+        None => Ok(true),
     }
-    resolve_api_key(provider).is_ok()
 }
 
 #[cfg(test)]
@@ -338,7 +378,7 @@ mod tests {
             resolve_api_key(Provider::Mistral).unwrap(),
             "x8Yq2LmN4pR6sT0v"
         );
-        assert!(has_api_key(Provider::Mistral));
+        assert!(has_api_key(Provider::Mistral).unwrap());
     }
 
     /// One key from AI Studio covers translation and subtitles.
@@ -362,7 +402,7 @@ mod tests {
             resolve_api_key(Provider::OpenAiTranscribe).unwrap(),
             "sk-shared"
         );
-        assert!(has_api_key(Provider::OpenAiTranscribe));
+        assert!(has_api_key(Provider::OpenAiTranscribe).unwrap());
     }
 
     /// B6: a key that cannot be one never reaches the keychain, and does not displace the one
@@ -415,8 +455,8 @@ mod tests {
         );
     }
 
-    /// A migration whose write fails keeps the old entry, so the next launch tries again rather
-    /// than the key being lost between the two.
+    /// A migration whose write fails keeps the old entry, so the next read tries again rather
+    /// than the key being lost between the two, and the key it read is still used.
     #[test]
     fn a_failed_migration_keeps_the_legacy_key() {
         let Some(_keychain) = mock_keychain() else {
@@ -429,17 +469,74 @@ mod tests {
             "mock".into(),
             "write refused".into(),
         ));
-        assert_eq!(take_legacy_key(Provider::Mistral), None);
+        assert_eq!(
+            take_legacy_key(Provider::Mistral).unwrap().as_deref(),
+            Some("legacy")
+        );
         assert_eq!(
             stored(LEGACY_SERVICE, Provider::Mistral).as_deref(),
             Some("legacy")
         );
         // The next attempt goes through.
         assert_eq!(
-            take_legacy_key(Provider::Mistral).as_deref(),
+            take_legacy_key(Provider::Mistral).unwrap().as_deref(),
             Some("legacy")
         );
         assert_eq!(stored(LEGACY_SERVICE, Provider::Mistral), None);
+    }
+
+    /// A locked keychain is not an empty one: neither the legacy entry nor "no key" may answer
+    /// for it, and the migration must not write over a key that could not be read.
+    #[test]
+    fn a_keychain_that_could_not_be_read_is_not_an_empty_one() {
+        let locked = || Err(anyhow::anyhow!("the keychain is locked"));
+        let unread = || -> Result<Option<String>> { panic!("the legacy entry was read") };
+
+        let error = choose_key(locked(), unread, || None).unwrap_err();
+        assert_eq!(error.to_string(), "the keychain is locked");
+        // A key set in the environment does not need the keychain.
+        assert_eq!(
+            choose_key(locked(), unread, || Some("from env".into())).unwrap(),
+            Some("from env".into())
+        );
+        // The legacy entry is a saved key too: unreadable is not the same as absent.
+        assert!(choose_key(Ok(None), locked, || None).is_err());
+    }
+
+    #[test]
+    fn a_key_is_looked_for_in_the_keychain_then_the_legacy_entry_then_the_environment() {
+        let some = |key: &str| Some(key.to_owned());
+        let chosen = |current, legacy, environment| {
+            choose_key(Ok(current), || Ok(legacy), || environment).unwrap()
+        };
+        assert_eq!(chosen(some("a"), some("b"), some("c")), some("a"));
+        assert_eq!(chosen(None, some("b"), some("c")), some("b"));
+        assert_eq!(chosen(None, None, some("c")), some("c"));
+        assert_eq!(chosen(None, None, None), None);
+    }
+
+    /// The same through the store: the refusal is reported, and both entries are left alone.
+    #[test]
+    fn a_refused_read_is_reported_and_changes_nothing() {
+        let Some(_keychain) = mock_keychain() else {
+            return;
+        };
+        store(SERVICE, Provider::Qwen, "current");
+        store(LEGACY_SERVICE, Provider::Qwen, "legacy");
+        let refuse = || {
+            let current = entry(Provider::Qwen).unwrap();
+            let mock: &keyring_core::mock::Cred = current.inner.as_any().downcast_ref().unwrap();
+            mock.set_error(keyring_core::Error::NoStorageAccess("locked".into()));
+        };
+        refuse();
+        assert!(has_api_key(Provider::Qwen).is_err());
+        refuse();
+        assert!(resolve_api_key(Provider::Qwen).is_err());
+        assert_eq!(stored(SERVICE, Provider::Qwen).as_deref(), Some("current"));
+        assert_eq!(
+            stored(LEGACY_SERVICE, Provider::Qwen).as_deref(),
+            Some("legacy")
+        );
     }
 
     /// A blank legacy entry is no key: nothing is migrated and nothing written.
@@ -449,7 +546,7 @@ mod tests {
             return;
         };
         store(LEGACY_SERVICE, Provider::OpenAi, "  ");
-        assert_eq!(take_legacy_key(Provider::OpenAi), None);
+        assert_eq!(take_legacy_key(Provider::OpenAi).unwrap(), None);
         assert_eq!(stored(SERVICE, Provider::OpenAi), None);
     }
 
@@ -465,7 +562,7 @@ mod tests {
         clear_api_key(Provider::OpenAi).unwrap();
         assert_eq!(stored(SERVICE, Provider::OpenAi), None);
         assert_eq!(stored(LEGACY_SERVICE, Provider::OpenAi), None);
-        assert_eq!(take_legacy_key(Provider::OpenAi), None);
+        assert_eq!(take_legacy_key(Provider::OpenAi).unwrap(), None);
         clear_api_key(Provider::OpenAi).unwrap();
     }
 
@@ -477,7 +574,7 @@ mod tests {
             Provider::Whisper,
             Provider::WhisperTranslate,
         ] {
-            assert!(has_api_key(provider), "{provider:?}");
+            assert!(has_api_key(provider).unwrap(), "{provider:?}");
             assert!(set_api_key(provider, "anything").is_err(), "{provider:?}");
             assert!(resolve_api_key(provider).is_err(), "{provider:?}");
         }

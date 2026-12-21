@@ -39,6 +39,7 @@ pub async fn list_outputs() -> Result<Vec<AudioDevice>, AppError> {
 pub async fn has_api_key(provider: Provider) -> Result<bool, AppError> {
     tauri::async_runtime::spawn_blocking(move || secrets::has_api_key(provider))
         .await
+        .map_err(|error| AppError::with(id::KEYCHAIN, error))?
         .map_err(|error| AppError::with(id::KEYCHAIN, error))
 }
 

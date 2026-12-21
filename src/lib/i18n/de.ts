@@ -982,6 +982,7 @@ export const de: Messages = {
 		save: 'Speichern',
 		saving: 'Wird gespeichert…',
 		replace: 'Ersetzen',
+		tryAgain: 'Erneut versuchen',
 		remove: 'Entfernen',
 		cancel: 'Abbrechen',
 		/** Asked before Remove deletes a stored key. */

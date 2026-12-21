@@ -233,4 +233,40 @@ describe('ApiKeyPanel', () => {
 		expect(getByLabelText('DeepL key')).toHaveValue('abc:fx');
 		expect(getByRole('button', { name: 'Save' })).toBeEnabled();
 	});
+
+	// A locked keychain used to read as "no key saved", so the form asked for a key the operator
+	// had already given.
+	it('says the keychain refused instead of asking for a key, and asks it again', async () => {
+		mocks.tauriPresent = true;
+		mocks.hasApiKey.mockRejectedValueOnce({ id: 'error.keychain', detail: 'locked' });
+		const { findByRole, getByRole, queryByLabelText, queryByRole, onAvailability } =
+			mount('openai');
+		expect(await findByRole('alert')).toHaveTextContent(
+			'Windows Credential Manager refused the request (locked)'
+		);
+		expect(queryByLabelText('OpenAI key')).toBeNull();
+		expect(onAvailability).toHaveBeenLastCalledWith('openai', false);
+
+		mocks.hasApiKey.mockResolvedValue(true);
+		await fireEvent.click(getByRole('button', { name: 'Try again' }));
+		await waitFor(() => expect(getByRole('button', { name: 'Remove' })).toBeInTheDocument());
+		expect(queryByRole('alert')).toBeNull();
+		expect(onAvailability).toHaveBeenLastCalledWith('openai', true);
+	});
+
+	it('still takes a new key while the keychain cannot be read, or the wait can be resumed', async () => {
+		mocks.tauriPresent = true;
+		mocks.hasApiKey.mockRejectedValue({ id: 'error.keychain' });
+		mocks.setApiKey.mockResolvedValue(undefined);
+		const { findByRole, getByRole, getByLabelText, onAvailability } = mount('openai');
+		await fireEvent.click(await findByRole('button', { name: 'Replace' }));
+		await fireEvent.click(getByRole('button', { name: 'Cancel' }));
+		expect(getByRole('alert')).toBeInTheDocument();
+
+		await fireEvent.click(getByRole('button', { name: 'Replace' }));
+		await fireEvent.input(getByLabelText('OpenAI key'), { target: { value: 'sk-new' } });
+		await fireEvent.click(getByRole('button', { name: 'Save' }));
+		await waitFor(() => expect(onAvailability).toHaveBeenLastCalledWith('openai', true));
+		expect(getByRole('button', { name: 'Remove' })).toBeInTheDocument();
+	});
 });

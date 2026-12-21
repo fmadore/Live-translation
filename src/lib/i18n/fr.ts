@@ -988,6 +988,7 @@ export const fr: Messages = {
 		save: 'Enregistrer',
 		saving: 'Enregistrement…',
 		replace: 'Remplacer',
+		tryAgain: 'Réessayer',
 		remove: 'Supprimer',
 		cancel: 'Annuler',
 		/** Asked before Remove deletes a stored key. */

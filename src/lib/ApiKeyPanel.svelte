@@ -16,7 +16,7 @@
 	import { untrack } from 'svelte';
 	import { api, isTauri } from './tauri';
 	import { t } from './i18n';
-	import { asStatus, type AppError } from './errors';
+	import { asStatus, describeError, type AppError } from './errors';
 	import { PROVIDER_META, providerKeyName } from './providers';
 	import ChecklistRow from './ui/ChecklistRow.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
@@ -40,6 +40,10 @@
 	let saving = $state(false);
 	let editing = $state(false);
 	let available = $state(false);
+	// Why the keychain could not say whether there is a key (locked, access refused). Shown in
+	// place of the form: asking for a key that is already saved would send the operator to the
+	// provider's page when the keychain is what needs attention.
+	let unreadable = $state<string | AppError | null>(null);
 	let requestId = 0;
 	// The engine whose key Remove asked about, while the question is showing. A removed key
 	// has to be found and pasted again, so the deletion waits for an explicit yes.
@@ -69,10 +73,14 @@
 			const result = await api.hasApiKey(activeProvider);
 			knownKeys.set(activeProvider, result);
 			if (currentRequest !== requestId || provider !== activeProvider) return;
+			unreadable = null;
 			available = result;
 			onAvailability(activeProvider, result);
 		} catch (error) {
-			onError(asStatus(error));
+			if (currentRequest !== requestId || provider !== activeProvider) return;
+			unreadable = asStatus(error);
+			available = false;
+			onAvailability(activeProvider, false);
 		}
 	}
 
@@ -87,6 +95,7 @@
 			removing = null;
 			editing = false;
 			apiKeyInput = '';
+			unreadable = null;
 			available = knownKeys.get(activeProvider) ?? false;
 			onAvailability(activeProvider, available);
 			void checkKey(activeProvider);
@@ -108,6 +117,7 @@
 			onAvailability(target, true);
 			if (provider !== target) return;
 			apiKeyInput = '';
+			unreadable = null;
 			available = true;
 			editing = false;
 		} catch (error) {
@@ -131,7 +141,35 @@
 	}
 </script>
 
-{#if available && !editing}
+{#if unreadable && !editing}
+	{@const reason = unreadable}
+	<ChecklistRow status="wait" warn title={$t.key.title(keyName)}>
+		{#snippet description()}<span role="alert">{describeError(reason, $t)}</span>{/snippet}
+		{#snippet action()}
+			<div class="actions">
+				<ToolButton
+					variant="ghost"
+					size="sm"
+					disabled={locked}
+					onclick={() => void checkKey(provider)}
+				>
+					{$t.key.tryAgain}
+				</ToolButton>
+				<ToolButton
+					variant="ghost"
+					size="sm"
+					disabled={locked}
+					onclick={() => {
+						editing = true;
+						apiKeyInput = '';
+					}}
+				>
+					{$t.key.replace}
+				</ToolButton>
+			</div>
+		{/snippet}
+	</ChecklistRow>
+{:else if available && !editing}
 	<ChecklistRow status="ok" title={$t.key.title(keyName)} desc={$t.key.saved}>
 		{#snippet action()}
 			<div class="actions">
@@ -215,7 +253,7 @@
 				>
 					{saving ? $t.key.saving : $t.key.save}
 				</ToolButton>
-				{#if available}
+				{#if available || unreadable}
 					<ToolButton
 						variant="ghost"
 						size="sm"

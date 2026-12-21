@@ -766,6 +766,10 @@ check of a copy installed from GitHub, once the operator has turned it on
 [`SECURITY.md`](https://github.com/fmadore/Live-translation/blob/main/SECURITY.md) and the
 [privacy policy](privacy.md) for what is stored and what leaves the machine.
 
+A credential store that refuses a read (locked, access denied, no keyring running) is reported as `error.keychain`
+rather than as "no key", and the entry under the pre-1.2.0 name is then left alone, so its
+migration can never write over a key that could not be read.
+
 ## The two windows are not equally trusted
 
 The operator window and the overlay are separate webviews, and the overlay is the one an

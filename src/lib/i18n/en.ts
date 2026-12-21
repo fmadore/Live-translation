@@ -1030,6 +1030,8 @@ export const en = {
 		save: 'Save',
 		saving: 'Saving…',
 		replace: 'Replace',
+		/** Ask a keychain that refused once more. */
+		tryAgain: 'Try again',
 		remove: 'Remove',
 		cancel: 'Cancel',
 		/** Asked before Remove deletes a stored key. */
