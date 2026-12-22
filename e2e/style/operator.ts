@@ -42,7 +42,7 @@ export type Theme = 'light' | 'dark';
 /** A fixed clock, so the session timer and every date on screen read the same on each run. */
 const NOW = new Date('2026-10-07T09:30:00Z');
 
-interface Operator {
+export interface Operator {
 	page: Page;
 	core: FakeCore;
 	/** The catalog of the interface language the window is in. */
@@ -63,10 +63,11 @@ interface State {
 }
 
 /** `^` + a literal: a button whose name starts with `text`. */
-const startsWith = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+export const startsWith = (text: string) =>
+	new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 
 /** A click as `fireEvent.click` makes one: no pointer, so no hover or focus left behind. */
-async function press(page: Page, role: 'button' | 'tab', name: string | RegExp) {
+export async function press(page: Page, role: 'button' | 'tab', name: string | RegExp) {
 	const target = page.getByRole(role, { name, exact: typeof name === 'string' });
 	await expect(target).toBeEnabled();
 	await target.dispatchEvent('click');
@@ -81,7 +82,7 @@ async function chooseEngine({ page }: Operator, vendor: string) {
 }
 
 /** Open Settings on the tab called `label`. */
-async function openSettings({ page, t }: Operator, label: string) {
+export async function openSettings({ page, t }: Operator, label: string) {
 	await press(page, 'button', t.settings.openLabel);
 	await expect(page.getByRole('dialog', { name: t.settings.heading })).toBeVisible();
 	await press(page, 'tab', label);
@@ -350,8 +351,22 @@ export const STATE_NAMES = OVERFLOW_STATE_NAMES.filter(
 /** What the style snapshot of `state` covers; undefined for the whole window. */
 export const scopeOf = (state: StateName): string | undefined => (STATES[state] as State).scope;
 
+interface WindowSettings {
+	locale: Locale;
+	scale?: Scale;
+	theme?: Theme;
+	/** Settings › App › Text size in percent, stored as the app stores it; 100 if left out. */
+	textSize?: number;
+	/** What else the app finds in its storage, by key. */
+	stored?: Record<string, string>;
+	/** The time the window opens at. */
+	now?: Date;
+	/** Answers the core has to give before the window loads. */
+	prepare?(core: FakeCore): void;
+}
+
 /**
- * Load the operator window in `locale` at `scale`, reach `state`, and wait until it is still.
+ * Load the operator window in `locale` at `scale`.
  *
  * Every setting goes in the way the app takes it: the interface language and the theme from
  * their stored choices, the text scale from the core's `text_scale_factor` answer times the
@@ -359,34 +374,21 @@ export const scopeOf = (state: StateName): string | undefined => (STATES[state] 
  * going further. With no theme the window follows the browser's colour scheme, as it follows
  * Windows' app mode in the app; the config pins that to dark.
  */
-export async function openOperator(
+export async function openWindow(
 	page: Page,
-	{
-		state,
-		locale,
-		scale,
-		theme,
-		textSize
-	}: {
-		state: StateName;
-		locale: Locale;
-		scale: Scale;
-		theme?: Theme;
-		/** Settings › App › Text size in percent, stored as the app stores it; 100 if left out. */
-		textSize?: number;
-	}
+	{ locale, scale = 1, theme, textSize, stored = {}, now = NOW, prepare }: WindowSettings
 ): Promise<Operator> {
 	const t = CATALOGS[locale];
 	const core = await FakeCore.install(page);
 	core.handle('text_scale_factor', () => scale);
-	(STATES[state] as State).prepare?.(core);
-	const stored: [string, string][] = [[LOCALE_KEY, locale]];
-	if (theme) stored.push([THEME_KEY, theme]);
-	if (textSize !== undefined) stored.push([TEXT_SIZE_KEY, String(textSize)]);
-	await page.addInitScript((entries) => {
-		for (const [key, value] of entries) localStorage.setItem(key, value);
-	}, stored);
-	await page.clock.setFixedTime(NOW);
+	prepare?.(core);
+	const entries: [string, string][] = [[LOCALE_KEY, locale], ...Object.entries(stored)];
+	if (theme) entries.push([THEME_KEY, theme]);
+	if (textSize !== undefined) entries.push([TEXT_SIZE_KEY, String(textSize)]);
+	await page.addInitScript((pairs) => {
+		for (const [key, value] of pairs) localStorage.setItem(key, value);
+	}, entries);
+	await page.clock.setFixedTime(now);
 	await load(page, core, t.locale.tag);
 
 	await expect(page.locator('html')).toHaveAttribute('lang', t.locale.tag);
@@ -398,9 +400,19 @@ export async function openOperator(
 			page.evaluate(() => document.documentElement.style.getPropertyValue('--text-scale'))
 		)
 		.toBe(String((scale * (textSize ?? 100)) / 100));
-	await expect(page.getByRole('button', { name: t.preflight.start.subtitles })).toBeVisible();
+	return { page, core, t };
+}
 
-	const app = { page, core, t };
+/** Load the operator window, reach `state`, and wait until it is still. */
+export async function openOperator(
+	page: Page,
+	{
+		state,
+		...settings
+	}: { state: StateName; scale: Scale } & Omit<WindowSettings, 'prepare' | 'stored' | 'now'>
+): Promise<Operator> {
+	const app = await openWindow(page, { ...settings, prepare: (STATES[state] as State).prepare });
+	await expect(page.getByRole('button', { name: app.t.preflight.start.subtitles })).toBeVisible();
 	await STATES[state].reach(app);
 	await settle(app);
 	return app;
@@ -432,7 +444,7 @@ async function load(page: Page, core: FakeCore, tag: string) {
 
 /** Wait until the window has stopped asking the core for things, every font it declares
  *  has loaded, and a frame has been drawn after both. */
-async function settle({ page, core }: Operator) {
+export async function settle({ page, core }: Operator) {
 	let seen = -1;
 	await expect
 		.poll(

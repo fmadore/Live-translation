@@ -1415,7 +1415,7 @@ sandboxed builds; [macOS notes](macos.md#first-run-1011-november-2026)) and its 
   both Mac builds.
 - [#214](https://github.com/fmadore/Live-translation/pull/214): two npm dev-dependency updates.
 - The Mac App Store screenshots, English, in
-  [store-screenshots/mac/en](store-screenshots/README.md#mac-app-store-english).
+  [store-screenshots/mac/en](store-screenshots/README.md#mac-app-store).
 
 **Changed under the surface:** no new command or permission; the CSP and both windows'
 capabilities are unchanged since `v1.13.0`. Three new error ids in `errors.rs` and the catalogs.

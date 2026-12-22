@@ -690,9 +690,10 @@ the credential-free Whisper and demo routes do not establish acceptance of cloud
 
 ## Screenshots
 
-One caption per image in [`store-screenshots/`](store-screenshots/README.md), captured for
-**2.2.0** in each listing language on 11 December 2026 (`1920×1080`, Dark theme). Each caption is
-under 200 characters.
+One caption per image in [`store-screenshots/`](store-screenshots/README.md), in each
+listing language (`1920×1080`, Dark theme). Nine of the ten were retaken on 22 December 2026 for the
+release after 2.5.0; until it ships, the Store keeps the set of 2.2.0. The captions fit both sets,
+and each is under 200 characters.
 
 | Image | English | Français | Deutsch |
 | --- | --- | --- | --- |

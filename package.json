@@ -28,6 +28,7 @@
 		"test": "vitest run",
 		"test:coverage": "vitest run --coverage",
 		"test:style": "playwright test -c e2e/style.config.ts",
+		"screenshots:store": "playwright test -c e2e/store.config.ts",
 		"test:e2e": "playwright test -c e2e/native.config.ts",
 		"bundle:msix:x64": "node scripts/bundle-msix.mjs x64",
 		"bundle:msix:arm64": "node scripts/bundle-msix.mjs arm64",

@@ -73,7 +73,7 @@ export const de: Messages = {
 	usability: {
 		hold: 'Anzeigedauer fertiger Untertitel (Sekunden)',
 		holdHint:
-			'Nur für Fensterbreite und Kompakt. Stabiles Lesen behält Untertitel, bis sie herausrollen oder die Sitzung endet.',
+			'Nur für „An Fenster anpassen“ und „Kompakt“. Der ruhige Lesemodus behält Untertitel, bis sie herausrollen oder die Sitzung endet.',
 		pace: 'Aktualisierung der Untertitel',
 		immediate: 'Sofort',
 		steady: 'Ruhiger',
