@@ -38,7 +38,7 @@ profile; saving again under the same name updates that preset in place.
 When both sources have visible captions, system audio sits above the microphone with origin labels
 and shares the available height; a single visible source uses the full strip without a label. If
 the strip is too shallow for one line per row at your chosen font size (for example, four rows in
-a 160 px strip), the overlay tightens row spacing from 18 px to 6 px, shrinks rows down to 20 px,
+a 160 px strip), the overlay tightens row spacing (from 18 px to 6 px between single rows), shrinks rows down to 20 px,
 hides the original-speech line if needed to protect the translation, and finally scales down to
 12 px rather than dropping a row. When this happens, a notice under **Caption size** in the live
 rail tells you the actual drawn size and points to **Move overlay** and **Snap to bottom**.
@@ -145,13 +145,19 @@ to the operator window, since no caption rows are drawn.
 ## Two caption languages
 
 With a second caption language (Step 04, translation only), each source gets a row per
-language, the first above the second, in the order remote-first, room-second. The labels
-become language codes — `FR`, `EN` — with the source name too when both sources are on
-screen; a name would crowd the caption at projector distance. Each row is marked up with its
+language, the first above the second, in the order remote-first, room-second. Each row is
+labelled with its language code — `FR`, `EN` — since a language's name would crowd the caption
+at projector distance. When both sources are on screen, each speaker's two rows are held
+together: the source name appears once, centred on the pair beside a thin rule, and the space
+between the two speakers is wider than the space between one speaker's languages (26 px and
+10 px, or 9 px and 3 px in a strip too shallow for the chosen size). All the captions centre on
+the same line, whatever the width of the labels beside them. Each row is marked up with its
 own language. The original speech, when shown, goes under the first language only: the second
 comes from the same speech. Snap to bottom sizes the strip for up to four rows. `?language=bilingual`
 previews it in a browser, and `?language=bilingual-both` previews both sources in both
 languages: four rows.
+
+![The overlay with two speakers, each captioned in French and English: the names Remote and Room each stand once beside a rule, with the two languages of that speaker next to it.](assets/guides/two-languages-overlay.png)
 
 ## Fitting cost
 

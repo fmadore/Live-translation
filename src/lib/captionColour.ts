@@ -121,7 +121,7 @@ export const STEP_ALPHA = {
 	/** A finished line: a little less colour, never less size or slant — both cost legibility
 	 *  at the back of a room. */
 	final: 0.9,
-	/** The origin label ("Room" / "Remote"). */
+	/** The rule beside a speaker captioned in two languages. */
 	label: 0.62,
 	/** The previous turn trailing into the current one — the dimmest thing on screen, and so
 	 *  the step that decides whether a palette is readable at all. */

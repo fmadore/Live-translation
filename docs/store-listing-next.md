@@ -93,6 +93,8 @@ its date. For What's new and the certification notes of the release that carries
   under **Export**, and each source shows its state and level together. The screenshots of the
   pre-flight, the engine list and the running rail are out of date too. In Settings → Captions the
   bright and dark samples are in view together, so its screenshots change as well.
+- **Two caption languages with two speakers.** The overlay names each speaker once and holds their
+  two languages together. A screenshot of the overlay with four rows shows the old layout.
 
 ## What 2.5.0 adds
 
