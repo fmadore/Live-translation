@@ -4,7 +4,7 @@ Capture audio from a single open application instead of everything playing on yo
 (available on Windows and macOS; on Linux, capture an output device instead, as single-application
 capture through PipeWire is not yet implemented — see [Linux notes](linux.md)).
 
-For **System** or **Both** sources, choose **System capture → One application**, select an open
+For **System audio** or **Both**, choose **System capture → One application**, select an open
 window, and run the level-only audio test before starting a live session. Click **Refresh
 devices**, which also reloads the application list, to update it. The other option, **All audio
 on the selected output**, listens to your default or chosen output device as usual. Rehearsal and the built-in demonstration use

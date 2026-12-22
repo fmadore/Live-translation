@@ -5,9 +5,9 @@ install it, and check what CI cannot: microphone capture, WASAPI loopback, Crede
 the overlay and the export path, all running under package identity.
 
 [`microsoft-store.md`](microsoft-store.md) has the certification approach, the assigned identity
-values and the acceptance checklist; the [handoff](store-updates.md#release-1130-handoff)
-prepares the **1.13.0** release, the first whose package carries `whisper-vulkan.exe` and
-`models/`.
+values and the acceptance checklist; the [release handoffs](store-updates.md)
+have what each release still needs. The package carries `whisper-vulkan.exe` and `models/` since
+1.13.0 and `transcribe-helper.exe` since 2.0.0.
 
 ## What is committed
 
@@ -140,7 +140,7 @@ for release packages: build with the normal committed configuration and complete
   the Visual Studio "Desktop development with C++" workload or the standalone SDK. Nothing
   needs to be on `PATH`: the packer resolves the SDK through
   `HKLM\SOFTWARE\Microsoft\Windows Kits\Installed Roots` → `KitsRoot10`.
-- **Node 22.13+ or 24**, then `npm ci`.
+- **Node 22.13+, 24 or 26**, then `npm ci`.
 - **LLVM/Clang with libclang, CMake and Ninja** for the statically linked Whisper CPU backend.
 - **LunarG's Vulkan SDK** for the graphics-processor helper (`whisper-vulkan.exe`), built with
   `node scripts/build-whisper-vulkan.mjs <target>` before `npm run bundle:msix:<arch>`, as is the

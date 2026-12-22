@@ -1,16 +1,17 @@
-# Next Store submission — 2.5.0
+# Next Store submission — 2.6.0
 
-**2.5.0 is prepared on 21 December 2026** for GitHub release and Mac App Store submission
-(superseding or following **2.4.0**, which was published on GitHub and submitted to both Stores on
-21 December 2026: Microsoft Store **2.4.0.0** awaiting certification, Mac App Store **2.4.0** build
-**30** awaiting review). On 21 December 2026, **TestFlight build 33**
-([run 50811677430](https://github.com/fmadore/Live-translation/actions/runs/50811677430)) verified
-2.5.0's optional **StoreKit 2 tip jar** (`$1.99` / `$4.99` / `$9.99`, Sandbox purchase) and compact
-transcript export-format dropdown live on macOS 27.2. Microsoft Store packages, if submitted, will
-use `https://github.com/fmadore/Live-translation/releases/download/v2.5.0/Live.Translation_2.5.0.msixbundle`
-(MSIX 2.5.0.0, native x64 and ARM64). What's new (all three languages) and the certification notes'
-first paragraph are updated in [store-listing.md](store-listing.md) and
-[mac-app-store.md](mac-app-store.md) ([release notes](release-2.5.0.md)).
+**2.6.0 is prepared on 22 December 2026** for both Stores
+([release notes](release-2.6.0.md), [handoff](store-updates.md#release-260-handoff)). On that day the
+public pages showed **2.4.0.0 live in the Microsoft Store** and **2.4.0 live in the Mac App Store**,
+so the texts say what changed since 2.4.0. What to replace in each is listed at the top of
+[store-listing.md](store-listing.md) for Windows, and under *Status* in
+[mac-app-store.md](mac-app-store.md) for the Mac, whose French and German listings are still to be
+added.
+
+2.5.0 was tagged on 21 December 2026 ([release notes](release-2.5.0.md)) and its Mac build uploaded;
+whether either Store received it as a submission is not recorded. Its optional StoreKit 2 tip jar was
+verified on TestFlight build 33
+([run 50811677430](https://github.com/fmadore/Live-translation/actions/runs/50811677430)).
 
 For **2.4.0** (published and submitted to both Stores on 21 December 2026), Microsoft Store used
 `Live.Translation_2.4.0.msixbundle` (MSIX 2.4.0.0) and Mac App Store build **30** was uploaded from
@@ -22,11 +23,8 @@ sixth description paragraph, the fourteenth feature line and the certification n
 paragraph updated for quick dictation ([store-listing.md](store-listing.md),
 [release notes](release-2.4.0.md)).
 
-**2.3.0 is live in the Microsoft Store as 2.3.0.0**, as the maintainer reported on 15 December 2026
-(and confirmed still live on 21 December 2026). **1.16.0 is live in the Mac App Store** as of
-21 December 2026 ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)),
-so the 2.4.0 Mac App Store submission brings every release from 1.17.0 through 2.4.0 to Mac App
-Store users.
+2.3.0 was live in the Microsoft Store from 15 to 21 December 2026, and 1.16.0 in the Mac App Store
+from 21 to 22 December 2026, so 2.4.0 brought Mac App Store users every release from 1.17.0 on.
 
 For 2.3.0, What's new (in all three languages) and the certification notes (first paragraph and *Optional
 cloud features*) changed ([store-listing.md](store-listing.md), [release notes](release-2.3.0.md)).
@@ -70,11 +68,12 @@ controls. New installations open on Whisper / Base / automatic detection, and ex
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
 
-## After 2.5.0, not released yet
+## What 2.6.0 adds
 
-The fixes of the [21 December review](app-review-2026-12-21.md). Nothing the listing advertises
-changes: no new feature line, price, permission or network recipient, and the privacy policy keeps
-its date. For What's new and the certification notes of the release that carries them:
+The fixes of the [21 December review](app-review-2026-12-21.md) and a clearer window. No new feature
+line, price, permission or network recipient. The privacy policy, effective 22 December 2026, now
+describes two existing behaviours it had left out. What's new and
+the certification notes cover:
 
 - **Mistral subtitles** run on Voxtral Realtime 3.1 (`voxtral-mini-transcribe-realtime-3-1`), at
   the same $0.48 an hour. Try a live session first
@@ -93,9 +92,9 @@ its date. For What's new and the certification notes of the release that carries
   Settings → Captions the bright and dark samples are in view together.
 - **Two caption languages with two speakers.** The overlay names each speaker once and holds their
   two languages together.
-- **Screenshots:** nine of the ten are retaken in English, French and German for this release
-  ([how, and what each shows](store-screenshots/README.md)); replace them in Partner Center when it
-  ships. The captions stay. The Mac App Store set is retaken too, now in all three
+- **Screenshots:** nine of the ten are retaken in English, French and German
+  ([how, and what each shows](store-screenshots/README.md)); replace them in Partner Center with this
+  submission. The captions stay. The Mac App Store set is retaken too, now in all three
   languages; compare it with the app on a Mac before uploading it.
 
 ## What 2.5.0 adds

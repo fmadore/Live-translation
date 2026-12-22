@@ -5,257 +5,22 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 2.5.0 prepared; 2.4.0 published on GitHub and submitted to both Stores; 2.3.0 live in the Microsoft Store; 1.16.0 live in the Mac App Store
+## Current status — 2.6.0 prepared; 2.5.0 on GitHub; 2.4.0 live in both Stores
 
-[**2.5.0**](https://github.com/fmadore/Live-translation/releases/tag/v2.5.0), prepared on
-21 December 2026 ([release notes](docs/release-2.5.0.md),
-[handoff](docs/store-updates.md#release-250-handoff),
-[Mac App Store notes](docs/mac-app-store.md)): adds an optional **StoreKit 2 tip jar** for the Mac
-App Store ([#203](https://github.com/fmadore/Live-translation/issues/203),
-[#406](https://github.com/fmadore/Live-translation/pull/406); three consumable tips unlocking
-nothing, verified live on TestFlight build 33 on macOS 27.2), unifies the compact transcript
-export-format selector (`<Select compact>`) with the toolbar buttons and Copy-window dropdown, adds
-a five-second macOS System Audio Recording stall hint (`start_tap_with_stall_hint`), and refreshes
-the 10 Light-theme 1280 × 800 Mac App Store screenshots and EN/FR/DE listings
-([#407](https://github.com/fmadore/Live-translation/pull/407)).
+**2.6.0**, prepared on 22 December 2026 ([release notes](docs/release-2.6.0.md),
+[handoff](docs/store-updates.md#release-260-handoff),
+[Mac App Store notes](docs/mac-app-store.md)), carries the
+[21 December review](docs/app-review-2026-12-21.md): a clearer window, dictation and reconnection
+that keep their words, Mistral subtitles on Voxtral Realtime 3.1, the overlay's two languages
+grouped by speaker, and new screenshots for both Stores in English, French and German
+([#409](https://github.com/fmadore/Live-translation/pull/409), [#410](https://github.com/fmadore/Live-translation/pull/410), [#411](https://github.com/fmadore/Live-translation/pull/411), [#412](https://github.com/fmadore/Live-translation/pull/412)).
 
-[**2.4.0**](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0), published on GitHub
-and submitted to both the Microsoft Store (`2.4.0.0`) and the Mac App Store (build `30`) on
-21 December 2026 ([release notes](docs/release-2.4.0.md),
-[handoff](docs/store-updates.md#release-240-handoff),
-[Mac App Store notes](docs/mac-app-store.md)): adds **quick dictation to clipboard**
-([#404](https://github.com/fmadore/Live-translation/pull/404)) via a Store-safe **Dictate** button
-(`Ctrl+Shift+D` / `⇧⌘D`) and operator-only `write_clipboard` command (`arboard` 3.7.0) that routes
-dictated captions solely to the operator window and leaves the overlay, Zoom and meeting history
-untouched; adds automatic **Homebrew cask** updates in `release.yml`
-([#400](https://github.com/fmadore/Live-translation/pull/400)); and celebrates the acceptance of
-1.16.0 on the [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)
-by adding the Mac App Store badge to the README and website and preparing the 2.4.0 Mac App Store
-update.
+**2.4.0 is live in the [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X)** (2.4.0.0)
+**and in the [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)**,
+read from their public pages on 22 December 2026. 2.5.0 is published on GitHub and its Mac build is
+uploaded; whether it was submitted to either Store is not recorded.
 
-[**2.3.2**](https://github.com/fmadore/Live-translation/releases/tag/v2.3.2), published on
-18 December 2026 ([release notes](docs/release-2.3.2.md),
-[handoff](docs/store-updates.md#release-232-handoff)): follow-up reliability and audit fixes
-([#394](https://github.com/fmadore/Live-translation/pull/394),
-[#397](https://github.com/fmadore/Live-translation/pull/397),
-[#398](https://github.com/fmadore/Live-translation/pull/398)). Lost apps, disconnected outputs and
-missing microphones now surface the recovery banner; a saved output missing at Start reports the
-same `OutputDisconnected` error on every system; the reconnecting status clears once every track
-recovers; room-microphone echo is kept out of Zoom captions; OpenAI subtitles meter by billed
-completion audio; saved history durations stop ticking after stop; `whisper.cpp` logs route through
-`whisper_rs::install_logging_hooks()`; local helpers share `src-tauri/helper-common` with
-Greek-only `;` sentence endings; and Node 26 is supported.
-
-[**2.3.1**](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1), published on
-15 December 2026 ([release notes](docs/release-2.3.1.md),
-[handoff](docs/store-updates.md#release-231-handoff)): the fixes from the audit of 2.3.0
-([#369](https://github.com/fmadore/Live-translation/issues/369)–[#379](https://github.com/fmadore/Live-translation/issues/379)).
-The Linux helpers no longer end with the thread that started them; subtitles keep zero-length
-segments and correct times across joined speech; a source changed or stopped while its model loads
-keeps the right engine and model; the running cost keeps its estimate for time no provider
-reported; and the keep-awake hold, device recovery and model removal no longer race with each
-other or leave a process behind. Still to try: a live Mistral session paused in a quiet room, a
-default-device change on real hardware, and all of it on a Mac.
-
-[**2.3.0**](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0), published on
-14 December 2026 and live in the Store by 15 December 2026 as the maintainer reported
-([release notes](docs/release-2.3.0.md),
-[handoff](docs/store-updates.md#release-230-handoff)): lands all nine High/Medium improvements
-from [#364](https://github.com/fmadore/Live-translation/issues/364)
-([#365](https://github.com/fmadore/Live-translation/pull/365)) — resumable HTTP `Range` model
-downloads with 256 MiB free-space check, multi-stretch Silero VAD, session keep-awake, 180 s idle
-local model cache and clean helper/Metal teardown, Mistral Voxtral Realtime 3 spoken-language
-hint, real Gemini/Mistral usage metering, Gemini Transcribe detected-language chip with automatic
-RTL layout, and server `Retry-After` backoff — alongside mid-session Bluetooth headset and
-default-device recovery fixing Windows `RPC_E_CHANGED_MODE`
-([#366](https://github.com/fmadore/Live-translation/pull/366)).
-
-[**2.2.0**](https://github.com/fmadore/Live-translation/releases/tag/v2.2.0), published on
-11 December 2026 ([release notes](docs/release-2.2.0.md),
-[handoff](docs/store-updates.md#release-220-handoff)): reordered setup rail with collapsible
-secondary panels, one-click saved overlay positions (`overlay.presets`) and meeting profiles,
-Names and terms (first 100 entries) and clean sentence-end turn finalisation on Gemini 4 Live
-Translate, local Silero Hybrid VAD pause detection on Gemini subtitles, and 10 refreshed Store and
-guide screenshots in EN/FR/DE (rolling in
-[**2.1.1**](https://github.com/fmadore/Live-translation/releases/tag/v2.1.1)'s cloud-session and
-local-engine reliability fixes).
-
-[**2.1.0**](https://github.com/fmadore/Live-translation/releases/tag/v2.1.0), published on
-11 December 2026 ([release notes](docs/release-2.1.0.md),
-[handoff](docs/store-updates.md#release-210-handoff)): the **names and terms** list holds up to
-1,000 entries, which can be pasted, imported from a `.txt` or `.csv` file and exported; Gemini is
-sent the whole list and Mistral, OpenAI and Qwen its first 100 ([guide](docs/names-and-terms.md)).
-Gemini subtitles move to Google's `gemini-transcribe-live-1`, a cheaper drop-in for
-`gemini-3.5-transcribe-live` ([Gemini notes](docs/gemini-live-api.md)), and for subtitles
-Rehearse plays the recording in the spoken language
-([#329](https://github.com/fmadore/Live-translation/pull/329)). Still to try: a live session on
-the new model, a long list in a real session, and the file import on Windows and in the Mac's
-sandbox.
-
-[**2.0.0**](https://github.com/fmadore/Live-translation/releases/tag/v2.0.0), published on
-9 December 2026 and live in the Store by 10 December 2026 as the maintainer reported
-([release notes](docs/release-2.0.0.md), [handoff](docs/store-updates.md#release-200-handoff)),
-adds **Cohere Transcribe 2 as local models**
-([#326](https://github.com/fmadore/Live-translation/pull/326)): Cohere Nano and Cohere 2B join
-Whisper's models under the local engine, now called *On this computer*, for 14 languages,
-transcription only. In the trial
-([`experiments/cohere-transcribe`](experiments/cohere-transcribe/README.md)) Nano matched Large
-v3 Turbo's accuracy at about 25 times its speed on the processor. They run in transcribe.cpp in a
-helper program, `transcribe-helper`, since its ggml cannot share a program with whisper.cpp's
-([Cohere notes](docs/local-whisper.md#cohere-transcribe)). Checked on Linux; still to try on real
-Windows and Mac hardware, and in the App Store build, whose sandbox the helper inherits.
-
-[**1.18.2**](https://github.com/fmadore/Live-translation/releases/tag/v1.18.2), published on
-8 December 2026 and live in the Store by 9 December 2026 as the maintainer reported ([release notes](docs/release-1.18.2.md),
-[handoff](docs/store-updates.md#release-1182-handoff)), is the first release with the Linux
-beta's `.deb`, `.rpm` and AppImage, which get the optional new-version notice
-([#322](https://github.com/fmadore/Live-translation/pull/322)), with the Linux overlay showing its
-captions without a graphics processor, and the operator window fitted to small screens at launch
-on every system ([#321](https://github.com/fmadore/Live-translation/pull/321)). 1.18.1 was
-tagged before the release workflow built the Linux packages.
-
-[**1.18.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.18.1), tagged on
-7 December 2026 ([release notes](docs/release-1.18.1.md),
-[handoff](docs/store-updates.md#release-1181-handoff)), carries the fixes from the 7 December run
-on an M1 Mac mini ([macOS notes](docs/macos.md#second-run-7-december-2026)): the Mac overlay stays
-over full-screen apps again, broken since tao 0.37.3 in 1.17.0
-([#317](https://github.com/fmadore/Live-translation/pull/317)); a rehearsal no longer ticks the
-pre-flight audio check, the overlay starts along the bottom of the primary display, exports say
-Room and Remote as the interface does, and the Mac's application menu has Settings… (⌘,)
-([#318](https://github.com/fmadore/Live-translation/pull/318)). Also Tauri 2.13, `wasapi` 0.28
-and `serde_json` 1.0.157 (RUSTSEC-2026-0649 and -0650).
-
-[**1.18.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0), published on
-4 December 2026 and live in the Store by 7 December 2026 as the maintainer reported
-([release notes](docs/release-1.18.0.md),
-[handoff](docs/store-updates.md#release-1180-handoff)), adds **Qwen LiveTranslate**
-([#302](https://github.com/fmadore/Live-translation/issues/302),
-[#303](https://github.com/fmadore/Live-translation/pull/303)): Alibaba Cloud Model Studio's
-`qwen3.8-livetranslate-flash-realtime` (Singapore endpoint `dashscope-intl.aliyuncs.com`, text
-captions only, 60 languages including Chinese, Cantonese, Japanese, Korean, Thai, Vietnamese,
-Indonesian, Malay, Filipino, Hindi, Bengali and Urdu, $0.30–0.51/hr confirmed live) with
-glossary support. Before the release, a sentence followed by a pause no longer shows twice, and
-a session no longer ends on an untranslated line repeating the whole original speech (Qwen's
-`response.text.done` and transcription `completed` repeat the whole text after its lines have
-closed; confirmed fixed on the live service on 4 December 2026,
-[#304](https://github.com/fmadore/Live-translation/pull/304)). A Qwen session in a release
-build, and on a Mac, is still to do.
-
-[**1.17.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1), prepared on
-2 December 2026, published on 3 December and live in the Store on 4 December 2026 as the
-maintainer reported ([release notes](docs/release-1.17.1.md),
-[handoff](docs/store-updates.md#release-1171-handoff)), moves Gemini translation to Google's
-stable Gemini 4 Live Translate (`gemini-4-live-translate`, released the same day as a drop-in
-upgrade, [#300](https://github.com/fmadore/Live-translation/pull/300)), asks before Remove
-deletes a saved API key ([#299](https://github.com/fmadore/Live-translation/pull/299)), and opens
-the privacy policy and Zoom guide on the new documentation site
-([#297](https://github.com/fmadore/Live-translation/pull/297)). 1.17.0 was never submitted, so
-1.17.1 was the Store submission and its What's new covered both.
-
-[**1.17.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0), published on
-30 November 2026 ([release notes](docs/release-1.17.0.md),
-[handoff](docs/store-updates.md#release-1170-handoff)), adds Settings › App › Text size for the
-operator window, on top of Windows' own text size and the only text size there is on a Mac
-([#283](https://github.com/fmadore/Live-translation/issues/283)), and a **Loudspeakers?** row in
-the pre-flight checklist under Both sources, which turns on the existing echo filter so a call on
-the room's loudspeakers is not captioned twice
-([#284](https://github.com/fmadore/Live-translation/pull/284)). Its tag was the first real run of
-the release workflow's single Whisper Vulkan helper build
-([#293](https://github.com/fmadore/Live-translation/pull/293)), which passed. It was not
-submitted to the Store: 1.17.1 takes its place.
-
-Before it, the Store served [**1.16.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1)
-(24 November 2026, MSIX 1.16.1.0), read with `Get-AppxPackage` on the maintainer's ARM64 PC on
-30 November 2026 (SignatureKind Store) ([release notes](docs/release-1.16.1.md),
-[handoff](docs/store-updates.md#release-1161-handoff)). It puts Gemini Transcribe on VERBATIM:
-1.16.0's notes announced it, but the change had been committed after its pull request merged and
-was left off `main` until [#277](https://github.com/fmadore/Live-translation/pull/277). Trying
-it in the app found Gemini losing a word where it cuts continuous speech every 8 to 11 seconds;
-[#280](https://github.com/fmadore/Live-translation/pull/280) keeps what the client can, and
-cutting at real pauses on the client is open
-([#281](https://github.com/fmadore/Live-translation/issues/281)).
-
-Before it, the Store served [**1.16.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.16.0)
-(23 November 2026, MSIX 1.16.0.0), read with `Get-AppxPackage` on the maintainer's ARM64 PC on
-24 November 2026 (SignatureKind Store) ([release notes](docs/release-1.16.0.md),
-[handoff](docs/store-updates.md#release-1160-handoff)). It adds OpenAI subtitles through
-`gpt-live-transcribe` ([#251](https://github.com/fmadore/Live-translation/issues/251)); a
-banner that continues a cloud source with offline Whisper in the same session when its engine
-stops on a key, quota or billing error, or has been reconnecting for 30 seconds
-([#248](https://github.com/fmadore/Live-translation/issues/248)); a spoken language for Gemini
-subtitles and OpenAI noise reduction by source
-([#249](https://github.com/fmadore/Live-translation/issues/249)); Gemini subtitles that no
-longer repeat everything said before (a bug since 1.4.0; verbatim mode follows in 1.16.1); the
-first words after Start kept on cloud engines; and the fixes of the
-[20 November audit](#the-20-november-audit). None of the engine changes has run against a real
-provider failure or on a Mac; the pull requests list what to check by hand.
-
-Before it, the Store served [**1.15.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.15.0)
-(17 November 2026, MSIX 1.15.0.0), read with `Get-AppxPackage` on the maintainer's ARM64 PC on
-23 November 2026 (SignatureKind Store); the submission and certification dates were not
-recorded ([handoff](docs/store-updates.md#release-1150-handoff),
-[release notes](docs/release-1.15.0.md)). It shipped the work of the
-[16 November app review](docs/app-review-2026-11-16.md)
-([#227](https://github.com/fmadore/Live-translation/pull/227)): a spending guard for cloud
-engines, markers and Find in the transcript, a notice on the overlay for breaks, opt-in
-system-wide Pause and overlay keys, a new-version notice for copies installed from GitHub
-([#217](https://github.com/fmadore/Live-translation/issues/217)), Mistral keeping a quiet source
-open ([#230](https://github.com/fmadore/Live-translation/pull/230)) and several saved sessions
-deleted or saved at once ([#231](https://github.com/fmadore/Live-translation/pull/231)). On the
-Mac, 1.13.1 waited twelve days in App Review unanswered and was withdrawn on 23 November 2026;
-1.16.0 (build 9) was submitted in its place the same day.
-
-Before it, the Store served
-[**1.14.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.14.0)
-(13 November 2026, MSIX 1.14.0.0), read with `Get-AppxPackage` on 17 November 2026
-([handoff](docs/store-updates.md#release-1140-handoff),
-[release notes](docs/release-1.14.0.md)): DeepL as an experimental fourth cloud translation
-engine, for paid DeepL API plans only
-([#220](https://github.com/fmadore/Live-translation/pull/220)); Mistral subtitles that reconnect
-after a transcription timeout (code 3804); and overlay rows that each show a line when both
-sources share a strip sized for one ([#221](https://github.com/fmadore/Live-translation/pull/221)).
-
-Before it, the Store served
-[**1.13.1**](https://github.com/fmadore/Live-translation/releases/tag/v1.13.1)
-(11 November 2026, MSIX 1.13.1.0), read with `Get-AppxPackage` on 13 November 2026
-([handoff](docs/store-updates.md#release-1131-handoff),
-[release notes](docs/release-1.13.1.md)). It carried the fixes from the Mac app's first run on a
-real Mac on top of 1.13.0, which was tagged on 10 November 2026 and published on GitHub only
-([release notes](docs/release-1.13.0.md),
-[handoff](docs/store-updates.md#release-1130-handoff)): the Mac
-app, Whisper on the graphics processor, speech detection, Large v3 Turbo, names and terms for
-Gemini Transcribe and Whisper, the prompt before audio first goes to a cloud provider, and the
-switch that leaves out the call heard by the room microphone with Both sources. The
-[10 November app review](docs/app-review-2026-11-10.md) lists the findings fixed before the tag
-([#213](https://github.com/fmadore/Live-translation/pull/213)) and what is still to check by hand.
-
-Before it, the Store served
-[**1.12.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.12.0)
-(27 October 2026, MSIX 1.12.0.0), live as reported by the maintainer on 10 November 2026; the
-submission and certification dates were not recorded
-([handoff](docs/store-updates.md#release-1120-handoff), [release notes](docs/release-1.12.0.md)).
-1.12.0 replaced 1.11.0 and added:
-- [#189](https://github.com/fmadore/Live-translation/pull/189): captions in Zoom, one caption
-  language sent to a Zoom meeting's own caption bar through the host's caption API token
-  ([guide](docs/zoom-captions.md)), with a toolbar button labelled *Zoom captions* and a generic
-  captions mark rather than Zoom's logo.
-- [#188](https://github.com/fmadore/Live-translation/pull/188): no flashes or layout shifts in
-  setup and the transcript; [#190](https://github.com/fmadore/Live-translation/pull/190): the
-  pre-flight says why Start waits for an application.
-
-Before it, the Store served
-[**1.11.0**](https://github.com/fmadore/Live-translation/releases/tag/v1.11.0) (26 October 2026,
-MSIX 1.11.0.0), accepted as reported by the maintainer the day it was tagged
-([handoff](docs/store-updates.md#release-1110-handoff), [release notes](docs/release-1.11.0.md)).
-1.11.0 replaced 1.10.0 (batches 4–6 of the
-[22 October app review](docs/app-review-2026-10-22.md), which also lists what is left) and
-added:
-- [#182](https://github.com/fmadore/Live-translation/pull/182): an optional Buy Me a Coffee
-  link in Settings › App and on the start screen, which unlocks nothing, with a README section
-  and the repository's Sponsor button; and no empty band at the bottom of the operator window.
-  It closed [#180](https://github.com/fmadore/Live-translation/issues/180). The Store
-  supporter add-on that issue also proposed is not planned: the Store cannot sell a pure
-  donation, and a paid cosmetic extra would contradict "unlocks nothing".
+What each earlier version brought is under [Shipped](#shipped).
 
 Store copy leads with offline captions and optional cloud translation; the scripted demo stays
 available as a setup-free display check. Fresh installs select Whisper with Base and automatic
@@ -271,7 +36,8 @@ list, and every page credits the developer. Its guides still need the work liste
 
 The code for these has landed; what remains is evidence from Windows hardware, an installed
 package or a native speaker, kept distinct from unit and fixture tests. The
-[1.16.0 handoff](docs/store-updates.md#release-1160-handoff) carries the open checks, with
+[2.6.0 handoff](docs/store-updates.md#release-260-handoff) lists what to try first, and
+[1.16.0's](docs/store-updates.md#release-1160-handoff) carries older open checks, with
 [1.15.0's](docs/store-updates.md#release-1150-handoff),
 [1.14.0's](docs/store-updates.md#release-1140-handoff),
 [1.13.1's](docs/store-updates.md#release-1131-handoff) and
@@ -298,10 +64,12 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   The [21 October check](docs/mistral-realtime-api.md#live-check-21-october-2026) used the
   synthetic rehearsal recordings: both models were word-perfect, and every caption closed on a
   whole sentence.
-- **Gemini Transcribe Live 1 and long lists:** a live session on `gemini-transcribe-live-1`
-  (the `live_probe` tests), one with a list of several hundred names, and whether Mistral, OpenAI
-  and Qwen take more than 100 ([guide](docs/names-and-terms.md)). Importing a file from the
-  Mac's sandboxed build is not tried yet.
+- **Gemini Transcribe Live 1 and long lists:** a live session in the app on
+  `gemini-transcribe-live-1` (its probes ran on 11 December 2026), one with a list of several
+  hundred names, and whether Mistral, OpenAI and Qwen take more than 100
+  ([guide](docs/names-and-terms.md)).
+- **Cohere Transcribe 2 and Qwen:** Cohere on real Windows hardware, and a Qwen session in a
+  release build and on a Mac.
 - **Cloud caption languages** ([#78](https://github.com/fmadore/Live-translation/issues/78)):
   live endpoint and speech acceptance ([language coverage](docs/language-coverage.md)).
 - **Accessibility and tray** ([#24](https://github.com/fmadore/Live-translation/issues/24),
@@ -310,8 +78,8 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   and keyboard and Narrator operation of the tray menu. Text scaling at the 980 × 660 minimum
   has been verified only in a browser preview at a forced factor, not with the Windows slider.
 - **French and German Store listings** (French:
-  [#23](https://github.com/fmadore/Live-translation/issues/23)): final-package screenshots and
-  a native-speaker review of the catalog and Store copy ([localization](docs/localization.md)).
+  [#23](https://github.com/fmadore/Live-translation/issues/23)): both languages to add to the Mac
+  App Store, which shows English only, and a native-speaker review of the catalog and Store copy ([localization](docs/localization.md)).
 - **Audio** ([#27](https://github.com/fmadore/Live-translation/issues/27),
   [#28](https://github.com/fmadore/Live-translation/issues/28)): the application isolation
   matrix and the [hardware matrix](docs/audio-device-testing.md) — Teams/Zoom, browser child
@@ -325,9 +93,9 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   across launches with a 150% laptop and a 100% projector and its recovery when a display is
   unplugged mid-session.
 
-- **Next test session: guides on the site.** The Windows screenshots in the
-  [Store listing](docs/store-listing.md) and on the [home page](https://live-translation.frederickmadore.com/)
-  were updated to 1.16.1 on 24 November 2026. The next hands-on session in the installed app
+- **Next test session: guides on the site.** The screenshots in the
+  [Store listings](docs/store-listing.md) and on the [home page](https://live-translation.frederickmadore.com/)
+  were retaken for 2.6.0 on 22 December 2026. The next hands-on session in the installed app
   (Windows, Mac and Linux) is the occasion to enrich and improve the user guides the site links to
   (local Whisper, application capture, Zoom, Qwen, meeting controls, caption layout, languages,
   export, history, accessibility): task by task, with what to click, screenshots of each step and
@@ -350,12 +118,12 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 
 ### The 21 December review
 
-A review of v2.5.0 and the refactoring roadmap it led to, implemented but for one item that needs
-a Mac with two displays, and not released yet: [21 December app
+A review of v2.5.0 and the refactoring roadmap it led to, shipping in 2.6.0 but for one item that needs
+a Mac with two displays: [21 December app
 review](docs/app-review-2026-12-21.md), with [what is left to
 try](docs/app-review-2026-12-21.md#left-to-try) on a Mac, on Windows and with provider keys.
 
-### On main after 1.18.1
+### Linux beta
 
 - **Linux beta, attached to each release from 1.18.2** ([Linux notes](docs/linux.md);
   1.18.1 was tagged before the Linux jobs were added to the release workflow):
@@ -366,8 +134,8 @@ try](docs/app-review-2026-12-21.md#left-to-try) on a Mac, on Windows and with pr
   bundles the Whisper Vulkan helper. `release.yml` attaches the three packages to each release,
   and they get the optional new-version notice. Still to do: a run on real hardware (X11 and
   Wayland), application capture through PipeWire, the overlay and shortcuts under Wayland
-  ([#314](https://github.com/fmadore/Live-translation/issues/314)), and a channel that updates
-  the app itself ([#315](https://github.com/fmadore/Live-translation/issues/315): Flathub refuses
+  ([#314](https://github.com/fmadore/Live-translation/issues/314)). A channel that updates the app
+  itself was dropped ([#315](https://github.com/fmadore/Live-translation/issues/315): Flathub refuses
   AI-written manifests).
 
 ### The 20 November audit
@@ -380,7 +148,7 @@ and both `msix` packages take ([#245](https://github.com/fmadore/Live-translatio
 `WhisperState` for both sources, which waits for a memory measurement, and the
 `ProcessGuard` check in the Windows loopback, which is cheap where it is. No structural change is needed; what it found is filed in the milestone
 [1.16 — Audit fixes](https://github.com/fmadore/Live-translation/milestone/4), each issue with
-its files, the fix and its acceptance criteria. Suggested order:
+its files, the fix and its acceptance criteria. All are closed. The order was:
 
 1. **Before the next Mac upload and Store submission:** [#232](https://github.com/fmadore/Live-translation/issues/232) (the System Audio Recording
    hint returning after a pause in a call; to try on the Mac), [#235](https://github.com/fmadore/Live-translation/issues/235) (a failed History delete
@@ -428,12 +196,11 @@ glossaries, live corrections and offline text translation are not planned.
   on every push, a notarised disk image built by the release workflow from 1.13.0 on and a free Mac App Store build with its upload workflow
   ([macOS notes](docs/macos.md), [App Store notes](docs/mac-app-store.md)). That workflow
   uploaded a build to App Store Connect on 5 November 2026, which was not submitted; 1.13.1 was,
-  was withdrawn after twelve days in App Review, and 1.16.0 (build 9) was submitted on 23 November 2026 and **accepted on 21 December 2026** ([Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)); **2.4.0 (build 30)** was submitted the same day as the first Mac App Store update (*Waiting for Review*). First run on a real Mac (an M2 Mac mini on macOS 26, direct and sandboxed builds) on
+  was withdrawn after twelve days in App Review, and 1.16.0 (build 9) was submitted on 23 November 2026 and **accepted on 21 December 2026** ([Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)); **2.4.0 (build 30)** was submitted the same day as the first Mac App Store update and is live since 22 December 2026. First run on a real Mac (an M2 Mac mini on macOS 26, direct and sandboxed builds) on
   10–11 November 2026, whose fixes shipped in 1.13.1
   ([macOS notes](docs/macos.md#first-run-1011-november-2026)). The paid trial proposed in the issue was dropped: the Mac version is
   free, with an optional StoreKit 2 tip jar ([#203](https://github.com/fmadore/Live-translation/issues/203))
-  implemented for the next Mac App Store submission (pending Paid Applications Agreement, Small
-  Business Program enrolment, App Store Connect consumable products and TestFlight sandbox check).
+  shipped in 2.5.0, checked on TestFlight, and still to be reviewed by Apple.
 
 - **DeepL Voice as a fourth cloud translation engine** (merged in
   [#220](https://github.com/fmadore/Live-translation/pull/220), in 1.14.0, marked experimental
@@ -463,7 +230,8 @@ glossaries, live corrections and offline text translation are not planned.
   falling back to the processor; Large v3 Turbo is offered for subtitles
   ([Whisper notes](docs/local-whisper.md#speech-detection)). Speeds on real graphics
   processors are still to be measured.
-  The translation models document no vocabulary field, so translated captions take no list.
+  Gemini and Qwen translation take the names-and-terms list too; OpenAI translation and DeepL do
+  not.
 
 - **One voice captioned once with Both sources:** with a switch under Both, off by default, a
   room-microphone line repeating what the system audio was captioned with at the same moment is
@@ -488,15 +256,8 @@ glossaries, live corrections and offline text translation are not planned.
   ([#250](https://github.com/fmadore/Live-translation/issues/250)) and one DeepL session for both languages ([#247](https://github.com/fmadore/Live-translation/issues/247)).
   The need itself, each utterance captioned once in the other language without switching
   direction, is tracked as a dialogue mode in [#390](https://github.com/fmadore/Live-translation/issues/390).
-- Multi-monitor overlay presets: named placements to switch between in a running session, such
-  as "bottom of the projector" and "top of the laptop". The overlay already reopens where it was
-  last placed on each display arrangement, clamped to a connected display, and a meeting
-  profile already carries a placement with its setup, and since 1.7.0 a display unplugged or
-  reconnected mid-session moves the overlay off it and back; what remains is choosing among
-  several without a profile and without move mode.
-- Make rate-card verification dates visible: apart from Mistral's, whose source and date are in
-  the [Mistral API notes](docs/mistral-realtime-api.md#scope), the rates in `providers.ts` have
-  no in-repo source or date
+- Show in the interface when each rate was last checked: `providers.ts` has the source and date of
+  each, and the home page shows them, but the app does not
   ([6 October review](docs/app-review-2026-10-06.md#5-dependencies-and-provider-drift)).
 - The other feature candidates of the
   [6 October review](docs/app-review-2026-10-06.md#6-feature-candidates), beyond #12 (its F3):
@@ -533,16 +294,37 @@ glossaries, live corrections and offline text translation are not planned.
 - More engines ([#250](https://github.com/fmadore/Live-translation/issues/250)): Soniox returns transcript and translation on one stream
   at a fraction of the current rates, one target language per session. It needs its
   documentation read, privacy terms and a billable trial before a decision. OpenAI's
-  `gpt-live-transcribe` ([#251](https://github.com/fmadore/Live-translation/issues/251)) is on
-  main as a subtitle engine, tried on the rehearsal recordings only
-  ([notes](docs/openai-transcribe-api.md)); a live session in a real room comes before it is
-  advertised.
+  `gpt-live-transcribe` ([#251](https://github.com/fmadore/Live-translation/issues/251)) shipped in
+  1.16.0 as a subtitle engine ([notes](docs/openai-transcribe-api.md)).
 - A billable provider smoke workflow: an explicitly manual run of live credentials against a
   golden audio fixture. It is intentionally not automatic because it costs money and CI secrets
   are not available to forked pull requests.
 
 ## Shipped
 
+- **2.5.0** (21 December 2026; on GitHub): the optional tip jar of the Mac App Store build
+  ([#406](https://github.com/fmadore/Live-translation/pull/406)), the export-format menu styled like its neighbours, and a hint when macOS
+  holds back the System Audio Recording question ([#407](https://github.com/fmadore/Live-translation/pull/407)).
+  [Release body](docs/release-2.5.0.md).
+- **2.4.0** (21 December 2026; live in the Microsoft Store by 22 December and in the Mac App Store
+  since 22 December): quick dictation to the clipboard ([#404](https://github.com/fmadore/Live-translation/pull/404)) and Homebrew cask
+  updates on release ([#400](https://github.com/fmadore/Live-translation/pull/400)). [Release body](docs/release-2.4.0.md).
+- **2.3.2** (18 December 2026; on GitHub): recovery banners for lost apps, outputs and microphones,
+  and echo kept out of Zoom captions ([#394](https://github.com/fmadore/Live-translation/pull/394), [#397](https://github.com/fmadore/Live-translation/pull/397),
+  [#398](https://github.com/fmadore/Live-translation/pull/398)). [Release body](docs/release-2.3.2.md).
+- **2.3.1** (15 December 2026; on GitHub): the fixes from the audit of 2.3.0
+  ([#380](https://github.com/fmadore/Live-translation/pull/380)). [Release body](docs/release-2.3.1.md).
+- **2.3.0** (14 December 2026; in the Microsoft Store until 2.4.0): resumable model downloads, a
+  local model kept ready between sessions, the computer kept awake during a session, and recovery
+  from Bluetooth and default-device changes on Windows ([#365](https://github.com/fmadore/Live-translation/pull/365),
+  [#366](https://github.com/fmadore/Live-translation/pull/366)). [Release body](docs/release-2.3.0.md).
+- **2.2.0** (11 December 2026): a reordered setup, saved overlay positions, names and terms for
+  Gemini translation, and pauses found on the computer for Gemini subtitles
+  ([#281](https://github.com/fmadore/Live-translation/issues/281)). [Release body](docs/release-2.2.0.md).
+- **2.1.1** (11 December 2026; went to the Store inside 2.2.0): cloud sessions on quiet audio and
+  long meetings ([#349](https://github.com/fmadore/Live-translation/pull/349), [#350](https://github.com/fmadore/Live-translation/pull/350)). [Release body](docs/release-2.1.1.md).
+- **2.1.0** (11 December 2026): names and terms up to 1,000 entries, with import and export, and
+  Gemini subtitles on `gemini-transcribe-live-1`. [Release body](docs/release-2.1.0.md).
 - **2.0.0** (9 December 2026; live in the Store by 10 December 2026): Cohere Transcribe 2 as
   local models beside Whisper's, Cohere Nano and Cohere 2B in 14 languages, run by
   `transcribe-helper`; the local engine renamed *On this computer* (#326).

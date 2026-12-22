@@ -29,8 +29,8 @@ endpoint, setup message, audio frame and server messages; only the model string 
 Google reports lower latency, better accuracy on noisy and 8 kHz telephone audio, short replies
 and spelled-out codes. It is cheaper: $2.50 per million audio tokens in (about $0.0038 a
 minute) and $15.00 per million text tokens out (about $0.0026 a minute), against $3.50 and
-$21.00, so $0.23–0.38 an hour instead of $0.30–0.54. No live session has run on it yet: run
-[the probes](#re-verifying-against-the-live-endpoint) before an event.
+$21.00, so $0.23–0.38 an hour instead of $0.30–0.54. The probes ran on it on 11 December
+2026 ([results](#re-verifying-against-the-live-endpoint)); repeat them before an event.
 
 ## Gemini 4 Live Translate
 
@@ -120,7 +120,8 @@ Both placements are pinned by `python-genai`'s converter tests (`tests/live/test
   live transcription), and a 120-second client inactivity timeout (`1008`, not reset by WebSocket
   pings); both Gemini clients send 100 ms of silence after 60 quiet seconds and treat a `1008`
   inactivity close as retryable.
-- A provider `error` becomes a terminal operator-visible status instead of a silent log.
+- A transient provider `error` reconnects with backoff; any other ends the source with a status the
+  operator sees.
 
 ### Closing
 

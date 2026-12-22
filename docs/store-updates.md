@@ -9,9 +9,71 @@ account.
 The route below is what shipped every version so far. It takes about five minutes once the
 packages are built.
 
+## Release 2.6.0 handoff
+
+**Prepared on 22 December 2026**: not tagged or submitted yet. The
+public pages of that day show **2.4.0.0** live in the Microsoft Store and **2.4.0** live in the Mac
+App Store. Target version: **2.6.0**, MSIX **2.6.0.0**, in `Live.Translation_2.6.0.msixbundle`, with
+`Live.Translation_2.6.0_aarch64.dmg` (and the Homebrew cask) for the Mac, a Mac App Store upload from
+tag `v2.6.0`, and Linux's `Live.Translation_2.6.0_amd64.deb`, `_x86_64.rpm` and `_amd64.AppImage`.
+
+**Why a minor release.** The window changes visibly (what Start waits for, one-line engines, the
+Export menu, one row per source, the overlay's two languages grouped by speaker) and Mistral
+subtitles move to a new model. Saved setups, profiles and transcripts carry over unchanged.
+
+- [#409](https://github.com/fmadore/Live-translation/pull/409): the [21 December review](app-review-2026-12-21.md), and Mistral subtitles on
+  Voxtral Realtime 3.1.
+- [#410](https://github.com/fmadore/Live-translation/pull/410): what Start waits for, and the quieter setup and live views.
+- [#411](https://github.com/fmadore/Live-translation/pull/411): each speaker's two caption languages held together on the overlay.
+- [#412](https://github.com/fmadore/Live-translation/pull/412): both Stores' screenshots in three languages, merged on 22 December.
+- After it: a review of the documentation and both listings, and this release.
+
+**Changed under the surface:** no new MSIX capability, App Sandbox entitlement, network recipient or
+product declaration. The [privacy policy](privacy.md) has a new date, 22 December 2026, because it now
+describes two behaviours it had left out; the app itself sends and keeps what it did.
+
+### To try before tagging
+
+- [ ] **Voxtral 3.1:** a short live session with a Mistral key
+  ([what to check](mistral-realtime-api.md#live-check-pending-on-31)).
+- [ ] **On a Mac:** Quit in the Dock and a log-out with unsaved lines, the application menu in French
+  or German, the new screens, and AirPods connected during a session.
+- [ ] **On Windows:** a Bluetooth headset connected during a session, and an application closed just
+  before Start.
+- [ ] **On a projector:** the overlay with two speakers in two caption languages.
+- [ ] **Screenshots:** the Mac set against the app on a Mac, and two or three of the Windows set
+  against the installed app.
+- [ ] **French and German** sentences new in 2.6.0, in [store-listing.md](store-listing.md) and
+  [mac-app-store.md](mac-app-store.md), read by the maintainer.
+
+### Preparation
+
+- [x] The version bump in the files of [the route](#the-route), `docs/release-2.6.0.md`, and the
+  texts of both Stores.
+- [ ] CI passed on the pull request, on every platform.
+- [ ] The release preparation merged. The home page already shows the new screenshots, since #412,
+  so tag soon after.
+
+### Release and Store acceptance
+
+- [ ] Tag `v2.6.0` (annotated: `"Live Translation & Subtitles v2.6.0"`) on the merged commit;
+  `release.yml` publishes the release with all nine assets and updates the Homebrew cask.
+- [ ] **Microsoft Store:** submit 2.6.0.0 with the
+  [walkthrough](partner-center-walkthrough.md). Rollout **gradual**, starting at 10%.
+- [ ] **Mac App Store:** run the *Mac App Store* workflow on `v2.6.0` with *upload* ticked, then
+  [each version's steps](mac-app-store.md#each-version). Add the **French and German** listings,
+  which the store does not have yet, and attach the three tip products unless a 2.5.0 submission
+  already carried them.
+- [ ] Open checks from the [2.4.0](#release-240-handoff) and earlier handoffs carry over.
+
 ## Release 2.5.0 handoff
 
-**Prepared on 21 December 2026** (ready to merge and tag `v2.5.0`). At preparation time, **2.3.0.0**
+**Published on GitHub on 21 December 2026**
+([run 50827166211](https://github.com/fmadore/Live-translation/actions/runs/50827166211), nine
+assets), and its Mac build uploaded the same day
+([run 50827165647](https://github.com/fmadore/Live-translation/actions/runs/50827165647)). Whether it
+was submitted to either Store is not recorded; both showed 2.4.0 on 22 December 2026. At preparation
+time, **2.3.0.0**
 is live in the Microsoft Store (with **2.4.0.0** submitted 21 December 2026, awaiting certification)
 and **1.16.0** is live in the Mac App Store (with **2.4.0** build **30** submitted 21 December 2026,
 awaiting review, and **TestFlight build 33** from `main` verified live on macOS 27.2 on 21 December
@@ -58,7 +120,7 @@ Windows privacy answers are unchanged.
 
 ### Release and Store acceptance
 
-- [ ] Tag `v2.5.0` (annotated: `"Live Translation & Subtitles v2.5.0"`) pushed on the merged release
+- [x] Tag `v2.5.0` (annotated: `"Live Translation & Subtitles v2.5.0"`) pushed on the merged release
   commit; `release.yml` publishes the release with `docs/release-2.5.0.md`, all nine assets and the
   `fmadore/homebrew-tap` cask update.
 - [ ] **Mac App Store:** run *Mac App Store* workflow on tag `v2.5.0` with *upload* ticked; in App
@@ -132,12 +194,14 @@ unchanged.
   `transcribe-helper.exe` and `models/ggml-silero-v5.1.2.bin` in both packages, and the disk image
   signed and stapled (CI's in-workflow checks passed).
 - [x] **Microsoft Store:** submitted `Live.Translation_2.4.0.msixbundle` (`2.4.0.0`) in Partner
-  Center on 21 December 2026, as reported by the maintainer (awaiting certification).
+  Center on 21 December 2026, as reported by the maintainer; live as 2.4.0.0 by 22 December 2026,
+  read from the public Store page.
 - [x] **Mac App Store:** uploaded build **30** from tag `v2.4.0` via
   [run 50755969233](https://github.com/fmadore/Live-translation/actions/runs/50755969233), created
   macOS version **2.4.0** in App Store Connect with the 2.4.0 copy from
   [mac-app-store.md](mac-app-store.md), attached build `2.4.0 (30)`, and submitted for App Review
-  on 21 December 2026 (*Waiting for Review*, set to release automatically once approved).
+  on 21 December 2026; live on 22 December 2026, in English only: the French and German texts were
+  not added.
 - [ ] Open checks from the [2.3.2](#release-232-handoff) and earlier handoffs carry over.
 
 ## Release 2.3.2 handoff
@@ -1176,7 +1240,7 @@ of the contract, sharing the `openai-api-key` credential; `StatusUpdate` gains a
   rollout not recorded).
 - [x] **Mac:** the 1.16.0 build uploaded from its tag (build 9, run 45222738780) and submitted
   for review on 23 November 2026, after 1.13.1 was withdrawn from a twelve-day wait
-  ([status](mac-app-store.md#status-23-november-2026)); release automatic once approved.
+  ([status](mac-app-store.md#status-22-december-2026)); release automatic once approved.
 - [ ] **Mac, TestFlight:** the system-wide keys in the sandbox, and continuing with Whisper after
   a cloud source ends.
 - [ ] Partner Center *Website* (and *Support*, if wanted) and the App Store Connect *Marketing
@@ -1750,8 +1814,9 @@ The Store listing is per-language, so each language has its own set under
 scrolls through. The [capture plan](store-screenshots/README.md) lists the current set and its
 status. Each set is re-captured and overwritten in place; git history holds the previous ones.
 
-Capture on Windows at the display scaling the app is actually used at, from a **sideloaded
-MSIX** rather than a dev build: package identity changes how the window is drawn. Store rules:
+All but the Windows `2-overlay.png` come from `npm run screenshots:store`
+([how](store-screenshots/README.md#recapturing)); take that one by hand, from a sideloaded MSIX or
+a release build. Compare the set with the installed app before uploading it. Store rules:
 
 - `.png`, at least 1366×768 and under 50 MB. Ten desktop screenshots at most; Microsoft
   recommends five to eight.

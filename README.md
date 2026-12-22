@@ -31,23 +31,13 @@ English, French and German interface · MIT licence**
 | **macOS 15+** (Apple silicon) | [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754) · `brew install --cask fmadore/tap/live-translation` · [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Free Mac App Store build updates automatically ([submission notes](docs/mac-app-store.md)); signed and notarised disk image also available via Homebrew or GitHub ([macOS notes](docs/macos.md)). |
 | **Linux** (x64) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
-- **Latest release:**
-  **[2.5.0](https://github.com/fmadore/Live-translation/releases/tag/v2.5.0)** (21 December
-  2026): optional StoreKit 2 tip jar for the Mac App Store, consistent compact transcript
-  export-format dropdown, five-second macOS System Audio Recording stall hint, and refreshed
-  Mac App Store screenshots and EN/FR/DE listings
-  ([release notes](docs/release-2.5.0.md)).
-- **In the Microsoft Store:**
-  **[2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0)** (14 December
-  2026): resumable local model downloads with a free-space check,
-  multi-stretch Silero speech detection, session keep-awake, a 180 s idle local model cache,
-  mid-session Bluetooth headset and default-device recovery on Windows, Mistral spoken-language
-  hints, real Gemini/Mistral usage metering, Gemini detected-language chips with RTL rendering,
-  and server `Retry-After` backoff ([release notes](docs/release-2.3.0.md),
+- **Latest release:** **[2.6.0](https://github.com/fmadore/Live-translation/releases/tag/v2.6.0)** (22 December 2026): a clearer window
+  that says what Start waits for, dictation and reconnection that keep your words, and Mistral
+  subtitles on Voxtral Realtime 3.1 ([release notes](docs/release-2.6.0.md),
   [earlier releases](docs/release-notes.md)).
-- **In the Mac App Store:**
-  **[1.16.0](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)** (live;
-  **2.5.0** prepared for submission, [submission notes](docs/mac-app-store.md)).
+- **In both Stores:** **[2.4.0](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0)**
+  ([release notes](docs/release-2.4.0.md)), as of 22 December 2026. The Stores follow GitHub once
+  each version passes review.
 
 ## What it does
 
@@ -153,7 +143,7 @@ Live Translation & Subtitles is free, and every captioning, translation and expo
 free. If the app helps you, you can support its development on
 [Buy Me a Coffee](https://buymeacoffee.com/fmadore) (linked from Settings → App and the idle start
 screen on Windows, Linux and the macOS disk image) or through the optional in-app tip jar in the
-Mac App Store build. Contributions are entirely optional and unlock no extra features; cloud
+Mac App Store build (from 2.5.0). Contributions are entirely optional and unlock no extra features; cloud
 providers bill their own usage separately.
 
 ## Build and contribute

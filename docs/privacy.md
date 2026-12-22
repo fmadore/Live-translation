@@ -1,12 +1,14 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 21 December 2026 (the Mac App Store build adds an optional tip jar of three
+**Effective date:** 22 December 2026 (this version describes the app more completely; what it sends
+and keeps has not changed. It now says that Gemini subtitles also receive your chosen spoken
+language and that Dictate copies your dictated text to the clipboard, lists more of the saved
+preferences, and counts the Mac App Store build's request for the tip prices among those the app
+makes on its own)
+
+Previous version: 21 December 2026 (the Mac App Store build adds an optional tip jar of three
 consumable in-app purchases handled by Apple through StoreKit 2; the app receives no payment
 details, stores no purchase history and unlocks no extra features)
-
-Previous version: 14 December 2026 (Mistral subtitles now also send your chosen spoken language
-when set, alongside OpenAI subtitles; interrupted or cancelled local model downloads keep
-`<model>.part` in the models folder so the next download can resume where it left off)
 
 ## What this app is
 
@@ -89,7 +91,9 @@ the overlay by resizing or its idle timeout stays in the full session transcript
 create no extra disk history or network requests.
 
 Clicking **Copy** in the live transcript or a saved session puts the selected text on your system
-clipboard as plain text. Other apps can then read it. If clipboard history or cross-device sync is
+clipboard as plain text. **Dictate** does the same with your dictated text when you choose
+**Stop & copy**, or if you quit while dictating; dictated text is kept in memory only and is not added
+to the transcript, the history or the recovery copy. Other apps can then read the clipboard. If clipboard history or cross-device sync is
 enabled in Windows Settings, Windows keeps or syncs it like any copied text; on macOS, Universal
 Clipboard may offer it to your nearby Apple devices. The app writes to the clipboard but never
 reads from it.
@@ -206,15 +210,16 @@ developer never receives, copies, proxies or stores your keys.
 
 The app stores ordinary interface preferences locally on your device:
 
-- **Setup and engines:** the last mode, provider, local model and spoken language, audio source,
-  caption languages, names and terms entered for Mistral, Gemini subtitles and translation,
+- **Setup and engines:** the last mode, the last engine used in each, the local model and whether
+  it uses the graphics processor, the spoken language, audio source and devices, whether the
+  room microphone's echo is left out, caption languages and favourites, names and terms entered for Mistral, Gemini subtitles and translation,
   OpenAI subtitles, Qwen and local Whisper, and which cloud providers you have agreed to send audio to.
 - **Overlay and reading:** overlay position and size for up to eight display arrangements
   (recorded as display positions, resolutions and scaling so it reopens in the same spot), up to
-  six named saved overlay positions, caption size, layout (Fit window, Compact or Stable reading), compact line width, caption hold time and
+  six named saved overlay positions, caption size, typeface and colours, layout (Fit window, Compact or Stable reading), compact line width, caption hold time and
   update pace, filler-word cleanup and its word list, and whether a break notice clears itself
   when captions resume (the notice text itself is never stored).
-- **Session and app behaviour:** cloud spending-guard choices, whether history or crash recovery
+- **Session and app behaviour:** the interface language, theme and text size, cloud spending-guard choices, whether history or crash recovery
   is enabled, the new-version check state on GitHub installs
   ([above](#new-version-check-copies-installed-from-github)), whether a running session opens on
   Live or Transcript, whether closing the window keeps the app in the notification area (or macOS
@@ -299,10 +304,11 @@ sections above.
 
 The developer operates no server, relay, account system, telemetry, advertising, analytics or
 crash-reporting service for this app, and receives no audio, captions, transcripts, API keys,
-payment details, purchase history, device identifiers or usage data. The only requests the app
-makes on its own—outside the speech providers, Zoom meetings, Hugging Face model downloads or
-optional Mac App Store StoreKit tip-jar requests you explicitly choose—are the optional daily
-version checks to GitHub on copies installed from GitHub.
+payment details, purchase history, device identifiers or usage data. Apart from the
+speech providers, Zoom meetings and Hugging Face model downloads you choose, the app makes two
+kinds of request on its own: the optional daily version check to GitHub, on copies installed from
+GitHub, and, in the Mac App Store build, the request to Apple's App Store at launch for the tip
+prices.
 
 ## Third-party processing
 
@@ -318,8 +324,8 @@ entered are sent to that provider at session start alongside the audio to guide 
 whole list (up to 1,000 entries) to Gemini subtitles, and the first 100 to Gemini translation
 (via `systemInstruction`), Mistral and OpenAI subtitles. Enter only names you are comfortable
 sharing with that provider. Importing the list from a file or exporting it to one happens on your
-computer; the file is not sent anywhere. With OpenAI and Mistral subtitles, your chosen spoken
-language (if set) is sent too; OpenAI subtitles use the same API key as OpenAI translation. Local Whisper uses names and terms on
+computer; the file is not sent anywhere. With Gemini, OpenAI and Mistral subtitles, your chosen
+spoken language (if set) is sent too; OpenAI subtitles use the same API key as OpenAI translation. Local Whisper uses names and terms on
 your computer alone; Cohere Transcribe does not use them. Qwen LiveTranslate receives the first
 100 entries too (below); OpenAI and DeepL translation do not.
 

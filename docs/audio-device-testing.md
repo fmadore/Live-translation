@@ -26,13 +26,13 @@ only when it identifies one device. While idle, a saved selection that is missin
 Windows default with a visible explanation. If a refresh fails, the last successful list and
 choices are kept.
 
-An active capture stays attached to the endpoint opened at startup, including when the
-selection was Default; a new Windows default is used only on the next start. Removing or
-disabling the device ends the affected source with a microphone- or system-specific error, and the other
-source can continue. Stop and retry ends and drains the whole session before restarting; its
+A chosen endpoint stays pinned. On the system default, microphones and Windows system audio follow
+a new default in place; system audio on macOS and Linux stays on the output it started on
+([#386](https://github.com/fmadore/Live-translation/issues/386)). A lost stream is reopened for
+about six seconds, except one application's capture, whose end is final. If that fails, the affected
+source ends with a microphone- or system-specific error, and the other source can continue. Stop and retry ends and drains the whole session before restarting; its
 fallback variant resets only the failed source to Default. Both actions keep the transcript
-and may start billable provider capture again. Nothing reconnects or changes capture
-endpoints automatically.
+and may start billable provider capture again.
 
 Notification callbacks only try-send to a bounded worker queue; enumeration and webview events
 happen away from callbacks. Device-change notifications trigger availability checks on the
@@ -50,15 +50,15 @@ and a live session; use Both to verify that the unaffected source continues.
 
 | Scenario | Expected result | Status |
 | --- | --- | --- |
-| USB microphone removal/reinsert | Removed mic reports its source; no switch to built-in mic; reinsert appears automatically and Retry uses its ID | Pending |
+| USB microphone removal/reinsert | A chosen mic, removed, reports its source after about six seconds of retries; no switch to built-in mic; reinsert appears automatically and Retry uses its ID | Pending |
 | Two microphones with identical names | Select either independently; saved ID reselects the same device after restart | Pending |
-| USB output removal | System source reports failure; microphone continues; explicit default fallback starts a new session | Pending |
-| Bluetooth headset disconnect/reconnect | Lists update through profile/device state changes; no silent switch; Refresh remains available | Pending |
+| USB output removal | System source reports failure after about six seconds of retries; microphone continues; explicit default fallback starts a new session | Pending |
+| Bluetooth headset disconnect/reconnect | Lists update through profile/device state changes; a chosen headset is retried for about six seconds, never swapped for another device; Refresh remains available | Pending |
 | Default input/output changed while idle | Default markers refresh; explicit choices remain selected | Pending |
-| Default input/output changed while capturing | Opened devices remain in use; new defaults apply after an explicit restart | Pending |
+| Default input/output changed while capturing | Microphone and Windows system audio on Default move to the new device; chosen devices stay | Pending |
 | Dock detach/reattach, mixed-DPI monitors | Device lists refresh; controls remain readable and reachable; overlay placement and scaling checked | Pending |
 | Sleep/wake, with and without dock attached | Resumed streams either continue on the pinned endpoints or report source-specific errors; retry/fallback remains usable | Pending |
-| Disable active input/output in Windows Sound settings | Exact source reports failure even when silent; no automatic substitute | Pending |
+| Disable active input/output in Windows Sound settings | Exact source reports failure after about six seconds of retries, even when silent; no automatic substitute for a chosen device | Pending |
 | 24-bit microphone (a USB interface or headset set to 24-bit in Sound settings) | Opens, meters and captions like a 16-bit one; Test audio works | Pending |
 | Microphone privacy denied | Error identifies Privacy & security > Microphone; retry after permission restored | Pending |
 | No microphone or render endpoint at launch | Default remains representable; missing saved ID repaired; capture failure is actionable | Pending |

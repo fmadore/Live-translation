@@ -37,7 +37,7 @@ source-language transcript to the operator's monitor alongside the translation.
 - **Two caption languages, two sessions.** A second caption language opens a second Qwen session
   for each audio source, and each session is billed.
 - **If Qwen stops mid-session** (a refused key, exhausted quota or a network failure that does
-  not recover), the app offers to continue that source with offline Whisper
+  not recover), the app offers to continue that source with offline Whisper or Cohere
   ([when a cloud engine stops](local-whisper.md#when-a-cloud-engine-stops-continue-with-whisper)).
 
 ## If the key is refused
