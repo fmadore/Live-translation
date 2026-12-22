@@ -44,6 +44,17 @@ pub fn idle_keepalive_at(after: Duration, sample_rate: u32, duration_ms: usize) 
     }
 }
 
+/// `wss://{host}{path}`, or plain `ws` in the tests for the loopback servers they run, which speak
+/// no TLS. Never in a build that ships: the key goes in the handshake.
+pub fn ws_url(host: &str, path: &str) -> String {
+    let scheme = if cfg!(test) && host.starts_with("127.0.0.1:") {
+        "ws"
+    } else {
+        "wss"
+    };
+    format!("{scheme}://{host}{path}")
+}
+
 /// A WebSocket handshake authenticated with an `Authorization: Bearer` header, as OpenAI and
 /// Mistral both require. `provider` names it in the errors, which the operator reads as the
 /// detail of a reconnecting status.
@@ -88,12 +99,13 @@ pub enum Verdict {
 }
 
 impl Verdict {
-    /// As a message's control. `fatal` is the operator's detail, built only when it is needed.
-    pub fn control(self, fatal: impl FnOnce() -> String) -> MessageControl {
+    /// As a message's control. `detail` words the failure for the operator, who reads it whether
+    /// it ends the source or only reconnects it.
+    pub fn control(self, detail: impl FnOnce() -> String) -> MessageControl {
         match self {
             Self::Handover => MessageControl::Handover { time_left: None },
-            Self::Retry => MessageControl::Reconnect,
-            Self::Fatal => MessageControl::Fatal(fatal()),
+            Self::Retry => MessageControl::Reconnect(detail()),
+            Self::Fatal => MessageControl::Fatal(detail()),
         }
     }
 }
@@ -141,7 +153,7 @@ const TRANSIENT_WORDING: [&str; 11] = [
 /// Error names that a new connection can get past: OpenAI's, Mistral's and DashScope's
 /// `type`/`code` names, and the transient statuses of Google's `google.rpc.Code`, compared in
 /// lower case.
-const TRANSIENT_NAMES: [&str; 15] = [
+const TRANSIENT_NAMES: [&str; 14] = [
     "server_error",
     "rate_limit_error",
     "rate_limit_exceeded",
@@ -153,11 +165,22 @@ const TRANSIENT_NAMES: [&str; 15] = [
     "idle_timeout",
     "gateway:idle_timeout",
     "request_timeout",
-    "throttling",
     "unavailable",
     "internal",
     "deadline_exceeded",
 ];
+
+/// Whether the names are of DashScope's `Throttling` family, whose members are all "try again
+/// later" though some are spelled with a quota (`Throttling.RateQuota`). The exception is
+/// `Throttling.AllocationQuota`, a quota to be raised, as `insufficient_quota` is.
+fn throttled(names: &[String]) -> bool {
+    let spent =
+        |name: &String| name == "throttling.allocationquota" || name.contains("insufficient_quota");
+    names
+        .iter()
+        .any(|name| name == "throttling" || name.starts_with("throttling."))
+        && !names.iter().any(spent)
+}
 
 /// Classify one provider failure. `code` is numeric: an HTTP status, a WebSocket close code
 /// (1000–4999, which no HTTP status shares), or a provider's own internal code, which matches
@@ -165,6 +188,7 @@ const TRANSIENT_NAMES: [&str; 15] = [
 /// wording. In order:
 ///
 /// - `session_expired` is a session cap — OpenAI's 60 minutes — so it hands over.
+/// - DashScope's throttling is retried, whatever its wording says about a quota.
 /// - Quota, billing and authentication wording is fatal, whatever the code says.
 /// - A provider backend failing to reach its own services is retried, whatever the code says.
 /// - Timeouts, rate limits and server errors, as HTTP statuses, close codes 1001 (going away),
@@ -183,6 +207,8 @@ pub fn classify(code: Option<u64>, names: &[&str], message: &str) -> Verdict {
     };
     if names.iter().any(|name| name == "session_expired") {
         Verdict::Handover
+    } else if throttled(&names) {
+        Verdict::Retry
     } else if says(&FATAL_WORDING) {
         Verdict::Fatal
     } else if TRANSIENT_WORDING.iter().any(|word| message.contains(word))
@@ -200,10 +226,9 @@ pub fn classify(code: Option<u64>, names: &[&str], message: &str) -> Verdict {
     }
 }
 
-/// A provider's `error` event as every client acts on it: read by `classify_json`; when it ends
-/// the source, worded `"{label}: {error}"` (the error alone without a label) for the operator,
-/// who reads it after the provider's name; otherwise logged, since the operator sees only the
-/// Reconnecting or the handover it causes.
+/// A provider's `error` event as every client acts on it: read by `classify_json`, and worded
+/// `"{label}: {error}"` (the error alone without a label) for the operator, who reads it after
+/// the provider's name. One that does not end the source is logged here too.
 pub fn provider_error<P: RealtimeProtocol>(
     proto: &P,
     label: Option<&str>,
@@ -494,10 +519,43 @@ mod tests {
                 r#"{"code":"Throttling","message":"Requests rate limit exceeded"}"#,
                 Verdict::Retry,
             ),
+            (
+                r#"{"code":"Throttling.RateQuota","message":"Requests rate limit exceeded, please try again later."}"#,
+                Verdict::Retry,
+            ),
+            (
+                r#"{"code":"Throttling.Concurrency","message":"Too many concurrent requests, check your quota"}"#,
+                Verdict::Retry,
+            ),
+            (r#"{"code":"Throttling.BurstRate"}"#, Verdict::Retry),
+            (r#"{"code":"Throttling.ServiceOverloaded"}"#, Verdict::Retry),
+            (r#"{"code":"Throttling.ResourceExhausted"}"#, Verdict::Retry),
+            (
+                r#"{"code":"Throttling.AllocationQuota","message":"Allocated quota exceeded, please increase your quota limit."}"#,
+                Verdict::Fatal,
+            ),
+            (
+                r#"{"type":"Throttling","code":"Throttling.AllocationQuota"}"#,
+                Verdict::Fatal,
+            ),
+            (
+                r#"{"type":"insufficient_quota","code":"Throttling"}"#,
+                Verdict::Fatal,
+            ),
         ] {
             let value: serde_json::Value = serde_json::from_str(error).unwrap();
             assert_eq!(classify_json(&value), verdict, "{error}");
         }
+    }
+
+    #[test]
+    fn only_a_loopback_address_is_dialled_without_tls() {
+        assert_eq!(ws_url("api.example", "/v1"), "wss://api.example/v1");
+        assert_eq!(ws_url("127.0.0.1:80", "/v1"), "ws://127.0.0.1:80/v1");
+        assert_eq!(
+            ws_url("127.0.0.1.example:80", ""),
+            "wss://127.0.0.1.example:80"
+        );
     }
 
     #[test]
@@ -506,10 +564,10 @@ mod tests {
             Verdict::Handover.control(String::new),
             MessageControl::Handover { time_left: None }
         ));
-        assert!(matches!(
-            Verdict::Retry.control(|| unreachable!("only a fatal verdict words its detail")),
-            MessageControl::Reconnect
-        ));
+        let MessageControl::Reconnect(reason) = Verdict::Retry.control(|| "busy".into()) else {
+            panic!("expected a reconnect");
+        };
+        assert_eq!(reason, "busy");
         let MessageControl::Fatal(detail) = Verdict::Fatal.control(|| "refused".into()) else {
             panic!("expected a fatal control");
         };

@@ -16,6 +16,31 @@
 //   the kind of thing a translator has to be able to decide.
 
 export const en = {
+	/** The macOS application menu (`src-tauri/src/app_menu.rs`), in the words the system's own
+	 *  applications use. The other systems have no such menu. */
+	appMenu: {
+		about: 'About Live Translation',
+		settings: 'Settings…',
+		services: 'Services',
+		hide: 'Hide Live Translation',
+		hideOthers: 'Hide Others',
+		quit: 'Quit Live Translation',
+		file: 'File',
+		closeWindow: 'Close Window',
+		edit: 'Edit',
+		undo: 'Undo',
+		redo: 'Redo',
+		cut: 'Cut',
+		copy: 'Copy',
+		paste: 'Paste',
+		selectAll: 'Select All',
+		view: 'View',
+		fullScreen: 'Toggle Full Screen',
+		window: 'Window',
+		minimize: 'Minimize',
+		zoom: 'Zoom',
+		help: 'Help'
+	},
 	design: {
 		geminiTranscribeSummary: 'Writes speech word for word, fillers included.',
 		captions: 'Captions',
@@ -1030,6 +1055,8 @@ export const en = {
 		save: 'Save',
 		saving: 'Saving…',
 		replace: 'Replace',
+		/** Ask a keychain that refused once more. */
+		tryAgain: 'Try again',
 		remove: 'Remove',
 		cancel: 'Cancel',
 		/** Asked before Remove deletes a stored key. */

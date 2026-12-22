@@ -7,7 +7,7 @@ use std::time::Duration;
 use anyhow::Result;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
-use super::protocol::{AUDIO_STREAM_END, RealtimeInputMessage, ServerMessage, SetupMessage};
+use super::protocol::{AUDIO_FRAME, AUDIO_STREAM_END, ServerMessage, SetupMessage};
 use super::{
     TRANSLATE_INPUT_PER_M, TRANSLATE_OUTPUT_PER_M, UsageTracker, gemini_keepalive, gemini_request,
 };
@@ -27,6 +27,10 @@ pub const DEFAULT_HOST: &str = "generativelanguage.googleapis.com";
 /// probes, 11 December 2026), so 2.5 s clears normal 1.0–1.3 s mid-sentence delta gaps while still
 /// finalizing an unpunctuated trailing phrase when a speaker pauses.
 const FINALIZE_AFTER: Duration = Duration::from_millis(2_500);
+/// How long after its last translated text a closing session is taken to have flushed: past the
+/// 1.0–1.3 s between deltas, since the model sent no `turnComplete` after `audioStreamEnd` in
+/// the same probes.
+const DRAIN_QUIET_AFTER: Duration = Duration::from_millis(1_500);
 
 #[derive(Clone)]
 pub struct GeminiConfig {
@@ -44,6 +48,7 @@ impl GeminiConfig {
         GeminiClient {
             config: self,
             usage: UsageTracker::new(TRANSLATE_INPUT_PER_M, TRANSLATE_OUTPUT_PER_M),
+            turn_complete: false,
         }
     }
 }
@@ -51,10 +56,13 @@ impl GeminiConfig {
 pub struct GeminiClient {
     config: GeminiConfig,
     usage: UsageTracker,
+    /// The last message was a `turnComplete`, which closes no caption when the turn is empty.
+    turn_complete: bool,
 }
 
 impl RealtimeProtocol for GeminiClient {
     const NAME: &'static str = "Gemini";
+    const AUDIO_FRAME: (&'static str, &'static str) = AUDIO_FRAME;
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -73,12 +81,6 @@ impl RealtimeProtocol for GeminiClient {
         Ok(Some(serde_json::to_string(&setup)?))
     }
 
-    fn audio_json(&self, base64_pcm: String) -> Result<String> {
-        Ok(serde_json::to_string(&RealtimeInputMessage::pcm16(
-            base64_pcm,
-        ))?)
-    }
-
     fn keepalive(&self) -> Option<Keepalive> {
         Some(gemini_keepalive())
     }
@@ -93,15 +95,21 @@ impl RealtimeProtocol for GeminiClient {
     /// `continuous_speech_turn_boundaries` sent `audioStreamEnd` cleanly at stream end); if a
     /// server ever rejects it, the runner ends the drain quietly and keeps the turn so far.
     fn closing_json(&mut self) -> Result<Vec<String>> {
+        self.turn_complete = false;
         Ok(vec![AUDIO_STREAM_END.to_string()])
     }
 
-    /// The model finishes its turn once the stream end has flushed the speech it was given.
-    fn drain_complete(&self, outcome: &MessageOutcome) -> bool {
-        outcome.caption == CaptionUpdate::Final
+    /// Not a final caption: every sentence closes one, and ending on the first lost the rest.
+    fn drain_complete(&self, _outcome: &MessageOutcome) -> bool {
+        self.turn_complete
+    }
+
+    fn drain_quiet_after(&self) -> Option<Duration> {
+        Some(DRAIN_QUIET_AFTER)
     }
 
     fn handle_message(&mut self, text: &str, acc: &mut TurnAccumulator) -> MessageOutcome {
+        self.turn_complete = false;
         let Some(msg) = parse_or_log::<ServerMessage>(Self::NAME, text) else {
             return MessageOutcome::default();
         };
@@ -141,7 +149,8 @@ impl RealtimeProtocol for GeminiClient {
         // interpreter emitting ~1 s translation deltas without `turnComplete` frames, so close the
         // turn whenever a translation delta completes a sentence (as Qwen does) and rely on
         // `FINALIZE_AFTER` for unpunctuated pauses, while still honouring `turnComplete` if sent.
-        let mut outcome = if content.turn_complete.unwrap_or(false) {
+        self.turn_complete = content.turn_complete.unwrap_or(false);
+        let mut outcome = if self.turn_complete {
             if acc.is_empty() {
                 MessageOutcome::default()
             } else {
@@ -206,6 +215,14 @@ mod tests {
         );
     }
 
+    #[test]
+    fn audio_goes_out_in_the_documented_frame() {
+        assert_eq!(
+            GeminiClient::audio_frame(&[0, 0]),
+            r#"{"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":"AAA="}}}"#
+        );
+    }
+
     /// The operator reads this as the reconnecting status's detail.
     #[test]
     fn a_request_that_cannot_be_built_names_the_provider() {
@@ -247,9 +264,16 @@ mod tests {
         assert_eq!(h.proto.closing_json().unwrap(), [AUDIO_STREAM_END]);
         let interim = h.send(r#"{"serverContent":{"outputTranscription":{"text":"Merci"}}}"#);
         assert!(!h.proto.drain_complete(&interim));
+        // The end of a sentence is not the end of the speech.
+        let sentence = h.send(r#"{"serverContent":{"outputTranscription":{"text":" à tous."}}}"#);
+        assert_eq!(sentence.caption, CaptionUpdate::Final);
+        assert!(!h.proto.drain_complete(&sentence));
         let done = h.send(r#"{"serverContent":{"turnComplete":true}}"#);
         assert!(h.proto.drain_complete(&done));
-        assert_eq!(h.captions.last(), Some(&Emitted::final_(0, "Merci", "")));
+        assert_eq!(done.caption, CaptionUpdate::None, "nothing was open");
+        // The next close waits for one of its own.
+        h.proto.closing_json().unwrap();
+        assert!(!h.proto.drain_complete(&MessageOutcome::default()));
     }
 
     #[test]
@@ -341,7 +365,6 @@ mod tests {
 mod live_probe {
     use std::time::Duration;
 
-    use base64::Engine;
     use futures_util::{SinkExt, StreamExt};
     use tokio_tungstenite::connect_async;
     use tokio_tungstenite::tungstenite::Message;
@@ -472,15 +495,13 @@ mod live_probe {
             config.model
         );
 
-        let frames = config.into_client();
         let started = tokio::time::Instant::now();
         let sender = tokio::spawn(async move {
             let mut pcm = Vec::new();
             for chunk in stream.chunks(chunk_samples(RATE)) {
                 pcm.clear();
                 f32_to_pcm16_le(chunk, &mut pcm);
-                let data = base64::engine::general_purpose::STANDARD.encode(&pcm);
-                let frame = frames.audio_json(data).unwrap();
+                let frame = GeminiClient::audio_frame(&pcm);
                 if write.send(Message::Text(frame.into())).await.is_err() {
                     return (write, started.elapsed());
                 }
@@ -562,15 +583,13 @@ mod live_probe {
 
         let en = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-en.wav")).unwrap();
         let stream = [&en[..], &en[..]].concat();
-        let frames = config.into_client();
         let started = tokio::time::Instant::now();
         let sender = tokio::spawn(async move {
             let mut pcm = Vec::new();
             for chunk in stream.chunks(chunk_samples(RATE)) {
                 pcm.clear();
                 f32_to_pcm16_le(chunk, &mut pcm);
-                let data = base64::engine::general_purpose::STANDARD.encode(&pcm);
-                let frame = frames.audio_json(data).unwrap();
+                let frame = GeminiClient::audio_frame(&pcm);
                 if write.send(Message::Text(frame.into())).await.is_err() {
                     return write;
                 }

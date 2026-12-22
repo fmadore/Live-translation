@@ -288,6 +288,8 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 - **Cloud session resilience** (6 October review, batches 1–2): a live handover, an OpenAI
   session past 60 minutes, Gemini Translate's answer to `audioStreamEnd`, pong replies from
   every provider and Mistral's real `error` payloads.
+- **Voxtral Realtime 3.1:** a first live session, and whether the on-demand flush works beside turn
+  detection ([what to check](docs/mistral-realtime-api.md#live-check-pending-on-31)).
 - **Voxtral Realtime 3** ([#153](https://github.com/fmadore/Live-translation/issues/153)):
   - Real French and English conference speech against 2602 at 240, 480 and 960 ms.
   - Whether the glossary fixes names the model gets wrong.
@@ -345,6 +347,13 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   and Store-eligible.
 
 ## Next
+
+### The 21 December review
+
+A review of v2.5.0 and the refactoring roadmap it led to, implemented but for one item that needs
+a Mac with two displays, and not released yet: [21 December app
+review](docs/app-review-2026-12-21.md), with [what is left to
+try](docs/app-review-2026-12-21.md#left-to-try) on a Mac, on Windows and with provider keys.
 
 ### On main after 1.18.1
 

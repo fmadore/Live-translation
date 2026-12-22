@@ -63,6 +63,7 @@ pub const COMMANDS: &[&str] = &[
     "show_operator",
     "confirm_close",
     "set_tray_state",
+    "set_app_menu_labels",
     "open_support_page",
     "support_link_allowed",
     "list_tips",

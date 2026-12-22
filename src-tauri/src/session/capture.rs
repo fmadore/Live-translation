@@ -24,6 +24,20 @@ const LEVEL_CHANNEL_CAPACITY: usize = 8;
 /// on would make the app impossible to quit.
 const CAPTURE_JOIN_TIMEOUT: Duration = Duration::from_secs(3);
 
+/// The interface's own sentence for a [`CaptureLost`] anywhere in `error`, which needs no
+/// technical text under it. Also asked at Start and by the audio test, where an application that
+/// closed since it was chosen is refused before any source runs.
+pub(crate) fn capture_lost(error: &anyhow::Error) -> Option<AppError> {
+    let lost = error
+        .chain()
+        .find_map(|e| e.downcast_ref::<CaptureLost>())?;
+    Some(AppError::complete(match lost {
+        CaptureLost::ApplicationClosed => id::APPLICATION_CLOSED,
+        CaptureLost::OutputDisconnected => id::OUTPUT_DISCONNECTED,
+        CaptureLost::NoMicrophone => id::MIC_NONE,
+    }))
+}
+
 /// Which failure this is, for a capture failure on one source.
 ///
 /// The microphone gets its own id on purpose. Under package identity Windows gates the
@@ -33,13 +47,8 @@ const CAPTURE_JOIN_TIMEOUT: Duration = Duration::from_secs(3);
 /// denied device and an absent one alike, because cpal reports both the same way. The
 /// underlying error rides along as the detail, so the real cause is still visible.
 pub(super) fn source_failure(origin: Origin, error: &anyhow::Error) -> AppError {
-    // A cause the interface words in full needs no technical text under it.
-    if let Some(lost) = error.chain().find_map(|e| e.downcast_ref::<CaptureLost>()) {
-        return AppError::complete(match lost {
-            CaptureLost::ApplicationClosed => id::APPLICATION_CLOSED,
-            CaptureLost::OutputDisconnected => id::OUTPUT_DISCONNECTED,
-            CaptureLost::NoMicrophone => id::MIC_NONE,
-        });
+    if let Some(lost) = capture_lost(error) {
+        return lost;
     }
     let detail = format!("{error:#}");
     match origin {

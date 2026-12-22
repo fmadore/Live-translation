@@ -11,50 +11,39 @@
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::audio::list_input_devices;
+use crate::blocking;
 use crate::errors::{AppError, id};
 use crate::ondevice::{self, OnDeviceReadiness};
 use crate::overlay::{self, OVERLAY_LABEL};
 use crate::secrets;
-use crate::session::SessionManager;
+use crate::session::{SessionManager, capture_lost};
 use crate::textscale;
 use crate::types::{AudioDevice, AudioSource, Provider, SourceSwitch, StartOptions, events};
 
 #[tauri::command]
 pub async fn list_microphones() -> Result<Vec<AudioDevice>, AppError> {
-    tauri::async_runtime::spawn_blocking(list_input_devices)
-        .await
-        .map_err(|error| AppError::with(id::DEVICE_ENUMERATION, error))?
-        .map_err(|error| AppError::with(id::DEVICE_ENUMERATION, error))
+    blocking::run_as(id::DEVICE_ENUMERATION, list_input_devices).await
 }
 
 #[tauri::command]
 pub async fn list_outputs() -> Result<Vec<AudioDevice>, AppError> {
-    tauri::async_runtime::spawn_blocking(crate::audio::devices::list_outputs)
-        .await
-        .map_err(|e| AppError::with(id::DEVICE_ENUMERATION, e))?
-        .map_err(|e| AppError::with(id::DEVICE_ENUMERATION, e))
+    blocking::run_as(id::DEVICE_ENUMERATION, crate::audio::devices::list_outputs).await
 }
 
 #[tauri::command]
 pub async fn has_api_key(provider: Provider) -> Result<bool, AppError> {
-    tauri::async_runtime::spawn_blocking(move || secrets::has_api_key(provider))
-        .await
-        .map_err(|error| AppError::with(id::KEYCHAIN, error))
+    blocking::run_as(id::KEYCHAIN, move || secrets::has_api_key(provider)).await
 }
 
 #[tauri::command]
 pub async fn list_applications() -> Result<crate::audio::applications::ApplicationList, AppError> {
-    tauri::async_runtime::spawn_blocking(crate::audio::applications::list)
-        .await
-        .map_err(|e| AppError::with(id::DEVICE_ENUMERATION, e))?
-        .map_err(|e| AppError::with(id::DEVICE_ENUMERATION, e))
+    blocking::run_as(id::DEVICE_ENUMERATION, crate::audio::applications::list).await
 }
 
 #[tauri::command]
 pub async fn set_api_key(provider: Provider, key: String) -> Result<(), AppError> {
-    tauri::async_runtime::spawn_blocking(move || secrets::set_api_key(provider, &key))
-        .await
-        .map_err(|error| AppError::with(id::KEYCHAIN, error))?
+    blocking::run_or(id::KEYCHAIN, move || secrets::set_api_key(provider, &key))
+        .await?
         .map_err(|error| key_error(&error))
 }
 
@@ -73,17 +62,12 @@ fn key_error(error: &anyhow::Error) -> AppError {
 
 #[tauri::command]
 pub async fn clear_api_key(provider: Provider) -> Result<(), AppError> {
-    tauri::async_runtime::spawn_blocking(move || secrets::clear_api_key(provider))
-        .await
-        .map_err(|error| AppError::with(id::KEYCHAIN, error))?
-        .map_err(|error| AppError::with(id::KEYCHAIN, error))
+    blocking::run_as(id::KEYCHAIN, move || secrets::clear_api_key(provider)).await
 }
 
 #[tauri::command]
 pub async fn ondevice_readiness(app: AppHandle) -> Result<OnDeviceReadiness, AppError> {
-    tauri::async_runtime::spawn_blocking(move || ondevice::readiness(&app))
-        .await
-        .map_err(|error| AppError::with(id::DEMO_UNAVAILABLE, error))
+    blocking::run_or(id::DEMO_UNAVAILABLE, move || ondevice::readiness(&app)).await
 }
 
 #[tauri::command]
@@ -109,8 +93,9 @@ fn paid_plan_required() -> AppError {
     AppError::complete(id::DEEPL_PAID_PLAN)
 }
 
-/// The failures at Start that no retry fixes get a sentence of their own: "the session could
-/// not be started" would not say that this PC, or this key's plan, can never run it.
+/// The failures at Start that need the operator to change something get a sentence of their
+/// own: "the session could not be started" would not say that this PC, or this key's plan, can
+/// never run it, nor that the application to caption has closed.
 fn start_error(error: &anyhow::Error) -> AppError {
     if let Some(unsupported) = error.downcast_ref::<crate::whisper::cpu::Unsupported>() {
         return AppError::with(id::WHISPER_CPU, unsupported);
@@ -118,7 +103,12 @@ fn start_error(error: &anyhow::Error) -> AppError {
     if error.downcast_ref::<secrets::FreePlanKey>().is_some() {
         return paid_plan_required();
     }
-    AppError::with(id::SESSION_START, error)
+    capture_lost(error).unwrap_or_else(|| AppError::with(id::SESSION_START, error))
+}
+
+/// Likewise for the audio test.
+fn audio_test_error(error: &anyhow::Error) -> AppError {
+    capture_lost(error).unwrap_or_else(|| AppError::with(id::AUDIO_TEST_START, error))
 }
 
 /// Continue one source of the running session with offline Whisper, from the operator's
@@ -163,7 +153,7 @@ pub fn pause_session(
 pub async fn whisper_models(
     app: AppHandle,
 ) -> Result<Vec<crate::whisper::models::ModelInfo>, AppError> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking::run_as(id::WHISPER_MODEL, move || {
         let dir = crate::whisper::models::directory(&app)?;
         Ok::<_, anyhow::Error>(
             app.state::<crate::whisper::models::ModelManager>()
@@ -171,8 +161,6 @@ pub async fn whisper_models(
         )
     })
     .await
-    .map_err(|e| AppError::with(id::WHISPER_MODEL, e))?
-    .map_err(|e| AppError::with(id::WHISPER_MODEL, e))
 }
 
 /// Failures keep reqwest's whole cause chain (B7): behind a proxy, "error sending request"
@@ -187,10 +175,10 @@ pub async fn download_whisper_model(
         .inner()
         .clone();
     let cache = app.state::<crate::whisper::ModelCache>().inner().clone();
-    let dir = tauri::async_runtime::spawn_blocking(move || crate::whisper::models::directory(&app))
-        .await
-        .map_err(|e| AppError::with(id::WHISPER_MODEL, e))?
-        .map_err(|e| AppError::with(id::WHISPER_MODEL, e))?;
+    let dir = blocking::run_as(id::WHISPER_MODEL, move || {
+        crate::whisper::models::directory(&app)
+    })
+    .await?;
     let evict = move || cache.evict(model);
     manager.download(&dir, model, evict).await.map_err(|e| {
         if e.downcast_ref::<crate::whisper::models::NoSpace>()
@@ -217,7 +205,7 @@ pub async fn remove_whisper_model(
     app: AppHandle,
     model: crate::whisper::models::ModelId,
 ) -> Result<(), AppError> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking::run_as(id::WHISPER_MODEL, move || {
         let dir = crate::whisper::models::directory(&app)?;
         app.state::<crate::whisper::models::ModelManager>()
             .remove(&dir, model, || {
@@ -225,8 +213,6 @@ pub async fn remove_whisper_model(
             })
     })
     .await
-    .map_err(|e| AppError::with(id::WHISPER_MODEL, e))?
-    .map_err(|e| AppError::with(id::WHISPER_MODEL, e))
 }
 
 #[tauri::command]
@@ -268,7 +254,7 @@ pub async fn start_audio_test(
             system_capture.unwrap_or_default(),
         )
         .await
-        .map_err(|error| AppError::with(id::AUDIO_TEST_START, &error))
+        .map_err(|error| audio_test_error(&error))
 }
 
 #[tauri::command]
@@ -361,11 +347,7 @@ pub async fn save_transcript(
     content: String,
     filename: String,
 ) -> Result<Option<String>, AppError> {
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::export::save(app, window, content, filename)
-    })
-    .await
-    .map_err(|error| AppError::with(id::TASK_FAILED, error))?
+    blocking::run(move || crate::export::save(app, window, content, filename)).await?
 }
 
 /// Ask for a folder, then write several transcripts into it under names that overwrite
@@ -376,9 +358,7 @@ pub async fn export_transcripts(
     window: tauri::WebviewWindow,
     files: Vec<crate::export::ExportFile>,
 ) -> Result<Option<crate::export::BatchExport>, AppError> {
-    tauri::async_runtime::spawn_blocking(move || crate::export::save_many(app, window, files))
-        .await
-        .map_err(|error| AppError::with(id::TASK_FAILED, error))?
+    blocking::run(move || crate::export::save_many(app, window, files)).await?
 }
 
 #[cfg(test)]
@@ -405,6 +385,21 @@ mod tests {
         assert_eq!(
             start_error(&anyhow::anyhow!("no device")).id,
             id::SESSION_START
+        );
+    }
+
+    /// An application that closed between being chosen and Start used to give a generic
+    /// sentence with English detail, though the capture's own failure had the right one.
+    #[test]
+    fn an_application_that_closed_before_start_gets_its_own_sentence() {
+        let closed = anyhow::Error::new(crate::audio::CaptureLost::ApplicationClosed)
+            .context("invalid options");
+        let expected = AppError::complete(id::APPLICATION_CLOSED);
+        assert_eq!(start_error(&closed), expected);
+        assert_eq!(audio_test_error(&closed), expected);
+        assert_eq!(
+            audio_test_error(&anyhow::anyhow!("no device")),
+            AppError::with(id::AUDIO_TEST_START, "no device")
         );
     }
 

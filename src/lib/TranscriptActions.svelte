@@ -183,75 +183,82 @@
 	{#if historyFailing}<span class="state failing" title={describeError($historyError, $t)}>
 			{$t.transcript.historyFailing}
 		</span>{/if}
-	<div class="spacer"></div>
-	{#if live}<AddMarker request={markerRequest} count={markers.length} />{/if}
-	{#if reader && onFind}
-		<ToolButton
-			variant="ghost"
-			size="sm"
-			aria-expanded={findOpen}
-			aria-keyshortcuts={ariaKeyShortcut('find')}
-			onclick={onFind}
-		>
-			{$t.transcript.find.open}
-		</ToolButton>
-	{/if}
-	<div class="copy">
-		<!-- Shows the window Copy will actually use: the whole log when it has no timing. -->
-		<Select
-			compact
-			aria-label={$t.transcript.copyRange}
-			value={String(copyWindow)}
-			disabled={copying || !timed}
-			onchange={(e) => (copyMinutes = Number(e.currentTarget.value) as typeof copyMinutes)}
-		>
-			{#each COPY_WINDOWS as minutes (minutes)}
-				<option value={String(minutes)}>{$t.transcript.copyWindow(minutes)}</option>
-			{/each}
-		</Select>
-		<ToolButton
-			variant="ghost"
-			size="sm"
-			disabled={(!hasContent && !(live && $hasInFlightLines)) || copying}
-			aria-busy={copying}
-			onclick={copy}
-		>
-			{$t.transcript.copy}
-		</ToolButton>
-		<!-- Floats under Copy for its few seconds rather than taking a row above the log, which
-		     pushed the log down and pulled it back up. -->
-		{#if copyNotice}<p class="copied" aria-hidden="true">{copyNotice}</p>{/if}
+	<!-- Two groups, so that a window too narrow for one line moves each under the heading whole,
+	     rather than leaving a button or two behind. -->
+	<div class="tools">
+		{#if live}<AddMarker request={markerRequest} count={markers.length} />{/if}
+		{#if reader && onFind}
+			<ToolButton
+				variant="ghost"
+				size="sm"
+				aria-expanded={findOpen}
+				aria-keyshortcuts={ariaKeyShortcut('find')}
+				onclick={onFind}
+			>
+				{$t.transcript.find.open}
+			</ToolButton>
+		{/if}
 	</div>
-	<ExportFormatSelect compact disabled={saving} />
-	{#if bilingual}<Preference
-			label={$t.transcript.includeOriginal}
-			checked={$exportOriginal}
-			disabled={saving}
-			onchange={(value) => exportOriginal.set(value)}
-		/>{/if}
-	<ToolButton
-		variant="ghost"
-		size="sm"
-		disabled={!desktop || !hasContent || saving || missingTiming}
-		aria-busy={saving}
-		onclick={() => save($exportFormat)}
-	>
-		{$t.transcript.saveAs}
-	</ToolButton>
-	<ConfirmButton
-		variant="danger"
-		idleVariant="ghost"
-		size="sm"
-		confirming={confirmingClear}
-		label={$t.transcript.clear}
-		confirmLabel={$t.transcript.confirmClear}
-		cancelLabel={$t.history.cancel}
-		disabled={!hasContent || saving}
-		cancelDisabled={saving}
-		onask={askOrClear}
-		onconfirm={clearNow}
-		oncancel={() => (confirmingClear = false)}
-	/>
+	<div class="tools">
+		<div class="copy">
+			<!-- Shows the window Copy will actually use: the whole log when it has no timing. -->
+			<Select
+				compact
+				aria-label={$t.transcript.copyRange}
+				value={String(copyWindow)}
+				disabled={copying || !timed}
+				onchange={(e) => (copyMinutes = Number(e.currentTarget.value) as typeof copyMinutes)}
+			>
+				{#each COPY_WINDOWS as minutes (minutes)}
+					<option value={String(minutes)}>{$t.transcript.copyWindow(minutes)}</option>
+				{/each}
+			</Select>
+			<ToolButton
+				variant="ghost"
+				size="sm"
+				disabled={(!hasContent && !(live && $hasInFlightLines)) || copying}
+				aria-busy={copying}
+				onclick={copy}
+			>
+				{$t.transcript.copy}
+			</ToolButton>
+			<!-- Floats under Copy for its few seconds rather than taking a row above the log, which
+			     pushed the log down and pulled it back up. -->
+			{#if copyNotice}<p class="copied" aria-hidden="true">{copyNotice}</p>{/if}
+		</div>
+		{#if bilingual}<Preference
+				label={$t.transcript.includeOriginal}
+				checked={$exportOriginal}
+				disabled={saving}
+				onchange={(value) => exportOriginal.set(value)}
+			/>{/if}
+		<div class="save">
+			<ExportFormatSelect compact disabled={saving} />
+			<ToolButton
+				variant="ghost"
+				size="sm"
+				disabled={!desktop || !hasContent || saving || missingTiming}
+				aria-busy={saving}
+				onclick={() => save($exportFormat)}
+			>
+				{$t.transcript.saveAs}
+			</ToolButton>
+		</div>
+		<ConfirmButton
+			variant="danger"
+			idleVariant="ghost"
+			size="sm"
+			confirming={confirmingClear}
+			label={$t.transcript.clear}
+			confirmLabel={$t.transcript.confirmClear}
+			cancelLabel={$t.history.cancel}
+			disabled={!hasContent || saving}
+			cancelDisabled={saving}
+			onask={askOrClear}
+			onconfirm={clearNow}
+			oncancel={() => (confirmingClear = false)}
+		/>
+	</div>
 </div>
 <!-- The two notes below are statuses that stay in the DOM and change only their text — a live
      region inserted together with its text is often missed. Empty, they take no room. -->
@@ -297,9 +304,6 @@
 		line-height: 1;
 		color: var(--text-muted);
 		font-variant-numeric: tabular-nums;
-	}
-	.spacer {
-		flex: 1;
 	}
 	.state {
 		font-size: var(--type-caption);
@@ -348,6 +352,19 @@
 		text-wrap: pretty;
 	}
 
+	.tools {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-2) var(--space-3);
+		margin-left: auto;
+	}
+	.save {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
 	.copy {
 		position: relative;
 		display: flex;

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { DictationController } from './dictationController.svelte';
 	import { describeError } from './errors';
+	import { handFocus } from './focus';
 	import { locale, t } from './i18n';
 	import { languageName } from './languages';
 	import { options } from './stores';
@@ -21,6 +22,14 @@
 
 	const result = $derived(dictation.lastResult);
 	const errorDetail = $derived(result?.error ? describeError(result.error, $t) : '');
+
+	let resultEl = $state<HTMLElement | null>(null);
+	function dismiss() {
+		// Nothing takes the banner's place, so the keyboard goes on from the stage it was in.
+		const stage = resultEl?.closest('main');
+		dictation.dismiss();
+		handFocus(() => stage);
+	}
 
 	const announcement = $derived.by(() => {
 		if (dictation.active) return '';
@@ -61,6 +70,7 @@
 	</section>
 {:else if result}
 	<section
+		bind:this={resultEl}
 		class="panel result"
 		class:copied={result.copied}
 		class:warn={!result.copied}
@@ -88,7 +98,7 @@
 					{dictation.copiedAgain ? $t.dictation.copiedAgain : $t.dictation.copyAgain}
 				</ToolButton>
 			{/if}
-			<ToolButton variant="ghost" size="sm" onclick={dictation.dismiss}>
+			<ToolButton variant="ghost" size="sm" onclick={dismiss}>
 				{$t.dictation.dismiss}
 			</ToolButton>
 		</div>

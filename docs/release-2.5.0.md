@@ -42,8 +42,9 @@ transcripts carry over unchanged.
 
 ## Under the surface
 
-- New operator-only `list_tips` and `purchase_tip` commands and `tip-completed` event in the
-  `appstore` Cargo feature (`src-tauri/src/tips.rs`, `src-tauri/macos/StoreKitBridge.swift`).
+- New operator-only `list_tips` and `purchase_tip` commands and `tip-completed` event
+  (`src-tauri/src/tips.rs`, `src-tauri/macos/StoreKitBridge.swift`), which do nothing outside the
+  sandboxed Mac App Store build: the app checks for the sandbox as it runs.
 - The [privacy policy](https://live-translation.frederickmadore.com/privacy.html) was updated
   (effective 21 December 2026) to document that optional Mac App Store tips are processed by Apple
   through StoreKit with no developer receipt server or analytics. Windows/MSIX capabilities and

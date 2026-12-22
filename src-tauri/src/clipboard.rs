@@ -16,13 +16,25 @@ use crate::errors::{AppError, id};
 
 /// Managed clipboard state. On Linux X11, the process that wrote the clipboard must keep its
 /// `arboard::Clipboard` handle alive to answer paste requests from other apps; keeping one
-/// handle here preserves the text until the next copy or exit. On Windows and macOS the OS
+/// handle here preserves the text until the next copy; `release` hands it to the desktop's
+/// clipboard manager on the way out. On Windows and macOS the OS
 /// owns the clipboard contents once set, and macOS's `NSPasteboard` handle is `!Send`, so
 /// those platforms open a fresh handle per write on the main thread.
 #[derive(Default)]
 pub struct ClipboardState {
     #[cfg(target_os = "linux")]
     inner: std::sync::Mutex<Option<arboard::Clipboard>>,
+}
+
+impl ClipboardState {
+    /// Let go of the clipboard as the app ends. Dropping the last handle is what makes `arboard`
+    /// hand the text to the clipboard manager, and managed state is never dropped: tao ends the
+    /// process from inside the event loop. Without this, text dictated just before quitting
+    /// could no longer be pasted on X11.
+    pub fn release(&self) {
+        #[cfg(target_os = "linux")]
+        drop(crate::sync::lock(&self.inner).take());
+    }
 }
 
 trait ClipboardSink {
@@ -117,6 +129,24 @@ mod tests {
         let sink = FakeClipboard::default();
         write_with(&sink, "Bonjour le monde.").unwrap();
         assert_eq!(*sink.written.borrow(), ["Bonjour le monde."]);
+    }
+
+    /// The handle has to be dropped for `arboard` to hand the text over. Needs a display, so it
+    /// is skipped where there is none.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn leaving_lets_go_of_the_clipboard() {
+        let state = ClipboardState::default();
+        // Nothing was ever copied: nothing to do.
+        state.release();
+        let sink = OsClipboard { state: &state };
+        if let Err(reason) = sink.set_text("Bonjour") {
+            eprintln!("no clipboard to write to ({reason}); skipping");
+            return;
+        }
+        assert!(crate::sync::lock(&state.inner).is_some());
+        state.release();
+        assert!(crate::sync::lock(&state.inner).is_none());
     }
 
     #[test]

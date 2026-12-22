@@ -54,7 +54,7 @@
 
   <rect x="80" y="192" width="1120" height="2" fill="url(#rule)"/>
 
-  <!-- The hero art of the home page (docs/assets/hero.jpg), cropped to this band: an
+  <!-- The Store's Super hero art, cropped to this band: an
        illustration generated with OpenAI GPT Image, whose prompt and model are in
        docs/store-screenshots/super-hero-art.png.json. Its ground is black, so lighten lets the
        card's own ground show through. -->

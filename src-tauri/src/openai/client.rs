@@ -12,10 +12,10 @@ use std::time::Duration;
 use anyhow::Result;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
-use super::protocol::{InputAudioAppend, NoiseReduction, ServerEvent, SessionUpdate};
+use super::protocol::{NoiseReduction, ServerEvent, SessionUpdate};
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
-    bearer_request, idle_keepalive_at, parse_or_log, provider_error,
+    bearer_request, idle_keepalive_at, parse_or_log, provider_error, ws_url,
 };
 use crate::types::Origin;
 
@@ -57,15 +57,19 @@ pub struct OpenAiConfig {
 
 impl OpenAiConfig {
     fn ws_url(&self) -> String {
-        format!(
-            "wss://{}/v1/realtime/translations?model={}",
-            self.host, self.model
+        ws_url(
+            &self.host,
+            &format!("/v1/realtime/translations?model={}", self.model),
         )
     }
 }
 
 impl RealtimeProtocol for OpenAiConfig {
     const NAME: &'static str = "OpenAI";
+    const AUDIO_FRAME: (&'static str, &'static str) = (
+        r#"{"type":"session.input_audio_buffer.append","audio":""#,
+        r#""}"#,
+    );
 
     fn origin(&self) -> Origin {
         self.origin
@@ -85,10 +89,6 @@ impl RealtimeProtocol for OpenAiConfig {
         Ok(Some(serde_json::to_string(&setup)?))
     }
 
-    fn audio_json(&self, base64_pcm: String) -> Result<String> {
-        Ok(serde_json::to_string(&InputAudioAppend::pcm16(base64_pcm))?)
-    }
-
     fn keepalive(&self) -> Option<Keepalive> {
         Some(idle_keepalive_at(
             KEEPALIVE_AFTER,
@@ -102,7 +102,7 @@ impl RealtimeProtocol for OpenAiConfig {
     }
 
     fn on_audio_idle(&mut self) -> Result<Vec<String>> {
-        let frame = self.audio_frame(&[0; ENGINE_FRAME_BYTES])?;
+        let frame = Self::audio_frame(&[0; ENGINE_FRAME_BYTES]);
         Ok(vec![frame; SILENCE_FLUSH_FRAMES])
     }
 
@@ -342,7 +342,7 @@ mod tests {
             let control = h.send(&frame).control;
             let got = match control {
                 MessageControl::Handover { .. } => "handover",
-                MessageControl::Reconnect => "reconnect",
+                MessageControl::Reconnect(_) => "reconnect",
                 MessageControl::Fatal(_) => "fatal",
                 _ => "other",
             };

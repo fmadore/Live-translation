@@ -12,7 +12,7 @@ use anyhow::Result;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{
-    ACTIVITY_END, ACTIVITY_START, AUDIO_STREAM_END, RealtimeInputMessage, ServerMessage,
+    ACTIVITY_END, ACTIVITY_START, AUDIO_FRAME, AUDIO_STREAM_END, ServerMessage,
     TranscribeSetupMessage,
 };
 use super::{
@@ -313,6 +313,7 @@ pub struct GeminiTranscribeClient {
 
 impl RealtimeProtocol for GeminiTranscribeClient {
     const NAME: &'static str = "Gemini Transcribe";
+    const AUDIO_FRAME: (&'static str, &'static str) = AUDIO_FRAME;
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -330,12 +331,6 @@ impl RealtimeProtocol for GeminiTranscribeClient {
                 &self.config.custom_vocabulary,
             ),
         )?))
-    }
-
-    fn audio_json(&self, base64_pcm: String) -> Result<String> {
-        Ok(serde_json::to_string(&RealtimeInputMessage::pcm16(
-            base64_pcm,
-        ))?)
     }
 
     fn after_audio(&mut self, pcm_le: &[u8]) -> Option<String> {
@@ -1359,7 +1354,6 @@ mod client_tests {
 mod live_probe {
     use std::time::Duration;
 
-    use base64::Engine;
     use futures_util::{SinkExt, StreamExt};
     use tokio_tungstenite::connect_async;
     use tokio_tungstenite::tungstenite::Message;
@@ -1448,9 +1442,10 @@ mod live_probe {
             for chunk in samples.chunks(per_chunk) {
                 pcm.clear();
                 f32_to_pcm16_le(chunk, &mut pcm);
-                let data = base64::engine::general_purpose::STANDARD.encode(&pcm);
                 if write
-                    .send(Message::Text(config.audio_json(data).unwrap().into()))
+                    .send(Message::Text(
+                        GeminiTranscribeClient::audio_frame(&pcm).into(),
+                    ))
                     .await
                     .is_err()
                 {
@@ -1643,14 +1638,12 @@ mod live_probe {
             );
             let (mut write, mut read) = socket.split();
             let audio = samples.clone();
-            let frames = config.clone().into_client();
             let sender = tokio::spawn(async move {
                 let mut pcm = Vec::new();
                 for chunk in audio.chunks(chunk_samples(RATE)) {
                     pcm.clear();
                     f32_to_pcm16_le(chunk, &mut pcm);
-                    let data = base64::engine::general_purpose::STANDARD.encode(&pcm);
-                    let frame = frames.audio_json(data).unwrap();
+                    let frame = GeminiTranscribeClient::audio_frame(&pcm);
                     if write.send(Message::Text(frame.into())).await.is_err() {
                         return write;
                     }
@@ -1833,15 +1826,13 @@ mod live_probe {
             .await
             .unwrap_or_else(|e| panic!("setup refused: {e}"));
         let (mut write, mut read) = socket.split();
-        let frames = config.clone().into_client();
         let started = tokio::time::Instant::now();
         let sender = tokio::spawn(async move {
             let mut pcm = Vec::new();
             for chunk in stream.chunks(chunk_samples(RATE)) {
                 pcm.clear();
                 f32_to_pcm16_le(chunk, &mut pcm);
-                let data = base64::engine::general_purpose::STANDARD.encode(&pcm);
-                let frame = frames.audio_json(data).unwrap();
+                let frame = GeminiTranscribeClient::audio_frame(&pcm);
                 if write.send(Message::Text(frame.into())).await.is_err() {
                     return write;
                 }
@@ -1879,15 +1870,13 @@ mod live_probe {
             .await
             .unwrap_or_else(|e| panic!("setup refused: {e}"));
         let (mut write, mut read) = socket.split();
-        let frames = config.clone().into_client();
         let started = tokio::time::Instant::now();
         let sender = tokio::spawn(async move {
             let mut pcm = Vec::new();
             for chunk in stream.chunks(chunk_samples(RATE)) {
                 pcm.clear();
                 f32_to_pcm16_le(chunk, &mut pcm);
-                let data = base64::engine::general_purpose::STANDARD.encode(&pcm);
-                let frame = frames.audio_json(data).unwrap();
+                let frame = GeminiTranscribeClient::audio_frame(&pcm);
                 if write.send(Message::Text(frame.into())).await.is_err() {
                     return write;
                 }

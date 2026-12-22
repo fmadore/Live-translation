@@ -132,7 +132,7 @@ under the toolbar lets you switch that source to offline Whisper inside the same
 of stopping, changing engines and restarting.
 
 - **When it appears.** Whenever a cloud provider rejects or ends a source, or after a source has
-  been **Reconnecting** for 30 seconds. In the second case, reconnection continues alongside the
+  been **Reconnecting** for 30 seconds, brief returns to Running included. In the second case, reconnection continues alongside the
   banner; if the cloud comes back first, the banner disappears. Any second active source keeps
   captioning uninterrupted.
 - **What the button does.** **Continue with offline Whisper** restarts that source on Whisper
@@ -324,8 +324,9 @@ starts, and again if the graphics processor fails mid-session. The log names the
   caught too) is stopped, and the session continues on the processor from that window, which
   it decodes again there. Its crash never takes the app with it. Discarding the backlog stops
   it at once, even mid-write.
-- **Why it failed.** The app sees only an exit code when the helper dies, so it keeps the last
-  40 lines the helper wrote to standard error and picks the one that says why
+- **Why it failed.** The app sees only an exit code when the helper dies, and a bare "could not
+  load the model" when it answers that a request failed, so it keeps the last 40 lines the
+  helper wrote to standard error since that request and picks the one that says why
   (`helper.rs::cause`, after OpenWhispr's reading of the same libraries' output): an exception
   whisper.cpp caught while loading (`vk::…: ErrorOutOfDeviceMemory`), ggml-vulkan's own check
   before it exits (`ggml_vulkan: error ErrorDeviceLost at …`), then any line with an error word,
@@ -348,7 +349,8 @@ starts, and again if the graphics processor fails mid-session. The log names the
 Capture produces about 100 ms of 16 kHz mono PCM16 per frame. A bounded queue gives the disk
 writer 30 seconds of scheduling slack. The inference worker reads an anonymous local temporary
 file rather than the cloud clients’ low-latency queues, so delayed recognition does not
-trigger their stale-audio discard. Buffering is limited to 2 GiB per source (roughly 18 hours
+trigger their stale-audio discard. On Linux the file is in the app's cache directory, since `/tmp`
+is memory on several distributions. Buffering is limited to 2 GiB per source (roughly 18 hours
 of audio without the reader catching up and resetting the file); disk-full, I/O failure and
 writer overflow stop the source and report that its transcript may be incomplete. Memory does
 not grow with the audio backlog.

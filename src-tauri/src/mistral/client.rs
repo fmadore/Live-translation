@@ -1,4 +1,4 @@
-//! Mistral Voxtral Mini Transcribe Realtime 3. Unlike the translation providers, its
+//! Mistral Voxtral Mini Transcribe Realtime 3.1. Unlike the translation providers, its
 //! transcript is the audience caption itself: it goes in the accumulator's `text`, where a
 //! translation would, and is exported through the existing caption/transcript path.
 
@@ -7,20 +7,21 @@ use std::time::Duration;
 use anyhow::Result;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
-use super::protocol::{InputAudioAppend, ServerEvent, SessionUpdate};
+use super::protocol::{ServerEvent, SessionUpdate};
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, ReportedUsage,
     Signal, TurnAccumulator, bearer_request, ends_sentence, idle_keepalive, parse_or_log,
-    provider_error,
+    provider_error, ws_url,
 };
 use crate::types::Origin;
 
-pub const DEFAULT_MISTRAL_MODEL: &str = "voxtral-mini-transcribe-realtime-3-0";
+pub const DEFAULT_MISTRAL_MODEL: &str = "voxtral-mini-transcribe-realtime-3-1";
 pub const DEFAULT_MISTRAL_HOST: &str = "api.mistral.ai";
 /// A small context window keeps subtitles responsive while improving recognition quality.
 pub const DEFAULT_TARGET_STREAMING_DELAY_MS: u32 = 480;
 const FINALIZE_AFTER: Duration = Duration::from_millis(900);
-/// Published hourly list rates in USD: Realtime 3 ($0.48/hr) and Realtime 2602 ($0.36/hr).
+/// Published hourly list rates in USD: Realtime 3.0 and 3.1 ($0.48/hr), and 2602 ($0.36/hr).
+/// `src/lib/contract.test.ts` holds the first to `providers.ts`.
 const RATE_REALTIME_3: f64 = 0.48;
 const RATE_REALTIME_2602: f64 = 0.36;
 
@@ -65,7 +66,8 @@ pub struct MistralConfig {
 
 impl MistralConfig {
     /// Realtime 2602, the model before Realtime 3, still reachable through
-    /// `MISTRAL_TRANSCRIBE_MODEL` for comparison. It rejects turn detection and context bias.
+    /// `MISTRAL_TRANSCRIBE_MODEL` until Mistral retires it on 30 April 2027. It rejects turn
+    /// detection and context bias, which 3.0, reachable the same way, takes as 3.1 does.
     fn is_realtime_2602(&self) -> bool {
         self.model.contains("2602")
     }
@@ -81,9 +83,9 @@ impl MistralConfig {
     }
 
     fn ws_url(&self) -> String {
-        format!(
-            "wss://{}/v1/audio/transcriptions/realtime?model={}",
-            self.host, self.model
+        ws_url(
+            &self.host,
+            &format!("/v1/audio/transcriptions/realtime?model={}", self.model),
         )
     }
 }
@@ -108,6 +110,8 @@ pub struct MistralClient {
 
 impl RealtimeProtocol for MistralClient {
     const NAME: &'static str = "Mistral";
+    const AUDIO_FRAME: (&'static str, &'static str) =
+        (r#"{"type":"input_audio.append","audio":""#, r#""}"#);
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -139,10 +143,6 @@ impl RealtimeProtocol for MistralClient {
                 .with_turns_and_bias(&self.config.context_bias)
                 .with_language(self.config.language.as_deref()),
         )?))
-    }
-
-    fn audio_json(&self, base64_pcm: String) -> Result<String> {
-        Ok(serde_json::to_string(&InputAudioAppend::pcm16(base64_pcm))?)
     }
 
     fn wait_for_setup_complete(&self) -> bool {
@@ -225,23 +225,15 @@ impl RealtimeProtocol for MistralClient {
                 } else {
                     CaptionUpdate::Final
                 };
+                let rate = if self.config.is_realtime_2602() {
+                    RATE_REALTIME_2602
+                } else {
+                    RATE_REALTIME_3
+                };
                 let usage = event
                     .usage
-                    .and_then(|u| u.prompt_audio_seconds)
-                    .filter(|seconds| seconds.is_finite() && *seconds > 0.0)
-                    .map(|seconds| {
-                        let hourly = if self.config.is_realtime_2602() {
-                            RATE_REALTIME_2602
-                        } else {
-                            RATE_REALTIME_3
-                        };
-                        ReportedUsage {
-                            cost_usd: seconds * hourly / 3_600.0,
-                            input_tokens: None,
-                            output_tokens: None,
-                            audio_seconds: Some(seconds),
-                        }
-                    });
+                    .and_then(|usage| usage.prompt_audio_seconds)
+                    .and_then(|seconds| ReportedUsage::for_audio(seconds, rate));
                 return MessageOutcome {
                     caption,
                     control: MessageControl::Closed,
@@ -277,6 +269,9 @@ impl RealtimeProtocol for MistralClient {
                 }
                 return provider_error(self, None, &error);
             }
+            // Among them 3.1's `transcription.flush_done`, which ends neither a turn nor a drain. It
+            // answers `input_audio.flush_now`, which this client does not send: whether that works
+            // beside turn detection is not documented.
             _ => {}
         }
 
@@ -487,8 +482,8 @@ mod tests {
             .unwrap();
         assert_eq!(
             handshake(request),
-            "wss://api.mistral.ai/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-0\n\
-             GET /v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-0 HTTP/1.1\r\n\
+            "wss://api.mistral.ai/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-1\n\
+             GET /v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-1 HTTP/1.1\r\n\
              Host: api.mistral.ai\r\n\
              Connection: Upgrade\r\n\
              Upgrade: websocket\r\n\
@@ -516,10 +511,44 @@ mod tests {
         assert_eq!(error.to_string(), "failed to build Mistral request");
     }
 
+    /// The words flushed go on as deltas, so the line they are on stays open.
+    #[test]
+    fn a_flush_done_leaves_the_turn_and_the_session_as_they_are() {
+        let mut h = harness();
+        h.send(r#"{"type":"turn.start"}"#);
+        h.send(r#"{"type":"transcription.text.delta","text":"Bonjour à"}"#);
+        let outcome = h.send(r#"{"type":"transcription.flush_done"}"#);
+        assert_eq!(outcome.caption, CaptionUpdate::None);
+        assert_eq!(outcome.signal, Signal::None);
+        assert!(matches!(outcome.control, MessageControl::Continue));
+        assert!(h.proto.keeps_turn_open(&h.acc));
+        assert!(!h.proto.drain_complete(&outcome));
+        assert_eq!(h.captions, [Emitted::interim(0, "Bonjour à", "")]);
+    }
+
+    /// 3.0 stays reachable through `MISTRAL_TRANSCRIBE_MODEL`, set up as 3.1 is.
+    #[test]
+    fn realtime_3_0_is_set_up_as_3_1_is() {
+        let setup = |model: &str| {
+            let mut config = config("");
+            config.model = model.into();
+            config.context_bias = vec!["IWAC".into()];
+            config.language = Some("fr".into());
+            config.into_client().setup_json().unwrap().unwrap()
+        };
+        let current = setup(DEFAULT_MISTRAL_MODEL);
+        assert!(current.contains("turn_detection"), "{current}");
+        assert_eq!(setup("voxtral-mini-transcribe-realtime-3-0"), current);
+    }
+
     /// System audio delivers nothing while nothing plays, and Mistral ends a session after 30
     /// seconds of that.
     #[test]
     fn a_quiet_source_is_kept_open_with_silence() {
+        assert_eq!(
+            MistralClient::audio_frame(&[0, 0]),
+            r#"{"type":"input_audio.append","audio":"AAA="}"#
+        );
         let keepalive = config("").into_client().keepalive().unwrap();
         assert!(keepalive.after < Duration::from_secs(30));
         assert_eq!(keepalive.silence.pcm_le.len(), 3_200);
@@ -664,7 +693,7 @@ mod tests {
             let frame = format!(r#"{{"type":"error","error":{error}}}"#);
             let control = h.send(&frame).control;
             assert_eq!(
-                matches!(control, MessageControl::Reconnect),
+                matches!(control, MessageControl::Reconnect(_)),
                 reconnects,
                 "{error} -> {control:?}"
             );

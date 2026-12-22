@@ -36,6 +36,8 @@ export interface CloseOutcome {
 	/** Unsaved lines remain: the operator has to answer before the app can quit. When false,
 	 *  the quit has already been confirmed and the window is on its way out. */
 	prompt: boolean;
+	/** The quit was called off without a question: dictated text is only in this window. */
+	kept?: boolean;
 }
 
 function withTimeout(work: Promise<unknown>, ms: number): Promise<unknown> {
@@ -65,7 +67,9 @@ export function endsLiveSession(): boolean {
  * Everything that must happen before a close can be allowed or questioned.
  *
  * `stopSession` is injected because the page owns the busy flag and the status line that a
- * stop touches; this only needs to know when it has finished.
+ * stop touches; this only needs to know when it has finished. `settleDictation` is the
+ * dictation the quit ends, if one is running (`DictationController.settleForQuit`): its text is
+ * in no transcript, so if it did not reach the clipboard the window stays open to show it.
  */
 export async function acknowledgeClose(): Promise<void> {
 	await api.ackClose().catch(() => {});
@@ -73,7 +77,8 @@ export async function acknowledgeClose(): Promise<void> {
 
 export async function prepareClose(
 	stopSession: () => Promise<void>,
-	timeoutMs = QUIT_DRAIN_TIMEOUT_MS
+	timeoutMs = QUIT_DRAIN_TIMEOUT_MS,
+	settleDictation: (() => Promise<boolean>) | null = null
 ): Promise<CloseOutcome> {
 	// First, before the drain: the core releases the window if nothing claims the close within
 	// a few seconds, and stopping a session takes longer than that.
@@ -84,6 +89,7 @@ export async function prepareClose(
 		endedSession = true;
 		await withTimeout(stopSession(), timeoutMs);
 	}
+	if (await settleDictation?.()) return { endedSession, prompt: false, kept: true };
 	// A turn that never got an explicit turn-complete is still the operator's text.
 	await endTranscriptSession();
 

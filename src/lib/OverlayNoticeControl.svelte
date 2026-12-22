@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { handFocus } from './focus';
 	import { de, en, fr, locale, t } from './i18n';
 	import { NOTICE_MAX_CHARS, NOTICE_PRESETS, noticeLocale, normalizeNotice } from './overlayNotice';
 	import { noticeUntilCaptions, options } from './stores';
@@ -16,6 +17,7 @@
 	let text = $state('');
 	let field = $state<HTMLInputElement | null>(null);
 	let opener = $state<HTMLButtonElement | null>(null);
+	let clearEl = $state<HTMLButtonElement | null>(null);
 	const id = $props.id();
 
 	// The suggestions are for the room, so they are in the caption language when the app has
@@ -53,10 +55,12 @@
 		announcement = $t.overlayNotice.showing(notice);
 		text = '';
 		open = false;
+		handFocus(() => clearEl);
 	}
 
 	function clear() {
 		overlay.clearNotice();
+		handFocus(() => opener);
 	}
 </script>
 
@@ -65,7 +69,9 @@
 {#if shown}
 	<div class="showing">
 		<p aria-hidden="true">{$t.overlayNotice.showing(shown)}</p>
-		<ToolButton variant="warn" wide onclick={clear}>{$t.overlayNotice.clear}</ToolButton>
+		<ToolButton variant="warn" wide bind:element={clearEl} onclick={clear}>
+			{$t.overlayNotice.clear}
+		</ToolButton>
 	</div>
 {:else if open}
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape anywhere in the panel puts it away, as it does in a dialog.) -->

@@ -7,6 +7,10 @@ import { spokenLanguageFor } from './providers';
 import { isRunning, options, sessionStartedAt, statusMessage } from './stores';
 import type { Provider, StartOptions } from './types';
 
+/** What a run is for: captions from the room, the bundled sample recording instead of live
+ *  audio, or a quick dictation to the clipboard. */
+export type RunKind = 'live' | 'rehearsal' | 'dictation';
+
 /** What a launch reads from the rest of the page: the session it starts, and the readiness
  *  answers other controllers own. */
 export interface LaunchPort {
@@ -23,8 +27,9 @@ export interface LaunchPort {
 	applicationReady: (options: StartOptions) => boolean;
 	/** Called as a launch goes ahead, before the start: the capture-failure banner goes. */
 	launching: () => void;
-	/** Called when a quick dictation run begins (before start) and if starting fails. */
-	onDictateBegin?: () => void;
+	/** Called when a quick dictation run begins (before start) and if starting fails.
+	 *  `continued` when it picks up a dictation whose microphone was lost. */
+	onDictateBegin?: (continued: boolean) => void;
 	onDictateAbort?: () => void;
 }
 
@@ -53,18 +58,18 @@ export class LaunchController {
 		this.#sessionBusy = fromStore(port.sessionBusy);
 	}
 
-	/** Whether the last launch was a rehearsal — a session fed by the bundled sample recording
-	 *  instead of live audio. It only ever reaches the backend as one extra field on the start
-	 *  call: writing it into the options store would persist it, and the next launch would
-	 *  silently rehearse instead of captioning the room.
+	/** What the last launch was for. It only ever reaches the backend as extra fields on the
+	 *  start call: writing them into the options store would persist them, and the next launch
+	 *  would silently rehearse instead of captioning the room.
 	 *
-	 *  Set by every launch and never reset, so it is read only together with a running
-	 *  session (`rehearsalRunning`): nothing about how a run ends, or about the Idle a start
-	 *  receives from the session it replaces, can take the rehearsal's rail from it while it
-	 *  runs (review U1). */
-	rehearsing = $state(false);
-	/** Whether the last launch was a quick dictation to clipboard (`buildDictationOptions`). */
-	dictating = $state(false);
+	 *  Set by every launch and never reset, so what it shows is read only together with a
+	 *  running session (`rehearsalRunning`, `dictationRunning`): nothing about how a run ends,
+	 *  or about the Idle a start receives from the session it replaces, can take the
+	 *  rehearsal's rail from it while it runs (review U1). */
+	kind = $state<RunKind>('live');
+	/** From a launch going ahead until its start call is settled, a failed one's cleanup
+	 *  included, so nothing takes that moment for a run that ended by itself. */
+	#starting = $state(false);
 
 	/** The provider the operator is being asked about before audio first goes to it (App Review
 	 *  Guideline 5.1.2(i); `aiConsent.ts`), or null. The page shows the question while it is
@@ -97,15 +102,15 @@ export class LaunchController {
 	 *  is while the start call is in flight, so it also keeps the focus it holds until Stop
 	 *  takes its place. */
 	get opening(): boolean {
-		return this.#startedAt.current !== null && !this.#running.current;
+		return this.#starting || (this.#startedAt.current !== null && !this.#running.current);
 	}
 
 	get rehearsalRunning(): boolean {
-		return this.rehearsing && this.#running.current;
+		return this.kind === 'rehearsal' && this.#running.current;
 	}
 
 	get dictationRunning(): boolean {
-		return this.dictating && this.#running.current;
+		return this.kind === 'dictation' && this.#running.current;
 	}
 
 	/** Which language the sample recording should be spoken in. Translation rehearses on the
@@ -182,13 +187,9 @@ export class LaunchController {
 			else if (rehearsal === undefined) statusMessage.set((m) => m.applications.missing);
 			return;
 		}
-		// A rehearsal sends the sample recording to the same provider, so it asks too.
-		if (!(await this.#consent(this.#options.current.provider))) return;
-		this.rehearsing = rehearsal !== undefined;
-		this.dictating = false;
-		this.#port.launching();
-		const setup = this.#options.current;
-		await this.#port.start(rehearsal === undefined ? setup : { ...setup, rehearsal });
+		await this.#run(rehearsal === undefined ? 'live' : 'rehearsal', (setup) =>
+			rehearsal === undefined ? setup : { ...setup, rehearsal }
+		);
 	};
 
 	/** Start a microphone-only quick dictation that copies to the clipboard on Stop. */
@@ -200,17 +201,31 @@ export class LaunchController {
 			if (blockers.language) statusMessage.set((m, tag) => captionLanguageError(setup, m, tag));
 			return;
 		}
-		if (!(await this.#consent(this.#options.current.provider))) return;
-		this.rehearsing = false;
-		this.dictating = true;
-		this.#port.launching();
-		this.#port.onDictateBegin?.();
-		const started = await this.#port.start(buildDictationOptions(this.#options.current));
-		if (!started) {
-			this.dictating = false;
-			this.#port.onDictateAbort?.();
-		}
+		await this.#run('dictation', buildDictationOptions);
 	};
+
+	/** Start the last run again with `setup`, after a capture device was lost: a dictation
+	 *  comes back as a dictation. A rehearsal has no device to lose. */
+	relaunch = (setup: StartOptions): Promise<void> =>
+		this.kind === 'dictation'
+			? this.#run('dictation', () => buildDictationOptions(setup), true)
+			: this.#run('live', () => setup);
+
+	/** The one way a run starts. `build` is given the setup once the operator has agreed to the
+	 *  provider: a rehearsal and a dictation send audio to it too, so they ask as well. */
+	async #run(kind: RunKind, build: (setup: StartOptions) => StartOptions, continued = false) {
+		if (!(await this.#consent(this.#options.current.provider))) return;
+		this.#starting = true;
+		try {
+			this.kind = kind;
+			this.#port.launching();
+			if (kind === 'dictation') this.#port.onDictateBegin?.(continued);
+			const started = await this.#port.start(build(this.#options.current));
+			if (!started && kind === 'dictation') this.#port.onDictateAbort?.();
+		} finally {
+			this.#starting = false;
+		}
+	}
 
 	start = (): Promise<void> => this.launch();
 	rehearse = (): Promise<void> => this.launch(this.fixtureLanguage);

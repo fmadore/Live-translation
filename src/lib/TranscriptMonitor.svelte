@@ -96,7 +96,8 @@
 		bind:findOpen
 		findRequest={findFocus}
 	/>
-	<RecoveryPreference {onError} />
+	<!-- Not while captions run, when the stage is for the captions; Settings › History has it. -->
+	{#if !live}<RecoveryPreference {onError} />{/if}
 </section>
 
 <style>

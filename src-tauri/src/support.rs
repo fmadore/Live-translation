@@ -5,6 +5,7 @@
 //! nothing else. A plain `target="_blank"` link is not enough either: with no new-window
 //! handler, WebView2 opens it in a popup of its own rather than in the operator's browser.
 
+use crate::blocking;
 use crate::errors::{AppError, id};
 
 /// The creator's page. Also in `src/lib/support.ts`, which shows it and opens it in a browser
@@ -19,9 +20,7 @@ pub async fn open_support_page() -> Result<(), AppError> {
             "the support page is not offered in the Mac App Store build",
         ));
     }
-    tauri::async_runtime::spawn_blocking(|| open(SUPPORT_URL))
-        .await
-        .map_err(|e| AppError::with(id::TASK_FAILED, e))?
+    blocking::run(|| open(SUPPORT_URL)).await?
 }
 
 /// Whether the interface may show the support link. Not in the Mac App Store build: App Review

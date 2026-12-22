@@ -16,8 +16,10 @@ import {
 	ZOOM_STATES
 } from './types';
 import type { SourceSwitch } from './types';
+import { en } from './i18n/en';
 import { DEMO_LANGUAGES } from './languages';
 import { GLOBAL_SHORTCUT_KEYS } from './globalShortcuts';
+import { PROVIDER_META } from './providers';
 import {
 	glossaryEngineLimit,
 	MAX_GLOSSARY_TERM_LENGTH,
@@ -34,6 +36,9 @@ import {
 const rust = (path: string) =>
 	readFileSync(new URL(`../../src-tauri/src/${path}`, import.meta.url), 'utf8');
 const TAURI_TS = readFileSync(new URL('./tauri.ts', import.meta.url), 'utf8');
+
+/** A Rust field's name as `#[serde(rename_all = "camelCase")]` writes it. */
+const camelCase = (field: string) => field.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 
 const sorted = (values: Iterable<string>) => [...values].sort();
 
@@ -170,13 +175,25 @@ describe('shared enums', () => {
 	});
 });
 
+// Reported usage is priced by the core and the time between reports by the interface, at the same
+// list rate, so a price change made on one side only would bend the cost meter mid-session.
+describe('list rates', () => {
+	it.each([
+		['openai-transcribe', 'openai/transcribe.rs', 'RATE_PER_HOUR'],
+		['mistral', 'mistral/client.rs', 'RATE_REALTIME_3']
+	] as const)('%s costs the same on both sides', (provider, file, name) => {
+		const rate = new RegExp(`^const ${name}: f64 = ([\\d.]+);$`, 'm').exec(rust(file))?.[1];
+		expect(Number(rate)).toBe(PROVIDER_META[provider].hourlyEstimate);
+	});
+});
+
 // The fallback banner's request (#248): the fields the core reads are the ones the interface
 // sends, under the argument name the handler takes.
 describe('SourceSwitch', () => {
 	const types = rust('types.rs');
 	const block = types.slice(types.indexOf('pub struct SourceSwitch {'));
 	const fields = [...block.slice(0, block.indexOf('\n}')).matchAll(/^\s+pub ([a-z_]+):/gm)].map(
-		(m) => m[1].replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
+		(m) => camelCase(m[1])
 	);
 	// Every field and no other: `Required` fails the type check on a missing one, the object
 	// literal on an extra one.
@@ -199,6 +216,28 @@ describe('SourceSwitch', () => {
 			/pub async fn switch_source_engine\([^)]*request: SourceSwitch/
 		);
 		expect(TAURI_TS).toMatch(/invoke<void>\('switch_source_engine', \{ request \}\)/);
+	});
+});
+
+// The macOS application menu's labels, which the catalogues hold and the core writes.
+describe('AppMenuLabels', () => {
+	it('has a field for each message of the catalogue, and no other', () => {
+		const source = rust('app_menu.rs');
+		const block = source.slice(source.indexOf('pub struct AppMenuLabels {'));
+		const fields = [...block.slice(0, block.indexOf('\n}')).matchAll(/^\s+([a-z_]+): String,/gm)];
+		expect(sorted(fields.map(([, name]) => camelCase(name)))).toEqual(
+			sorted(Object.keys(en.appMenu))
+		);
+	});
+
+	// Shown until the window has loaded and pushed the interface language's.
+	it('starts with the English messages', () => {
+		const source = rust('app_menu.rs');
+		const block = source.slice(source.indexOf('fn english() -> Self {'));
+		const labels = [...block.matchAll(/^\s+([a-z_]+): "([^"]+)"\.into\(\),/gm)];
+		expect(Object.fromEntries(labels.map(([, name, label]) => [camelCase(name), label]))).toEqual(
+			en.appMenu
+		);
 	});
 });
 

@@ -279,6 +279,8 @@ export interface HistoryEntry {
  */
 export function createHistoryCache(decode = decodeSession) {
 	const held = new Map<string, HistoryEntry>();
+	const newestFirst = (entries: HistoryEntry[]) =>
+		entries.sort((a, b) => (b.session?.startedAt ?? '').localeCompare(a.session?.startedAt ?? ''));
 	return {
 		/** What to tell `list_history` this view already holds. */
 		known(): [string, number][] {
@@ -298,9 +300,11 @@ export function createHistoryCache(decode = decodeSession) {
 				held.set(id, entry);
 				return [entry];
 			});
-			return entries.sort((a, b) =>
-				(b.session?.startedAt ?? '').localeCompare(a.session?.startedAt ?? '')
-			);
+			return newestFirst(entries);
+		},
+		/** Every session held, newest first: what a listing with no change would answer. */
+		entries(): HistoryEntry[] {
+			return newestFirst([...held.values()]);
 		},
 		/** Read this session again on the next listing, whatever its length. Renaming a file
 		 *  from before the log format rewrites it whole, and a title of the same length would

@@ -67,22 +67,6 @@ impl<'a> SessionUpdate<'a> {
     }
 }
 
-#[derive(Debug, Serialize)]
-pub struct InputAudioAppend {
-    #[serde(rename = "type")]
-    pub kind: &'static str,
-    pub audio: String,
-}
-
-impl InputAudioAppend {
-    pub fn pcm16(audio: String) -> Self {
-        Self {
-            kind: "input_audio.append",
-            audio,
-        }
-    }
-}
-
 #[derive(Debug, Deserialize)]
 pub struct ServerEvent {
     #[serde(rename = "type", default)]
@@ -144,13 +128,6 @@ mod tests {
         )
         .unwrap();
         assert_eq!(value["session"]["language"], "fr");
-    }
-
-    #[test]
-    fn audio_append_matches_official_realtime_schema() {
-        let value = serde_json::to_value(InputAudioAppend::pcm16("AAA=".into())).unwrap();
-        assert_eq!(value["type"], "input_audio.append");
-        assert_eq!(value["audio"], "AAA=");
     }
 
     #[test]

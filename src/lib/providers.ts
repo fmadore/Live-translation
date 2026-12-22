@@ -204,7 +204,7 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 	},
 	mistral: {
 		id: 'mistral',
-		modelId: 'voxtral-mini-transcribe-realtime-3-0',
+		modelId: 'voxtral-mini-transcribe-realtime-3-1',
 		hourlyRate: '$0.48',
 		hourlyEstimate: 0.48,
 		perStream: true,

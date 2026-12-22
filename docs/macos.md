@@ -53,8 +53,12 @@ those runs, not a real meeting.
     captioned its microphone while the operator believed it was the computer's sound. Our own
     tap names the output by its UID, so every output works the same.
   - **The output mode** taps every process playing to the chosen output. The stream stays on
-    that output: it never follows a new default, and an output that disappears, or a saved one
-    that is missing at Start, ends the source with the error that names a disconnected output.
+    that output: it never follows a new default. An output that disappears for more than about
+    six seconds, or a saved one that is missing at Start, ends the source with the error that
+    names a disconnected output; one that comes back sooner is tapped again, as on Windows. So
+    is one whose format changes, checked every second: a headset taken to its call profile
+    changes its sample rate, and the tap would go on at the wrong speed. Neither has been tried
+    on a Mac.
     Windows has followed a new default since 2.3.0, when no output was chosen; doing the same
     here is [#386](https://github.com/fmadore/Live-translation/issues/386).
   - **The application mode** taps a stereo mix of the selected application's own process and
@@ -86,11 +90,25 @@ those runs, not a real meeting.
   crate (rfd). Inside the App Sandbox the panel grants the chosen file and nothing beside it, so
   the staging file cannot be made in that folder; only then is the file written in place
   (`export::write_export`). Outside the sandbox nothing changes.
-- **⌘Q is the app's own Quit.** Tauri's default macOS menu is kept for its Edit shortcuts (⌘V
-  to paste a key), with Quit replaced by one that runs the tray's Quit: the system's would end
-  the process at once, without stopping the session cleanly or asking about an unsaved
-  transcript. Closing the operator window behaves as on Windows (the app quits, or hides to the
+- **⌘Q is the app's own Quit.** The application menu (`app_menu.rs`) is Tauri's default one,
+  kept for its Edit shortcuts (⌘V to paste a key), with Quit replaced by one that runs the
+  tray's Quit: the system's would end the process at once, without stopping the session cleanly
+  or asking about an unsaved transcript. Its labels follow the interface language (not yet seen
+  on a Mac). Closing the operator window behaves as on Windows (the app quits, or hides to the
   menu bar if the operator asked for that); the Dock icon brings a hidden window back.
+- **Quit in the Dock and a log-out ask too.** These, and a restart or a shutdown, skip the
+  menu: AppKit asks the application delegate `applicationShouldTerminate:`, which tao does not
+  implement, so the app ended at once and an unsaved transcript went with it.
+  `lifecycle::guard_termination` adds the method to tao's delegate. With nothing to lose, or once
+  the operator has answered, the app ends straight away. With a live session or unsaved lines the
+  request is refused and the tray's Quit runs instead: the window comes to the front and asks.
+  For a **log-out, restart or shutdown** that means macOS stops it and says that Live Translation
+  interrupted it, as it does for any application with an unsaved document; once the question is
+  answered the app quits by itself, and the log-out has to be asked for again. A window that has
+  stopped answering is given up on after three seconds and the app quits, so it can hold up one
+  log-out and not the next; Force Quit always works. The answer is refused rather than deferred
+  (`NSTerminateLater`) because a deferred one holds the run loop that the question's page needs.
+  **Not tried on a Mac yet**: only type-checked and covered by tests of the decision itself.
 - **The interface speaks macOS where it differs.** `src/lib/platform.ts` is the interface's one
   test of the system. `src/lib/i18n/mac.ts` replaces, in all three languages, every message that
   names a Windows place: the Keychain for Credential Manager, the menu bar for the notification
@@ -236,6 +254,9 @@ The speech samples ship inside the app:
       (expected: silence, as the interface warns).
 - [ ] **Device change:** with a session running on the speakers, plug or unplug an output
       (or create one in Audio MIDI Setup). The device lists refresh without pressing Refresh.
+- [ ] **Rate change:** with a session on the speakers, change their format in Audio MIDI Setup:
+      the log says the tap's format changed, and the captions go on. The same with AirPods as
+      the output when a call opens their microphone.
 - [ ] **Microphone path:** with no input device, starting a microphone session fails with an
       error rather than running silent. With BlackHole installed, macOS asks for the
       microphone once with the description text, and captions follow what is played into it.
@@ -255,6 +276,11 @@ The speech samples ship inside the app:
 - [ ] **Quit:** with unsaved lines, ⌘Q asks about them; with a live session, it stops it first.
       With *Keep running in the menu bar when I close this window* on, the red button hides the
       window; the menu-bar icon and the Dock icon bring it back.
+- [ ] **Quit from outside the app:** Quit in the Dock icon's menu, `osascript -e 'quit app "Live
+      Translation"'` and Apple menu → Log Out, each with nothing to lose (the app ends at once),
+      with unsaved lines and with a live session (the window comes forward and asks; macOS says
+      the log-out was interrupted). After Save or Discard the app quits, and the log-out then
+      goes through. Cancel keeps the app and its transcript.
 - [ ] **Sleep:** with a session running, sleep the Mac (Apple menu → Sleep) and wake it over
       VNC. Note what the source does.
 - [ ] **WebKit:** make the operator window narrow and then full screen; nothing scrolls
@@ -325,7 +351,7 @@ writes in place and truncates a longer file it replaces, and the support link is
 - *A refused permission looked like a quiet room*: after "Don't Allow" the tap runs and delivers
   exact zeros, with no error. While another process plays into what is tapped and only zeros
   arrive for three seconds, the meter events are marked `silenced` and the interface names the
-  setting to open (`SilenceWatch` in `audio/loopback.rs`). Retested: the hint appeared three
+  setting to open (`SilenceWatch` in `audio/loopback/macos_impl.rs`). Retested: the hint appeared three
   seconds into `afplay` on a refused build and went once it stopped. There is no public API to
   ask for the permission itself; a stream that really plays digital silence (a call joined
   while everyone is muted, with its output open) shows the same hint until the first real
@@ -493,8 +519,8 @@ Captions in Zoom dialog and titled transcript history.
   `coreaudiod` until Stop abandoned it after three seconds (and teardown logged a 90 s wait).
   Once `Live Translation (sandbox).app` was added under *System Settings → Privacy & Security →
   Screen & System Audio Recording → System Audio Recording Only*, both all-output and
-  one-application taps worked immediately. Fixed in `audio/loopback.rs` (`start_tap_with_stall_hint`):
-  if `Tap::start` is still waiting after five seconds, a watchdog emits `silenced` meter events so
+  one-application taps worked immediately. Fixed in `audio/loopback/macos_impl.rs`
+  (`start_tap_with_stall_hint`): if `Tap::start` is still waiting after five seconds, a watchdog emits `silenced` meter events so
   the interface immediately names the System Settings pane instead of sitting on "Listening…".
 - *Compact export-format dropdown styling on WebKit*: `ExportFormatSelect` (`compact`) used a raw
   `<select>` without `appearance: none`, so WebKit drew a smaller native macOS Aqua popup pill

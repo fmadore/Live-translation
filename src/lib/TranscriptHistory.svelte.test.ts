@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
-import TranscriptHistory from './TranscriptHistory.svelte';
+import TranscriptHistory, { forgetReadSessions } from './TranscriptHistory.svelte';
 import { locale } from './i18n';
 import { api } from './tauri';
 import {
@@ -56,6 +56,7 @@ function listing(...files: { id: string; contents: string }[]): HistoryListing {
 	};
 }
 beforeEach(() => {
+	forgetReadSessions();
 	locale.set('en');
 	historyEnabled.set(false);
 	historyError.set('');
@@ -695,4 +696,20 @@ describe('several sessions at once', () => {
 		expect(view.queryByRole('alert')).toBeNull();
 		view.unmount();
 	});
+});
+
+it('shows the sessions at once when the tab is opened again, and reads only what changed', async () => {
+	const first = render(TranscriptHistory);
+	await waitFor(() => expect(first.container.querySelector('.session')).not.toBeNull());
+	first.unmount();
+	vi.mocked(api.listHistory).mockClear();
+	vi.mocked(api.listHistory).mockReturnValue(new Promise(() => {}));
+
+	const again = render(TranscriptHistory);
+	expect(again.container.querySelector('.session')).not.toBeNull();
+	await waitFor(() => expect(api.listHistory).toHaveBeenCalled());
+	expect(vi.mocked(api.listHistory).mock.calls[0][0]).toEqual([
+		[saved.id, JSON.stringify(saved).length]
+	]);
+	again.unmount();
 });

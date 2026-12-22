@@ -33,6 +33,11 @@ import type {
  *  which carries on until the operator chooses (decision 3). */
 export const RECONNECT_OFFER_MS = 30_000;
 
+/** How long a source has to run before its outage is over. A provider that accepts every
+ *  connection and fails it a moment later reports Running each time, and never reconnects for
+ *  `RECONNECT_OFFER_MS` in one go: its backoff is at most 16 seconds. */
+export const RECOVERED_MS = 10_000;
+
 /** Most accurate first: what "the best installed model" means when the setup's is not there.
  *  Cohere's lead where they know the spoken language (`docs/local-whisper.md`). */
 const BEST_FIRST: readonly WhisperModelId[] = [
@@ -114,12 +119,22 @@ export interface SourceFallbackDeps {
 export function createSourceFallback({ switchEngine, context }: SourceFallbackDeps) {
 	/** Sources that ended on a failure Whisper can take over from, in the order they ended. */
 	let ended = $state<Origin[]>([]);
-	/** Sources reconnecting for `RECONNECT_OFFER_MS` and still at it. */
+	/** Sources reconnecting now, whose outage has lasted `RECONNECT_OFFER_MS`. */
 	let reconnecting = $state<Origin[]>([]);
 	let switching = $state(false);
 	/** `${origin}:${engine}` already tried or declined this run: offered once, never in a loop. */
 	let tried = $state<string[]>([]);
-	const timers = new Map<Origin, ReturnType<typeof setTimeout>>();
+	/** Each source's outage: `up` while it runs again but has not yet for `RECOVERED_MS`, and
+	 *  `due` once it is time to offer Whisper whenever the source is not running. */
+	const outages = new Map<
+		Origin,
+		{
+			up: boolean;
+			due: boolean;
+			offerTimer: ReturnType<typeof setTimeout>;
+			recovery?: ReturnType<typeof setTimeout>;
+		}
+	>();
 
 	const offer = $derived(whisperOffer(context()));
 	const waiting = $derived(
@@ -131,19 +146,52 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 		)
 	);
 
-	function stopTimer(origin: Origin) {
-		clearTimeout(timers.get(origin));
-		timers.delete(origin);
+	function endOutage(origin: Origin) {
+		const outage = outages.get(origin);
+		clearTimeout(outage?.offerTimer);
+		clearTimeout(outage?.recovery);
+		outages.delete(origin);
+	}
+
+	function noteReconnecting(origin: Origin) {
+		const outage = outages.get(origin);
+		if (outage) {
+			clearTimeout(outage.recovery);
+			outage.up = false;
+			offerIfDue(origin);
+			return;
+		}
+		const offerTimer = setTimeout(() => {
+			const lasting = outages.get(origin);
+			if (lasting) lasting.due = true;
+			offerIfDue(origin);
+		}, RECONNECT_OFFER_MS);
+		outages.set(origin, { up: false, due: false, offerTimer });
+	}
+
+	function offerIfDue(origin: Origin) {
+		const outage = outages.get(origin);
+		if (outage?.due && !outage.up && !reconnecting.includes(origin))
+			reconnecting = [...reconnecting, origin];
+	}
+
+	function noteRunning(origin: Origin) {
+		ended = ended.filter((o) => o !== origin);
+		reconnecting = reconnecting.filter((o) => o !== origin);
+		const outage = outages.get(origin);
+		if (!outage || outage.up) return;
+		outage.up = true;
+		outage.recovery = setTimeout(() => endOutage(origin), RECOVERED_MS);
 	}
 
 	function forget(origin: Origin) {
-		stopTimer(origin);
+		endOutage(origin);
 		ended = ended.filter((o) => o !== origin);
 		reconnecting = reconnecting.filter((o) => o !== origin);
 	}
 
 	function reset() {
-		for (const origin of [...timers.keys()]) stopTimer(origin);
+		for (const origin of [...outages.keys()]) endOutage(origin);
 		ended = [];
 		reconnecting = [];
 		tried = [];
@@ -169,14 +217,9 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 			forget(origin);
 			ended = [...ended, origin];
 		} else if (status.state === 'reconnecting') {
-			if (!timers.has(origin) && !reconnecting.includes(origin))
-				timers.set(
-					origin,
-					setTimeout(() => {
-						timers.delete(origin);
-						reconnecting = [...reconnecting, origin];
-					}, RECONNECT_OFFER_MS)
-				);
+			noteReconnecting(origin);
+		} else if (status.state === 'running') {
+			noteRunning(origin);
 		} else {
 			forget(origin);
 		}

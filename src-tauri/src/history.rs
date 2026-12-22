@@ -6,6 +6,7 @@
 //! session no longer rewrites everything it has already saved every few seconds. Files from
 //! before the log format are a single JSON object, and are still read and renamed.
 use crate::atomic_file;
+use crate::blocking;
 use crate::errors::{AppError, ItemFailure, id};
 use crate::sync::lock;
 use serde::Serialize;
@@ -30,12 +31,6 @@ fn storage_error(detail: impl Display) -> AppError {
 /// A file operation that failed, naming the file as Windows writes its path.
 fn file_error(path: &Path, error: impl Display) -> AppError {
     storage_error(format!("{} — {error}", path.display()))
-}
-
-/// A blocking history task that panicked or was cancelled. A function of its own because the
-/// commands' `id` argument, named by the renderer, would otherwise sit beside `id::` paths.
-fn task_failed(error: impl Display) -> AppError {
-    AppError::with(id::TASK_FAILED, error)
 }
 
 fn session_path(dir: &Path, id: &str) -> Result<PathBuf, AppError> {
@@ -65,13 +60,12 @@ fn directory(app: &AppHandle) -> Result<PathBuf, AppError> {
 pub async fn write_history(app: AppHandle, id: String, contents: String) -> Result<(), AppError> {
     let dir = directory(&app)?;
     let path = session_path(&dir, &id)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking::run(move || {
         let _lock = lock(&HISTORY_IO);
         std::fs::create_dir_all(&dir).map_err(|e| file_error(&dir, e))?;
         atomic_file::replace(&path, contents.as_bytes()).map_err(|e| file_error(&path, e))
     })
-    .await
-    .map_err(task_failed)?
+    .await?
 }
 
 /// Add records to an existing session log and flush them. A missing file is an error rather
@@ -95,12 +89,11 @@ fn append_session(path: &Path, contents: &str) -> std::io::Result<()> {
 #[tauri::command]
 pub async fn append_history(app: AppHandle, id: String, contents: String) -> Result<(), AppError> {
     let path = session_path(&directory(&app)?, &id)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking::run(move || {
         let _lock = lock(&HISTORY_IO);
         append_session(&path, &contents).map_err(|e| file_error(&path, e))
     })
-    .await
-    .map_err(task_failed)?
+    .await?
 }
 
 /// One session file as `list_history` reports it. `contents` is left out when the renderer
@@ -308,12 +301,11 @@ fn rename_session(path: &Path, title: &str) -> std::io::Result<()> {
 #[tauri::command]
 pub async fn rename_history(app: AppHandle, id: String, title: String) -> Result<(), AppError> {
     let path = session_path(&directory(&app)?, &id)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking::run(move || {
         let _lock = lock(&HISTORY_IO);
         rename_session(&path, &title).map_err(|e| file_error(&path, e))
     })
-    .await
-    .map_err(task_failed)?
+    .await?
 }
 
 /// List the history folder. `known` is what the renderer already holds, as `[id, length]`
@@ -325,23 +317,21 @@ pub async fn list_history(
 ) -> Result<HistoryListing, AppError> {
     let dir = directory(&app)?;
     let known: HashMap<String, u64> = known.into_iter().collect();
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking::run(move || {
         let _lock = lock(&HISTORY_IO);
         list_sessions(&dir, &known, read_text).map_err(|e| file_error(&dir, e))
     })
-    .await
-    .map_err(task_failed)?
+    .await?
 }
 
 #[tauri::command]
 pub async fn delete_history(app: AppHandle, id: String) -> Result<(), AppError> {
     let path = session_path(&directory(&app)?, &id)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking::run(move || {
         let _lock = lock(&HISTORY_IO);
         atomic_file::remove(&path).map_err(|e| file_error(&path, e))
     })
-    .await
-    .map_err(task_failed)?
+    .await?
 }
 
 /// What a batch deletion did: the sessions it deleted and the ones it could not.
@@ -378,12 +368,11 @@ fn delete_sessions(dir: &Path, ids: &[String]) -> BatchDeletion {
 #[tauri::command]
 pub async fn delete_histories(app: AppHandle, ids: Vec<String>) -> Result<BatchDeletion, AppError> {
     let dir = directory(&app)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking::run(move || {
         let _lock = lock(&HISTORY_IO);
         delete_sessions(&dir, &ids)
     })
     .await
-    .map_err(task_failed)
 }
 
 #[cfg(test)]

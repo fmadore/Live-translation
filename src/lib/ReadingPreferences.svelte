@@ -52,7 +52,7 @@
 		disabled={$overlayCaptionLayout === 'stable'}
 		onchange={overlay.setHoldSeconds}
 	/>
-	<p>{$t.usability.holdHint}</p>
+	<p class="hint">{$t.usability.holdHint}</p>
 	<Field label={$t.usability.pace}>
 		<Select
 			value={$overlayPace}
@@ -63,7 +63,7 @@
 			</option>
 		</Select>
 	</Field>
-	<p>{$t.usability.paceHint}</p>
+	<p class="hint">{$t.usability.paceHint}</p>
 	<Preference
 		label={$t.overlayControls.cleanSpeech}
 		note={$t.overlayControls.cleanSpeechHint}
@@ -77,18 +77,14 @@
 		checked={$overlayShowOriginal}
 		onchange={overlay.setShowOriginal}
 	/>
-	{#if $options.provider === 'gemini-transcribe'}<p>{$t.usability.geminiVerbatim}</p>{/if}
+	{#if $options.provider === 'gemini-transcribe'}<p class="hint">
+			{$t.usability.geminiVerbatim}
+		</p>{/if}
 </div>
 
 <style>
 	.reading {
 		display: grid;
 		gap: var(--space-3);
-	}
-	p {
-		margin: 0 0 var(--space-2);
-		font-size: var(--type-small);
-		line-height: var(--leading-body);
-		color: var(--text-muted);
 	}
 </style>

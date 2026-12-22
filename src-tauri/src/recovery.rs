@@ -18,6 +18,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use crate::atomic_file;
+use crate::blocking;
 use crate::errors::{AppError, id};
 use crate::sync::lock;
 
@@ -81,7 +82,7 @@ fn legacy_recovery_path(app: &AppHandle) -> Option<PathBuf> {
 #[tauri::command]
 pub async fn write_recovery(app: AppHandle, contents: String) -> Result<String, AppError> {
     let path = recovery_path(&app, id::RECOVERY_WRITE)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking::run(move || {
         let _io = lock(&RECOVERY_IO);
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| file_error(id::RECOVERY_WRITE, dir, e))?;
@@ -90,8 +91,7 @@ pub async fn write_recovery(app: AppHandle, contents: String) -> Result<String, 
             .map_err(|e| file_error(id::RECOVERY_WRITE, &path, e))?;
         Ok(path.to_string_lossy().into_owned())
     })
-    .await
-    .map_err(|error| AppError::with(id::TASK_FAILED, error))?
+    .await?
 }
 
 /// What `read_recovery` does on its blocking thread, given the two paths: discard an
@@ -132,12 +132,11 @@ pub async fn read_recovery(app: AppHandle) -> Result<Option<StoredRecovery>, App
     // 1.2.0 to no prompt at all — the transcript still on disk, under a directory the app no
     // longer looks at.
     let legacy = legacy_recovery_path(&app);
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking::run(move || {
         let _io = lock(&RECOVERY_IO);
         read_spool(&path, legacy.as_deref())
     })
-    .await
-    .map_err(|error| AppError::with(id::TASK_FAILED, error))?
+    .await?
 }
 
 /// Delete the spool: on save, on clear, on discard, when recovery is switched off, and once
@@ -149,7 +148,7 @@ pub async fn clear_recovery(app: AppHandle) -> Result<(), AppError> {
     // deletable from it too. Clearing only the current path would leave the recovered
     // transcript on disk and offer it again at every launch.
     let legacy = legacy_recovery_path(&app);
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking::run(move || {
         let _io = lock(&RECOVERY_IO);
         if let Some(legacy) = legacy {
             atomic_file::remove(&legacy)
@@ -157,8 +156,7 @@ pub async fn clear_recovery(app: AppHandle) -> Result<(), AppError> {
         }
         atomic_file::remove(&path).map_err(|error| file_error(id::RECOVERY_DELETE, &path, error))
     })
-    .await
-    .map_err(|error| AppError::with(id::TASK_FAILED, error))?
+    .await?
 }
 
 #[cfg(test)]

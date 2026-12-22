@@ -138,13 +138,12 @@
 				font-size: 1.125rem;
 				max-width: 34rem;
 			}
-			/* The art's ground is pure black, so lighten lets the band show through it and no
-			   edge of the picture shows. */
+			/* The product itself: the overlay's captions over a slide (the Store screenshot). */
 			.hero-art {
 				margin: 0;
 			}
 			.hero-art img {
-				mix-blend-mode: lighten;
+				border-radius: 10px;
 			}
 			.get {
 				display: flex;
@@ -643,10 +642,10 @@
 				</div>
 				<figure class="hero-art">
 					<img
-						src="assets/hero.jpg"
+						src="assets/hero.webp"
 						width="1600"
 						height="900"
-						alt="Metal bars shaped like a sound wave lie down into four lines of glass captions, one of them mint green."
+						alt="A slide titled Community gardens, with the overlay’s captions in white on a black box across its lower part."
 						fetchpriority="high"
 					/>
 				</figure>
@@ -1159,8 +1158,8 @@
 								<td data-label="What it does">
 									<p>
 										Subtitles in the spoken language, detected by the model or set by you; Mistral
-										counts 45 languages and dialects
-										<span class="model mono">voxtral-mini-transcribe-realtime-3-0</span>
+										counts 46 languages and dialects
+										<span class="model mono">voxtral-mini-transcribe-realtime-3-1</span>
 									</p>
 								</td>
 								<td data-label="Cost per hour"><span class="rate">$0.48</span></td>
@@ -1200,10 +1199,11 @@
 							</li>
 							<li>
 								Mistral: the
-								<a href="https://docs.mistral.ai/models/voxtral-mini-transcribe-realtime-3-0"
-									>Voxtral Mini Transcribe Realtime 3 model card</a
-								>, $0.008 per minute, checked 21 October 2026. Mistral lists the model as a public
-								preview.
+								<a
+									href="https://docs.mistral.ai/resources/release-notes/2026-12-21-voxtral-3-1-audio-family"
+									>Voxtral 3.1 release note</a
+								>, $0.008 per minute for Realtime 3.1, checked 21 December 2026. Mistral lists the
+								model as a public preview.
 							</li>
 							<li>
 								DeepL: not on DeepL's public pricing page, which sells speech hours inside its API

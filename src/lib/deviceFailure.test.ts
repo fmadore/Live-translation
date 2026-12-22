@@ -61,13 +61,18 @@ describe('the capture failures the core reports', () => {
 			(match) => [match[1], match[2]]
 		)
 	);
-	const body = rust('session/capture.rs').match(/fn source_failure\([^]*?\n\}/)?.[0] ?? '';
-	const ids = [...body.matchAll(/id::([A-Z_]+)/g)].map((match) => constants.get(match[1]));
+	const capture = rust('session/capture.rs');
+	// `source_failure` answers with `capture_lost`'s ids or its own.
+	const bodies = ['capture_lost', 'source_failure']
+		.map((name) => capture.match(new RegExp(`fn ${name}\\([^]*?\\n\\}`))?.[0] ?? '')
+		.join('\n');
+	const ids = [...bodies.matchAll(/id::([A-Z_]+)/g)].map((match) => constants.get(match[1]));
 
 	it('finds the ids source_failure can return', () => {
 		// A guard on the guard: a rename that broke the pattern would otherwise pass silently.
 		expect(ids).toContain('error.applicationClosed');
 		expect(ids).toContain('error.micCapture');
+		expect(ids).toHaveLength(6);
 		expect(ids).not.toContain(undefined);
 	});
 

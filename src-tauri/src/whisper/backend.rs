@@ -37,8 +37,9 @@ pub struct LoadedModel {
     /// Held while a session is active so Settings cannot remove or re-download the file;
     /// released while parked in [`ModelCache`] between sessions.
     lease: Mutex<Option<ModelLease>>,
-    /// Why the graphics processor the session asked for is not the one decoding, once it is not.
-    gpu_failure: Mutex<Option<String>>,
+    /// Where `inference` decodes, kept apart from it so that saying so never waits for a
+    /// window: a second source starts on the model while the first is decoding with it.
+    engine: Mutex<Engine>,
     /// Set when the model moves to the processor mid-session, until the sources have said so.
     pub(super) engine_changed: AtomicBool,
 }
@@ -79,13 +80,31 @@ enum Backend {
     /// The Vulkan helper, on the graphics processor it chose.
     Helper(Box<helper::Worker>),
     /// The Cohere helper, on the processor: a Cohere model's only engine, so it has no fallback.
-    /// `program` is kept to start it again once, should it fail mid-session.
+    /// `program` is kept to start it again, once for each window it fails on.
     Cohere {
         worker: Box<helper::Worker>,
         program: PathBuf,
     },
     #[cfg(test)]
     Dummy,
+}
+
+impl Backend {
+    /// What `whisper-engine` says of this backend.
+    fn engine(&self, gpu_failure: Option<String>) -> Engine {
+        let (backend, device) = match self {
+            Self::InProcess { device, .. } => (*device, None),
+            Self::Helper(worker) => ("vulkan", Some(worker.device.clone())),
+            Self::Cohere { .. } => ("cpu", None),
+            #[cfg(test)]
+            Self::Dummy => ("cpu", None),
+        };
+        Engine {
+            backend,
+            device,
+            gpu_failure,
+        }
+    }
 }
 
 /// Keeps the last loaded Whisper/Cohere model warm for [`IDLE_UNLOAD`] between sessions so
@@ -302,10 +321,10 @@ pub(super) fn load_lease(
         id,
         graphics: placement.metal || placement.helper.is_some(),
         stamp,
+        engine: Mutex::new(backend.engine(gpu_failure)),
         inference: Mutex::new(backend),
         vad: vad.and_then(vad::Vad::load),
         lease: Mutex::new(Some(lease)),
-        gpu_failure: Mutex::new(gpu_failure),
         engine_changed: AtomicBool::new(false),
     };
     tracing::info!(device = %model.device(), "Whisper model loaded");
@@ -327,17 +346,18 @@ pub(super) fn load_cohere(
     ensure!(!abort.is_cancelled(), "Model loading was cancelled");
     let stamp = lease.stamp()?;
     let id = lease.id();
+    let backend = Backend::Cohere {
+        worker: Box::new(worker),
+        program: program.to_owned(),
+    };
     let model = LoadedModel {
         id,
         graphics: false,
         stamp,
-        inference: Mutex::new(Backend::Cohere {
-            worker: Box::new(worker),
-            program: program.to_owned(),
-        }),
+        engine: Mutex::new(backend.engine(None)),
+        inference: Mutex::new(backend),
         vad: vad.and_then(vad::Vad::load),
         lease: Mutex::new(Some(lease)),
-        gpu_failure: Mutex::new(None),
         engine_changed: AtomicBool::new(false),
     };
     tracing::info!("Cohere model loaded in its helper");
@@ -380,10 +400,10 @@ impl LoadedModel {
             id,
             graphics: false,
             stamp: Stamp::default(),
+            engine: Mutex::new(Backend::Dummy.engine(None)),
             inference: Mutex::new(Backend::Dummy),
             vad: None,
             lease: Mutex::new(lease),
-            gpu_failure: Mutex::new(None),
             engine_changed: AtomicBool::new(false),
         })
     }
@@ -402,7 +422,7 @@ impl LoadedModel {
     }
 
     fn is_healthy_for_cache(&self) -> bool {
-        if lock(&self.gpu_failure).is_some() {
+        if lock(&self.engine).gpu_failure.is_some() {
             return false;
         }
         match &mut *lock(&self.inference) {
@@ -432,19 +452,9 @@ impl LoadedModel {
     }
 
     /// Where the windows are decoded now, and why not on the graphics processor if it failed.
+    /// Never waits for a window being decoded, so an async worker may ask.
     pub fn engine(&self) -> Engine {
-        let (backend, device) = match &*lock(&self.inference) {
-            Backend::InProcess { device, .. } => (*device, None),
-            Backend::Helper(worker) => ("vulkan", Some(worker.device.clone())),
-            Backend::Cohere { .. } => ("cpu", None),
-            #[cfg(test)]
-            Backend::Dummy => ("cpu", None),
-        };
-        Engine {
-            backend,
-            device,
-            gpu_failure: lock(&self.gpu_failure).clone(),
-        }
+        lock(&self.engine).clone()
     }
 
     pub(super) fn text_context(&self) -> i32 {
@@ -508,7 +518,7 @@ impl LoadedModel {
                     move_to_processor(
                         &mut *backend,
                         &error,
-                        &self.gpu_failure,
+                        &self.engine,
                         &self.engine_changed,
                         |backend| {
                             if let Backend::Helper(worker) = backend {
@@ -621,19 +631,24 @@ fn judge<T>(attempt: Result<T>, abort: &CancellationToken) -> HelperVerdict<T> {
 /// failure is recorded (so the operator learns why even if the processor cannot load either),
 /// the helper is ended (it holds its own copy of the model, and the graphics processor's
 /// memory, while the processor loads another), the processor model is loaded into its place,
-/// and only then are the sources told the engine changed. Generic over the backend, so the
+/// and only then does `engine` name it and are the sources told the engine changed. Generic over the backend, so the
 /// order is tested without a model.
 fn move_to_processor<B>(
     backend: &mut B,
     error: &anyhow::Error,
-    gpu_failure: &Mutex<Option<String>>,
+    engine: &Mutex<Engine>,
     engine_changed: &AtomicBool,
     end_helper: impl FnOnce(&mut B),
     load: impl FnOnce() -> Result<B>,
 ) -> Result<()> {
-    *lock(gpu_failure) = Some(failure_text(error));
+    lock(engine).gpu_failure = Some(failure_text(error));
     end_helper(backend);
     *backend = load()?;
+    {
+        let mut engine = lock(engine);
+        engine.backend = "cpu";
+        engine.device = None;
+    }
     engine_changed.store(true, Ordering::Relaxed);
     Ok(())
 }
@@ -654,6 +669,28 @@ mod tests {
     enum Fake {
         Helper { ended: bool },
         Processor,
+    }
+
+    fn on_vulkan() -> Engine {
+        Engine {
+            backend: "vulkan",
+            device: Some("Test GPU".into()),
+            gpu_failure: None,
+        }
+    }
+
+    /// A second source starting on a model the first is decoding with reported its engine only
+    /// once that window was done, up to minutes later, on an async worker.
+    #[test]
+    fn the_engine_is_known_while_a_window_is_being_decoded() {
+        let model = LoadedModel::dummy(ModelId::Tiny, None);
+        let decoding = lock(&model.inference);
+        let (answer, answered) = std::sync::mpsc::channel();
+        let asking = model.clone();
+        std::thread::spawn(move || answer.send(asking.engine()));
+        let engine = answered.recv_timeout(Duration::from_secs(10));
+        drop(decoding);
+        assert_eq!(engine.map(|engine| engine.backend), Ok("cpu"));
     }
 
     #[test]
@@ -680,7 +717,7 @@ mod tests {
     /// for the sources to report.
     #[test]
     fn a_failed_helper_is_ended_then_replaced_by_the_processor() {
-        let gpu_failure = Mutex::new(None);
+        let engine = Mutex::new(on_vulkan());
         let engine_changed = AtomicBool::new(false);
         let steps = RefCell::new(Vec::new());
         let mut backend = Fake::Helper { ended: false };
@@ -689,11 +726,11 @@ mod tests {
         move_to_processor(
             &mut backend,
             &error,
-            &gpu_failure,
+            &engine,
             &engine_changed,
             |backend| {
                 assert!(
-                    lock(&gpu_failure).is_some(),
+                    lock(&engine).gpu_failure.is_some(),
                     "recorded before anything else"
                 );
                 assert_eq!(*backend, Fake::Helper { ended: false });
@@ -711,10 +748,16 @@ mod tests {
         assert_eq!(backend, Fake::Processor);
         assert!(engine_changed.load(Ordering::Relaxed));
         assert_eq!(
-            lock(&gpu_failure).as_deref(),
-            Some(
-                "ggml_vulkan: error ErrorDeviceLost: The graphics processor helper stopped answering"
-            )
+            *lock(&engine),
+            Engine {
+                backend: "cpu",
+                device: None,
+                gpu_failure: Some(
+                    "ggml_vulkan: error ErrorDeviceLost: The graphics processor helper stopped \
+                     answering"
+                        .into()
+                ),
+            }
         );
     }
 
@@ -722,13 +765,13 @@ mod tests {
     /// the helper's failure is still recorded, and no engine change is announced.
     #[test]
     fn a_processor_that_cannot_load_leaves_the_failure_recorded_and_no_change_announced() {
-        let gpu_failure = Mutex::new(None);
+        let engine = Mutex::new(on_vulkan());
         let engine_changed = AtomicBool::new(false);
         let mut backend = Fake::Helper { ended: false };
         let error = move_to_processor(
             &mut backend,
             &anyhow::anyhow!("helper died"),
-            &gpu_failure,
+            &engine,
             &engine_changed,
             |backend| *backend = Fake::Helper { ended: true },
             || Err(anyhow::anyhow!("Could not load Whisper model")),
@@ -737,7 +780,7 @@ mod tests {
         assert_eq!(error.to_string(), "Could not load Whisper model");
         assert_eq!(backend, Fake::Helper { ended: true });
         assert!(!engine_changed.load(Ordering::Relaxed));
-        assert_eq!(lock(&gpu_failure).as_deref(), Some("helper died"));
+        assert_eq!(lock(&engine).gpu_failure.as_deref(), Some("helper died"));
     }
 
     #[test]
@@ -757,10 +800,10 @@ mod tests {
             id,
             graphics,
             stamp,
+            engine: Mutex::new(Backend::Dummy.engine(gpu_failure)),
             inference: Mutex::new(Backend::Dummy),
             vad: None,
             lease: Mutex::new(lease),
-            gpu_failure: Mutex::new(gpu_failure),
             engine_changed: AtomicBool::new(false),
         })
     }

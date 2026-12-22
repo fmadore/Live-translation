@@ -1,29 +1,17 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { t } from './i18n';
 	import { isRunning, statusMessage } from './stores';
-	import { api, on } from './tauri';
-	import { listenAll } from './coreEvents';
+	import { api } from './tauri';
 	import { asStatus } from './errors';
 	import {
-		noteWhisperProgress,
+		KEEPING_UP_SECONDS,
+		WINDOW_SECONDS,
 		whisperEngine as engine,
 		whisperFinalizing as finalizing,
 		whisperPendingSeconds as pending,
 		whisperProgress
 	} from './whisperProgress';
 	import ToolButton from './ui/ToolButton.svelte';
-
-	/** Whisper transcribes 10-second windows: `WINDOW` in `src-tauri/src/whisper/segment.rs`. */
-	const WINDOW_SECONDS = 10;
-	/** The most audio a session that keeps up still holds, in the whole seconds the strip
-	 *  shows. A window counts as pending from its first sample until its transcription
-	 *  completes (`Spool::complete` in `whisper/mod.rs`), and a cut can overshoot by one capture
-	 *  chunk of up to a second: 11 s. While it is transcribed, the next window fills, and the
-	 *  transcription has to finish within the 9 s of new audio that brings (a window keeps a
-	 *  second of overlap) or the backlog grows. So up to 20 s, 21 once rounded up, is a session
-	 *  keeping up; only beyond it is Whisper falling behind. */
-	const KEEPING_UP_SECONDS = 2 * WINDOW_SECONDS + 1;
 
 	// Discard asks a second time before throwing audio away, and the question goes as soon as
 	// there is nothing left to discard. `$derived` is writable: the button sets it, and the
@@ -64,13 +52,6 @@
 		void $pending;
 		if (!$isRunning) whisperProgress.set({});
 	});
-	onMount(
-		() =>
-			listenAll([
-				on.whisperProgress(noteWhisperProgress),
-				on.whisperEngine((update) => engine.set(update))
-			]).stop
-	);
 	async function discard() {
 		confirmDiscard = false;
 		discarding = true;

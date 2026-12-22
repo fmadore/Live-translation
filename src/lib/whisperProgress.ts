@@ -5,6 +5,17 @@
 import { derived, writable } from 'svelte/store';
 import type { Origin, WhisperEngine, WhisperProgress } from './types';
 
+/** Whisper transcribes 10-second windows: `WINDOW` in `src-tauri/src/whisper/segment.rs`. */
+export const WINDOW_SECONDS = 10;
+/** The most audio a session that keeps up still holds, in the whole seconds the strip
+ *  shows. A window counts as pending from its first sample until its transcription
+ *  completes (`Spool::complete` in `whisper/mod.rs`), and a cut can overshoot by one capture
+ *  chunk of up to a second: 11 s. While it is transcribed, the next window fills, and the
+ *  transcription has to finish within the 9 s of new audio that brings (a window keeps a
+ *  second of overlap) or the backlog grows. So up to 20 s, 21 once rounded up, is a session
+ *  keeping up; only beyond it is Whisper falling behind. */
+export const KEEPING_UP_SECONDS = 2 * WINDOW_SECONDS + 1;
+
 export const whisperProgress = writable<Partial<Record<Origin, WhisperProgress>>>({});
 
 /** The larger source backlog, in whole seconds rounded up: the sources run side by side, so

@@ -39,7 +39,7 @@ const MENU_ON_LEFT_CLICK: bool = cfg!(target_os = "macos");
 /// needs nothing from the renderer, so the core does it itself and the menu stays responsive
 /// even if the front-end is wedged. `TogglePause` has no menu entry: the system-wide Pause key
 /// (`hotkeys.rs`) sends it, down the same path as the menu's requests. `OpenSettings` comes from
-/// Settings… (⌘,) in the macOS application menu (`lifecycle::install_app_menu`).
+/// Settings… (⌘,) in the macOS application menu (`app_menu.rs`).
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TrayCommand {
@@ -228,7 +228,7 @@ fn on_menu_event(app: &AppHandle, id: &str) {
         ID_STOP => emit(app, TrayCommand::StopSession),
         ID_QUIT => request_quit(app),
         // Tauri hands every menu's events to every menu handler, so on macOS this one also
-        // sees the application menu's (`lifecycle::install_app_menu`), which it leaves alone.
+        // sees the application menu's (`app_menu.rs`), which it leaves alone.
         other => tracing::debug!("menu id not for the tray: {other}"),
     }
 }

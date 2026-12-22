@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { handFocus } from './focus';
 	import { t } from './i18n';
 	import { asStatus, describeError, type AppError } from './errors';
 	import { api, isTauri } from './tauri';
@@ -28,6 +29,7 @@
 	let name = $state('');
 	let field = $state<HTMLInputElement | null>(null);
 	let opener = $state<HTMLButtonElement | null>(null);
+	let listEl = $state<HTMLDivElement | null>(null);
 	let announcement = $state('');
 	let error = $state.raw<string | AppError>('');
 
@@ -97,14 +99,20 @@
 	function remove(preset: OverlayPreset) {
 		if (disabled || busy) return;
 		error = '';
+		const index = $overlayPresets.findIndex((p) => p.id === preset.id);
 		persist(removePreset($overlayPresets, preset.id));
 		announcement = $t.overlayPresets.removed(preset.name);
+		// The next preset's Remove, or the last one's, as in a list of chips.
+		handFocus(() => {
+			const buttons = listEl?.querySelectorAll<HTMLButtonElement>('.preset-remove');
+			return buttons?.[Math.min(index, buttons.length - 1)] ?? opener;
+		});
 	}
 </script>
 
 <div class="overlay-presets" role="group" aria-label={$t.overlayPresets.heading}>
 	{#if $overlayPresets.length > 0}
-		<div class="preset-list">
+		<div class="preset-list" bind:this={listEl}>
 			{#each $overlayPresets as preset (preset.id)}
 				<div class="preset-chip">
 					<button

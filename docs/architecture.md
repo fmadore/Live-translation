@@ -42,8 +42,8 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
    (`whisper/helper.rs`, `src-tauri/whisper-vulkan/`), with the processor as the fallback. Cohere
    Transcribe's models run in another helper, `transcribe-helper` (`src-tauri/transcribe-helper/`),
    on the processor on every system: transcribe.cpp's ggml cannot share a program with
-   whisper.cpp's, and both helpers share the framed protocol, file verification and sentence rules
-   in `src-tauri/helper-common/`. Each
+   whisper.cpp's, and both helpers share the framed protocol, the loop that answers it, file
+   verification and sentence rules in `src-tauri/helper-common/`. Each
    source owns its inference state. Capture timestamps travel with the audio, so a slow
    recogniser preserves meeting timing. ggml is compiled for AVX2 on x64 and for dot-product on
    ARM64, so `whisper/cpu.rs` refuses an older processor before any native code runs and the
@@ -58,6 +58,9 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
    operator window writes clean plain text through the operator-only `write_clipboard` command
    (`clipboard.rs`, backed by `arboard` with text-only features), keeping meeting transcripts,
    history and crash recovery untouched and requiring no synthetic input or Accessibility access.
+   In the interface, `launchController.svelte.ts` gives each run one kind (`live`, `rehearsal` or
+   `dictation`) from its start to its end, and everything that differs between them asks it: where
+   captions go, what a retry after a lost microphone restarts, and what quitting settles first.
 
 Every caption carries an interval — `startMs`/`endMs`, milliseconds since the session started —
 stamped in the core by `timing::SessionClock` and shared by every source, so a document that
@@ -132,7 +135,7 @@ The transcript is an explicit document with a saved state, not a scrolling side 
 | OpenAI Realtime | Translate | 24 kHz PCM16 | output transcript deltas | close and drain |
 | DeepL Voice API | Translate | 16 kHz PCM16 | concluded and tentative target segments, lines closed at a concluded sentence end | end of source media, drain to end of stream |
 | Qwen3.8-LiveTranslate | Translate | 16 kHz PCM16 | `response.text.delta` / `response.text.done` (text-only), source ASR via `conversation.item.input_audio_transcription.delta` | `session.finish`, drain to `session.finished` |
-| Mistral Voxtral Realtime 3 | Transcribe | 16 kHz PCM16 | transcription deltas, lines closed at detected turn ends | flush, end, drain |
+| Mistral Voxtral Realtime 3.1 | Transcribe | 16 kHz PCM16 | transcription deltas, lines closed at detected turn ends | flush, end, drain |
 | Google Gemini Transcribe Live | Transcribe | 16 kHz PCM16 | interim/final input transcription | audio stream end, drain to final |
 | OpenAI Realtime transcription | Transcribe | 24 kHz PCM16 | transcription deltas, buffer committed by the client at pauses | commit, drain to its completion |
 | Local Whisper | Transcribe | 16 kHz PCM16 | finalised multilingual segments | EOF, finish queued audio |
@@ -190,42 +193,48 @@ See [Mistral's API notes](mistral-realtime-api.md#how-a-subtitle-line-closes) an
 [DeepL's](deepl-voice-api.md#how-a-caption-line-closes).
 
 A drain ends on the provider's own signal (`RealtimeProtocol::drain_complete`, or
-`MessageControl::Closed`), on its close or error, or after four seconds. When no turn is open,
-the provider holds nothing still to come (`keeps_turn_open`: DeepL's tentative start of a
-sentence that is not on screen yet) and the connection has produced no caption for three
-seconds (`QUIET_BEFORE_CLOSE`), the closing frames are still sent but not waited on, so a Pause
-in a quiet room takes effect at once. Mistral is the exception (`wait_for_usage_on_close`): it
+`MessageControl::Closed`), on its close or error, once its caption text has stopped
+(`drain_quiet_after`, for Gemini Live Translate, which sends no signal), or after four seconds.
+When no turn is open, the provider holds nothing still to come (`expects_more_on_close`:
+DeepL's tentative start of a sentence that is not on screen yet, OpenAI subtitles' uncommitted
+speech or commit in flight) and the connection has produced no caption for three seconds
+(`QUIET_BEFORE_CLOSE`), the closing frames are still sent but not waited on, so a Pause in a
+quiet room takes effect at once. Mistral is the exception (`wait_for_usage_on_close`): it
 reports what it bills only in its last message, so its quiet close waits up to 1.5 seconds
-(`USAGE_DRAIN_TIMEOUT`). Whatever ends a drain, the source reports the Pause or
-Stop that started it, and the runner finalizes the turn so far, so a provider that rejects a
-closing frame costs at most the drain.
+(`USAGE_DRAIN_TIMEOUT`). Whatever ends a drain, the source reports the Pause or Stop that
+started it, and the runner finalizes the turn so far, so a provider that rejects a closing
+frame costs at most the drain.
 
 Every provider's `error` event goes through one classifier (`realtime::wire::classify`), so the
 providers cannot drift apart. A Close frame, during setup or mid-stream, is read by
-`wire::Close`: 1007, 1008 or key, quota or billing wording end the source with the reason;
-any other close, a bare 1000 included, is retried, and its code and reason are the
-Reconnecting detail. For `error` events: authentication, permission, quota, billing and credit
-wording stop the source with the provider's message, whatever code
-it comes under; a backend failure (gRPC UNAVAILABLE), HTTP 408, 429 or 5xx, close codes 1001,
-1011, 1012 and 1013, and Google's transient names reconnect with backoff; an expired session
-(OpenAI's or Mistral's cap) is a planned handover; anything unrecognized stays fatal, 1007 and
-1008 included, so a persistent failure reports itself instead of looping. A setup that times
-out, hits EOF or is closed with a retryable code is retried the same way, as Reconnecting, and
-the fifth such failure in a row ends the source; an accepted setup resets the count. When a
-WebSocket handshake or DeepL REST session request answers HTTP 429 or 503 with a numeric
-`Retry-After` header, the reconnect policy waits at least that many seconds (plus a 1 s margin
-and per-source jitter, capped at 300 s) instead of retrying early. When a cloud provider reports
-actual billing usage (`usageMetadata` on Gemini Live, `usage.prompt_audio_seconds` on Mistral
-`transcription.done`, or the `duration` usage on each OpenAI subtitle completion), the runner emits incremental `usage` events so the cost meter and spending
-guard use real figures for the time a report covers, from the start of the connection that sent it,
-and time-based estimates for the rest: a connection that ended without a report keeps its estimate
-(`billing.ts`). A provider
-that sends no setup acknowledgement (OpenAI, Mistral, DeepL) has accepted a connection once it
-is open, so one that it ends within five seconds (`UNCONFIRMED_OPEN`) without having sent a
-message counts as a failed setup too (`policy::unconfirmed_end`); a connection that stays open,
-however quiet the room, does not. A provider that ends its session mid-stream (OpenAI's
-`session.closed`, Mistral's `transcription.done`, DeepL's `end_of_stream`) does not end the
-source either: its last caption is emitted and the runner hands over to a new session.
+`wire::Close`: 1007, 1008 or key, quota or billing wording end the source with the reason; any
+other close, a bare 1000 included, is retried. However a connection is lost (a close, a
+retryable error, a send that stalls, a path gone silent, a session ended straight after it
+opened), the source reports Reconnecting with the reason as its detail before it waits out the
+backoff. For `error` events: authentication, permission, quota, billing and credit wording stop
+the source with the provider's message, whatever code it comes under, except in DashScope's
+`Throttling` codes, which are rate limits even where they are named after a quota
+(`Throttling.AllocationQuota` alone stops it); a backend failure (gRPC UNAVAILABLE), HTTP 408,
+429 or 5xx, close codes 1001, 1011, 1012 and 1013, and Google's transient names reconnect with
+backoff; an expired session (OpenAI's or Mistral's cap) is a planned handover; anything
+unrecognized stays fatal, 1007 and 1008 included, so a persistent failure reports itself
+instead of looping. A setup that times out, loses its socket or is closed with a retryable code
+is retried the same way, as Reconnecting, and the fifth such failure in a row ends the source;
+an accepted setup resets the count. When a WebSocket handshake or DeepL REST session request
+answers HTTP 429 or 503 with a numeric `Retry-After` header, the reconnect policy waits at
+least that many seconds (plus a 1 s margin and per-connection jitter, capped at 300 s) instead of
+retrying early. When a cloud provider reports actual billing usage (`usageMetadata` on Gemini
+Live, `usage.prompt_audio_seconds` on Mistral `transcription.done`, or the `duration` usage on
+each OpenAI subtitle completion), the runner emits incremental `usage` events so the cost meter
+and spending guard use real figures for the time a report covers, from the start of the
+connection that sent it, and time-based estimates for the rest: a connection that ended without
+a report keeps its estimate (`billing.ts`). A provider that sends no setup acknowledgement
+(OpenAI, Mistral, DeepL) has accepted a connection once it is open, so one that it ends within
+five seconds (`UNCONFIRMED_OPEN`) without having sent a message counts as a failed setup too
+(`policy::unconfirmed_end`); a connection that stays open, however quiet the room, does not. A
+provider that ends its session mid-stream (OpenAI's `session.closed`, Mistral's
+`transcription.done`, DeepL's `end_of_stream`) does not end the source either: its last caption
+is emitted and the runner hands over to a new session.
 
 ## Concurrency and shutdown
 
@@ -252,19 +261,20 @@ idle input releases the window the worker holds, so the last words before a Paus
 spell are captioned at once. Quit discards the backlog rather than waiting for it. Backlog
 limits and disk or overflow failures are covered in [local Whisper](local-whisper.md).
 
-**Continuing a source with Whisper** ([#248](https://github.com/fmadore/Live-translation/issues/248)).
-`switch_source_engine`, granted to the operator window only, rebuilds one `SourceSlot` with
-offline Whisper inside the running session: same clock, pause channel and turn counters
-(`realtime::TurnCounter`, so turn ids keep increasing), while the other source runs on. It takes
-the lifecycle lock, and refuses (`error.sessionFallback`) unless the source is still on the
-engine the banner saw and has ended, or, when the banner saw it reconnecting for 30 seconds, is
-a cloud source whose reconnection it stops first. The old capture and clients are drained
-outside the session mutex. Each slot holds its own model, so the source keeps the model it has only
-if that is the one chosen; otherwise the old one is freed and the chosen one loaded. Stop or Start
-cancel the shared `switching` token before they wait for the lock, so neither waits out a
-model load. The interface holds the run open while the banner offers the switch after the last
-source ended (`heldSince` in `sessionStatus.ts`), and a declined run's history record ends at
-the failure's time.
+**Continuing a source with Whisper**
+([#248](https://github.com/fmadore/Live-translation/issues/248)). `switch_source_engine`,
+granted to the operator window only, rebuilds one `SourceSlot` with offline Whisper inside the
+running session: same clock, pause channel and turn counters (`realtime::TurnCounter`, so turn
+ids keep increasing), while the other source runs on. It takes the lifecycle lock, and refuses
+(`error.sessionFallback`) unless the source is still on the engine the banner saw and has
+ended, or, when the banner saw it reconnecting for 30 seconds (spells of running shorter than
+ten seconds included, `sourceFallback.svelte.ts`), is a cloud source whose reconnection it
+stops first. The old capture and clients are drained outside the session mutex. Each slot holds
+its own model, so the source keeps the model it has only if that is the one chosen; otherwise
+the old one is freed and the chosen one loaded. Stop or Start cancel the shared `switching`
+token before they wait for the lock, so neither waits out a model load. The interface holds the
+run open while the banner offers the switch after the last source ended (`heldSince` in
+`sessionStatus.ts`), and a declined run's history record ends at the failure's time.
 
 The built-in demo observes the same cancellation token on every short delay, so Stop remains
 responsive and cannot leave an audio or recognizer thread behind.
@@ -422,8 +432,12 @@ notifications through a bounded worker queue; COM callbacks never enumerate or e
 webview events. `audioDevices.ts` validates idle selections and migrates unambiguous
 legacy microphone names. An explicitly chosen endpoint stays pinned (retrying briefly on
 transient driver resets such as Bluetooth profile switches); when left on the system default,
-microphone capture and Windows loopback follow a new default endpoint in place and recover
-transient mid-session drops without interrupting the session or the other audio source.
+microphone capture and Windows loopback follow a new default endpoint in place. Every capture
+runs under one supervisor (`audio/supervisor.rs`), which opens a stream lost mid-session again
+for about six seconds without interrupting the session or the other audio source, and gives up
+on one that keeps opening and failing. One application's capture is the exception: its end is
+final. System audio on macOS and Linux recovers on the output it started on and does not follow
+a new default ([#386](https://github.com/fmadore/Live-translation/issues/386)).
 On Windows, default microphone selection resolves to its concrete `IMMDevice` rather than
 cpal's virtual default handle so `default_input_config` never collides with COM STA
 (`RPC_E_CHANGED_MODE`). If a device still cannot recover, the explicit failure recovery
@@ -687,12 +701,15 @@ them is a cheap path that skips a step:
 5. **Finalize.** The in-flight turn is committed, then unsaved text gets Save / Discard /
    Cancel. A save that fails keeps the app open.
 6. **Exit.** `confirm_close` stops the session again, so releasing the capture devices does not
-   depend on the renderer having got that far, then calls `app.exit(0)`.
+   depend on the renderer having got that far, then calls `app.exit(0)`. Every way out reaches
+   `RunEvent::Exit`, where `lifecycle::release_everything` gives back the rest: the system-wide
+   keys, the loaded models and helpers, the keep-awake request and, on Linux, the clipboard.
 
 `CloseGuard` intercepts a close only while the front-end reports unsaved text, a live session,
 or the tray preference. Two rules stop it from ever producing a window that refuses to close:
 it is off by default, and an interception that nothing acknowledges within `ACK_TIMEOUT` is
-released.
+released. On macOS the same guard answers Quit in the Dock and a log-out, which no window or menu
+sees ([macOS](macos.md)).
 `WindowEvent::Destroyed` on the operator window exits the process, so the undecorated
 always-on-top overlay cannot outlive its controls. Hiding to the tray never reaches it: that
 window is hidden, never destroyed. Closing the overlay itself (Alt+F4 in move mode, Task View's
@@ -765,6 +782,10 @@ check of a copy installed from GitHub, once the operator has turned it on
 ([above](#new-versions-for-copies-installed-from-github)). See
 [`SECURITY.md`](https://github.com/fmadore/Live-translation/blob/main/SECURITY.md) and the
 [privacy policy](privacy.md) for what is stored and what leaves the machine.
+
+A credential store that refuses a read (locked, access denied, no keyring running) is reported as `error.keychain`
+rather than as "no key", and the entry under the pre-1.2.0 name is then left alone, so its
+migration can never write over a key that could not be read.
 
 ## The two windows are not equally trusted
 

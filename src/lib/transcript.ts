@@ -85,6 +85,33 @@ export function withMarkers(
 	return items;
 }
 
+/** Hands back the item of the time before for every paragraph that has not changed. Grouping
+ *  makes every paragraph anew with each finished caption, and a list keyed by paragraph then
+ *  redraws all of them; kept, only the paragraph that grew is drawn again. */
+export function createItemReuse(): (items: TranscriptItem[]) => TranscriptItem[] {
+	let known = new Map<number, TranscriptItem & { kind: 'paragraph' }>();
+	return (items) => {
+		const next: typeof known = new Map();
+		const kept = items.map((item) => {
+			if (item.kind === 'marker') return item;
+			const now = item.paragraph;
+			const old = known.get(now.id);
+			const before = old?.paragraph;
+			const same =
+				before?.text === now.text &&
+				before.sourceText === now.sourceText &&
+				before.origin === now.origin &&
+				before.lane === now.lane &&
+				before.language === now.language;
+			const chosen = old && same ? old : item;
+			next.set(now.id, chosen);
+			return chosen;
+		});
+		known = next;
+		return kept;
+	};
+}
+
 function cueTime(ms: number, separator: string): string {
 	const hours = Math.floor(ms / 3600000);
 	const minutes = Math.floor(ms / 60000) % 60;

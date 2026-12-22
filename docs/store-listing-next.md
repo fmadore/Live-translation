@@ -70,12 +70,31 @@ controls. New installations open on Whisper / Base / automatic detection, and ex
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
 
+## After 2.5.0, not released yet
+
+The fixes of the [21 December review](app-review-2026-12-21.md). Nothing the listing advertises
+changes: no new feature line, price, permission or network recipient, and the privacy policy keeps
+its date. For What's new and the certification notes of the release that carries them:
+
+- **Mistral subtitles** run on Voxtral Realtime 3.1 (`voxtral-mini-transcribe-realtime-3-1`), at
+  the same $0.48 an hour. Try a live session first
+  ([what to check](mistral-realtime-api.md#live-check-pending-on-31)).
+- **Dictation** carries on after a lost microphone, copies the last words and is settled before
+  the app quits.
+- **Reconnection** says that it is reconnecting, and why, from the moment the connection is lost.
+- **Audio:** system audio on macOS and Linux is reopened after a short interruption, as on Windows.
+- **macOS:** Quit in the Dock and a log-out ask about unsaved lines, and the application menu
+  follows the interface language. Neither has been seen on a Mac yet.
+- **Interface:** captions first in a stacked window, a regrouped transcript toolbar and a roomier
+  history. A credential store that is locked says so instead of asking for the key again. The
+  screenshots that show the transcript toolbar or Settings → History are out of date.
+
 ## What 2.5.0 adds
 
 - **Optional StoreKit 2 tip jar for Mac App Store ([#203](https://github.com/fmadore/Live-translation/issues/203), [#406](https://github.com/fmadore/Live-translation/pull/406)):**
   Adds three voluntary consumable in-app purchases (`io.github.fmadore.live_translation.tip.small`,
   `.medium`, `.large`) under *Settings → App → Support development* (plus the idle footer link
-  *Leave a tip…*, hidden during sessions) exclusively in the `appstore` macOS build. Verified live
+  *Leave a tip…*, hidden during sessions) exclusively in the Mac App Store build. Verified live
   on TestFlight build 33 on macOS 27.2. Does not affect Windows, Linux or the notarised macOS disk
   image.
 - **Consistent compact transcript export-format dropdown & macOS tap-start stall hint ([#407](https://github.com/fmadore/Live-translation/pull/407)):**

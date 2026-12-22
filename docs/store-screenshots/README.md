@@ -85,14 +85,18 @@ accent mint. Microsoft's rules for this image exclude text, app UI, devices and 
 for the key content in the centre and out of the bottom third. It has no text, so one file
 serves every language.
 
-The same render makes the home page's hero (`docs/assets/hero.jpg`) and the art of the
-repository's social preview (`.github/social-preview-art.jpg`): crops with the floor outside
-the sculpture masked and the black point raised, so the ground is pure black and the page
-blends it into the dark band with `mix-blend-mode: lighten`. The sidecar's `postprocess`
-records the steps. To change the art, edit the prompt from the sidecar, draft at low quality,
-render the final once, and regenerate all three files and the social preview together.
+The same render makes the art of the repository's social preview
+(`.github/social-preview-art.jpg`): a crop with the floor outside the sculpture masked and the
+black point raised, so the ground is pure black and blends into the dark band with
+`mix-blend-mode: lighten`. The sidecar's `postprocess` records the steps, and those of the home
+page's former hero, which now shows the overlay itself (below). To change the art, edit the prompt
+from the sidecar, draft at low quality, render the final once, and regenerate the social preview
+with it.
 
 ## Recapturing
+
+The home page's hero, `docs/assets/hero.webp`, is `en/2-overlay.png` resized to 1600×900 (WebP,
+quality 86): export it again when that screenshot changes.
 
 Re-capture whenever the UI these show changes, from a sideloaded MSIX or a release build of the
 release's tag rather than a dev build, and keep the same order and names in every language.

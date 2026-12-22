@@ -50,60 +50,7 @@ impl PresenceCheck {
 }
 
 /// How often a parked capture thread wakes to look at its cancellation token.
-const PARK_STEP: Duration = Duration::from_millis(100);
-
-/// Backoff schedule when reopening an audio endpoint after a mid-session drop (such as a
-/// Bluetooth headset negotiating its Hands-Free Profile): ~6 seconds total, waking early on
-/// cancellation.
-pub(crate) const REOPEN_DELAYS: &[Duration] = &[
-    Duration::from_millis(400),
-    Duration::from_millis(800),
-    Duration::from_millis(1_200),
-    Duration::from_millis(1_600),
-    Duration::from_millis(2_000),
-];
-
-/// Sleep for `duration`, returning `false` as soon as `cancel` fires.
-pub(crate) fn sleep_cancellable(
-    cancel: &tokio_util::sync::CancellationToken,
-    duration: Duration,
-) -> bool {
-    let deadline = Instant::now() + duration;
-    while !cancel.is_cancelled() {
-        let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
-            return true;
-        };
-        if remaining.is_zero() {
-            return true;
-        }
-        std::thread::sleep(remaining.min(PARK_STEP));
-    }
-    false
-}
-
-/// Retry reopening a capture endpoint across `delays` while `cancel` is unset. Returns
-/// `Ok(None)` if `cancel` fired while waiting, `Ok(Some(value))` once `try_open` succeeds, or
-/// the last open error once every retry has failed.
-pub(crate) fn reopen_with_backoff<T>(
-    cancel: &tokio_util::sync::CancellationToken,
-    delays: &[Duration],
-    mut try_open: impl FnMut() -> anyhow::Result<T>,
-) -> anyhow::Result<Option<T>> {
-    let mut last_error = None;
-    for &delay in delays {
-        if !sleep_cancellable(cancel, delay) {
-            return Ok(None);
-        }
-        match try_open() {
-            Ok(opened) => return Ok(Some(opened)),
-            Err(error) => {
-                tracing::debug!("capture reopen attempt failed: {error:#}");
-                last_error = Some(error);
-            }
-        }
-    }
-    Err(last_error.unwrap_or_else(|| anyhow::anyhow!("capture device did not recover")))
-}
+pub(super) const PARK_STEP: Duration = Duration::from_millis(100);
 
 /// Park a capture thread while its stream runs, until `cancel` fires. `check` runs straight
 /// after a device change and otherwise every `fallback` (see [`PresenceCheck`]); the error it
@@ -383,32 +330,88 @@ pub fn watch(_app: tauri::AppHandle) {}
 /// Linux: cpal's PulseAudio host does not pass the server's change events on, so a worker
 /// lists the devices every couple of seconds over one connection and, when what the lists show
 /// has changed (a device, a name, a default), tells the capture threads and the interface as
-/// the other systems' watchers do. Nothing runs on an audio callback.
+/// the other systems' watchers do. The connection ends with the server: one that restarts, or
+/// that starts after the app, is connected to again. Nothing runs on an audio callback.
 #[cfg(target_os = "linux")]
 pub fn watch(app: tauri::AppHandle) {
     use tauri::Emitter;
-    let Some(host) = linux_impl::pulse_host() else {
-        tracing::info!("no PulseAudio or PipeWire server: audio devices are not watched");
-        return;
-    };
+    const EVERY: Duration = Duration::from_secs(2);
+    // Longer without a server: one that accepts and never answers costs cpal a thread a try.
+    const EVERY_WITHOUT_SERVER: Duration = Duration::from_secs(10);
     let result = std::thread::Builder::new()
         .name("audio-device-events".into())
         .spawn(move || {
-            let mut last = linux_impl::snapshot(&host);
+            let mut watched = Watched::new(linux_impl::pulse_host, linux_impl::snapshot);
+            if !watched.connected() {
+                tracing::info!("no PulseAudio or PipeWire server yet: audio devices not watched");
+            }
             loop {
-                std::thread::sleep(Duration::from_secs(2));
-                let now = linux_impl::snapshot(&host);
-                if now.is_some() && now != last {
+                std::thread::sleep(if watched.connected() {
+                    EVERY
+                } else {
+                    EVERY_WITHOUT_SERVER
+                });
+                if watched.poll() {
                     note_change();
                     let _ = app.emit(crate::types::events::AUDIO_DEVICES_CHANGED, ());
-                }
-                if now.is_some() {
-                    last = now;
                 }
             }
         });
     if let Err(error) = result {
         tracing::warn!("Audio-device watcher unavailable: {error}");
+    }
+}
+
+/// What the Linux watcher compares between two polls, over a connection it opens again once
+/// lost: a PulseAudio client never reconnects by itself, so one kept for the life of the app
+/// stopped the watch for good when the server restarted.
+#[cfg(target_os = "linux")]
+struct Watched<Host, Seen, Connect, Read> {
+    connect: Connect,
+    read: Read,
+    host: Option<Host>,
+    /// What the last poll saw; `None` while there is no server.
+    last: Option<Seen>,
+}
+
+#[cfg(target_os = "linux")]
+impl<Host, Seen, Connect, Read> Watched<Host, Seen, Connect, Read>
+where
+    Seen: PartialEq,
+    Connect: Fn() -> Option<Host>,
+    Read: Fn(&Host) -> Option<Seen>,
+{
+    fn new(connect: Connect, read: Read) -> Self {
+        let mut watched = Self {
+            connect,
+            read,
+            host: None,
+            last: None,
+        };
+        watched.poll();
+        watched
+    }
+
+    fn connected(&self) -> bool {
+        self.host.is_some()
+    }
+
+    /// Look again, reconnecting if the connection has gone. Whether the lists need reading
+    /// again: something changed, or a server answers where none did.
+    fn poll(&mut self) -> bool {
+        let mut now = self.host.as_ref().and_then(&self.read);
+        if now.is_none() {
+            // The old connection is closed before another is opened.
+            self.host = None;
+            self.host = (self.connect)();
+            now = self.host.as_ref().and_then(&self.read);
+            if now.is_none() {
+                self.host = None;
+            }
+        }
+        let changed = now.is_some() && now != self.last;
+        self.last = now;
+        changed
     }
 }
 
@@ -619,6 +622,43 @@ mod presence_tests {
         assert!(!is_name(0x104e_a319_6ee2_4701_bd47_8ddb_f425_bbe5, 2));
     }
 
+    /// The server restarts: the first connection answers nothing from then on, as a PulseAudio
+    /// client does, and only a new one sees the devices again.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_watch_reconnects_to_a_server_that_restarted_or_started_late() {
+        use std::cell::{Cell, RefCell};
+
+        // Which run of the server answers, if any, and the devices it lists.
+        let server = Cell::new(None::<u32>);
+        let devices = RefCell::new(vec!["speakers"]);
+        let mut watched = Watched::new(
+            || server.get(),
+            |&connected| (server.get() == Some(connected)).then(|| devices.borrow().clone()),
+        );
+        assert!(!watched.connected() && !watched.poll());
+
+        server.set(Some(1));
+        assert!(watched.poll(), "a server that started late is announced");
+        assert!(!watched.poll());
+
+        server.set(None);
+        assert!(!watched.poll() && !watched.connected());
+        assert!(!watched.poll());
+
+        server.set(Some(2));
+        assert!(watched.poll(), "the lists are read again after a restart");
+        devices.borrow_mut().push("headset");
+        assert!(watched.poll(), "changes are seen over the new connection");
+        assert!(!watched.poll());
+
+        // A restart between two polls: the devices are the same, and nothing needs saying.
+        server.set(Some(3));
+        assert!(!watched.poll() && watched.connected());
+        devices.borrow_mut().pop();
+        assert!(watched.poll());
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
     fn an_outputs_monitor_is_named_after_it() {
@@ -641,39 +681,5 @@ mod presence_tests {
         check.seen = CHANGES.load(Ordering::Relaxed);
         assert!(check.due());
         assert!(!check.due());
-    }
-
-    #[test]
-    fn reopen_with_backoff_recovers_cancels_and_reports_exhaustion() {
-        let cancel = tokio_util::sync::CancellationToken::new();
-        let mut attempts = 0usize;
-        let recovered = reopen_with_backoff(
-            &cancel,
-            &[Duration::ZERO, Duration::ZERO, Duration::ZERO],
-            || {
-                attempts += 1;
-                if attempts < 3 {
-                    anyhow::bail!("still switching profiles");
-                }
-                Ok("reopened")
-            },
-        )
-        .unwrap();
-        assert_eq!(recovered, Some("reopened"));
-        assert_eq!(attempts, 3);
-
-        let err = reopen_with_backoff(&cancel, &[Duration::ZERO, Duration::ZERO], || {
-            Err::<(), _>(anyhow::anyhow!("device unplugged"))
-        })
-        .unwrap_err();
-        assert_eq!(err.to_string(), "device unplugged");
-
-        cancel.cancel();
-        let cancelled: Option<()> =
-            reopen_with_backoff(&cancel, &[Duration::from_secs(60)], || {
-                panic!("cancelled reopen must not call try_open")
-            })
-            .unwrap();
-        assert_eq!(cancelled, None);
     }
 }

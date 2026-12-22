@@ -105,23 +105,6 @@ impl SessionUpdate {
     }
 }
 
-/// `session.input_audio_buffer.append` — one base64 PCM-16 (24 kHz mono) chunk.
-#[derive(Debug, Serialize)]
-pub struct InputAudioAppend {
-    #[serde(rename = "type")]
-    pub kind: &'static str,
-    pub audio: String,
-}
-
-impl InputAudioAppend {
-    pub fn pcm16(base64_data: String) -> Self {
-        InputAudioAppend {
-            kind: "session.input_audio_buffer.append",
-            audio: base64_data,
-        }
-    }
-}
-
 // ---- Incoming ------------------------------------------------------------
 
 /// A server event. The translations stream has no turn lifecycle, so we read the transcript
@@ -215,13 +198,6 @@ mod tests {
             let event: ServerEvent = serde_json::from_str(recorded).unwrap();
             assert!(event.error.is_none() && event.payload().is_none());
         }
-    }
-
-    #[test]
-    fn audio_append_carries_base64_and_type() {
-        let v = serde_json::to_value(InputAudioAppend::pcm16("AAA=".into())).unwrap();
-        assert_eq!(v["type"], "session.input_audio_buffer.append");
-        assert_eq!(v["audio"], "AAA=");
     }
 
     #[test]

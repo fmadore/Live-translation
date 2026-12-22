@@ -35,6 +35,7 @@ import type {
 	ZoomStatus
 } from './types';
 import type { BatchDeletion, BatchExport, ExportFile, HistoryListing } from './history';
+import type { Messages } from './i18n';
 import type { Placement } from './profiles';
 import { EVT } from './types';
 
@@ -251,7 +252,10 @@ export const api = {
 			hide: string;
 			status: string;
 		}
-	) => invoke<void>('set_tray_state', { sessionActive, overlayVisible, labels })
+	) => invoke<void>('set_tray_state', { sessionActive, overlayVisible, labels }),
+	/** Put the macOS application menu in the interface's language. The core ignores it on the
+	 *  other systems, which have no such menu. */
+	setAppMenuLabels: (labels: Messages['appMenu']) => invoke<void>('set_app_menu_labels', { labels })
 };
 
 // ---- Events ---------------------------------------------------------------

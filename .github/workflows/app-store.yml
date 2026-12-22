@@ -190,6 +190,25 @@ jobs:
 
       - run: npm ci
 
+      - name: Write the provisioning profile
+        env:
+          APPLE_PROVISIONING_PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE }}
+        run: echo "$APPLE_PROVISIONING_PROFILE" | base64 --decode > src-tauri/macos/embedded.provisionprofile
+
+      # CFBundleVersion must rise with every upload, rejected ones included: this workflow's run
+      # number always does. Built unsigned; the next step signs it with the store's identity.
+      - name: Build the Cohere helper
+        run: node scripts/build-transcribe-helper.mjs aarch64-apple-darwin
+
+      - name: Build the app with the store's configuration and profile
+        run: >-
+          npx tauri build --bundles app --no-sign
+          --config src-tauri/tauri.appstore.conf.json
+          --config src-tauri/tauri.cohere.conf.json
+          --config '{"bundle":{"macOS":{"bundleVersion":"${{ github.run_number }}","files":{"embedded.provisionprofile":"./macos/embedded.provisionprofile"}}}}'
+
+      # After the builds, not before: npm and Cargo packages run their own code while they build,
+      # and none of it should run beside an unlocked keychain that holds the store's identities.
       - name: Import the certificates into a temporary keychain
         env:
           APPLE_DISTRIBUTION_CERTIFICATE: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE }}
@@ -212,23 +231,6 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
           # shellcheck disable=SC2046
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-
-      - name: Write the provisioning profile
-        env:
-          APPLE_PROVISIONING_PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE }}
-        run: echo "$APPLE_PROVISIONING_PROFILE" | base64 --decode > src-tauri/macos/embedded.provisionprofile
-
-      # CFBundleVersion must rise with every upload, rejected ones included: this workflow's run
-      # number always does. Built unsigned; the next step signs it with the store's identity.
-      - name: Build the Cohere helper
-        run: node scripts/build-transcribe-helper.mjs aarch64-apple-darwin
-
-      - name: Build the app with the store's configuration and profile
-        run: >-
-          npx tauri build --bundles app --no-sign
-          --config src-tauri/tauri.appstore.conf.json
-          --config src-tauri/tauri.cohere.conf.json
-          --config '{"bundle":{"macOS":{"bundleVersion":"${{ github.run_number }}","files":{"embedded.provisionprofile":"./macos/embedded.provisionprofile"}}}}'
 
       - name: Sign the app and the installer package
         env:

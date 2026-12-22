@@ -115,13 +115,15 @@
 			<span>{$t.source.both}</span>
 		</button>
 	</div>
-	<p class="hint">
-		{$options.provider === 'ondevice'
-			? $t.rail.demoSourceHint
-			: applicationCapture
-				? $t.applications.hint
-				: $t.rail.sourceHint}
-	</p>
+	{#if usesSystem || $options.provider === 'ondevice'}
+		<p class="hint">
+			{$options.provider === 'ondevice'
+				? $t.rail.demoSourceHint
+				: applicationCapture
+					? $t.applications.hint
+					: $t.rail.sourceHint}
+		</p>
+	{/if}
 
 	{#if usesMic && $options.provider !== 'ondevice'}
 		<Field label={$t.rail.micDevice}>

@@ -11,15 +11,16 @@
 
 use std::time::{Duration, Instant};
 
-use base64::Engine;
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 
-use super::protocol::{InputAudioAppend, SessionUpdate};
+use super::client::QwenClient;
+use super::protocol::SessionUpdate;
 use super::{DEFAULT_QWEN_HOST, DEFAULT_QWEN_MODEL, QwenConfig};
 use crate::audio::fixture::load_fixture;
 use crate::audio::resample::f32_to_pcm16_le;
+use crate::realtime::RealtimeProtocol;
 use crate::types::{Origin, Provider, TargetLanguage};
 
 const FIXTURE: &str = "resources/fixtures/rehearsal-fr.wav";
@@ -48,7 +49,6 @@ async fn live_probe_singapore_rehearsal() -> anyhow::Result<()> {
         target: TargetLanguage::En,
         glossary: vec!["Bayreuth".to_string()],
         origin: Origin::System,
-        ws_url_override: None,
     };
 
     println!("Connecting to: {}", config.ws_url());
@@ -94,8 +94,7 @@ async fn live_probe_singapore_rehearsal() -> anyhow::Result<()> {
         for chunk in samples.chunks(crate::audio::chunk_samples(RATE)) {
             pcm.clear();
             f32_to_pcm16_le(chunk, &mut pcm);
-            let data = base64::engine::general_purpose::STANDARD.encode(&pcm);
-            let frame = serde_json::to_string(&InputAudioAppend::pcm16(data)).unwrap();
+            let frame = QwenClient::audio_frame(&pcm);
             if write.send(Message::Text(frame.into())).await.is_err() {
                 return write;
             }
@@ -242,7 +241,6 @@ async fn live_session_shows_each_sentence_once_after_a_pause() -> anyhow::Result
         target: TargetLanguage::En,
         glossary: Vec::new(),
         origin: Origin::System,
-        ws_url_override: None,
     };
 
     let finals = Finals::default();

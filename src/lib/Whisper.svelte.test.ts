@@ -5,19 +5,21 @@ import WhisperModels from './WhisperModels.svelte';
 import WhisperActivity from './WhisperActivity.svelte';
 import { options, whisperModels, statusMessage, originStates } from './stores';
 import { DEFAULT_START_OPTIONS } from './startOptions';
-import type { WhisperEngine, WhisperModelInfo, WhisperProgress } from './types';
+import type { WhisperModelInfo } from './types';
 import { setLocale } from './i18n';
-import { whisperEngine, whisperPendingSeconds, whisperProgress } from './whisperProgress';
+import {
+	noteWhisperProgress,
+	whisperEngine,
+	whisperPendingSeconds,
+	whisperProgress
+} from './whisperProgress';
 
 const mocks = vi.hoisted(() => ({
 	models: vi.fn(),
 	download: vi.fn(),
 	cancel: vi.fn(),
 	remove: vi.fn(),
-	discard: vi.fn(),
-	progress: vi.fn(),
-	engine: vi.fn(),
-	unlisten: vi.fn()
+	discard: vi.fn()
 }));
 vi.mock('./tauri', () => ({
 	api: {
@@ -26,8 +28,7 @@ vi.mock('./tauri', () => ({
 		cancelWhisperDownload: mocks.cancel,
 		removeWhisperModel: mocks.remove,
 		discardWhisperPending: mocks.discard
-	},
-	on: { whisperProgress: mocks.progress, whisperEngine: mocks.engine }
+	}
 }));
 const base: WhisperModelInfo = {
 	id: 'base',
@@ -48,8 +49,6 @@ beforeEach(() => {
 	whisperProgress.set({});
 	whisperEngine.set(undefined);
 	mocks.models.mockResolvedValue([{ ...base }]);
-	mocks.progress.mockResolvedValue(mocks.unlisten);
-	mocks.engine.mockResolvedValue(mocks.unlisten);
 });
 
 it('offers the first-launch model download without downloading automatically', async () => {
@@ -105,19 +104,13 @@ it('prevents model mutation in a running session and avoids native calls in a br
 });
 
 it('requires a separate confirmation to discard pending audio and clears progress when finished', async () => {
-	let progress!: (p: WhisperProgress) => void;
-	mocks.progress.mockImplementation((handler) => {
-		progress = handler;
-		return Promise.resolve(mocks.unlisten);
-	});
 	originStates.set({ system: 'running' });
 	const view = render(WhisperActivity);
-	await waitFor(() => expect(mocks.progress).toHaveBeenCalled());
-	progress({ origin: 'system', pendingMs: 30000, finalizing: true });
+	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: true });
 	await waitFor(() => expect(view.getByText(/Finishing the transcript.*30 s/)).toBeInTheDocument());
 	// Shared with the quit prompt, which says how much closing would discard. The longer
 	// source is what finishing waits for.
-	progress({ origin: 'microphone', pendingMs: 41500, finalizing: true });
+	noteWhisperProgress({ origin: 'microphone', pendingMs: 41500, finalizing: true });
 	expect(get(whisperPendingSeconds)).toBe(42);
 	await fireEvent.click(view.getByRole('button', { name: 'Discard remaining audio' }));
 	expect(mocks.discard).not.toHaveBeenCalled();
@@ -131,8 +124,6 @@ it('requires a separate confirmation to discard pending audio and clears progres
 	await waitFor(() => expect(view.queryByText(/Finishing the transcript/)).not.toBeInTheDocument());
 	expect(get(whisperPendingSeconds)).toBe(0);
 	view.unmount();
-	// Both listeners, the backlog's and the engine's, are released.
-	expect(mocks.unlisten).toHaveBeenCalledTimes(2);
 });
 
 /** Counts what Narrator would hear: a live region is announced when its content changes. */
@@ -184,27 +175,21 @@ it('announces the download starting and the model ready, and leaves the percenta
 // being filled, so a status around the seconds spoke all session. The strip now appears only
 // once Whisper is behind, and nothing on it is live.
 it('shows the backlog only once Whisper falls behind, without announcing the count', async () => {
-	let progress!: (p: WhisperProgress) => void;
-	mocks.progress.mockImplementation((handler) => {
-		progress = handler;
-		return Promise.resolve(mocks.unlisten);
-	});
 	originStates.set({ system: 'running' });
 	const view = render(WhisperActivity);
-	await waitFor(() => expect(mocks.progress).toHaveBeenCalled());
 	const status = view.getByRole('status');
 	const changes = watchLiveRegion(status);
 
 	// A window filling while the one before it is transcribed: a session keeping up.
-	progress({ origin: 'system', pendingMs: 20000, finalizing: false });
+	noteWhisperProgress({ origin: 'system', pendingMs: 20000, finalizing: false });
 	await waitFor(() => expect(get(whisperPendingSeconds)).toBe(20));
 	expect(view.queryByText(/Audio waiting to be processed/)).not.toBeInTheDocument();
 
-	progress({ origin: 'system', pendingMs: 30000, finalizing: false });
+	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: false });
 	await waitFor(() =>
 		expect(view.getByText('Audio waiting to be processed · 30 s')).toBeInTheDocument()
 	);
-	progress({ origin: 'system', pendingMs: 31000, finalizing: false });
+	noteWhisperProgress({ origin: 'system', pendingMs: 31000, finalizing: false });
 	await waitFor(() =>
 		expect(view.getByText('Audio waiting to be processed · 31 s')).toBeInTheDocument()
 	);
@@ -214,11 +199,11 @@ it('shows the backlog only once Whisper falls behind, without announcing the cou
 
 	// Once shown it holds until the backlog is down to one window, rather than showing and
 	// hiding, and moving the stage, as it hovers around the threshold.
-	progress({ origin: 'system', pendingMs: 20000, finalizing: false });
+	noteWhisperProgress({ origin: 'system', pendingMs: 20000, finalizing: false });
 	await waitFor(() =>
 		expect(view.getByText('Audio waiting to be processed · 20 s')).toBeInTheDocument()
 	);
-	progress({ origin: 'system', pendingMs: 11000, finalizing: false });
+	noteWhisperProgress({ origin: 'system', pendingMs: 11000, finalizing: false });
 	await waitFor(() =>
 		expect(view.queryByText(/Audio waiting to be processed/)).not.toBeInTheDocument()
 	);
@@ -226,23 +211,17 @@ it('shows the backlog only once Whisper falls behind, without announcing the cou
 });
 
 it('announces finishing once and a confirmed discard once, not the seconds counting down', async () => {
-	let progress!: (p: WhisperProgress) => void;
-	mocks.progress.mockImplementation((handler) => {
-		progress = handler;
-		return Promise.resolve(mocks.unlisten);
-	});
 	originStates.set({ system: 'running' });
 	const view = render(WhisperActivity);
-	await waitFor(() => expect(mocks.progress).toHaveBeenCalled());
 	const status = view.getByRole('status');
 
 	// Finishing is shown whatever the backlog, because Stop is waiting on it.
-	progress({ origin: 'system', pendingMs: 8000, finalizing: true });
+	noteWhisperProgress({ origin: 'system', pendingMs: 8000, finalizing: true });
 	await waitFor(() => expect(status).toHaveTextContent('Finishing the transcript…'));
 	expect(view.getByText('Finishing the transcript… · 8 s')).toBeInTheDocument();
 	const changes = watchLiveRegion(status);
 	for (const pendingMs of [7000, 6000, 5000]) {
-		progress({ origin: 'system', pendingMs, finalizing: true });
+		noteWhisperProgress({ origin: 'system', pendingMs, finalizing: true });
 		await waitFor(() =>
 			expect(view.getByText(`Finishing the transcript… · ${pendingMs / 1000} s`)).toBeTruthy()
 		);
@@ -280,17 +259,10 @@ it('says where the latest session decoded, and why not on the graphics processor
 });
 
 it('shows a graphics processor failure on the stage while the session runs', async () => {
-	let report: ((engine: WhisperEngine) => void) | undefined;
-	mocks.engine.mockImplementation(async (handler: (engine: WhisperEngine) => void) => {
-		report = handler;
-		return mocks.unlisten;
-	});
 	originStates.set({ microphone: 'running' });
 	const view = render(WhisperActivity);
-	await waitFor(() => expect(report).toBeDefined());
-	report?.({ backend: 'cpu', gpuFailure: 'vk::Queue::submit: ErrorDeviceLost' });
+	whisperEngine.set({ backend: 'cpu', gpuFailure: 'vk::Queue::submit: ErrorDeviceLost' });
 	await waitFor(() => expect(view.getByText('vk::Queue::submit: ErrorDeviceLost')).toBeTruthy());
-	expect(get(whisperEngine)?.backend).toBe('cpu');
 });
 
 it('says what a Cohere model does, and hides the graphics switch it has no use for', async () => {

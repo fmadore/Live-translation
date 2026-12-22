@@ -14,6 +14,7 @@ mod com;
 pub mod fixture;
 pub mod loopback;
 pub mod resample;
+mod supervisor;
 // Core Audio process taps: the system-audio source on macOS.
 #[cfg(target_os = "macos")]
 mod tap;

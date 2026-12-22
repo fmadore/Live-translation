@@ -42,7 +42,7 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{
     END_OF_SOURCE_MEDIA, Segment, ServerMessage, SessionRequest, StreamError, TranscriptUpdate,
-    deepl_target_code, source_media_chunk, source_media_frame,
+    deepl_target_code,
 };
 use super::session::{self, Refusal};
 use crate::realtime::{
@@ -341,6 +341,8 @@ impl DeepLClient {
 
 impl RealtimeProtocol for DeepLClient {
     const NAME: &'static str = "DeepL";
+    const AUDIO_FRAME: (&'static str, &'static str) =
+        (r#"{"source_media_chunk":{"data":""#, r#""}}"#);
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -398,14 +400,6 @@ impl RealtimeProtocol for DeepLClient {
 
     fn setup_json(&self) -> Result<Option<String>> {
         Ok(None)
-    }
-
-    fn audio_json(&self, base64_pcm: String) -> Result<String> {
-        Ok(source_media_chunk(&base64_pcm))
-    }
-
-    fn audio_frame(&self, pcm_le: &[u8]) -> Result<String> {
-        Ok(source_media_frame(pcm_le))
     }
 
     /// DeepL ends a session after 30 seconds without audio. Silence goes out well before that.

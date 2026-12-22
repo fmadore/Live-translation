@@ -34,7 +34,11 @@ what you speak into another language when Translation mode is selected.
   your **Hide filler words** setting when enabled) and writes the result directly to the system
   clipboard so you can paste it anywhere with `Ctrl+V` / `⌘V` — even if you already switched to
   another window while Whisper finished decoding. Clicking **Cancel** discards the dictation
-  without touching your clipboard.
+  without touching your clipboard, and does not wait for Whisper to work through what it was
+  behind on.
+- **If something interrupts it.** When the microphone fails, retrying from the message carries on
+  the same dictation with the words you already said. Quitting the app while you dictate copies the
+  text first; if the clipboard refuses it, the window stays open with the text on screen.
 - **Store-safe by design.** Dictation writes only plain text to the system clipboard; it never
   simulates keystrokes, hooks the keyboard or requests macOS Accessibility permissions.
 
