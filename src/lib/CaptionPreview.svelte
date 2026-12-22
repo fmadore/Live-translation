@@ -34,17 +34,19 @@
 	</div>
 {:else}
 	<div class="preview-section">
-		<p>{$t.usability.previewHint}</p>
+		<p class="hint">{$t.usability.previewHint}</p>
 		{#each ['bright', 'dark'] as background (background)}
-			<p>{background === 'bright' ? $t.usability.bright : $t.usability.dark}</p>
-			<div class="preview" class:bright={background === 'bright'} style={vars}>
-				<div
-					class="sample"
-					style:font-family={captionFaceStack($overlayCaptionFace)}
-					style:font-size="{$overlayFontSize}px"
-					style:text-align={$overlayCaptionLayout === 'stable' ? 'left' : 'center'}
-				>
-					{$t.usability.sample}
+			<div class="slide">
+				<p class="hint">{background === 'bright' ? $t.usability.bright : $t.usability.dark}</p>
+				<div class="preview" class:bright={background === 'bright'} style={vars}>
+					<div
+						class="sample"
+						style:font-family={captionFaceStack($overlayCaptionFace)}
+						style:font-size="{$overlayFontSize}px"
+						style:text-align={$overlayCaptionLayout === 'stable' ? 'left' : 'center'}
+					>
+						{$t.usability.sample}
+					</div>
 				</div>
 			</div>
 		{/each}
@@ -60,13 +62,18 @@
 	.presets > :global(.ui-tool) {
 		flex: 1;
 	}
-	p {
-		font-size: var(--type-small);
-		line-height: var(--leading-body);
-		color: var(--text-muted);
+	/* Both slides are in view at once in the default window, at the Large room size too: the
+	   sample keeps the caption's real size, so its text is short and its frame thin. */
+	.preview-section {
+		display: grid;
+		gap: var(--space-3);
+	}
+	.slide {
+		display: grid;
+		gap: var(--space-1);
 	}
 	.preview {
-		padding: var(--space-4);
+		padding: var(--space-3);
 		background: #111;
 		/* An edge, so the slide that matches the window — the dark one in the dark theme, the
 		   white one in the light — still reads as a slide rather than as more panel. The
@@ -81,7 +88,7 @@
 	.sample {
 		color: var(--caption-ink);
 		background: var(--caption-scrim-strong);
-		padding: var(--space-3);
+		padding: var(--space-2) var(--space-3);
 		line-height: 1.34;
 		font-weight: 600;
 		overflow-wrap: anywhere;

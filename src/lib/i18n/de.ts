@@ -81,7 +81,7 @@ export const de: Messages = {
 			'Ruhiger bündelt vorläufige Ergebnisse alle 450 ms. Fertiger Text erscheint sofort. Korrekturen des Anbieters bleiben möglich.',
 		bright: 'Helle Folie',
 		dark: 'Dunkle Folie',
-		sample: 'Gut lesbare Untertitel helfen allen, dem Gespräch zu folgen.',
+		sample: 'Untertitel für alle',
 		preset: 'Lesevoreinstellungen',
 		standard: 'Standard',
 		projector: 'Großer Raum',
@@ -345,6 +345,7 @@ export const de: Messages = {
 		/** One line under DeepL in the engine picker: why an operator might choose it. */
 		deeplNote:
 			'Experimentell, noch nicht in einer echten Sitzung erprobt. Bekannt für seine Übersetzungsqualität; Anbieter mit Sitz in der EU. Erfordert einen kostenpflichtigen DeepL-API-Tarif (Growth oder höher).',
+		deeplLimit: 'Experimentell · kostenpflichtiger Tarif nötig',
 		/** Under the spoken-language choice, for OpenAI's subtitles. */
 		openaiLanguageHint:
 			'Wird OpenAI als Hinweis auf die gesprochene Sprache übermittelt. Wählen Sie die Sprache, wenn sie bekannt ist; bei automatischer Erkennung bestimmt OpenAI die Sprache selbst.',
@@ -892,7 +893,19 @@ export const de: Messages = {
 		heading: 'Bereit, wenn Sie es sind',
 		headingBlocked: 'Vor dem Start',
 		intro:
-			'Die Prüfungen unten, dann die Start-Schaltfläche oben im Fenster. Alles auf der linken Seite wird gesperrt, während Untertitel laufen, damit mitten in der Sitzung nichts versehentlich geändert wird.',
+			'Nur Prüfungen mit dem Vermerk „Erforderlich“ halten den Start auf; die übrigen sind freiwillig. Alles auf der linken Seite wird gesperrt, während Untertitel laufen, damit mitten in der Sitzung nichts versehentlich geändert wird.',
+		required: 'Erforderlich',
+		blocked: {
+			key: 'Zum Starten API-Schlüssel hinzufügen',
+			keyUnreadable: 'Der gespeicherte Schlüssel ist nicht lesbar',
+			processor: 'Zum Starten andere Engine wählen',
+			model: 'Zum Starten Modell herunterladen',
+			downloading: 'Modell wird heruntergeladen …',
+			translatingModel: 'Modell wählen, das übersetzt',
+			demo: 'Die Demo ist nicht bereit',
+			language: 'Andere Untertitelsprache wählen',
+			application: 'Zum Starten Anwendung wählen'
+		},
 
 		demoRow: {
 			title: 'Integrierte Demo · kein Schlüssel nötig',
@@ -1033,6 +1046,7 @@ export const de: Messages = {
 		recoveryFailing: 'Wiederherstellungskopie schlägt fehl',
 		historyFailing: 'Verlauf wird nicht gespeichert',
 		saveAs: 'Speichern unter…',
+		exportMenu: 'Exportieren',
 		format: 'Exportformat',
 		plainText: 'Reiner Text',
 		includeOriginal: 'Originalwortlaut einschließen',

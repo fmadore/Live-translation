@@ -141,6 +141,7 @@
 			status="wait"
 			title={whisperTitle}
 			desc={$t.whisper.cpuUnsupported(preflight.whisperCpuMissing)}
+			tag={$t.preflight.required}
 			warn
 		/>
 	{:else if localWhisper}
@@ -155,6 +156,7 @@
 				: whisperModel?.downloading
 					? $t.whisper.downloading
 					: $t.whisper.missing}
+			tag={whisperInstalled ? '' : $t.preflight.required}
 			warn={!whisperInstalled && !whisperModel?.downloading}
 		>
 			{#snippet action()}
@@ -204,25 +206,35 @@
 			status={preflight.localReadiness?.ready ? 'ok' : 'wait'}
 			title={$t.preflight.demoRow.title}
 			desc={demoRowText}
+			tag={preflight.localReadiness?.ready === false ? $t.preflight.required : ''}
 			warn={!preflight.localReadiness?.ready}
 		/>
 	{:else if !browserMode}
 		<ApiKeyPanel
 			provider={$options.provider}
 			{locked}
-			onAvailability={(provider, available) => {
-				if ($options.provider === provider) preflight.noteKey(provider, available);
+			onAvailability={(provider, available, doubt) => {
+				if ($options.provider === provider) preflight.noteKey(provider, available, doubt);
 			}}
 			onError={(message) => statusMessage.set(message)}
 		/>
 	{/if}
 
 	{#if languageError}
-		<ChecklistRow status="wait" title={$t.usability.language} desc={languageError} warn />
+		<ChecklistRow
+			status="wait"
+			title={$t.usability.language}
+			desc={languageError}
+			tag={$t.preflight.required}
+			warn
+		/>
 	{/if}
 
+	<!-- Hearing the source and placing the overlay are worth doing but optional: only what keeps
+	     Start disabled is amber and marked Required. -->
 	<ChecklistRow
-		status={audioVerified && !applicationMissing ? 'ok' : 'wait'}
+		status={applicationMissing ? 'wait' : audioVerified ? 'ok' : 'neutral'}
+		tag={applicationMissing ? $t.preflight.required : ''}
 		title={$t.preflight.audio.title[audioSubject]}
 		desc={audioCheckDesc}
 		warn={applicationMissing || (preflight.audioTesting && !audioHearing)}
@@ -245,7 +257,7 @@
 				</ToolButton>
 			{:else}
 				<ToolButton
-					variant={audioVerified ? 'ghost' : 'warn'}
+					variant="ghost"
 					size="sm"
 					disabled={preflight.audioTestBusy || locked || !preflight.applicationReady($options)}
 					aria-busy={preflight.audioTestBusy}
@@ -284,20 +296,14 @@
 	{/if}
 
 	<ChecklistRow
-		status={$overlayPlaced ? 'ok' : 'wait'}
+		status={$overlayPlaced ? 'ok' : 'neutral'}
 		title={$t.preflight.overlay.title}
 		desc={$overlayPlaced ? $t.preflight.overlay.placed : $t.preflight.overlay.unplaced}
-		warn={!$overlayPlaced}
 	>
 		{#snippet action()}
 			<!-- Placement is never final: re-entering move mode is the way to adjust position and
 			     caption size, so the row keeps a button in both states. -->
-			<OverlayMoveButton
-				wording="place"
-				size="sm"
-				icon={false}
-				idleVariant={$overlayPlaced ? 'ghost' : 'warn'}
-			/>
+			<OverlayMoveButton wording="place" size="sm" icon={false} idleVariant="ghost" />
 		{/snippet}
 	</ChecklistRow>
 

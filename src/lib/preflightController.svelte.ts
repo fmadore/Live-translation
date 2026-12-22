@@ -18,6 +18,22 @@ import type {
 } from './types';
 import { whisperModelTranslates } from './types';
 
+/** Why the chosen engine cannot start yet. `checking` is an answer still on its way, which is
+ *  not something the operator can act on. */
+export type EngineBlocker =
+	| 'checking'
+	| 'key'
+	| 'keyUnreadable'
+	| 'processor'
+	| 'model'
+	| 'downloading'
+	| 'translatingModel'
+	| 'demo';
+
+/** Why the key panel has no key to report: it is still asking, or the keychain would not say.
+ *  Neither means that there is none. */
+export type KeyDoubt = 'asking' | 'unreadable';
+
 export interface PreflightGates {
 	/** Setup is locked: a session, a start or a profile load is under way. Nothing is tested or
 	 *  re-validated then. The Test audio button is disabled on exactly this, so a click the
@@ -115,31 +131,42 @@ export class PreflightController {
 		const missing = this.whisperCpu?.missing ?? [];
 		return missing.slice(0, 3).join(', ') + (missing.length > 3 ? '…' : '');
 	});
-	// The engine whose stored key the key panel last confirmed. Tied to that engine rather than
+	// The key panel's last answer, with the engine it is about. Tied to that engine rather than
 	// kept as a bare flag, so switching engines can never borrow the previous one's answer while
 	// the panel is still asking the keychain about the new one.
-	#keyFor = $state<Provider | null>(null);
+	#key = $state.raw<{ provider: Provider; blocker: EngineBlocker | null } | null>(null);
 
 	/** The key panel's answer for the engine it is showing. */
-	noteKey = (provider: Provider, available: boolean) => {
-		this.#keyFor = available ? provider : null;
+	noteKey = (provider: Provider, available: boolean, doubt?: KeyDoubt) => {
+		const missing =
+			doubt === 'asking' ? 'checking' : doubt === 'unreadable' ? 'keyUnreadable' : 'key';
+		this.#key = { provider, blocker: available ? null : missing };
 	};
 
-	/** Whether `selected`'s engine could start now: its key is stored, its Whisper model is
-	 *  installed on a processor that can run it, or the built-in demonstration is ready. Read
-	 *  through a `$derived` on the page, so it follows every input as it changes. */
-	engineReady = (selected: StartOptions, models: readonly WhisperModelInfo[]): boolean => {
-		if (providerRequiresKey(selected.provider)) return this.#keyFor === selected.provider;
+	/** What keeps `selected`'s engine from starting now, or null once its key is stored, its
+	 *  Whisper model is installed on a processor that can run it, or the built-in demonstration
+	 *  is ready. Read through a `$derived` on the page, so it follows every input as it changes. */
+	engineBlocker = (
+		selected: StartOptions,
+		models: readonly WhisperModelInfo[]
+	): EngineBlocker | null => {
+		if (providerRequiresKey(selected.provider))
+			return this.#key?.provider === selected.provider ? this.#key.blocker : 'checking';
 		if (isLocalWhisper(selected.provider)) {
 			// Until the core has said this processor can run it, Whisper cannot start.
-			const model = selected.whisperModel ?? 'base';
-			if (selected.provider === 'whisper-translate' && !whisperModelTranslates(model)) return false;
-			return (
-				this.whisperCpu?.supported === true &&
-				models.some((m) => m.id === model && m.installed && !m.downloading)
-			);
+			if (!this.whisperCpu) return 'checking';
+			if (!this.whisperCpu.supported) return 'processor';
+			const id = selected.whisperModel ?? 'base';
+			if (selected.provider === 'whisper-translate' && !whisperModelTranslates(id))
+				return 'translatingModel';
+			const model = models.find((m) => m.id === id);
+			if (model?.downloading) return 'downloading';
+			if (model?.installed) return null;
+			// Empty until the core has listed them.
+			return models.length === 0 ? 'checking' : 'model';
 		}
-		return this.localReadiness?.ready ?? false;
+		if (!this.localReadiness) return 'checking';
+		return this.localReadiness.ready ? null : 'demo';
 	};
 	// ---- Pre-flight audio check -------------------------------------------------
 	// A source counts as arriving while it has been above the noise floor recently. Driven by

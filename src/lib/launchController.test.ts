@@ -38,7 +38,7 @@ function setup(
 		start: (selected) => session.start(selected),
 		sessionBusy: session.busy,
 		profileBusy: () => ready.profileBusy,
-		engineReady: () => ready.engine,
+		engineBlocker: () => (ready.engine ? null : 'model'),
 		applicationReady: () => ready.application,
 		launching,
 		...port
@@ -81,6 +81,24 @@ describe('what blocks a start', () => {
 		options.set({ ...translation, provider: 'openai', targetLanguage: 'sw' });
 		expect(launch.languageError).toBe('OpenAI does not support Swahili — choose another language.');
 		expect([launch.canStart, launch.canRehearse]).toEqual([false, false]);
+	});
+
+	// A disabled button cannot say why, and the row that does can be scrolled out of view.
+	it('is said beside Start, one thing at a time, and only when the operator can act on it', () => {
+		const { launch } = setup();
+		expect(launch.startReason).toBe('');
+		ready.application = false;
+		expect(launch.startReason).toBe('Choose an application to start');
+		options.set({ ...translation, provider: 'openai', targetLanguage: 'sw' });
+		expect(launch.startReason).toBe('Choose another caption language');
+		ready.engine = false;
+		expect(launch.startReason).toBe('Download a model to start');
+		locale.set('fr');
+		expect(launch.startReason).toBe('Téléchargez un modèle pour démarrer');
+		// Busy, or an answer still on its way: nothing to do but wait.
+		ready.profileBusy = true;
+		expect(launch.startReason).toBe('');
+		expect(setup({ engineBlocker: () => 'checking' }).launch.startReason).toBe('');
 	});
 
 	it('is a browser preview, which has no core to start', () => {

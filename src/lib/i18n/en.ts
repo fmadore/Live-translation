@@ -79,7 +79,8 @@ export const en = {
 			'Steadier groups partial updates every 450 ms. Completed text appears immediately. It reduces changes but cannot prevent provider corrections.',
 		bright: 'Bright slide',
 		dark: 'Dark slide',
-		sample: 'Clear captions help everyone follow the conversation.',
+		/** Short enough that both slides fit the settings window at the Large room size. */
+		sample: 'Captions for everyone',
 		preset: 'Reading presets',
 		standard: 'Standard',
 		projector: 'Large room',
@@ -370,6 +371,8 @@ export const en = {
 		/** One line under DeepL in the engine picker: why an operator might choose it. */
 		deeplNote:
 			'Experimental, not yet tried in a live session. Known for its translation quality; provider based in the EU. Needs a paid DeepL API plan (Growth or higher).',
+		/** The same limits in a few words, on its card before it is chosen. */
+		deeplLimit: 'Experimental · needs a paid plan',
 		/** Under the spoken-language choice, for OpenAI's subtitles. */
 		openaiLanguageHint:
 			'Sent to OpenAI as a hint to the language spoken. Choose it when you know it; with automatic detection, OpenAI recognises the language itself.',
@@ -943,7 +946,21 @@ export const en = {
 		heading: 'Ready when you are',
 		headingBlocked: 'Before you start',
 		intro:
-			'The checks below, then Start at the top of the window. Everything on the left locks while captions are running, so nothing can be changed by accident mid-session.',
+			'Only checks marked Required hold Start back; the others are optional. Everything on the left locks while captions are running, so nothing can be changed by accident mid-session.',
+		/** On a check that keeps Start disabled. */
+		required: 'Required',
+		/** Beside the disabled Start button: the one thing it is waiting for. */
+		blocked: {
+			key: 'Add an API key to start',
+			keyUnreadable: 'The saved key could not be read',
+			processor: 'Choose another engine to start',
+			model: 'Download a model to start',
+			downloading: 'Model downloading…',
+			translatingModel: 'Choose a model that translates',
+			demo: 'The demo is not ready',
+			language: 'Choose another caption language',
+			application: 'Choose an application to start'
+		},
 
 		demoRow: {
 			title: 'Built-in demo · no key needed',
@@ -1086,6 +1103,8 @@ export const en = {
 		recoveryFailing: 'Recovery copy failing',
 		historyFailing: 'History not saving',
 		saveAs: 'Save as…',
+		/** During a session: opens the format, Save as and Clear. */
+		exportMenu: 'Export',
 		format: 'Export format',
 		plainText: 'Plain text',
 		includeOriginal: 'Include original speech',

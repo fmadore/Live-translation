@@ -232,13 +232,17 @@ it('calls an engine ready only on the key, model or check that belongs to it', a
 	);
 
 	const gemini: StartOptions = { ...DEFAULT_START_OPTIONS, mode: 'translate', provider: 'gemini' };
-	expect(probe.engineReady(gemini, [])).toBe(false);
+	expect(probe.engineBlocker(gemini, [])).toBe('checking');
+	probe.noteKey('gemini', false, 'asking');
+	expect(probe.engineBlocker(gemini, [])).toBe('checking');
+	probe.noteKey('gemini', false, 'unreadable');
+	expect(probe.engineBlocker(gemini, [])).toBe('keyUnreadable');
 	probe.noteKey('gemini', true);
-	expect(probe.engineReady(gemini, [])).toBe(true);
+	expect(probe.engineBlocker(gemini, [])).toBeNull();
 	// Switching engines never borrows the previous one's answer while the panel asks again.
-	expect(probe.engineReady({ ...gemini, provider: 'openai' }, [])).toBe(false);
+	expect(probe.engineBlocker({ ...gemini, provider: 'openai' }, [])).toBe('checking');
 	probe.noteKey('gemini', false);
-	expect(probe.engineReady(gemini, [])).toBe(false);
+	expect(probe.engineBlocker(gemini, [])).toBe('key');
 
 	const whisper: StartOptions = { ...DEFAULT_START_OPTIONS, provider: 'whisper' };
 	const base: WhisperModelInfo = {
@@ -250,25 +254,29 @@ it('calls an engine ready only on the key, model or check that belongs to it', a
 		inUse: false
 	};
 	// Not until the core has said this processor can run it.
-	expect(probe.engineReady(whisper, [base])).toBe(false);
+	expect(probe.engineBlocker(whisper, [base])).toBe('checking');
 	await probe.refreshWhisperCpu();
-	expect(probe.engineReady(whisper, [base])).toBe(true);
-	expect(probe.engineReady(whisper, [{ ...base, downloading: true }])).toBe(false);
-	expect(probe.engineReady({ ...whisper, whisperModel: 'small' }, [base])).toBe(false);
+	expect(probe.engineBlocker(whisper, [base])).toBeNull();
+	// The core has not listed its models yet, which is not the same as having none.
+	expect(probe.engineBlocker(whisper, [])).toBe('checking');
+	expect(probe.engineBlocker(whisper, [{ ...base, installed: false, downloading: true }])).toBe(
+		'downloading'
+	);
+	expect(probe.engineBlocker({ ...whisper, whisperModel: 'small' }, [base])).toBe('model');
 	// Turbo transcribes, and cannot translate however installed it is.
 	const turbo: WhisperModelInfo = { ...base, id: 'turbo' };
-	expect(probe.engineReady({ ...whisper, whisperModel: 'turbo' }, [turbo])).toBe(true);
+	expect(probe.engineBlocker({ ...whisper, whisperModel: 'turbo' }, [turbo])).toBeNull();
 	expect(
-		probe.engineReady(
+		probe.engineBlocker(
 			{ ...whisper, provider: 'whisper-translate', whisperModel: 'turbo', mode: 'translate' },
 			[turbo]
 		)
-	).toBe(false);
+	).toBe('translatingModel');
 
 	const demo: StartOptions = { ...DEFAULT_START_OPTIONS, provider: 'ondevice' };
-	expect(probe.engineReady(demo, [])).toBe(false);
+	expect(probe.engineBlocker(demo, [])).toBe('checking');
 	await probe.refreshLocalReadiness();
-	expect(probe.engineReady(demo, [])).toBe(true);
+	expect(probe.engineBlocker(demo, [])).toBeNull();
 });
 
 it('falls back to the default microphone when a saved device disappears', async () => {

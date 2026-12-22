@@ -1,8 +1,20 @@
 <script lang="ts">
 	import { t } from './i18n';
-	import { originState, originStates, activityTimes, options, runningSince } from './stores';
+	import {
+		activityTimes,
+		micLevel,
+		options,
+		originState,
+		originStates,
+		runningSince,
+		systemLevel
+	} from './stores';
 	import { activity } from './liveActivity';
 	import { ORIGINS, type Origin } from './types';
+	import LevelMeter from './LevelMeter.svelte';
+
+	/** What each source is doing, in one block per source: its name, its state in words, and
+	 *  its level under them. */
 	let { now, microphone, system }: { now: number; microphone: boolean; system: boolean } = $props();
 	const sources = $derived(ORIGINS.filter((o) => (o === 'microphone' ? microphone : system)));
 	const rows = $derived(
@@ -18,6 +30,7 @@
 			)
 		}))
 	);
+	const id = $props.id();
 	function sourceName(origin: Origin): string {
 		return $options.provider === 'ondevice' ? $t.stage.origin.demo : $t.stage.origin[origin];
 	}
@@ -44,10 +57,20 @@
 
 <div class="activity" role="group" aria-label={$t.usability.activity}>
 	{#each rows as row (row.origin)}
-		<p class="row {tone(row.activity)}">
-			<span class="dot" aria-hidden="true"></span>
-			<span><strong>{sourceName(row.origin)}</strong> · {$t.usability[row.activity]}</span>
-		</p>
+		<div class="source">
+			<p class="row {tone(row.activity)}">
+				<span class="dot" aria-hidden="true"></span>
+				<span>
+					<strong id="{id}-{row.origin}">{sourceName(row.origin)}</strong> · {$t.usability[
+						row.activity
+					]}
+				</span>
+			</p>
+			<LevelMeter
+				level={row.origin === 'microphone' ? $micLevel : $systemLevel}
+				labelledby="{id}-{row.origin}"
+			/>
+		</div>
 	{/each}
 </div>
 <!-- In the DOM from the first render, empty: a live region inserted with its text is often
@@ -58,10 +81,15 @@
 	.activity {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
+		gap: var(--space-3);
 		font-size: var(--type-small);
 		line-height: var(--leading-body);
 		color: var(--text-secondary);
+	}
+	.source {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
 	}
 	.row {
 		display: flex;

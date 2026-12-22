@@ -4,18 +4,15 @@
 	import OverlayNoticeControl from './OverlayNoticeControl.svelte';
 	import OverlayPresets from './OverlayPresets.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
-	import LevelMeter from './LevelMeter.svelte';
 	import LiveActivity from './LiveActivity.svelte';
 	import { displayLanguageName, languageName } from './languages';
 	import { locale, localeTag, t } from './i18n';
 	import {
 		billingChanges,
 		detectedLanguages,
-		micLevel,
 		options,
 		pauseRequested,
-		reportedUsage,
-		systemLevel
+		reportedUsage
 	} from './stores';
 	import { ledgerCost, runTracks } from './billing';
 	import { engineName, formatUsd, providerDetectsLanguage, spokenLanguageFor } from './providers';
@@ -142,16 +139,6 @@
 <div class="rail-section">
 	<h2 class="kicker">{$t.rail.arriving}</h2>
 	<LiveActivity now={clock.now} microphone={usesMic} system={usesSystem} />
-	{#if usesMic}
-		<LevelMeter
-			level={$micLevel}
-			label={$options.provider === 'ondevice' ? $t.stage.origin.demo : $t.stage.origin.microphone}
-			active
-		/>
-	{/if}
-	{#if usesSystem}
-		<LevelMeter level={$systemLevel} label={$t.stage.origin.system} active />
-	{/if}
 </div>
 
 <div class="cost-card">

@@ -3,12 +3,14 @@
 
 	interface Props {
 		level: AudioLevel;
-		label: string;
-		/** Taller track and a brighter label, for the running session's "Audio arriving" rail. */
-		active?: boolean;
+		/** The source's name, in a column before the bar. */
+		label?: string;
+		/** The element that already names the source, for a bar on a row of its own: the
+		 *  running rail's, a little taller. */
+		labelledby?: string;
 	}
 
-	let { level, label, active = false }: Props = $props();
+	let { level, label = '', labelledby }: Props = $props();
 
 	// Map RMS (0..1) to a fraction with a gentle curve so quiet speech is visible. Levels arrive
 	// ~10–20×/s, so both bars move via `transform` only — animating width or left would force a
@@ -22,15 +24,15 @@
 	const coarse = $derived(Math.round(fill * 10) * 10);
 </script>
 
-<div class="meter" class:active>
-	<span class="label" id={labelId}>{label}</span>
+<div class="meter" class:bare={labelledby}>
+	{#if !labelledby}<span class="label" id={labelId}>{label}</span>{/if}
 	<!-- A meter, not a live region: assistive technology reads the level when asked instead of
 	     being told 20 times a second. `aria-valuenow` is rounded to a tenth for the same
 	     reason — the exact value is noise, "about half" is the information. -->
 	<div
 		class="track"
 		role="meter"
-		aria-labelledby={labelId}
+		aria-labelledby={labelledby ?? labelId}
 		aria-valuemin={0}
 		aria-valuemax={100}
 		aria-valuenow={coarse}
@@ -79,7 +81,10 @@
 		border: 1px solid var(--line);
 		overflow: hidden;
 	}
-	.meter.active .track {
+	.meter.bare {
+		grid-template-columns: 1fr;
+	}
+	.meter.bare .track {
 		height: 10px;
 	}
 	/* Full-width bar scaled from the left edge: the gradient compresses with it, so the tip is

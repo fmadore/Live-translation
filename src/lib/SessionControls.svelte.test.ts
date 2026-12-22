@@ -50,6 +50,13 @@ describe('the session actions', () => {
 		expect(start).not.toHaveAccessibleName(/Ctrl/);
 	});
 
+	it('say what Start is waiting for, as the description of the button', () => {
+		const view = render(SessionControls, {
+			props: { ...idle, startDisabled: true, startReason: 'Download a model to start' }
+		});
+		expect(view.getAllByRole('button')[0]).toHaveAccessibleDescription('Download a model to start');
+	});
+
 	it('print the key the way the interface language names it', () => {
 		setLocale('de');
 		expect(controls().getAllByRole('button')[0]).toHaveTextContent('Strg+Umschalt+Leertaste');

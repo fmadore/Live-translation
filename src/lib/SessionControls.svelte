@@ -8,6 +8,7 @@
 	let {
 		busy,
 		startDisabled,
+		startReason = '',
 		rehearseDisabled,
 		dictateDisabled = false,
 		dictating = false,
@@ -22,6 +23,8 @@
 		/** A start or stop is in flight. */
 		busy: boolean;
 		startDisabled: boolean;
+		/** What Start is waiting for, in a few words, or empty. */
+		startReason?: string;
 		rehearseDisabled: boolean;
 		dictateDisabled?: boolean;
 		/** The running session is a quick dictation to clipboard. */
@@ -44,6 +47,8 @@
 	const dictateKeys = $derived(keyLabel('toggleDictate', $t.keys));
 	const ariaDictateKeys = ariaKeyShortcut('toggleDictate');
 	const pauseKeys = $derived(keyLabel('togglePause', $t.keys));
+
+	const reasonId = $props.id();
 
 	let startEl = $state<HTMLButtonElement | null>(null);
 	let rehearseEl = $state<HTMLButtonElement | null>(null);
@@ -197,6 +202,7 @@
 			disabled={startDisabled && !busy}
 			aria-disabled={busy || undefined}
 			aria-busy={starting}
+			aria-describedby={startReason ? reasonId : undefined}
 			aria-keyshortcuts={ariaKeys}
 			onclick={() => {
 				if (busy) return;
@@ -288,6 +294,9 @@
 				{startingDictate ? $t.preflight.start.starting : $t.dictation.action}
 			</ToolButton>
 		{/if}
+		<!-- After the three buttons it holds back. Not a live region: the row that puts it right
+		     reports its own changes. -->
+		{#if startReason}<p class="reason" id={reasonId}>{startReason}</p>{/if}
 	{/if}
 </div>
 
@@ -296,6 +305,12 @@
 	   around the pair. */
 	.session-controls {
 		display: contents;
+	}
+	.reason {
+		margin: 0;
+		font-size: var(--type-small);
+		line-height: var(--leading-snug);
+		color: var(--warn-soft);
 	}
 	/* A busy session action, kept focusable (see the markup), looks as `app.css` draws a
 	   disabled button and takes no pointer: no hover, and a click lands on the bar. */

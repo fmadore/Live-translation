@@ -68,7 +68,7 @@ describe('ApiKeyPanel', () => {
 		mocks.hasApiKey.mockResolvedValue(true);
 		const { onAvailability, onError } = mount('gemini');
 
-		await waitFor(() => expect(onAvailability).toHaveBeenCalledWith('gemini', false));
+		await waitFor(() => expect(onAvailability).toHaveBeenCalledWith('gemini', false, 'asking'));
 		expect(mocks.hasApiKey).not.toHaveBeenCalled();
 		expect(onError).not.toHaveBeenCalled();
 	});
@@ -245,7 +245,7 @@ describe('ApiKeyPanel', () => {
 			'Windows Credential Manager refused the request (locked)'
 		);
 		expect(queryByLabelText('OpenAI key')).toBeNull();
-		expect(onAvailability).toHaveBeenLastCalledWith('openai', false);
+		expect(onAvailability).toHaveBeenLastCalledWith('openai', false, 'unreadable');
 
 		mocks.hasApiKey.mockResolvedValue(true);
 		const again = getByRole('button', { name: 'Try again' });

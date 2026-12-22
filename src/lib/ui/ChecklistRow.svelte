@@ -8,6 +8,7 @@
 	let {
 		status,
 		glyph = '',
+		tag = '',
 		title,
 		titleFor,
 		desc,
@@ -17,9 +18,12 @@
 		description,
 		action
 	}: {
-		/** `ok` draws a tick, `wait` an amber dot, `neutral` the `glyph`. */
+		/** `ok` draws a tick, `wait` the amber dot of something Start waits for, and `neutral`
+		 *  the `glyph`, or an empty circle for an optional check not made yet. */
 		status: 'ok' | 'wait' | 'neutral';
 		glyph?: string;
+		/** A word beside the title: "Required", on a row that keeps Start disabled. */
+		tag?: string;
 		title: string;
 		/** Render the title as the label of this field. */
 		titleFor?: string;
@@ -54,14 +58,17 @@
 	{:else if status === 'wait'}
 		<span class="mark wait" aria-hidden="true"><span class="dot"></span></span>
 	{:else}
-		<span class="mark neutral" aria-hidden="true">{glyph}</span>
+		<span class="mark neutral" class:empty={!glyph} aria-hidden="true">{glyph}</span>
 	{/if}
 	<div class="check-body">
-		{#if titleFor}
-			<label class="check-title" for={titleFor}>{title}</label>
-		{:else}
-			<span class="check-title">{title}</span>
-		{/if}
+		<span class="check-head">
+			{#if titleFor}
+				<label class="check-title" for={titleFor}>{title}</label>
+			{:else}
+				<span class="check-title">{title}</span>
+			{/if}
+			{#if tag}<span class="check-required">{tag}</span>{/if}
+		</span>
 		<span class="check-desc" class:warn id={descId}>
 			{#if description}{@render description()}{:else}{desc}{/if}
 		</span>
@@ -122,11 +129,32 @@
 		font-weight: 500;
 		line-height: 1;
 	}
+	.mark.empty {
+		background: none;
+		border: 1px solid var(--line-strong);
+	}
 	.check-body {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
 		min-width: 0;
+	}
+	.check-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1) var(--space-2);
+	}
+	.check-required {
+		padding: 2px var(--space-1);
+		border-radius: var(--radius-control);
+		background: var(--warn-chip);
+		color: var(--warn-soft);
+		font-size: var(--type-caption);
+		font-weight: 600;
+		line-height: 1;
+		letter-spacing: var(--tracking-caps);
+		text-transform: uppercase;
 	}
 	.check-title {
 		font-size: var(--type-label);

@@ -37,24 +37,29 @@
 			{@const refused = isLocalWhisper(id) && preflight.whisperRefused}
 			<!-- The model id breaks only between its words (`modelIdParts`). -->
 			{@const model = modelIdParts(modelLabel(p, $t))}
+			{@const chosen = $options.provider === id}
+			<!-- One line each until chosen, so five engines leave the next step in view. What limits
+			     an engine — a paid plan, English only — stays: it decides the choice. -->
+			{@const detailed = chosen || id === 'whisper-translate'}
 			<button
 				class="engine ui-card"
 				disabled={locked || refused}
-				aria-pressed={$options.provider === id}
+				aria-pressed={chosen}
+				title={detailed ? undefined : modelLabel(p, $t)}
 				onclick={() => actions.setProvider(id)}
 			>
 				<span class="engine-body">
 					<span class="engine-name">{$t.provider.vendor[id]}</span>
-					<span class="engine-model">
-						{#if model.length > 1}{#each model as part, i (i)}{#if i}<wbr />{/if}<span
-									class="model-part"
-								>
-									{part}
-								</span>{/each}{:else}{model[0]}{/if}
-					</span>{#if id === 'gemini-transcribe'}<span class="hint">
+					{#if detailed}<span class="engine-model">
+							{#if model.length > 1}{#each model as part, i (i)}{#if i}<wbr />{/if}<span
+										class="model-part"
+									>
+										{part}
+									</span>{/each}{:else}{model[0]}{/if}
+						</span>{/if}{#if chosen && id === 'gemini-transcribe'}<span class="hint">
 							{$t.design.geminiTranscribeSummary}
 						</span>{/if}{#if id === 'deepl'}<span class="hint">
-							{$t.provider.deeplNote}
+							{chosen ? $t.provider.deeplNote : $t.provider.deeplLimit}
 						</span>{/if}{#if refused}<span class="hint">
 							{$t.whisper.cpuUnsupported(preflight.whisperCpuMissing)}
 						</span>{/if}

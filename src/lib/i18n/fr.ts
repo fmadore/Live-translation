@@ -82,7 +82,7 @@ export const fr: Messages = {
 			'Le mode plus stable regroupe les résultats partiels toutes les 450 ms. Le texte final apparaît immédiatement. Les corrections du fournisseur restent possibles.',
 		bright: 'Diapositive claire',
 		dark: 'Diapositive sombre',
-		sample: 'Des sous-titres lisibles aident chacun à suivre la conversation.',
+		sample: 'Sous-titres pour tous',
 		preset: 'Préréglages de lecture',
 		standard: 'Standard',
 		projector: 'Grande salle',
@@ -350,6 +350,7 @@ export const fr: Messages = {
 		/** One line under DeepL in the engine picker: why an operator might choose it. */
 		deeplNote:
 			'Expérimental, pas encore essayé en séance réelle. Réputé pour la qualité de ses traductions ; fournisseur établi dans l’UE. Nécessite un forfait API DeepL payant (Growth ou supérieur).',
+		deeplLimit: 'Expérimental · forfait payant requis',
 		/** Under the spoken-language choice, for OpenAI's subtitles. */
 		openaiLanguageHint:
 			'Transmise à OpenAI pour indiquer la langue parlée. Choisissez-la si vous la connaissez ; en détection automatique, OpenAI reconnaît la langue lui-même.',
@@ -900,7 +901,19 @@ export const fr: Messages = {
 		heading: 'Prêt quand vous l’êtes',
 		headingBlocked: 'Quelques points à vérifier',
 		intro:
-			'Les vérifications ci-dessous, puis Démarrer en haut de la fenêtre. Tout ce qui se trouve à gauche se verrouille pendant le sous-titrage : rien ne peut être modifié par accident en pleine session.',
+			'Seules les vérifications marquées « Requis » bloquent le démarrage ; les autres sont facultatives. Tout ce qui se trouve à gauche se verrouille pendant le sous-titrage : rien ne peut être modifié par accident en pleine session.',
+		required: 'Requis',
+		blocked: {
+			key: 'Ajoutez une clé API pour démarrer',
+			keyUnreadable: 'La clé enregistrée n’a pas pu être lue',
+			processor: 'Choisissez un autre moteur pour démarrer',
+			model: 'Téléchargez un modèle pour démarrer',
+			downloading: 'Téléchargement du modèle…',
+			translatingModel: 'Choisissez un modèle qui traduit',
+			demo: 'La démo n’est pas prête',
+			language: 'Choisissez une autre langue de sous-titres',
+			application: 'Choisissez une application pour démarrer'
+		},
 
 		demoRow: {
 			title: 'Démo intégrée · aucune clé nécessaire',
@@ -1041,6 +1054,7 @@ export const fr: Messages = {
 		recoveryFailing: 'Copie de récupération en échec',
 		historyFailing: 'Historique non enregistré',
 		saveAs: 'Enregistrer sous…',
+		exportMenu: 'Exporter',
 		format: 'Format d’export',
 		plainText: 'Texte brut',
 		includeOriginal: 'Inclure la parole originale',

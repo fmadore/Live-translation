@@ -392,8 +392,8 @@ it('keeps the copy window, the scroll position and a save under way through Star
 
 	let written!: (path: string) => void;
 	core.handle('save_transcript', () => new Promise<string>((resolve) => (written = resolve)));
-	const save = screen.getByRole('button', { name: 'Save as…' });
-	await fireEvent.click(save);
+	await fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+	await fireEvent.click(screen.getByRole('button', { name: 'Save as…' }));
 	await waitFor(() => expect(core.callsTo('save_transcript')).toHaveLength(1));
 
 	await stop();
@@ -430,6 +430,7 @@ it('keeps the chosen export format through Start and Stop, and saves it on quit'
 	render(Page);
 	await chooseDemo();
 	await runDemo();
+	await fireEvent.click(screen.getByRole('button', { name: 'Export' }));
 	await fireEvent.change(screen.getByRole('combobox', { name: 'Export format' }), {
 		target: { value: 'srt' }
 	});
@@ -438,6 +439,9 @@ it('keeps the chosen export format through Start and Stop, and saves it on quit'
 	expect(screen.getByRole('combobox', { name: 'Export format' })).toHaveValue('srt');
 
 	await runDemo();
+	// Folded again for the new session.
+	expect(screen.queryByRole('combobox', { name: 'Export format' })).toBeNull();
+	await fireEvent.click(screen.getByRole('button', { name: 'Export' }));
 	expect(screen.getByRole('combobox', { name: 'Export format' })).toHaveValue('srt');
 	await stop();
 

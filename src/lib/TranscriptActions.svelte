@@ -66,6 +66,22 @@
 	} = $props();
 
 	const desktop = isTauri();
+	// While captions run the toolbar keeps to what is used mid-session, a marker and Copy, and
+	// folds the rest under Export. Idle, saving is the next thing to do, so it is all in view.
+	let exportOpen = $state(false);
+	let exportEl = $state<HTMLButtonElement | null>(null);
+	const exportId = $props.id();
+	function closeOnEscape(event: KeyboardEvent) {
+		if (event.key !== 'Escape') return;
+		event.preventDefault();
+		event.stopPropagation();
+		exportOpen = false;
+		exportEl?.focus();
+	}
+	// A session starts with it folded, whatever the last one left.
+	$effect(() => {
+		if (!live) exportOpen = false;
+	});
 	let saving = $state(false);
 	// The export format is a stored preference (`exportFormat.ts`), not this component's
 	// state, so the quit prompt's Save and the history view use the same one.
@@ -167,22 +183,59 @@
 	}
 </script>
 
+{#snippet exportTools()}
+	{#if bilingual}<Preference
+			label={$t.transcript.includeOriginal}
+			checked={$exportOriginal}
+			disabled={saving}
+			onchange={(value) => exportOriginal.set(value)}
+		/>{/if}
+	<div class="save">
+		<ExportFormatSelect compact disabled={saving} />
+		<ToolButton
+			variant="ghost"
+			size="sm"
+			disabled={!desktop || !hasContent || saving || missingTiming}
+			aria-busy={saving}
+			onclick={() => save($exportFormat)}
+		>
+			{$t.transcript.saveAs}
+		</ToolButton>
+	</div>
+	<ConfirmButton
+		variant="danger"
+		idleVariant="ghost"
+		size="sm"
+		confirming={confirmingClear}
+		label={$t.transcript.clear}
+		confirmLabel={$t.transcript.confirmClear}
+		cancelLabel={$t.history.cancel}
+		disabled={!hasContent || saving}
+		cancelDisabled={saving}
+		onask={askOrClear}
+		onconfirm={clearNow}
+		oncancel={() => (confirmingClear = false)}
+	/>
+{/snippet}
+
 <div class="head">
-	<h2 class="kicker">{$t.transcript.heading}</h2>
-	<span class="count">{$t.transcript.lines(transcript.length)}</span>
-	<!-- The whole point of the badge: on screen, a transcript that exists only in memory
+	<div class="title">
+		<h2 class="kicker">{$t.transcript.heading}</h2>
+		<span class="count">{$t.transcript.lines(transcript.length)}</span>
+		<!-- The whole point of the badge: on screen, a transcript that exists only in memory
 	     looks exactly like one that is on disk. -->
-	{#if hasContent}
-		<span class="state" class:unsaved={$transcriptDirty} data-testid="save-state">
-			{$transcriptDirty ? $t.transcript.unsaved : $t.transcript.saved}
-		</span>
-	{/if}
-	{#if spoolFailing}<span class="state failing" title={describeError($recoveryFailure, $t)}>
-			{$t.transcript.recoveryFailing}
-		</span>{/if}
-	{#if historyFailing}<span class="state failing" title={describeError($historyError, $t)}>
-			{$t.transcript.historyFailing}
-		</span>{/if}
+		{#if hasContent}
+			<span class="state" class:unsaved={$transcriptDirty} data-testid="save-state">
+				{$transcriptDirty ? $t.transcript.unsaved : $t.transcript.saved}
+			</span>
+		{/if}
+		{#if spoolFailing}<span class="state failing" title={describeError($recoveryFailure, $t)}>
+				{$t.transcript.recoveryFailing}
+			</span>{/if}
+		{#if historyFailing}<span class="state failing" title={describeError($historyError, $t)}>
+				{$t.transcript.historyFailing}
+			</span>{/if}
+	</div>
 	<!-- Two groups, so that a window too narrow for one line moves each under the heading whole,
 	     rather than leaving a button or two behind. -->
 	<div class="tools">
@@ -226,39 +279,49 @@
 			     pushed the log down and pulled it back up. -->
 			{#if copyNotice}<p class="copied" aria-hidden="true">{copyNotice}</p>{/if}
 		</div>
-		{#if bilingual}<Preference
-				label={$t.transcript.includeOriginal}
-				checked={$exportOriginal}
-				disabled={saving}
-				onchange={(value) => exportOriginal.set(value)}
-			/>{/if}
-		<div class="save">
-			<ExportFormatSelect compact disabled={saving} />
+		{#if live}
 			<ToolButton
 				variant="ghost"
 				size="sm"
-				disabled={!desktop || !hasContent || saving || missingTiming}
-				aria-busy={saving}
-				onclick={() => save($exportFormat)}
+				bind:element={exportEl}
+				aria-expanded={exportOpen}
+				aria-controls={exportOpen ? exportId : undefined}
+				onclick={() => (exportOpen = !exportOpen)}
 			>
-				{$t.transcript.saveAs}
+				{$t.transcript.exportMenu}
+				<svg
+					class="chevron"
+					class:open={exportOpen}
+					width="0.75rem"
+					height="0.75rem"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="m6 9 6 6 6-6" />
+				</svg>
 			</ToolButton>
-		</div>
-		<ConfirmButton
-			variant="danger"
-			idleVariant="ghost"
-			size="sm"
-			confirming={confirmingClear}
-			label={$t.transcript.clear}
-			confirmLabel={$t.transcript.confirmClear}
-			cancelLabel={$t.history.cancel}
-			disabled={!hasContent || saving}
-			cancelDisabled={saving}
-			onask={askOrClear}
-			onconfirm={clearNow}
-			oncancel={() => (confirmingClear = false)}
-		/>
+		{:else}
+			{@render exportTools()}
+		{/if}
 	</div>
+	{#if live && exportOpen}
+		<!-- A row of its own under the toolbar, as the marker's field is. -->
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape puts the row away.) -->
+		<div
+			class="export-row"
+			id={exportId}
+			role="group"
+			aria-label={$t.transcript.exportMenu}
+			onkeydown={closeOnEscape}
+		>
+			{@render exportTools()}
+		</div>
+	{/if}
 </div>
 <!-- The two notes below are statuses that stay in the DOM and change only their text — a live
      region inserted together with its text is often missed. Empty, they take no room. -->
@@ -296,7 +359,16 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		justify-content: flex-end;
 		gap: var(--space-3);
+	}
+	/* Takes the slack, so the tools sit together at the right, on this line or the next. */
+	.title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+		margin-right: auto;
 	}
 	.count {
 		font-family: var(--font-mono);
@@ -358,7 +430,30 @@
 		align-items: center;
 		justify-content: flex-end;
 		gap: var(--space-2) var(--space-3);
-		margin-left: auto;
+	}
+	.chevron {
+		color: var(--text-muted);
+		transition: transform 140ms ease;
+	}
+	.chevron.open {
+		transform: rotate(180deg);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.chevron {
+			transition: none;
+		}
+	}
+	.export-row {
+		flex-basis: 100%;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-2) var(--space-3);
+		padding: var(--space-3);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-card);
+		background: var(--surface-1);
 	}
 	.save {
 		display: flex;

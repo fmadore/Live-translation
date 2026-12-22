@@ -144,11 +144,11 @@
 			preflight.validateSelection();
 	});
 
-	// Whether the selected engine could start: a key the panel has confirmed for this engine,
+	// What keeps the selected engine from starting, until there is a key the panel has confirmed for this engine,
 	// an installed Whisper model on a processor that runs it, or the demonstration's readiness.
 	// Derived rather than mirrored into a store, so nothing can leave it holding the previous
 	// engine's answer.
-	const engineReady = $derived(preflight.engineReady($options, $whisperModels));
+	const engineBlocker = $derived(preflight.engineBlocker($options, $whisperModels));
 
 	// Ticks only while a session is open.
 	const clock = createSessionClock();
@@ -182,7 +182,7 @@
 		start: (selected) => session.start(selected),
 		sessionBusy,
 		profileBusy: () => profileBusy,
-		engineReady: () => engineReady,
+		engineBlocker: () => engineBlocker,
 		applicationReady: (selected) => preflight.applicationReady(selected),
 		launching: () => device.clear(),
 		onDictateBegin: dictation.begin,
@@ -445,6 +445,7 @@
 			<SessionControls
 				busy={$sessionBusy || launch.opening}
 				startDisabled={!launch.canStart}
+				startReason={launch.startReason}
 				rehearseDisabled={!launch.canRehearse}
 				dictateDisabled={!launch.canDictate}
 				dictating={dictationRunning}
