@@ -188,6 +188,18 @@ const DIALOG = ':has(> [role="dialog"])';
 const STATES = {
 	/** First run: subtitles with local Whisper, no model downloaded yet. */
 	'idle-whisper': {
+		prepare(core) {
+			core.handle('whisper_models', () => [
+				{
+					id: 'base',
+					bytes: 59_707_625,
+					installed: false,
+					downloading: false,
+					downloadedBytes: 0,
+					inUse: false
+				}
+			]);
+		},
 		async reach() {}
 	},
 	/** Subtitles from a cloud engine, with no key saved. */

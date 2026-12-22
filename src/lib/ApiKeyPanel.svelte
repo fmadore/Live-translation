@@ -19,6 +19,7 @@
 	import { t } from './i18n';
 	import { asStatus, describeError, type AppError } from './errors';
 	import { PROVIDER_META, providerKeyName } from './providers';
+	import type { KeyDoubt } from './preflightController.svelte';
 	import ChecklistRow from './ui/ChecklistRow.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
 	import ModalPrompt from './ModalPrompt.svelte';
@@ -26,7 +27,8 @@
 	interface Props {
 		provider: Provider;
 		locked?: boolean;
-		onAvailability: (provider: Provider, available: boolean) => void;
+		/** `doubt` says why there is no answer, when no key is not the answer itself. */
+		onAvailability: (provider: Provider, available: boolean, doubt?: KeyDoubt) => void;
 		onError: (message: string | AppError) => void;
 	}
 
@@ -84,7 +86,7 @@
 			if (currentRequest !== requestId || provider !== activeProvider) return;
 			unreadable = asStatus(error);
 			available = false;
-			onAvailability(activeProvider, false);
+			onAvailability(activeProvider, false, 'unreadable');
 		}
 	}
 
@@ -100,8 +102,10 @@
 			editing = false;
 			apiKeyInput = '';
 			unreadable = null;
-			available = knownKeys.get(activeProvider) ?? false;
-			onAvailability(activeProvider, available);
+			const known = knownKeys.get(activeProvider);
+			available = known ?? false;
+			if (known === undefined) onAvailability(activeProvider, false, 'asking');
+			else onAvailability(activeProvider, known);
 			void checkKey(activeProvider);
 		});
 	});
@@ -166,7 +170,7 @@
 
 {#if unreadable && !editing}
 	{@const reason = unreadable}
-	<ChecklistRow status="wait" warn title={$t.key.title(keyName)}>
+	<ChecklistRow status="wait" warn tag={$t.preflight.required} title={$t.key.title(keyName)}>
 		{#snippet description()}<span role="alert">{describeError(reason, $t)}</span>{/snippet}
 		{#snippet action()}
 			<div class="actions">
@@ -232,7 +236,14 @@
 		</ModalPrompt>
 	{/if}
 {:else}
-	<ChecklistRow status="wait" pending title={$t.key.title(keyName)} titleFor={fieldId} {descId}>
+	<ChecklistRow
+		status="wait"
+		pending
+		tag={available ? '' : $t.preflight.required}
+		title={$t.key.title(keyName)}
+		titleFor={fieldId}
+		{descId}
+	>
 		{#snippet description()}
 			{$t.key.desc.before}
 			<code>{meta.modelId}</code>{$t.key.desc.after}

@@ -30,6 +30,10 @@ it('shows every source but announces nothing while they are well', () => {
 		/Remote · Receiving captions/
 	);
 	expect(view.getByRole('status')).toHaveTextContent(/^$/);
+	// Each source once, its level under its state.
+	expect(view.getAllByRole('meter').map((meter) => meter.getAttribute('aria-labelledby'))).toEqual(
+		view.getAllByText(/^(Room|Remote)$/).map((name) => name.id)
+	);
 	view.unmount();
 });
 

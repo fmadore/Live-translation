@@ -88,6 +88,10 @@ its date. For What's new and the certification notes of the release that carries
 - **Interface:** captions first in a stacked window, a regrouped transcript toolbar and a roomier
   history. A credential store that is locked says so instead of asking for the key again. The
   screenshots that show the transcript toolbar or Settings → History are out of date.
+- **Setup and live view:** a disabled Start says what it is waiting for, and only required checks are
+  amber; engines take one line until chosen; during a session, saving and clearing the transcript are
+  under **Export**, and each source shows its state and level together. The screenshots of the
+  pre-flight, the engine list and the running rail are out of date too.
 
 ## What 2.5.0 adds
 

@@ -73,17 +73,28 @@ describe('the engine step', () => {
 	});
 
 	// Review N1: the id broke off a lone "0" at a narrow width.
-	it('breaks a model id only between its words', () => {
+	it('breaks a model id only between its words', async () => {
 		const view = mount(false);
-		const voxtral = view.getByRole('button', {
-			name: /^Mistral Voxtral voxtral-mini-transcribe-realtime-3-1/
-		});
+		const voxtral = view.getByRole('button', { name: /^Mistral Voxtral/ });
+		await fireEvent.click(voxtral);
 		const parts = [...voxtral.querySelectorAll('.model-part')].map((part) => part.textContent);
 		expect(parts).toEqual(['voxtral-', 'mini-', 'transcribe-', 'realtime-3-1']);
 		expect(voxtral.querySelectorAll('wbr')).toHaveLength(3);
 		// Whisper's label is words, and wraps at its spaces as before.
 		const whisper = view.getByRole('button', { name: /^On this computer/ });
 		expect(whisper.querySelector('.model-part')).toBeNull();
+	});
+
+	// Five cards of three lines each pushed the next step out of the window.
+	it('gives an engine one line, its name and rate, until it is chosen', async () => {
+		const view = mount(false);
+		const gemini = view.getByRole('button', { name: /^Google Gemini/ });
+		expect(gemini).toHaveTextContent(/^Google Gemini\s*\$[\d.–]+\/hr$/);
+		expect(gemini).toHaveAttribute('title', expect.stringContaining('gemini'));
+		await fireEvent.click(gemini);
+		expect(gemini).toHaveTextContent('Writes speech word for word, fillers included.');
+		expect(gemini.querySelector('.engine-model')).not.toBeNull();
+		expect(gemini).not.toHaveAttribute('title');
 	});
 
 	it('offers Whisper as usual when the processor can run it', async () => {
@@ -102,12 +113,15 @@ describe('DeepL', () => {
 		const view = mount(false);
 		expect(view.queryByRole('button', { name: /^DeepL/ })).toBeNull();
 		await fireEvent.click(view.getByRole('button', { name: /^Live translation/ }));
-		const engine = view.getByRole('button', { name: /^DeepL v3\/voice\/realtime/ });
-		expect(engine).toHaveTextContent('Needs a paid DeepL API plan (Growth or higher).');
+		const engine = view.getByRole('button', { name: /^DeepL/ });
+		// A paid plan limits who can use it, so it is said before the choice, not after.
+		expect(engine).toHaveTextContent('Experimental · needs a paid plan');
 		expect(engine).toHaveTextContent('≈ $1.85/hr');
 		await fireEvent.click(engine);
 		expect(get(options)).toMatchObject({ mode: 'translate', provider: 'deepl' });
 		expect(engine).toHaveAttribute('aria-pressed', 'true');
+		expect(engine).toHaveTextContent('v3/voice/realtime');
+		expect(engine).toHaveTextContent('Needs a paid DeepL API plan (Growth or higher).');
 	});
 });
 

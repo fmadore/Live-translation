@@ -3,6 +3,7 @@ import { locale, t } from './i18n';
 import { captionLanguageError, type DemoLanguage } from './languages';
 import { aiConsent, grantAiConsent, needsAiConsent } from './aiConsent';
 import { buildDictationOptions } from './dictation';
+import type { EngineBlocker } from './preflightController.svelte';
 import { spokenLanguageFor } from './providers';
 import { isRunning, options, sessionStartedAt, statusMessage } from './stores';
 import type { Provider, StartOptions } from './types';
@@ -21,8 +22,8 @@ export interface LaunchPort {
 	sessionBusy: Readable<boolean>;
 	/** A meeting profile is being loaded into the setup. */
 	profileBusy: () => boolean;
-	/** The chosen engine could start: a key, an installed model, or the demo's readiness. */
-	engineReady: () => boolean;
+	/** What the chosen engine still needs — a key, a model — or null once it could start. */
+	engineBlocker: () => EngineBlocker | null;
 	/** The chosen application to capture is running, when the setup names one. */
 	applicationReady: (options: StartOptions) => boolean;
 	/** Called as a launch goes ahead, before the start: the capture-failure banner goes. */
@@ -150,11 +151,23 @@ export class LaunchController {
 				this.#running.current ||
 				this.opening,
 			language: this.languageError,
-			engine: !this.#port.engineReady(),
+			engine: this.#port.engineBlocker(),
 			// Only a live start opens the chosen application; a rehearsal plays the bundled
 			// sample.
 			application: !this.#port.applicationReady(this.#options.current)
 		};
+	}
+
+	/** What Start is waiting for, said in a few words beside it, or empty. The button itself is
+	 *  disabled and cannot say, and the row that does may be scrolled out of view. Silent while
+	 *  an answer is on its way and in a browser preview, where nothing the operator does helps. */
+	get startReason(): string {
+		const { busy, language, engine, application } = this.blockers;
+		const words = this.#messages.current.preflight.blocked;
+		if (busy || engine === 'checking') return '';
+		if (engine) return words[engine];
+		if (language) return words.language;
+		return application ? words.application : '';
 	}
 
 	get canStart(): boolean {

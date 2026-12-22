@@ -77,6 +77,24 @@ function row(view: ReturnType<typeof mount>, title: string): HTMLElement {
 	return view.getByText(title, { selector: '.check-title' }).closest('.check-row') as HTMLElement;
 }
 
+// An untested microphone or an unplaced overlay looked as urgent as a missing model.
+describe('what Start waits for', () => {
+	it('is marked Required; the optional checks are not', async () => {
+		mocks.models.mockResolvedValue([{ ...BASE, installed: false }]);
+		const view = mount(
+			{ mode: 'transcribe', provider: 'whisper', source: 'microphone' },
+			true,
+			false
+		);
+		await waitFor(() => expect(view.getAllByText('Required')).toHaveLength(1));
+		expect(row(view, 'Local transcription')).toHaveTextContent('Required');
+		for (const title of ['Room mic', 'Overlay placement']) {
+			expect(row(view, title).querySelector('.mark.wait')).toBeNull();
+			expect(row(view, title).querySelector('.ui-tool.warn')).toBeNull();
+		}
+	});
+});
+
 describe('the running cost row', () => {
 	const translating: Partial<StartOptions> = {
 		mode: 'translate',

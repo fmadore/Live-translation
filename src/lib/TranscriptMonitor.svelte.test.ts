@@ -554,3 +554,36 @@ describe('the transcript reader', () => {
 		document.getSelection()!.removeAllRanges();
 	});
 });
+
+describe('the toolbar while captions run', () => {
+	it('keeps Copy in view and folds saving and clearing under Export', async () => {
+		const lines = seed(2);
+		const view = mount(lines, { live: true });
+		expect(view.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+		expect(view.queryByRole('button', { name: 'Save as…' })).toBeNull();
+		expect(view.queryByRole('button', { name: 'Clear' })).toBeNull();
+
+		const toggle = view.getByRole('button', { name: 'Export' });
+		expect(toggle).toHaveAttribute('aria-expanded', 'false');
+		await fireEvent.click(toggle);
+		const row = view.getByRole('group', { name: 'Export' });
+		expect(toggle).toHaveAttribute('aria-controls', row.id);
+		expect(within(row).getByRole('combobox', { name: 'Export format' })).toBeInTheDocument();
+		expect(within(row).getByRole('button', { name: 'Clear' })).toBeInTheDocument();
+		await fireEvent.click(within(row).getByRole('button', { name: 'Save as…' }));
+		await waitFor(() => expect(mocks.saveTranscript).toHaveBeenCalled());
+
+		await fireEvent.keyDown(within(row).getByRole('combobox'), { key: 'Escape' });
+		expect(view.queryByRole('group', { name: 'Export' })).toBeNull();
+		expect(toggle).toHaveFocus();
+	});
+
+	it('shows everything once the session ends, when saving is the next thing to do', async () => {
+		const lines = seed(2);
+		const view = mount(lines, { live: true });
+		await view.rerender({ live: false });
+		expect(view.queryByRole('button', { name: 'Export' })).toBeNull();
+		expect(view.getByRole('button', { name: 'Save as…' })).toBeInTheDocument();
+		expect(view.getByRole('button', { name: 'Clear' })).toBeInTheDocument();
+	});
+});

@@ -17,6 +17,11 @@ Start also requires a chosen application to be running; Rehearse plays the bundl
 Dictate always captures the microphone directly, and the built-in demo has neither rehearsal nor
 dictation.
 
+While Start is disabled, a few words beside it say what it is waiting for: *Download a model to
+start*, *Add an API key to start*, *Choose an application to start*. In the pre-flight checklist
+the same step is amber and marked **Required**. Testing the audio and placing the overlay are
+optional, so they stay grey until done and never hold Start back.
+
 ### Quick dictation to clipboard
 
 **Dictate** (beside Rehearse, or `Ctrl+Shift+D` / `⇧⌘D`) turns your existing local (Whisper or
@@ -56,6 +61,10 @@ Subtitles defaults to Whisper (or the built-in demo on unsupported processors) a
 translation defaults to Gemini. Switching modes keeps your audio source without starting capture
 or downloading anything, and existing setups carry across upgrades.
 
+In the engine step each engine takes one line, its name and hourly rate, and the chosen one shows its
+model and notes. A limit that decides the choice stays in view: DeepL needs a paid plan, and Whisper
+translates into English only. Pointing at another engine shows its model.
+
 ## Both sources: headphones or loudspeakers
 
 With **Both** sources, the app captions the room microphone and the computer's sound together:
@@ -91,6 +100,9 @@ costs nothing from that point on
 which replaces the estimate for the time each report covers. With
 **Whisper**, Pause stops new audio from entering recognition or temporary storage while any queued
 speech finishes decoding. The built-in demo pauses between scripted lines.
+
+Under **Audio arriving**, each source has one entry: its name, what it is doing (*Receiving
+captions*, *Paused*, *Reconnecting*) and its level.
 
 Audio capture and level meters stay live while paused. **Hide overlay** only hides captions on
 screen without pausing capture or cloud billing. Normal Stop lets Whisper finish its backlog; wait

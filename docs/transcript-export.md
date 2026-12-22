@@ -3,7 +3,9 @@
 Export your session transcript as plain text, Markdown, SubRip (SRT) or WebVTT, or copy recent
 minutes to the clipboard while a meeting is still under way.
 
-Choose a format in the transcript toolbar and click **Save as…**. The
+Choose a format in the transcript toolbar and click **Save as…**. While captions run, the toolbar
+keeps to **Add marker** and **Copy**: **Export** opens the format, **Include original speech**,
+**Save as…** and **Clear** in a row under it, and Escape puts them away. The
 chosen format carries across Start, Stop, restarts and the History view. Your system's native Save
 As dialog opens, asks before overwriting an existing file, and adds the default file extension.
 The app remembers the last successful export folder across restarts, falling back to Documents if
@@ -77,7 +79,7 @@ the exact session timestamp at which you added them. Because they sit beside the
 rather than inside them, timed exports, the overlay and Zoom sharing never mistake a marker for
 speech, and each marker cleanly ends the paragraph before it.
 
-![The Transcript tab during a session: Add marker, Find, the time range, Copy, the export format and Save as, then three caption lines and a marker, Q&A — Questions from the room, at 0:01:54.](assets/guides/transcript-marker.png)
+![The Transcript tab during a session: Add marker, Find, the time range, Copy and Export, whose row holds Include original speech, the export format, Save as and Clear, then two caption lines, a marker, Q&A — Questions from the room, at 0:01:54, and a line still being spoken.](assets/guides/transcript-marker.png)
 
 - **Plain text:** a divider line between paragraphs, `--- Talk 2 starts · 0:42:10 ---`.
 - **Markdown:** a heading, `## Talk 2 starts · 0:42:10` (or `###` under each language heading in
