@@ -24,9 +24,8 @@ immediately. Each refresh reads only new or grown files; if a file is temporaril
 or antivirus software, it is skipped and logged while the rest of the list loads normally.
 
 Each row shows start date and time, duration and known language details (two-language sessions
-show both, such as `→ FR + DE`). Source speech is marked auto-detected when the engine does not
-report a language, and Whisper history records its source language as automatic even when a spoken
-language was selected. Unfinished sessions show duration up to the last save. Click any session
+show both, such as `→ FR + DE`). A live session's source speech is always marked
+auto-detected, even when you chose a spoken language; rehearsals and the built-in demo record theirs. Unfinished sessions show duration up to the last save. Click any session
 to read its raw captions and available source text, copy it, or export it as Markdown, plain text,
 WebVTT or SRT via the normal Save As dialog (sharing the toolbar's chosen format). Timed formats
 require valid cue timing. Browsing or exporting history never touches your active transcript.

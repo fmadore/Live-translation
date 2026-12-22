@@ -8,8 +8,8 @@ interface, documented in
 [live verification](#live-verification)).
 
 Sharing sends **caption text only**. Audio capture and engine setup stay unchanged: use a
-microphone for the room, system or application audio for remote participants, and either local
-Whisper or a cloud engine. Sharing never opens an extra provider session, so it adds no cloud
+microphone for the room, system or application audio for remote participants, and either a
+local engine (Whisper or Cohere) or a cloud engine. Sharing never opens an extra provider session, so it adds no cloud
 cost.
 
 ## Setting it up

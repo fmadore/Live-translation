@@ -43,7 +43,7 @@ where they fit continuous live captioning.
   contexts release cleanly before process teardown.
 - **Honour HTTP `Retry-After` at handshake & REST prepare** (`src-tauri/src/realtime/policy.rs`,
   `deepl/session.rs`): parse numeric `Retry-After` on HTTP 429/503 responses (capped at 300 s,
-  +1 s margin + per-source jitter) before reconnecting.
+  +1 s margin + per-connection jitter) before reconnecting.
 - **Gemini Transcribe detected `languageCode`** (`src-tauri/src/gemini/transcribe.rs`,
   `types.rs`, `LiveRail.svelte`, `LiveTurns.svelte`, `TranscriptLog.svelte`, overlay): normalize
   reported BCP-47 locales (`fr-FR` → `fr`, `cmn-Hans-CN` → `zh`, `ar-EG` → `ar`), display the

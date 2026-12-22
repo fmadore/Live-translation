@@ -149,8 +149,9 @@ Two things are not translated, on purpose:
 `i18n.test.ts` enforces the two typographic conventions that are invisible in a diff: a
 non-breaking space before `: ? ; !`, and the typographic apostrophe.
 
-The committed French screenshots are historical; new controls and listing copy need
-final-package screenshots, because earlier review does not certify newly added strings.
+The French and German Store screenshots were retaken on 22 December 2026, except the Windows
+overlay (11 December). New controls and listing copy still need a reader's review: earlier review
+does not certify newly added strings.
 
 ## Caption languages (issue #78)
 

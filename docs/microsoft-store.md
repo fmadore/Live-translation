@@ -1,44 +1,25 @@
 # Microsoft Store submission
 
-**Current Store release: 1.14.0 / MSIX 1.14.0.0**, read from the installed package with
-`Get-AppxPackage` on the maintainer's ARM64 PC on 17 November 2026 (SignatureKind Store); the
-submission and certification dates were not recorded
-([its handoff](store-updates.md#release-1140-handoff)). It replaced 1.13.1 and added DeepL as an
-experimental fourth cloud translation engine, which needs a paid DeepL API plan and refuses a
-free key; Mistral subtitles that reconnect after a transcription timeout; and overlay rows that
-each show a line with both sources.
+**Current Store release: 2.4.0 / MSIX 2.4.0.0**, read from the public Store page on 22 December
+2026; it was submitted on 21 December 2026 ([its handoff](store-updates.md#release-240-handoff)).
+The English, French and German listings are live. The page gives English as the only supported
+language, because the package's manifest declares `en-us` alone.
 
-**1.13.1 / MSIX 1.13.1.0**, read from the installed package on 13 November 2026 and replaced by
-1.14.0 ([its handoff](store-updates.md#release-1131-handoff)), replaced 1.12.0 (1.13.0, tagged on
-10 November, was published on GitHub only). Since 1.12.0 it runs Whisper on a suitable graphics
-processor through `whisper-vulkan.exe`, a second executable in the package, bundles a
-speech-detection model, adds Large v3 Turbo, sends names and terms to Gemini subtitles too, and
-asks once for each cloud provider before audio is first sent to it.
+**Next submission: 2.6.0 / MSIX 2.6.0.0**, prepared on 22 December 2026
+([handoff](store-updates.md#release-260-handoff), [listing copy](store-listing.md),
+[Partner Center walkthrough](partner-center-walkthrough.md)). 2.5.0, tagged on 21 December 2026,
+changed little on Windows and is not known to have been submitted. What each earlier version was and
+when it went live is in the [release history](store-updates.md#release-history) and the handoffs
+above it.
 
-**1.12.0 / MSIX 1.12.0.0**, live as reported by the maintainer on 10 November 2026 and replaced
-by 1.13.1 ([its handoff](store-updates.md#release-1120-handoff)), replaced 1.11.0. It added Captions
-in Zoom, the first feature that can send caption text to a third party the user names, so its
-listing carries the privacy policy's Zoom section, a certification-notes paragraph and a
-trademark line in each description.
+Two choices made for earlier versions still shape every submission:
 
-**1.11.0 / MSIX 1.11.0.0**, accepted as reported by the maintainer on 26 October 2026 and
-replaced by 1.12.0, added an optional Buy Me a Coffee link that unlocks nothing, the app's
-first way to pay anyone, so its submission ticked a Product declaration and explained the link
-in the certification notes
-([walkthrough](partner-center-walkthrough.md#product-declarations-the-support-link)); that
-declaration stays ticked.
-
-**Next submission: 1.15.0 / MSIX 1.15.0.0**, tagged and published on GitHub on 17 November
-2026 and not yet submitted, replacing 1.14.0. It adds tools for the operator (a spending guard for cloud
-engines, markers and Find in the transcript, a notice on the overlay for breaks, and opt-in
-system-wide Pause and overlay keys through `RegisterHotKey`, which needs no capability) and the
-fixes of the [16 November app review](app-review-2026-11-16.md). Its new-version notice is for
-copies installed from GitHub only: every MSIX has package identity, and the core never checks
-from a copy that has one (`src-tauri/src/update.rs`). Its What's new and the certification notes'
-first paragraph cover the changes since 1.14.0; two feature lines and one description paragraph
-add the operator tools ([what it needs](store-listing-next.md)). See the
-[1.15.0 handoff](store-updates.md#release-1150-handoff), [listing copy](store-listing.md) and
-[Partner Center walkthrough](partner-center-walkthrough.md).
+- **The support link** (1.11.0): an optional Buy Me a Coffee link that unlocks nothing. Its Product
+  declaration stays ticked and the certification notes explain it
+  ([walkthrough](partner-center-walkthrough.md#product-declarations-the-support-link)).
+- **Captions in Zoom** (1.12.0): the first feature that can send caption text to a third party the
+  user names, so the privacy policy has a Zoom section, the certification notes a paragraph, and
+  each description a trademark line.
 
 ## Product and certification approach
 
@@ -57,7 +38,7 @@ never as speech recognition.
 
 1.0.3 failed certification because Start Subtitles did not work on the review device. 1.0.5
 removed Windows AI Speech/ML and the Windows speech recognizer, and introduced the demo. Whisper
-(1.6.0) is a different CPU implementation, so those failures do not describe it.
+(1.6.0) is a different implementation, so those failures do not describe it.
 
 Since 1.7.0, Whisper is built for AVX2 on x64 and for dot-product instructions on ARM64, and
 checks the processor before any of its code runs. On an x64 processor without AVX2, such as
@@ -89,8 +70,8 @@ before submission; a passing local check does not imply certification.
 
 ## Acceptance checklist
 
-- [ ] Manifests and lockfiles agree on 1.15.0; both MSIX manifests and the combined bundle
-  report 1.15.0.0 and the assigned identity, and both packages carry the wave-to-words icon
+- [ ] Manifests and lockfiles agree on 2.6.0; both MSIX manifests and the combined bundle
+  report 2.6.0.0 and the assigned identity, and both packages carry the wave-to-words icon
   assets introduced in 1.6.1.
 - [ ] The taskbar, Start and Alt+Tab show the installed app's icon without a plate, with the
   taskbar in the dark and the light theme; each package carries `resources.pri` and the
@@ -123,12 +104,19 @@ before submission; a passing local check does not imply certification.
   and warns once; Add marker and Find work on the Transcript tab, with Ctrl+F keeping
   WebView2's own find bar shut; the overlay notice replaces the captions and clears. With both
   sources and two caption languages in the default strip, all four rows show a line.
+- [ ] From 2.0.0: the package carries `transcribe-helper.exe`, and Cohere Nano downloads and
+  transcribes offline.
+- [ ] From 2.4.0: Dictate copies plain text on Stop & copy and leaves the overlay, Zoom and the
+  transcript untouched; after a lost microphone, *Stop and retry* carries on the dictation (2.6.0).
+- [ ] From 2.6.0: a disabled Start shows what it waits for; Export opens over the running
+  transcript and saves; two speakers in two caption languages are each named once on the overlay; a
+  Bluetooth headset connected during a session does not end it.
 - [ ] Real microphone, system and application capture work; a failed source preserves captions.
 - [ ] Whisper Pause admits no new audio; the existing backlog can finish. Stop drains; confirmed
   discard shows the incomplete-transcript notice. Export after completion contains the tail.
 - [ ] Cloud transcription and translation work with suitable credentials, including a
   non-EN/FR target, two targets, original speech where supplied, and Pause/Resume. Mistral
-  subtitles on Voxtral Realtime 3 start with a names-and-terms list, and close lines at the
+  subtitles on Voxtral Realtime 3.1 start with a names-and-terms list, and close lines at the
   speaker's turn ends rather than mid-sentence.
 - [ ] The Transcript tab shows the whole session during a run; Copy writes each time window as
   plain text, during a session and after Stop.
@@ -158,7 +146,7 @@ before submission; a passing local check does not imply certification.
 - [ ] Windows App Certification Kit passes on the final packages.
 - [ ] EN/FR/DE copy, final-package screenshots and the public privacy policy match this version.
 
-Record evidence and exceptions in the [release handoff](store-updates.md#release-1130-handoff).
+Record evidence and exceptions in the [release handoff](store-updates.md#release-260-handoff).
 Previous release checks are historical evidence, not sign-off for new binaries.
 
 ## Package identity and signing

@@ -16,7 +16,7 @@ languages and up to 225% text.
 **Not checked:** nothing ran on Windows or on a Mac, and no provider was called.
 
 **Status:** every item is done except A8, which was dropped for the reason its row gives, and
-E5, which needs a Mac. *Done* means changed, with tests, on Linux: see
+E5, which needs a Mac, and ships in [2.6.0](release-2.6.0.md). *Done* means changed, with tests, on Linux: see
 [what is left to try](#left-to-try).
 
 ## Summary
@@ -150,8 +150,6 @@ shutdown date, and the listed rates hold. DeepL's changelog could not be read.
 - **With a provider key:** Voxtral 3.1
   ([what to check](mistral-realtime-api.md#live-check-pending-on-31)), and the last sentence of a
   Gemini Live Translate session when it is stopped in mid-speech (A5).
-- **In Edge:** the style snapshots were updated from the difference between two Chromium runs. CI
-  compares them in Edge on the pull request.
 
 ## Open issues
 

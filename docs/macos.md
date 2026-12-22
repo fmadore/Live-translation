@@ -5,7 +5,7 @@ records what the macOS port does, why, how to get a test build, and the checklis
 on a real Mac (a rented Scaleway Mac mini). The Mac App Store's own steps are in
 [mac-app-store.md](mac-app-store.md).
 
-## Status (21 December 2026)
+## Status (22 December 2026)
 
 **First run on a real Mac done; its bugs fixed.** CI compiles, lints and tests the Rust core on
 Apple silicon, runs the multilingual Whisper smoke test there, builds the app and starts it on
@@ -31,7 +31,7 @@ those runs, not a real meeting.
 | Quit and Dock | ⌘Q runs the tray's Quit (stop, finalise, ask); Dock icon reopens the window | tested |
 | Interface | macOS's words in EN/FR/DE (`i18n/mac.ts`); ⌘ shortcuts written ⇧⌘P | tested |
 | Packaging | `.app` and `.dmg`, ad hoc in CI; signed and notarised in each release | built locally; notarised 1.18.0 tested |
-| Mac App Store | free; sandboxed build, signing and upload workflow; optional StoreKit 2 tip jar (no external support link) | **1.16.0 live** ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)); **2.4.0 (build 30)** submitted 21 December 2026; **TestFlight build 33** verified StoreKit 2 tip jar on macOS 27.2; **2.5.0** prepared |
+| Mac App Store | free; sandboxed build, signing and upload workflow; optional StoreKit 2 tip jar (no external support link) | **2.4.0 live** ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)) since 22 December 2026; the tip jar checked on TestFlight build 33 (macOS 27.2); **2.6.0** prepared |
 
 ## Decisions
 
@@ -540,7 +540,5 @@ ran, and completed a Sandbox purchase; the compact `ExportFormatSelect` dropdown
 1. **The rest of the first-run checklist** (above); then the decisions the issue leaves to
    evidence: the oldest macOS supported (14.6 if it runs there), and Whisper's speed on Metal,
    now on by default, measured against the CPU with the setup's graphics-processor switch.
-2. **Mac App Store 2.5.0 review**: 1.16.0 went live on 21 December 2026
-   ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)); upload
-   2.5.0 from tag `v2.5.0`, attach the three consumable tip products and the 10 refreshed
-   screenshots in App Store Connect, and submit for App Review ([mac-app-store.md](mac-app-store.md)).
+2. **Mac App Store 2.6.0**: upload it from tag `v2.6.0`, attach the three tip products, add the
+   French and German listings and submit for App Review ([mac-app-store.md](mac-app-store.md)).

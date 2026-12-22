@@ -3,7 +3,7 @@
 Transcribe speech locally in 99 languages — or translate any of them into English — with no account,
 API key or internet connection once a model is downloaded. Whisper's models cover all 99 languages;
 [Cohere Transcribe 2](#cohere-transcribe)'s cover 14 of them, more accurately and faster on the
-processor. Whisper also provides a one-click
+processor. Either also provides a one-click
 offline fallback if a cloud engine stops mid-session
 ([when a cloud engine stops](#when-a-cloud-engine-stops-continue-with-whisper)).
 
@@ -153,8 +153,9 @@ of stopping, changing engines and restarting.
   target language is not English or only a model that cannot translate is installed), because the overlay will
   switch to the speaker's own language. Screen readers announce that reason with the button.
 - **When it is not offered.** During a rehearsal or the built-in demo, in two-language sessions,
-  on processors that cannot run Whisper, when no Whisper model is installed (or one is still
-  downloading), or for a source Whisper has already taken over in the same session.
+  on processors that cannot run the local engine, when no installed model (Whisper or Cohere) knows
+  the chosen spoken language, while it is still downloading, or for a source the local engine has
+  already taken over in the same session.
 - **When the last source stops.** The session stays open while the banner is visible so the clock
   and history entry stay alive. Choosing **Not now** or **Stop** ends the session, recording its
   history end time at the moment the cloud engine stopped.

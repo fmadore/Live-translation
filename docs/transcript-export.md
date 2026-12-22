@@ -4,7 +4,7 @@ Export your session transcript as plain text, Markdown, SubRip (SRT) or WebVTT, 
 minutes to the clipboard while a meeting is still under way.
 
 Choose a format in the transcript toolbar and click **Save as…**. While captions run, the toolbar
-keeps to **Add marker** and **Copy**: **Export** opens the format, **Include original speech**,
+keeps to **Add marker**, **Find** (on the Transcript tab) and **Copy**: **Export** opens the format, **Include original speech**,
 **Save as…** and **Clear** in a row under it, and Escape puts them away. The
 chosen format carries across Start, Stop, restarts and the History view. Your system's native Save
 As dialog opens, asks before overwriting an existing file, and adds the default file extension.

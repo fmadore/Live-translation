@@ -106,7 +106,7 @@ session can still be resumed:
   timeout) resumes its session: `GET https://api.deepl.com/v3/voice/realtime?token=<latest>`
   with the same `Authorization` header answers with a new `{ streaming_url, token }`, and the
   session's options and translation context carry over. If DeepL refuses the resume with a
-  4xx other than 401, 403, 408 or 429 (an outdated or spent token: "a 400-level error" in the
+  4xx other than 401, 403, 408, 429 or 456 (an outdated or spent token: "a 400-level error" in the
   quickstart's words), the client requests a new session in the same step.
 - **After DeepL's `error`, after `end_of_stream`, and after our `end_of_source_media`** (sent on
   every Pause and Stop) the session is over, and the next connection requests a new one.
@@ -271,8 +271,8 @@ Until the live probe runs with a paid key:
 - whether target segment times are on the source audio's timeline, as the documented examples
   suggest (the client does not assume so);
 - whether a socket DeepL drops while it holds tentative text is resumed with that text: the
-  client starts each connection afresh, so a tentative sentence start that was not yet on screen
-  is lost with the socket;
+  client starts each connection afresh, so a tentative sentence start is captioned as it stood when
+  the socket went;
 - the target codes in [languages](#languages), `en-US` and `zh-HANS` especially;
 - the keepalive: that 100 ms of silence every 10 seconds keeps a quiet session open;
 - what a resume returns once the latest token has expired, and how long tokens live;

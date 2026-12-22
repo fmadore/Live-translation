@@ -6,7 +6,7 @@ overlay from the keyboard.
 
 ## Session controls
 
-Start and Stop sit in a persistent action bar right below the app header, staying visible while
+Start and Stop sit in the bar at the top of the window, staying visible while
 either column scrolls — including in the single-column layout at narrow widths or enlarged text
 sizes. Rehearse and Dictate sit beside Start; setup, live captions and the transcript stay below.
 
@@ -54,7 +54,7 @@ beside a saved key asks first: *Remove the … key?* names the engine and where 
 to fetch again from the provider. Both Gemini engines share one key, and so do both OpenAI engines.
 
 Fresh installations open on Whisper with Base and automatic language detection. The pre-flight
-checklist's Whisper row includes a direct download button showing the model's size
+checklist's **Local transcription** row includes a direct download button showing the model's size
 (**Download Base (57 MB)**) with progress and Cancel, synced with the model step. Switching modes
 restores the engine you last used in that mode (`setup.lastEngines` in local storage); without one,
 Subtitles defaults to Whisper (or the built-in demo on unsupported processors) and Live
@@ -160,7 +160,7 @@ It excludes API keys, rehearsal mode, transcripts and application process identi
 does not start capture or change the opt-in history and recovery preferences.
 
 Loading is disabled during capture, an audio test or another setup operation. The app enumerates
-devices before applying the profile. Missing endpoints fall back to the Windows default with a
+devices before applying the profile. Missing endpoints fall back to the system default with a
 notice; application capture remains unselected until the operator explicitly selects a process.
 The pre-flight must be checked again. A saved overlay rectangle is constrained to an available
 display's work area; a disconnected projector falls back to the primary display. Check placement
@@ -191,7 +191,7 @@ Whisper subtitles transcribe in the spoken language.
 ### Settings and history
 
 Settings has **Captions**, **Reading**, **Transcript history** and **App** tabs. **App** also
-holds the window's [text size](#text-size) and the
+holds the interface language, the theme, the window's [text size](#text-size) and the
 [spending guard](#spending-guard-for-cloud-engines).
 The dialog and tab bar retain their dimensions when switching tabs; the content scrolls
 independently and starts at the top of each newly selected tab. Short tabs intentionally
@@ -241,11 +241,11 @@ them have an opt-in system-wide twin ([below](#system-wide-pause-and-overlay-key
 | Ctrl+Shift+P | Pause / resume a running session |
 | Ctrl+Shift+O | Show / hide the overlay |
 | Ctrl+Shift+Up / Down | Increase / decrease caption size |
-| F2 | Switch translation direction while stopped |
+| F2 | Swap the first two favourite caption languages while stopped |
 | Ctrl+Shift+M | Add a marker to the transcript while captioning |
 | Ctrl+F | Find in the transcript, on the stage's Transcript tab |
 
-Shortcut help lives in **Settings → App**. A shortcut hint sits beside Start. Existing overlay
+Shortcut help lives in **Settings → App**. Start and Stop show their shortcut inside the button. Existing overlay
 move-mode keys are unchanged. On a Mac each Ctrl is ⌘ (⇧⌘M, ⌘F). Ctrl+F is taken from the
 webview: the browser's own find bar never opens in the app's place, and outside the
 Transcript tab the key does nothing.

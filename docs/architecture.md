@@ -207,7 +207,8 @@ frame costs at most the drain.
 
 Every provider's `error` event goes through one classifier (`realtime::wire::classify`), so the
 providers cannot drift apart. A Close frame, during setup or mid-stream, is read by
-`wire::Close`: 1007, 1008 or key, quota or billing wording end the source with the reason; any
+`wire::Close`: 1007, 1008 (except for inactivity, which is retried) or key, quota or billing
+wording end the source with the reason; any
 other close, a bare 1000 included, is retried. However a connection is lost (a close, a
 retryable error, a send that stalls, a path gone silent, a session ended straight after it
 opened), the source reports Reconnecting with the reason as its detail before it waits out the
@@ -229,7 +230,7 @@ each OpenAI subtitle completion), the runner emits incremental `usage` events so
 and spending guard use real figures for the time a report covers, from the start of the
 connection that sent it, and time-based estimates for the rest: a connection that ended without
 a report keeps its estimate (`billing.ts`). A provider that sends no setup acknowledgement
-(OpenAI, Mistral, DeepL) has accepted a connection once it is open, so one that it ends within
+(DeepL alone) has accepted a connection once it is open, so one that it ends within
 five seconds (`UNCONFIRMED_OPEN`) without having sent a message counts as a failed setup too
 (`policy::unconfirmed_end`); a connection that stays open, however quiet the room, does not. A
 provider that ends its session mid-stream (OpenAI's `session.closed`, Mistral's
@@ -338,10 +339,12 @@ engine, F2), `deviceFailure.svelte.ts` (capture failure recovery), `recoveryOffe
 (the start-up spool offer), `zoomCaptions.svelte.ts` (the share with Zoom: its status, and the
 caption link, held in memory only), `updateCheck.svelte.ts` (the new-version notice and its
 question), `spendingGuard.svelte.ts` (the cloud spending guard, on the session clock's own tick)
+`dictationController.svelte.ts` (dictated text and its way to the clipboard),
+`tipJarController.svelte.ts` (the Mac App Store's tips)
 and `nativeSync.svelte.ts` (effects that mirror state to the core and the overlay). These
 controllers expose reactive getters and explicit actions; they do not subscribe globally when
 imported. Page teardown disposes the preflight timers and capture test.
-`launchController.svelte.ts` owns the rehearsal flag and the launch path: Start, Rehearse and
+`launchController.svelte.ts` owns the run's kind (live, rehearsal or dictation) and the launch path: Start, Rehearse and
 Ctrl+Shift+Space read its one derived list of start blockers (busy, a run opening but not yet
 reporting, caption language, engine, application), so the three cannot disagree about whether
 a session can begin. `operatorContext.ts` hands the overlay and preflight controllers to the
@@ -541,8 +544,8 @@ to publish, cuts it into captions of at most 120 characters and `try_send`s them
 `seq` counter, and reports a `zoom-captions` status after each delivery or drop.
 
 Only text that cannot change is published. `SessionManager::start` tells the module whether the
-session's provider only ever appends to an interim line (Gemini Live Translate, OpenAI and
-Mistral do; Gemini Transcribe and DeepL revise); for those, a completed sentence goes as soon
+session's provider only ever appends to an interim line (Gemini Live Translate, OpenAI,
+Mistral and Qwen do; Gemini Transcribe and DeepL revise); for those, a completed sentence goes as soon
 as the next begins, and the rest of the line when it is final. Every other engine publishes final lines
 only. Each stream `(origin, lane)` remembers how far into its current turn it has published,
 and forgets it at the turn's final, an empty one included. While the echo guard is on for the

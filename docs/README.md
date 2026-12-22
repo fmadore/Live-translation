@@ -15,18 +15,9 @@ heading, the section being read in the bar under the masthead and an *On this pa
 user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
 
-These guides describe `main` at **[2.5.0](https://github.com/fmadore/Live-translation/releases/tag/v2.5.0)**
-(21 December 2026), which adds an optional StoreKit 2 tip jar to the Mac App Store build, unifies
-the compact transcript export-format selector, adds a five-second macOS System Audio Recording
-stall hint and refreshes the Mac App Store screenshots and EN/FR/DE listings on top of
-**[2.4.0](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0)** (21 December 2026),
-**[2.3.2](https://github.com/fmadore/Live-translation/releases/tag/v2.3.2)** (18 December 2026),
-**[2.3.1](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1)** (15 December 2026) and
-**[2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0)**
-(published on 14 December 2026 and live in the Microsoft Store; 1.16.0 is live in the Mac App
-Store). See the release sections
-below for each version's notes and Store handoff, and the
-[app reviews](app-review-2026-12-21.md) and [archive](archive/) for earlier audits.
+These guides describe **[2.6.0](https://github.com/fmadore/Live-translation/releases/tag/v2.6.0)**, prepared on 22 December 2026. Both Stores
+had 2.4.0 that day. The release sections below link each version's notes and Store handoff; the
+[app reviews](app-review-2026-12-21.md) and [archive](archive/) keep earlier audits.
 
 ## Using the app
 
@@ -68,6 +59,15 @@ below for each version's notes and Store handoff, and the
 - [Repository statistics](repository-statistics.md): downloads per version and visits to the
   repository, recorded daily on the `stats` branch.
 
+## Release 2.6.0 (22 December 2026)
+
+- [Release notes](release-2.6.0.md): a clearer window, dictation and reconnection that keep their
+  words, Mistral subtitles on Voxtral Realtime 3.1, and the fixes of the
+  [21 December review](app-review-2026-12-21.md) ([#409](https://github.com/fmadore/Live-translation/pull/409)–[#412](https://github.com/fmadore/Live-translation/pull/412)).
+- [Release handoff](store-updates.md#release-260-handoff),
+  [Microsoft Store copy](store-listing.md), [Partner Center walkthrough](partner-center-walkthrough.md)
+  and [Mac App Store submission notes](mac-app-store.md).
+
 ## Release 2.5.0 (21 December 2026)
 
 - [Release notes](release-2.5.0.md): optional StoreKit 2 tip jar for the Mac App Store
@@ -80,7 +80,7 @@ below for each version's notes and Store handoff, and the
   [Microsoft Store copy](store-listing.md) and
   [Mac App Store submission notes](mac-app-store.md).
 
-## Release 2.4.0 (21 December 2026)
+## Release 2.4.0 (21 December 2026, live in both Stores)
 
 - [Release notes](release-2.4.0.md): quick dictation to clipboard (`Ctrl+Shift+D` / `⇧⌘D`) using
   any local or cloud engine without touching the overlay, Zoom or meeting transcript
@@ -111,7 +111,7 @@ below for each version's notes and Store handoff, and the
 - [Release handoff](store-updates.md#release-231-handoff) and
   [the Store copy](store-listing.md).
 
-## Release 2.3.0 (14 December 2026, live in the Microsoft Store)
+## Release 2.3.0 (14 December 2026, in the Microsoft Store until 2.4.0)
 
 - [Release notes](release-2.3.0.md): resumable model downloads with 256 MiB free-space check,
   multi-stretch Silero VAD, session keep-awake, 180 s idle local model cache and clean helper

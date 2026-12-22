@@ -6,39 +6,33 @@ version. The port itself is described in [macos.md](macos.md); the Microsoft Sto
 [microsoft-store.md](microsoft-store.md). Kalamu went through the same steps first
 (`docs/mac-app-store.md` in that repository), with the same team.
 
-## Status (21 December 2026)
+## Status (22 December 2026)
 
-**1.16.0 (build 9) passed App Review and is live on the
-[Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)** as of
-21 December 2026 (submitted 23 November 2026, replacing 1.13.1 which had waited unanswered since
-11 November and was withdrawn). **2.4.0 (build 30) was submitted for App Review on 21 December 2026**
-(uploaded from tag `v2.4.0` via *Mac App Store*
-[run 50755969233](https://github.com/fmadore/Live-translation/actions/runs/50755969233)), and
-**TestFlight build 33** (`main`, [run 50811677430](https://github.com/fmadore/Live-translation/actions/runs/50811677430))
-verified the optional StoreKit 2 tip jar live on macOS 27.2 on 21 December 2026. **2.5.0 is now
-prepared** to supersede or follow 2.4.0 on the Mac App Store, bringing every release from 1.17.0
-through 2.5.0 to Mac App Store users: Cohere Transcribe 2 (Nano and 2B via the sandboxed
-`transcribe-helper`), Qwen LiveTranslate (Alibaba Cloud, 60 languages), quick dictation to clipboard
-(`⇧⌘D`), up to 1,000 Names and terms with file import/export, the redesigned operator interface with
-one-click saved overlay positions and profile updates, Gemini 4 Live Translate and Gemini Transcribe
-Live 1 with local Silero pause detection, resumable model downloads with free-space checks, session
-keep-awake, operator window text size (`Settings → App → Text size`), `Settings…` (`⌘,`) in the
-application menu, the macOS full-screen overlay fix (`tao` 0.37.3), device-loss recovery banners,
-Zoom echo suppression, consistent compact transcript export-format dropdown styling, a five-second
-System Audio Recording stall hint, and the optional StoreKit 2 tip jar
+**2.4.0 (build 30) is live on the
+[Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)** since
+22 December 2026, replacing 1.16.0 (live from 21 December 2026). It brought every release from
+1.17.0 through 2.4.0 to Mac App Store users.
+
+**2.5.0** was tagged on 21 December 2026 and uploaded the same day
+([run 50827165647](https://github.com/fmadore/Live-translation/actions/runs/50827165647)); whether
+it was submitted for App Review is not recorded here. **2.6.0 is prepared**: its What's New and
+review notes below say what changed since 2.4.0, the optional tip jar of 2.5.0 included, so they
+serve whether or not 2.5.0 goes live first
 ([#203](https://github.com/fmadore/Live-translation/issues/203)).
 
-The listing's primary language is English (U.K.). The promotional text, What's New, description and
-review notes below are updated for **2.5.0**. The store build never checks for new versions; only
-the disk image can. The screenshots for the release after 2.5.0 (ten images at 2560 × 1600 in
-English, French and German, Light theme, no alpha) are in
-[store-screenshots/mac](store-screenshots/README.md#mac-app-store); a 2.5.0 submission takes the
-English ones of 2.4.0, at the tag `v2.5.0`. The 5 November 2026
-upload is a 1.12-era build: do not submit it. The Mac App Store version remains **free**, with
-every feature unlocked. Starting in **2.5.0**, the store build includes an optional StoreKit 2 **tip
-jar** of three consumable in-app purchases ([#203](https://github.com/fmadore/Live-translation/issues/203));
-the Paid Applications Agreement, App Store Small Business Program enrolment and all three consumable
-products are set up in App Store Connect.
+**The listing is in English only.** On 22 December 2026 the store's French and German pages showed
+the English text. The French and German listings below are ready to add: in App Store Connect, add
+both languages to the version page, then paste each one's texts and upload its screenshots. The
+store also gives English as the app's only language, because the app declares no other to macOS.
+
+The listing's primary language is English (U.K.). The store build never checks for new versions;
+only the disk image can. The screenshots of 2.6.0 (ten images at 2560 × 1600 in English, French and
+German, Light theme, no alpha) are in
+[store-screenshots/mac](store-screenshots/README.md#mac-app-store). The 5 November 2026
+upload is a 1.12-era build: do not submit it. The Mac App Store version is **free**, with
+every feature unlocked. From **2.5.0** the store build has an optional StoreKit 2 **tip
+jar** of three consumable in-app purchases; the Paid Applications Agreement, App Store Small
+Business Program enrolment and all three consumable products are set up in App Store Connect.
 
 What is ready in the repository:
 
@@ -65,7 +59,7 @@ What is ready in the repository:
 - **US-storefront decision (#203):** the Mac App Store build uses StoreKit in-app tips everywhere
   and never shows the Buy Me a Coffee link, even on the US storefront — avoiding storefront-country
   branching and Apple 3.1.1(a) external-link review friction.
-- the privacy policy's macOS and tip-jar sections (updated 21 December 2026).
+- the privacy policy's macOS and tip-jar sections (effective 22 December 2026).
 
 Every secret below and the `APPLE_APP_ID` variable (`6831243754`) were set on 5 November 2026.
 Build **30** (`v2.4.0`, run `50755969233`) was uploaded and submitted for App Review on 21 December
@@ -76,9 +70,9 @@ dictation's no-microphone path, full-screen overlay, Gemini bilingual translatio
 first-use consent dialog) and the 10 updated 1280 × 800 App Store screenshots — and **TestFlight
 build 33** (`run 50811677430`) verified the StoreKit 2 tip jar (`$1.99` / `$4.99` / `$9.99`,
 Sandbox purchase) and compact export dropdown live ([macos.md](macos.md#third-run-21-december-2026-240-sandboxed)).
-What remains for **2.5.0**: upload from tag `v2.5.0`, attach the three consumable tip products
-(with their Settings → App review screenshot) and the 10 refreshed screenshots in App Store Connect,
-and submit for App Review. The one question that was open,
+What remains for **2.6.0**: upload from tag `v2.6.0`, attach the three consumable tip products
+(with their Settings → App review screenshot) unless a 2.5.0 submission already carried them, add
+the French and German listings, replace the screenshots, and submit for App Review. The one question that was open,
 [system audio in the sandbox](#the-open-question-system-audio-in-the-sandbox), is answered.
 
 ## The open question: system audio in the sandbox
@@ -204,11 +198,11 @@ question touches generated content. The expected rating is 4+.
 
 **Content rights**: *No*: the app contains, shows or accesses no third-party content of its own.
 
-## The listing (English, U.K., for 2.5.0)
+## The listing (English, U.K., for 2.6.0)
 
 Every paragraph is one unwrapped line for pasting. Screenshots must show the Mac app
 (Guideline 2.3.3), at one of App Store Connect's Mac sizes (1280 × 800, 1440 × 900, 2560 × 1600
-or 2880 × 1800), with no alpha channel. The set for the release after 2.5.0, ten images at 2560 × 1600 in each of
+or 2880 × 1800), with no alpha channel. The set for 2.6.0, ten images at 2560 × 1600 in each of
 the three languages, is in [store-screenshots/mac](store-screenshots/README.md#mac-app-store):
 compare it with the app on a Mac before uploading it.
 
@@ -230,27 +224,28 @@ captions,subtitles,translate,transcribe,whisper,offline,overlay,meeting,lecture,
 Live captions over calls, slides, videos and games. Transcribe offline with Whisper or Cohere on Apple silicon, or translate with your Gemini, OpenAI, DeepL or Qwen key.
 ```
 
-**What's New in This Version — 2.5.0** (4,000 characters at most; covers every release since 1.16.0):
+**What's New in This Version — 2.6.0** (4,000 characters at most; covers 2.5.0 and 2.6.0, since 2.4.0):
 
 ```text
-A major update bringing nine releases of improvements since 1.16.0:
+A clearer window:
+- When Start is greyed out, a short reason sits beside it, such as Download a model to start, and only required checks are amber.
+- Engines take one line each until you choose one. During a session, saving and clearing the transcript are in one Export menu, and each audio source has a single row with its state and level.
+- Captions come first in a narrow window, and Settings > Captions shows a bright and a dark sample together.
+- With two speakers and two caption languages, the overlay names each speaker once and keeps their two languages together.
 
-Offline engines:
-- Cohere Transcribe 2 joins Whisper under On this computer: download Cohere Nano (503 MiB) or Cohere 2B (1,340 MiB) once for faster, more accurate offline captions in 14 languages (English, French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese and Arabic).
-- Interrupted local model downloads now resume where they left off after checking for spare disk space, back-to-back local sessions restart instantly from a 3-minute model cache, and your Mac stays awake while captions run.
+Dictation and sessions:
+- Dictation carries on when you retry after a lost microphone, copies your last words, and the app asks before quitting if dictated text would be lost.
+- When a cloud connection drops, you see straight away that it is reconnecting, and why.
+- Mistral subtitles use Voxtral Realtime 3.1. OpenAI subtitles close each sentence while the speaker goes on, Gemini translation keeps the last words when you stop, and Qwen retries after a rate limit.
+- System audio comes back after a short interruption, and follows headphones that change quality when a call opens their microphone.
+- Long transcripts and saved sessions respond faster.
 
-Quick dictation and smoother meetings:
-- New Dictate button (⇧⌘D) beside Rehearse: speak into your microphone using any local or cloud engine — including live translation — and copy clean plain text straight to the clipboard on Stop & copy, without showing anything on the overlay, in Zoom or in your meeting history.
-- Redesigned setup and live rail with collapsible optional panels, one-click meeting profile loading and in-place updates, and up to six named saved overlay positions for switching between displays without entering move mode.
-- Names and terms now holds up to 1,000 entries with multi-line paste, .txt/.csv import, export and instant search.
-- New Text size setting (90%–150%) for the operator window under Settings > App, Settings… (⌘,) in the Mac application menu, consistent transcript export dropdown styling, and a Loudspeakers? pre-flight reminder for Both sources.
-- Optional tip jar under Settings > App > Support development: every feature remains free, and voluntary tips unlock nothing.
-
-Cloud engines and reliability:
-- Qwen LiveTranslate (Alibaba Cloud Model Studio, Singapore) adds 60 translation languages with your own API key.
-- Google Gemini moves to stable Gemini 4 Live Translate (with Names and terms support and sentence-by-sentence finalisation) and Gemini Transcribe Live 1 (paired with local speech detection for cleaner pause cuts, live detected-language badge and automatic right-to-left layout).
-- Mistral subtitles accept an optional spoken-language hint across 98 languages; Gemini, Mistral and OpenAI report actual billed usage to the live cost meter; and rate-limited sessions respect server Retry-After delays.
-- Reliability fixes: the overlay stays over full-screen apps again, opens along the bottom of the primary display until placed and fits small screens; a five-second hint flags stalled System Audio Recording permission; recovery banners appear when a captured app closes or an audio device disconnects; room-microphone echo stays out of Zoom captions; and Pashto and Yiddish display right to left.
+On your Mac:
+- Quit in the Dock, logging out and restarting ask about unsaved lines, as Quit in the menu does.
+- The application menu follows the interface language.
+- If the Keychain is locked, the app says so instead of asking for your API key again.
+- A hint appears after five seconds when macOS holds back the System Audio Recording question.
+- Optional tip jar under Settings > App > Support development: every feature stays free, and tips unlock nothing.
 ```
 
 **Description** (4,000 characters at most):
@@ -258,7 +253,7 @@ Cloud engines and reliability:
 ```text
 Follow any meeting, lecture, video call or slide deck with live captions floating right where people look. Live Translation & Subtitles transcribes speech locally on your Mac with Whisper or Cohere Transcribe 2: download a model once and run captions completely offline, with no account or subscription. Whisper also translates into English offline. When your audience reads another language, plug in your own Google Gemini, OpenAI, DeepL or Qwen (Alibaba Cloud) API key for live cloud translation (provider charges may apply; DeepL requires a paid API plan).
 
-Captions float in a transparent, click-through overlay over calls, slides, videos, games or full-screen apps across every Space, without injecting anything into the app underneath. Save up to six named positions to switch displays in one click. Capture a room microphone, your Mac's system audio, a single app, or both together. In Zoom, send one language into Zoom's caption bar with the host's API token — nothing for attendees to install.
+Captions float in a transparent, click-through overlay over calls, slides, videos, games or full-screen apps across every Space, without injecting anything into the app underneath. Save up to six named positions to switch displays in one click. Capture a room microphone, your Mac's system audio, a single app, or microphone and system audio together. In Zoom, send one language into Zoom's caption bar with the host's API token — nothing for attendees to install.
 
 For offline subtitles, pick a multilingual Whisper model (Tiny 31 MiB, Base 57 MiB, Small 182 MiB or Large v3 Turbo 547 MiB) and one of 99 languages or auto-detection; recognition runs on your Mac's GPU via Metal with no internet connection. In 14 languages (English, French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese and Arabic), Cohere Transcribe Nano (503 MiB) or 2B (1,340 MiB) runs fast on the CPU with higher accuracy (transcription only). Resumable downloads, a 3-minute cache and built-in speech detection keep offline sessions responsive and quiet over silence. Whisper translates any of its 99 languages into English (choose Small; Large v3 Turbo only transcribes). For other languages, translate live into 78 languages with Gemini, 60 with Qwen LiveTranslate, 42 with DeepL (experimental) or 13 with OpenAI, showing up to two languages at once. Gemini, Mistral and OpenAI also offer cloud subtitles with your own key. Add up to 1,000 custom names and terms — typed, pasted or imported from text or CSV — for accurate spelling. If a cloud engine stops mid-session, one click switches to offline Whisper or Cohere in the same session.
 
@@ -298,27 +293,28 @@ sous-titres,traduction,transcription,whisper,hors-ligne,réunion,conférence,zoo
 Sous-titres sur vos appels, diapos, vidéos et jeux. Transcrivez hors ligne avec Whisper ou Cohere sur Apple Silicon, ou traduisez avec Gemini, OpenAI, DeepL ou Qwen.
 ```
 
-**Nouveautés de cette version — 2.5.0** (4 000 caractères max.) :
+**Nouveautés de cette version — 2.6.0** (4 000 caractères max.) :
 
 ```text
-Cette mise à jour réunit neuf versions d’améliorations depuis la 1.16.0 :
+Une fenêtre plus claire :
+- Quand Démarrer est grisé, la raison s’affiche à côté, par exemple « Téléchargez un modèle pour démarrer », et seules les vérifications requises sont en orange.
+- Chaque moteur tient sur une ligne tant qu’il n’est pas choisi. Pendant une séance, enregistrer et effacer la transcription passent dans un seul menu Exporter, et chaque source audio a une seule ligne avec son état et son niveau.
+- Les sous-titres passent en premier dans une fenêtre étroite, et Paramètres > Sous-titres montre ensemble un exemple clair et un exemple sombre.
+- Avec deux intervenants et deux langues, la surimpression nomme chacun une fois et garde ses deux langues ensemble.
 
-Moteurs hors ligne :
-- Cohere Transcribe 2 rejoint Whisper sous Sur cet ordinateur. Téléchargez une fois Cohere Nano (503 Mio) ou Cohere 2B (1 340 Mio) pour obtenir des sous-titres hors ligne plus rapides et plus précis dans 14 langues (allemand, anglais, arabe, chinois, coréen, espagnol, français, grec, italien, japonais, néerlandais, polonais, portugais et vietnamien).
-- Les téléchargements interrompus reprennent où ils s’étaient arrêtés après vérification de l’espace disque libre. Un cache de 3 minutes relance aussitôt les séances locales consécutives et votre Mac reste éveillé pendant le sous-titrage.
+Dictée et séances :
+- La dictée continue quand vous réessayez après la perte du micro, copie vos derniers mots, et l’application demande confirmation avant de quitter si du texte dicté allait être perdu.
+- Si une connexion cloud tombe, la reconnexion et sa raison s’affichent aussitôt.
+- Les sous-titres Mistral utilisent Voxtral Realtime 3.1. Ceux d’OpenAI terminent chaque phrase pendant que l’orateur continue, la traduction Gemini garde les derniers mots à l’arrêt et Qwen réessaie après une limite de débit.
+- L’audio du système revient après une courte interruption et suit un casque dont la qualité change quand un appel ouvre son micro.
+- Les longues transcriptions et l’historique répondent plus vite.
 
-Dictée rapide et réunions :
-- Nouveau bouton Dicter (⇧⌘D) à côté de Répéter : parlez au micro avec un moteur local ou cloud, y compris en traduction, puis copiez un texte brut dans le presse-papiers avec Arrêter et copier, sans rien afficher sur la surimpression, dans Zoom ni dans l’historique.
-- Panneau de configuration et de suivi réorganisé avec sections repliables, profils de réunion chargés et mis à jour en un clic, et jusqu’à six positions nommées pour changer d’écran sans ouvrir le mode déplacement.
-- Noms et termes accepte jusqu’à 1 000 entrées avec collage multiligne, import et export .txt/.csv et recherche instantanée.
-- Nouveau réglage Taille du texte (90 % à 150 %) sous Réglages > App, entrée Réglages… (⌘,) dans le menu de l’application, menu de format d’export harmonisé et rappel Haut-parleurs ? avant séance avec Les deux sources.
-- Pourboires facultatifs sous Réglages > App > Soutenir le développement : toutes les fonctions restent gratuites et les pourboires ne débloquent rien.
-
-Moteurs cloud et fiabilité :
-- Qwen LiveTranslate (Alibaba Cloud Model Studio, Singapour) ajoute 60 langues de traduction avec votre propre clé API.
-- Google Gemini passe à Gemini 4 Live Translate (avec Noms et termes et finalisation phrase par phrase) et Gemini Transcribe Live 1 (détection locale de la parole, indicateur de langue détectée et affichage automatique de droite à gauche).
-- Les sous-titres Mistral acceptent un indice de langue parlée parmi 98 langues. Gemini, Mistral et OpenAI remontent la consommation réelle au compteur de coût et les reconnexions respectent le délai Retry-After.
-- Correctifs : la surimpression reste au-dessus des apps en plein écran, s’ouvre au bas de l’écran principal et s’adapte aux petits écrans. Un indice après 5 secondes signale une autorisation Enregistrement de l’audio du système bloquée, des bannières signalent la fermeture d’une app ou la perte d’un périphérique, l’écho du micro reste hors de Zoom, et le pachto comme le yiddish s’affichent de droite à gauche.
+Sur votre Mac :
+- Quitter depuis le Dock, fermer la session ou redémarrer demande confirmation s’il reste des lignes non enregistrées, comme Quitter dans le menu.
+- Le menu de l’application suit la langue de l’interface.
+- Si le trousseau est verrouillé, l’application le dit au lieu de redemander votre clé API.
+- Un indice s’affiche après cinq secondes quand macOS retient la demande d’enregistrement de l’audio du système.
+- Pourboires facultatifs sous Paramètres > Application > Soutenir le développement : toutes les fonctions restent gratuites et les pourboires ne débloquent rien.
 ```
 
 **Description** (4 000 caractères max.) :
@@ -326,7 +322,7 @@ Moteurs cloud et fiabilité :
 ```text
 Suivez vos réunions, cours, appels vidéo et diaporamas avec des sous-titres en direct là où porte le regard. Live Translation & Subtitles transcrit la parole sur votre Mac avec Whisper ou Cohere Transcribe 2. Téléchargez un modèle une fois, puis sous-titrez hors ligne, sans compte ni abonnement. Whisper traduit aussi vers l’anglais hors ligne. Pour d’autres langues, utilisez votre clé API Google Gemini, OpenAI, DeepL ou Qwen (Alibaba Cloud) : les fournisseurs facturent leur usage, et DeepL exige un forfait payant.
 
-Les sous-titres flottent dans une surimpression transparente et traversable aux clics sur vos appels, diapos, vidéos, jeux ou apps plein écran dans tous les Spaces. Pour suivre le chat vocal d’un jeu en ligne dans une autre langue, la fenêtre reste indépendante et n’injecte rien dans le jeu. Enregistrez six positions nommées pour changer d’écran en un clic. Captez un micro, l’audio système du Mac, une application précise ou les deux ensemble. Dans Zoom, envoyez une langue dans la barre intégrée via le jeton d’API de l’organisateur : les participants activent les sous-titres sans rien installer.
+Les sous-titres flottent dans une surimpression transparente et traversable aux clics sur vos appels, diapos, vidéos, jeux ou apps plein écran dans tous les Spaces. Pour suivre le chat vocal d’un jeu en ligne dans une autre langue, la fenêtre reste indépendante et n’injecte rien dans le jeu. Enregistrez six positions nommées pour changer d’écran en un clic. Captez un micro, l’audio système du Mac, une application précise, ou micro et audio système ensemble. Dans Zoom, envoyez une langue dans la barre intégrée via le jeton d’API de l’organisateur : les participants activent les sous-titres sans rien installer.
 
 Hors ligne, choisissez un modèle Whisper (Tiny 31 Mio, Base 57 Mio, Small 182 Mio ou Large v3 Turbo 547 Mio) et l’une des 99 langues ou la détection automatique. La reconnaissance tourne sur le GPU via Metal, sans Internet. Dans 14 langues (allemand, anglais, arabe, chinois, coréen, espagnol, français, grec, italien, japonais, néerlandais, polonais, portugais et vietnamien), Cohere Transcribe Nano (503 Mio) ou 2B (1 340 Mio) tourne vite sur le processeur avec une précision accrue, en transcription seule. Reprise des téléchargements, cache de 3 minutes et détection vocale locale évitent le texte parasite pendant les silences. Whisper traduit ses 99 langues vers l’anglais avec Small (Large v3 Turbo transcrit seulement). Sinon, traduisez en direct vers 78 langues avec Gemini, 60 avec Qwen, 42 avec DeepL (expérimental) ou 13 avec OpenAI, jusqu’à deux langues à la fois. Gemini, Mistral et OpenAI offrent aussi des sous-titres cloud. Ajoutez jusqu’à 1 000 noms et termes (saisis, collés ou importés en .txt/.csv) pour les noms propres. Si un moteur cloud s’arrête, un clic bascule sur Whisper ou Cohere hors ligne dans la même séance.
 
@@ -361,27 +357,28 @@ untertitel,übersetzung,transkription,whisper,offline,overlay,meeting,vortrag,zo
 Live-Untertitel über Anrufen, Folien, Videos und Spielen. Offline mit Whisper oder Cohere auf Apple Silicon, oder mit Gemini-, OpenAI-, DeepL- oder Qwen-Schlüssel.
 ```
 
-**Neu in dieser Version — 2.5.0** (maximal 4.000 Zeichen):
+**Neu in dieser Version — 2.6.0** (maximal 4.000 Zeichen):
 
 ```text
-Dieses Update bündelt neun Versionen seit 1.16.0:
+Ein übersichtlicheres Fenster:
+- Ist Starten ausgegraut, steht der Grund daneben, etwa „Zum Starten Modell herunterladen“, und nur erforderliche Prüfungen sind orange.
+- Jede Engine belegt eine Zeile, bis Sie sie wählen. Während einer Sitzung liegen Speichern und Leeren des Transkripts in einem Menü Exportieren, und jede Audioquelle hat eine einzige Zeile mit Status und Pegel.
+- In einem schmalen Fenster stehen die Untertitel zuerst, und Einstellungen > Untertitel zeigt ein helles und ein dunkles Beispiel zusammen.
+- Bei zwei Sprechenden und zwei Sprachen nennt das Overlay jede Person einmal und hält ihre beiden Sprachen zusammen.
 
-Offline-Engines:
-- Cohere Transcribe 2 ergänzt Whisper unter Auf diesem Computer. Laden Sie einmal Cohere Nano (503 MiB) oder Cohere 2B (1.340 MiB) für schnellere und genauere Offline-Untertitel in 14 Sprachen (Arabisch, Chinesisch, Deutsch, Englisch, Französisch, Griechisch, Italienisch, Japanisch, Koreanisch, Niederländisch, Polnisch, Portugiesisch, Spanisch und Vietnamesisch).
-- Unterbrochene Modell-Downloads setzen nach einer Speicherplatzprüfung an der letzten Stelle fort. Ein 3-Minuten-Cache startet lokale Folgesitzungen ohne Wartezeit, und Ihr Mac bleibt während laufender Untertitel wach.
+Diktat und Sitzungen:
+- Das Diktat läuft weiter, wenn Sie es nach einem Mikrofonausfall erneut versuchen, kopiert Ihre letzten Wörter, und die App fragt vor dem Beenden, falls diktierter Text verloren ginge.
+- Bricht eine Cloud-Verbindung ab, sehen Sie sofort, dass sie neu aufgebaut wird und warum.
+- Mistral-Untertitel nutzen Voxtral Realtime 3.1. OpenAI-Untertitel schließen jeden Satz ab, während weitergesprochen wird, Gemini-Übersetzungen behalten beim Stoppen die letzten Wörter, und Qwen versucht es nach einem Ratenlimit erneut.
+- Systemaudio kommt nach einer kurzen Unterbrechung zurück und folgt Kopfhörern, deren Qualität wechselt, wenn ein Anruf ihr Mikrofon öffnet.
+- Lange Transkripte und der Verlauf reagieren schneller.
 
-Schnelldiktat und Meetings:
-- Neue Schaltfläche Diktieren (⇧⌘D) neben Probelauf: Sprechen Sie mit einer lokalen oder Cloud-Engine – auch mit Live-Übersetzung – ins Mikrofon und kopieren Sie reinen Text per Stopp & kopieren direkt in die Zwischenablage, ohne Overlay, Zoom oder Verlauf zu berühren.
-- Überarbeitete Einrichtung und Live-Leiste mit einklappbaren Bereichen, Profilen zum Laden und Aktualisieren per Klick sowie bis zu sechs benannten Overlay-Positionen für den Bildschirmwechsel ohne Verschiebemodus.
-- Namen und Begriffe fasst bis zu 1.000 Einträge mit mehrzeiligem Einfügen, Import und Export als .txt/.csv sowie Sofortsuche.
-- Neue Textgröße (90 % bis 150 %) für das Bedienfenster unter Einstellungen > App, Einstellungen… (⌘,) im App-Menü, einheitliches Exportformat-Auswahlfeld und ein Lautsprecher?-Hinweis vor Sitzungen mit Beiden Quellen.
+Auf Ihrem Mac:
+- Beenden im Dock, Abmelden und Neustart fragen nach nicht gespeicherten Zeilen, wie Beenden im Menü.
+- Das App-Menü folgt der Sprache der Oberfläche.
+- Ist der Schlüsselbund gesperrt, sagt die App das, statt erneut nach dem API-Schlüssel zu fragen.
+- Nach fünf Sekunden erscheint ein Hinweis, wenn macOS die Frage nach der Systemaudioaufnahme zurückhält.
 - Freiwilliges Trinkgeld unter Einstellungen > App > Entwicklung unterstützen: Alle Funktionen bleiben kostenlos, Trinkgelder schalten nichts frei.
-
-Cloud-Engines und Zuverlässigkeit:
-- Qwen LiveTranslate (Alibaba Cloud Model Studio, Singapur) ergänzt 60 Übersetzungssprachen mit eigenem API-Schlüssel.
-- Google Gemini nutzt das stabile Gemini 4 Live Translate (mit Namen und Begriffen sowie satzweisem Abschluss) und Gemini Transcribe Live 1 (mit lokaler Spracherkennung für natürliche Pausen, Anzeige der erkannten Sprache und automatischer Rechts-nach-links-Darstellung).
-- Mistral-Untertitel akzeptieren einen Hinweis auf die gesprochene Sprache (98 Sprachen). Gemini, Mistral und OpenAI melden den tatsächlichen Verbrauch an die Kostenanzeige, und Ratenlimits beachten Retry-After-Wartezeiten.
-- Korrekturen: Das Overlay bleibt über Vollbild-Apps sichtbar, öffnet am unteren Rand des Hauptbildschirms und passt auf kleine Bildschirme. Ein Hinweis nach 5 Sekunden meldet eine blockierte Systemaudio-Berechtigung, Wiederherstellungsbanner erscheinen bei geschlossener App oder getrenntem Audiogerät, Saalmikrofon-Echo bleibt aus Zoom heraus, und Paschtu sowie Jiddisch laufen von rechts nach links.
 ```
 
 **Beschreibung** (maximal 4.000 Zeichen):
@@ -389,7 +386,7 @@ Cloud-Engines und Zuverlässigkeit:
 ```text
 Verfolgen Sie Meetings, Vorträge, Videoanrufe und Folien mit Live-Untertiteln direkt im Blickfeld. Live Translation & Subtitles transkribiert lokal auf Ihrem Mac mit Whisper oder Cohere Transcribe 2. Laden Sie einmal ein Modell und untertiteln Sie offline, ohne Konto oder Abo. Whisper übersetzt auch offline ins Englische. Für andere Sprachen nutzen Sie Ihren eigenen API-Schlüssel von Google Gemini, OpenAI, DeepL oder Qwen (Alibaba Cloud); es gelten die Anbietertarife, und DeepL verlangt einen kostenpflichtigen Tarif.
 
-Die Untertitel liegen in einem transparenten, klickdurchlässigen Overlay über Anrufen, Folien, Videos, Spielen oder Vollbild-Apps in allen Spaces. Auch für Sprachchat in Onlinespielen bleibt das Untertitelfenster eigenständig und greift nicht in das Spiel ein. Speichern Sie sechs benannte Positionen für den Bildschirmwechsel per Klick. Erfassen Sie Raummikrofon, macOS-Systemaudio, eine einzelne App oder beides zusammen. In Zoom senden Sie eine Sprache über den Host-API-Token direkt in Zooms Untertitelleiste; Teilnehmende schalten Untertitel ein, ohne etwas zu installieren.
+Die Untertitel liegen in einem transparenten, klickdurchlässigen Overlay über Anrufen, Folien, Videos, Spielen oder Vollbild-Apps in allen Spaces. Auch für Sprachchat in Onlinespielen bleibt das Untertitelfenster eigenständig und greift nicht in das Spiel ein. Speichern Sie sechs benannte Positionen für den Bildschirmwechsel per Klick. Erfassen Sie Raummikrofon, macOS-Systemaudio, eine einzelne App oder Mikrofon und Systemaudio zusammen. In Zoom senden Sie eine Sprache über den Host-API-Token direkt in Zooms Untertitelleiste; Teilnehmende schalten Untertitel ein, ohne etwas zu installieren.
 
 Offline wählen Sie ein Whisper-Modell (Tiny 31 MiB, Base 57 MiB, Small 182 MiB oder Large v3 Turbo 547 MiB) und eine von 99 Sprachen oder die automatische Erkennung. Die Erkennung läuft lokal per Metal auf der Mac-GPU ohne Internet. In 14 Sprachen (Arabisch, Chinesisch, Deutsch, Englisch, Französisch, Griechisch, Italienisch, Japanisch, Koreanisch, Niederländisch, Polnisch, Portugiesisch, Spanisch und Vietnamesisch) liefert Cohere Transcribe Nano (503 MiB) oder 2B (1.340 MiB) auf der CPU höhere Genauigkeit, nur zur Transkription. Fortsetzbare Downloads, 3-Minuten-Cache und lokale Spracherkennung halten Sitzungen reaktionsschnell und unterdrücken Text in Pausen. Whisper übersetzt alle 99 Sprachen ins Englische mit Small (Large v3 Turbo transkribiert nur). Sonst übersetzen Sie live in 78 Sprachen mit Gemini, 60 mit Qwen, 42 mit DeepL (experimentell) oder 13 mit OpenAI, bis zu zwei Sprachen gleichzeitig. Gemini, Mistral und OpenAI bieten auch Cloud-Untertitel. Bis zu 1.000 eigene Namen und Begriffe (.txt/.csv-Import) sichern Eigennamen. Stoppt eine Cloud-Engine, wechselt ein Klick in derselben Sitzung zu Offline-Whisper oder Cohere.
 
@@ -412,13 +409,16 @@ Paste into *App Review Information → Notes* (4,000 characters at most). A test
 spending cap may go in the review fields, never in the listing.
 
 ```text
-Live Translation & Subtitles 2.5.0 puts live captions over other apps. Free, no account, no paywall; an optional StoreKit 2 tip jar in Settings unlocks nothing.
+Live Translation & Subtitles 2.6.0 puts live captions over other apps. Free, no account, no paywall; an optional StoreKit 2 tip jar in Settings unlocks nothing.
 
-What changed since 1.16.0:
-- Optional StoreKit 2 tip jar (#203): Settings > App > Support development (and idle-footer "Leave a tip…", hidden during sessions) offers three consumable tips (Small, Medium, Large) unlocking nothing; no Restore button, no external payment link, hides silently offline or when purchases are restricted.
-- Cohere Transcribe 2 (Nano and 2B) beside Whisper under On this computer, via a bundled helper (Contents/MacOS/transcribe-helper) signed with app-sandbox and inherit. Launched on demand over stdin/stdout only (no network access in the helper). Model weights download from Hugging Face over HTTPS on user click and are SHA-256 verified; no code is downloaded.
-- Quick dictation to clipboard (Dictate beside Rehearse, or Shift-Command-D): captures the microphone with any local or cloud engine, keeps text private in the operator window (never on the overlay or Zoom), and writes plain text on Stop & copy via AppKit NSPasteboard. Never reads the clipboard, simulates typing, or needs Accessibility or Input Monitoring.
-- Added Qwen LiveTranslate (Alibaba Cloud, Singapore), Gemini 4 Live Translate and Gemini Transcribe Live 1 with local Silero VAD, 1,000 Names and terms (.txt/.csv via standard panels), saved overlay positions, Settings > App > Text size, resumable downloads, keep-awake, a 5-second System Audio Recording stall hint, and full-screen overlay, toolbar and recovery fixes.
+What changed since 2.4.0:
+- Optional StoreKit 2 tip jar (new in 2.5.0): Settings > App > Support development (and idle-footer "Leave a tip…", hidden during sessions) offers three consumable tips (Small, Medium, Large) unlocking nothing; no Restore button, no external payment link, hides silently offline or when purchases are restricted.
+- Clearer window: a greyed-out Start says what it waits for, engines take one line until chosen, and Export in the transcript toolbar holds saving and clearing during a session.
+- Quit in the Dock, log-out and restart ask about an unsaved transcript; the application menu follows the interface language.
+- Fixes to dictation, reconnection and system audio, and Mistral subtitles on Voxtral Realtime 3.1. No new permission, entitlement or network recipient.
+
+Bundled helper: Cohere Transcribe 2 runs in Contents/MacOS/transcribe-helper, signed with app-sandbox and inherit, launched on demand over stdin/stdout only, with no network access.
+Quick dictation (Dictate beside Rehearse, or Shift-Command-D) captures the microphone, keeps the text in the operator window and writes plain text on Stop & copy via AppKit NSPasteboard. It never reads the clipboard, simulates typing, or needs Accessibility or Input Monitoring.
 
 Real speech recognition without any account or API key:
 1. Open the app. Under Subtitles > On this computer, download Whisper Tiny (~31 MiB) or Base (~57 MiB) — or Cohere Nano (~503 MiB) to test transcribe-helper. Weights are data for built-in recognizers, downloaded over HTTPS from Hugging Face and SHA-256 verified; no code is downloaded. Whisper uses Metal (or CPU switch), Cohere uses CPU via transcribe-helper, and bundled Silero VAD skips silence.
@@ -440,7 +440,7 @@ Public AppKit overlay only (borderless transparent non-activating panel across e
 1. **Release it as usual** (the release workflow builds the Windows packages, the notarised disk
    image, the Homebrew cask update and the Linux packages). The store build reads the version from
    `src-tauri/tauri.conf.json`.
-2. **Upload**: Actions → *Mac App Store* → *Run workflow*, on the tag (e.g. `v2.5.0`), with
+2. **Upload**: Actions → *Mac App Store* → *Run workflow*, on the tag (e.g. `v2.6.0`), with
    *upload* ticked. It builds the sandboxed app and `transcribe-helper` and checks that the app
    starts in its container, then signs the helper, app and package, validates and uploads. The
    build number is the workflow's run number, which always rises, as App Store Connect requires.
@@ -454,7 +454,7 @@ Public AppKit overlay only (borderless transparent non-activating panel across e
    Account (purchase completes and shows thank-you; cancelling leaves nothing changed; Ask to Buy
    stays pending and shows thank-you once approved; offline or restricted payments hides the
    section; and the direct disk image still shows Buy Me a Coffee with no tips).
-5. **The version page**: in App Store Connect, create the new macOS version (e.g. **2.5.0**),
+5. **The version page**: in App Store Connect, create the new macOS version (e.g. **2.6.0**),
    choose the uploaded build, attach the three consumable tip products on the version page (first
    time IAPs are reviewed), paste the updated promotional text, What's New, description and review
    notes above, and confirm the 10 screenshots and URLs.
