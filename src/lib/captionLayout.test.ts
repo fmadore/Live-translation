@@ -51,6 +51,7 @@ describe('fitting rows into the window', () => {
 		expect(fitRows(38, strip, 1)).toEqual({
 			font: 38,
 			gap: 18,
+			speakerGap: 18,
 			rowHeight: strip,
 			original: false,
 			room: true
@@ -107,6 +108,42 @@ describe('fitting rows into the window', () => {
 					gap: 18,
 					original
 				});
+			}
+	});
+});
+
+describe('two speakers, captioned in two languages', () => {
+	const strip = 160 - 32;
+
+	it('holds a speaker’s rows together, and the speakers apart, at any size', () => {
+		for (const height of [90, strip, 600])
+			for (const rows of [3, 4]) {
+				const fit = fitRows(38, height, rows, false, 2);
+				expect(fit.speakerGap).toBeGreaterThan(2 * fit.gap);
+			}
+	});
+
+	it('never leaves the captions less room than evenly spaced rows', () => {
+		for (const height of [90, strip, 600])
+			for (const rows of [3, 4]) {
+				const paired = fitRows(38, height, rows, false, 2);
+				const even = fitRows(38, height, rows);
+				expect(paired.rowHeight).toBeGreaterThanOrEqual(even.rowHeight);
+				expect(paired.font).toBeGreaterThanOrEqual(even.font);
+			}
+	});
+
+	it('keeps the even gap for one speaker, and for one language each', () => {
+		expect(fitRows(38, 400, 2, false, 1)).toEqual(fitRows(38, 400, 2));
+		expect(fitRows(38, 400, 2, false, 2)).toEqual(fitRows(38, 400, 2));
+	});
+
+	it('fits the strip Snap to bottom makes at the chosen size', () => {
+		for (const rows of [3, 4])
+			for (const original of [false, true]) {
+				const height = bottomCaptionHeight(38, rows, 'fit', original, 2) - 32;
+				const fit = fitRows(38, height, rows, original, 2);
+				expect(fit).toMatchObject({ font: 38, gap: 10, speakerGap: 26, original });
 			}
 	});
 });

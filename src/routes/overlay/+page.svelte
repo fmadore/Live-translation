@@ -89,25 +89,26 @@
 
 	const lines = $derived(captions.lines);
 	const layout = $derived(captions.layout);
-	// A single speaker needs no label — the row is unambiguous, and the label would only steal
-	// width from the caption. Labels appear exactly when more than one row is on screen.
-	const showLabels = $derived(lines.length > 1);
-	// With two caption languages the rows say which language they are, as a code — at
-	// projector distance a name would crowd the caption — and the source too only when both
-	// sources are on screen.
-	const bilingualRows = $derived(lines.some((line) => line.lane === 1));
-	const bothSources = $derived(new Set(lines.map((line) => line.origin)).size > 1);
+	// The rows by speaker: someone captioned in two languages is one group of two rows, under
+	// one name. `lines` keeps each source's rows together already (`TRACK_ORDER`).
+	const speakers = $derived(
+		[...new Set(lines.map((line) => line.origin))].map((origin) => ({
+			origin,
+			lines: lines.filter((line) => line.origin === origin)
+		}))
+	);
+	// A single speaker needs no name — it is unambiguous, and the name would only steal width
+	// from the caption.
+	const showSpeakers = $derived(speakers.length > 1);
+	// With two caption languages each row says which one it is, as a code: at projector distance
+	// a language's name would crowd the caption. A row on its own needs neither.
+	const showCodes = $derived(lines.length > 1 && lines.some((line) => line.lane === 1));
 	function rowLanguage(line: { origin: Origin; lane: Lane; detectedLanguage?: string }) {
 		const override = trackLanguages?.[trackOf(line.origin, line.lane)];
 		// `null`: the engine writes the language it hears, which only the line can say.
 		if (override !== undefined)
 			return (isTargetLanguage(override) ? override : undefined) ?? line.detectedLanguage;
 		return (line.lane === 1 ? secondCaptionLanguage : captionLanguage) ?? line.detectedLanguage;
-	}
-	function rowLabel(line: { origin: Origin; lane: Lane }): string {
-		if (!bilingualRows) return originLabel[line.origin];
-		const code = (rowLanguage(line) ?? '').toUpperCase();
-		return bothSources ? `${originLabel[line.origin]} · ${code}` : code;
 	}
 	const sidePadding = $derived(
 		layout !== 'compact' ? Math.min(32, Math.max(12, winW * 0.025)) : winW * 0.065
@@ -119,7 +120,13 @@
 	// up, then without the original, then smaller — down to a hard floor, so every row shows its
 	// caption. The window keeps its size; Snap to bottom gives the operator's size its room back.
 	const rowFit = $derived(
-		fitRows(fontSize, winH - topPadding - bottomPadding, lines.length, showsOriginal)
+		fitRows(
+			fontSize,
+			winH - topPadding - bottomPadding,
+			lines.length,
+			showsOriginal,
+			speakers.length
+		)
 	);
 	const rowHeight = $derived(rowFit.rowHeight);
 	const rowFont = $derived(rowFit.font);
@@ -254,7 +261,9 @@
 
 	/** Reset an enlarged reading region to a shallow subtitle strip along the bottom. */
 	function snapToBottom() {
-		void placement.snapToBottom(bottomCaptionHeight(fontSize, lines.length, layout, showsOriginal));
+		void placement.snapToBottom(
+			bottomCaptionHeight(fontSize, lines.length, layout, showsOriginal, speakers.length)
+		);
 	}
 
 	let stage = $state<HTMLDivElement>();
@@ -295,7 +304,7 @@
 	class:interactive={placement.interactive}
 	class:stable={layout === 'stable'}
 	class:fit={layout !== 'compact'}
-	style="--row-gap: {rowFit.gap}px; --side-pad: {sidePadding}px; --top-pad: {topPadding}px; --bottom-pad: {bottomPadding}px; --fs: {rowFont}px; --original-scale: {ORIGINAL_SCALE}; --measure: {captions.width}ch; --caption-face: {captionFaceStack(
+	style="--row-gap: {rowFit.gap}px; --speaker-gap: {rowFit.speakerGap}px; --side-pad: {sidePadding}px; --top-pad: {topPadding}px; --bottom-pad: {bottomPadding}px; --fs: {rowFont}px; --original-scale: {ORIGINAL_SCALE}; --measure: {captions.width}ch; --caption-face: {captionFaceStack(
 		captionFace
 	)}; {paletteVars}"
 >
@@ -312,55 +321,72 @@
 		<!-- The break notice replaces the captions until the operator clears it; captions keep
 		     arriving underneath and are there again the moment it goes. -->
 		<div class="captions notice">
-			<div class="row">
-				<OverlayNotice
-					text={notice}
-					maxFont={noticeFont}
-					height={noticeHeight}
-					fontKey={captionFace + ':' + fontsLoaded}
-				/>
-			</div>
+			<OverlayNotice
+				text={notice}
+				maxFont={noticeFont}
+				height={noticeHeight}
+				fontKey={captionFace + ':' + fontsLoaded}
+			/>
 		</div>
 	{:else if lines.length > 0}
 		<!-- Painted only while there is something to read: with no captions the window must
 		     paint nothing at all, or it would veil the presenter's slides. -->
 		<div class="captions">
-			{#each lines as line (line.track)}
-				<div class="row">
-					<!-- The label is interface-language text sitting beside caption-language text, and
-					     it inherits `<html lang>`, which is the interface language. Correct as it is. -->
-					{#if showLabels}<span class="origin">{rowLabel(line)}</span>{/if}
-					<div class="texts">
-						<OverlayCaptionLine
-							stable={layout === 'stable'}
-							onTrim={(chars) => captions.trimStable(line.track, chars)}
-							lead={line.lead}
-							text={line.text}
-							interim={line.interim}
-							height={line.original && rowFit.original
-								? rowHeight - originalRegion - ORIGINAL_GAP
-								: rowHeight}
-							fontKey={rowFont + ':' + captionFace + ':' + fontsLoaded}
-							language={rowLanguage(line) ?? ''}
-						/>
-						{#if line.original && rowFit.original}
-							<!-- The speaker's language is whatever they spoke, which nobody has
-							     named: no `lang`, and the direction is left to the text. -->
-							<div class="original" style:margin-top="{ORIGINAL_GAP}px">
-								<OverlayCaptionLine
-									muted
-									lead=""
-									text={line.original}
-									interim={false}
-									height={originalRegion}
-									fontKey={rowFont + ':' + captionFace + ':' + fontsLoaded + ':original'}
-									language=""
-								/>
-							</div>
+			<!-- One grid for every row, so all the captions centre on the same line whatever the
+			     width of the labels beside them. The labels are interface-language text and inherit
+			     `<html lang>`, which is the interface language. Correct as it is. -->
+			<div
+				class="speakers"
+				class:named={showSpeakers}
+				class:coded={showCodes}
+				style:--labels={Number(showSpeakers) + Number(showCodes)}
+			>
+				{#each speakers as speaker (speaker.origin)}
+					<div class="speaker">
+						{#if showSpeakers}
+							<span class="label name" style:grid-row="span {speaker.lines.length}">
+								{originLabel[speaker.origin]}
+							</span>
 						{/if}
+						{#each speaker.lines as line (line.track)}
+							<div class="row">
+								{#if showCodes}
+									<span class="label">{(rowLanguage(line) ?? '').toUpperCase()}</span>
+								{/if}
+								<div class="texts">
+									<OverlayCaptionLine
+										stable={layout === 'stable'}
+										onTrim={(chars) => captions.trimStable(line.track, chars)}
+										lead={line.lead}
+										text={line.text}
+										interim={line.interim}
+										height={line.original && rowFit.original
+											? rowHeight - originalRegion - ORIGINAL_GAP
+											: rowHeight}
+										fontKey={rowFont + ':' + captionFace + ':' + fontsLoaded}
+										language={rowLanguage(line) ?? ''}
+									/>
+									{#if line.original && rowFit.original}
+										<!-- The speaker's language is whatever they spoke, which nobody has
+									     named: no `lang`, and the direction is left to the text. -->
+										<div class="original" style:margin-top="{ORIGINAL_GAP}px">
+											<OverlayCaptionLine
+												muted
+												lead=""
+												text={line.original}
+												interim={false}
+												height={originalRegion}
+												fontKey={rowFont + ':' + captionFace + ':' + fontsLoaded + ':original'}
+												language=""
+											/>
+										</div>
+									{/if}
+								</div>
+							</div>
+						{/each}
 					</div>
-				</div>
-			{/each}
+				{/each}
+			</div>
 		</div>
 	{/if}
 </div>
@@ -400,7 +426,6 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: var(--row-gap);
 		padding: var(--top-pad) var(--side-pad) var(--bottom-pad);
 		max-height: 100%;
 		overflow: hidden;
@@ -418,22 +443,60 @@
 			var(--caption-scrim-none) 100%
 		);
 	}
-	/* Centred like cinema subtitles; with labels on, the label+text pair centres as a unit. */
-	.row {
+	/* Centred like cinema subtitles, beside up to two columns of labels: who is speaking, then
+	   the language of the row. */
+	.speakers {
 		width: 100%;
 		min-height: 0;
 		max-width: var(--measure);
 		font-size: var(--fs);
-		display: flex;
-		justify-content: center;
-		align-items: baseline;
-		gap: 20px;
+		display: grid;
+		grid-template-columns: repeat(var(--labels), auto) minmax(0, 1fr);
+		column-gap: 20px;
+		row-gap: var(--speaker-gap);
 	}
-	.fit .row {
+	.speakers:not(.named, .coded) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.fit .speakers {
 		max-width: none;
 	}
+	.speaker,
+	.row {
+		display: grid;
+		grid-template-columns: subgrid;
+		align-items: baseline;
+		min-height: 0;
+	}
+	.speaker {
+		grid-column: 1 / -1;
+		row-gap: var(--row-gap);
+	}
+	.row {
+		grid-column: 1 / -1;
+	}
+	.named .row {
+		grid-column-start: 2;
+	}
+	/* With two languages the name stands for both rows: centred on the pair, beside a rule as
+	   tall as it. The rule stays when only one of them has text, so nothing shifts as the other
+	   arrives. */
+	.named.coded .name {
+		align-self: stretch;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-inline-end: -8px;
+	}
+	.named.coded .name::after {
+		content: '';
+		align-self: stretch;
+		width: 2px;
+		background: var(--caption-ink-label);
+		box-shadow: 0 0 3px var(--caption-halo-soft);
+	}
 	.texts {
-		flex: 1 1 auto;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
@@ -441,15 +504,19 @@
 	.original {
 		font-size: calc(var(--fs) * var(--original-scale));
 	}
-	.origin {
-		flex: 0 0 auto;
+	.label {
 		font-weight: 600;
 		/* Scales with the caption so the label stays legible at projector distance. */
 		font-size: max(11px, calc(var(--fs) * 0.37));
 		line-height: 1;
 		letter-spacing: var(--tracking-caps);
 		text-transform: uppercase;
-		color: var(--caption-ink-label);
+		/* A finished caption's ink and halo: the backing is thin where the top row sits, and over
+		   a bright slide a fainter label was lost there. Its size and capitals set it apart. */
+		color: var(--caption-ink-final);
+		text-shadow:
+			0 1px 3px var(--caption-halo-tight),
+			0 2px 14px var(--caption-halo-soft);
 	}
 
 	/* Windows contrast themes. The audience view opts out entirely: these captions are the

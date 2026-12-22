@@ -18,6 +18,29 @@ export function originalHeight(fontSize: number, lines: number): number {
  *  too shallow to give every row a line at the chosen size. */
 const ROW_GAP = 18;
 export const TIGHT_ROW_GAP = 6;
+
+/** The space inside one speaker's rows, and between one speaker and the next. */
+interface RowGaps {
+	gap: number;
+	speakerGap: number;
+}
+
+/** With two speakers on screen, the two rows of one captioned in two languages sit closer to
+ *  each other than to the other speaker's, so the pair reads as one person. They take no more
+ *  room together than evenly spaced rows would. One speaker alone has nobody to be told apart
+ *  from, and keeps the even gap between the languages. */
+function rowGaps(rows: number, speakers: number, tight: boolean): RowGaps {
+	if (speakers === 1 || speakers >= rows) {
+		const gap = tight ? TIGHT_ROW_GAP : ROW_GAP;
+		return { gap, speakerGap: gap };
+	}
+	return tight ? { gap: 3, speakerGap: 9 } : { gap: 10, speakerGap: 26 };
+}
+
+/** The height all the gaps take together. */
+function gapHeight({ gap, speakerGap }: RowGaps, rows: number, speakers: number): number {
+	return gap * (rows - speakers) + speakerGap * (speakers - 1);
+}
 /** The operator's own floor (`OVERLAY_FONT_MIN`): rows are shrunk to it, closing up and
  *  dropping the original speech before they go any smaller. */
 const MIN_ROW_FONT = 20;
@@ -41,8 +64,10 @@ export function rowFontSize(fontSize: number, rowHeight: number, original = fals
 export interface RowFit {
 	/** The size the rows are drawn at. */
 	font: number;
-	/** The space between rows, in px. */
+	/** The space between one speaker's rows, in px (`rowGaps`). */
 	gap: number;
+	/** The space between one speaker and the next, in px. */
+	speakerGap: number;
 	/** Each row's share of the height, in px. */
 	rowHeight: number;
 	/** Whether the original speech keeps its line under the translation. */
@@ -53,34 +78,43 @@ export interface RowFit {
 
 /**
  * How `rows` caption rows share `height` px at the operator's `fontSize`, with the original
- * speech under them when `original`. A strip sized for one source is split when a second
+ * speech under them when `original`. `speakers` is how many people the rows belong to: fewer
+ * than `rows` when someone is captioned in two languages (`rowGaps`). A strip sized for one source is split when a second
  * source or caption language speaks, and with two of each a 160 px strip gives each row 18 px:
  * a row with no room for a line showed its label and no caption at all. So, in order, until
  * every row holds a line:
  *
- * 1. the chosen size, rows `ROW_GAP` apart;
- * 2. the rows close up to `TIGHT_ROW_GAP` and shrink, down to 20 px;
+ * 1. the chosen size, rows at their full gaps;
+ * 2. the rows close up to the tight gaps and shrink, down to 20 px;
  * 3. the original speech gives up its line, so the translation keeps one at 20 px or more;
  * 4. smaller than 20 px, down to `LEAST_ROW_FONT`.
  *
  * The window is never resized for it: where it sits and how tall it is are the operator's,
  * and Snap to bottom gives the chosen size its room back.
  */
-export function fitRows(fontSize: number, height: number, rows: number, original = false): RowFit {
+export function fitRows(
+	fontSize: number,
+	height: number,
+	rows: number,
+	original = false,
+	speakers = rows
+): RowFit {
 	const count = Math.max(1, rows);
-	const attempt = (gap: number, withOriginal: boolean) => {
-		const rowHeight = Math.max(0, (height - (count - 1) * gap) / count);
+	const people = Math.max(1, speakers);
+	const attempt = (tight: boolean, withOriginal: boolean) => {
+		const gaps = rowGaps(count, people, tight);
+		const rowHeight = Math.max(0, (height - gapHeight(gaps, count, people)) / count);
 		const font = rowFontSize(fontSize, rowHeight, withOriginal);
-		return { font, gap, rowHeight, original: withOriginal, room: true };
+		return { font, ...gaps, rowHeight, original: withOriginal, room: true };
 	};
-	const roomy = attempt(ROW_GAP, original);
+	const roomy = attempt(false, original);
 	if (roomy.font >= fontSize) return roomy;
 	const floor = Math.min(fontSize, MIN_ROW_FONT);
 	if (original) {
-		const closed = attempt(TIGHT_ROW_GAP, true);
+		const closed = attempt(true, true);
 		if (closed.font >= floor) return closed;
 	}
-	const plain = attempt(TIGHT_ROW_GAP, false);
+	const plain = attempt(true, false);
 	if (plain.font >= floor) return plain;
 	return {
 		...plain,
@@ -113,14 +147,17 @@ export function fitNoticeFont(max: number, fits: (font: number) => boolean): num
  *  the original shown, each row also gets one line of it. */
 export function bottomCaptionHeight(
 	fontSize: number,
-	origins: number,
+	visibleRows: number,
 	layout: CaptionLayout,
-	original = false
+	original = false,
+	speakers = visibleRows
 ): number {
 	// Up to four rows: two sources, each in two caption languages.
-	const rows = Math.max(1, Math.min(4, origins));
+	const rows = Math.max(1, Math.min(4, visibleRows));
+	const people = Math.max(1, Math.min(rows, speakers));
+	const gaps = rowGaps(rows, people, false);
 	const originalRow = original ? originalHeight(fontSize, 1) + ORIGINAL_GAP : 0;
-	const textHeight = (2 * fontSize * 1.34 + originalRow) * rows + ROW_GAP * (rows - 1);
+	const textHeight = (2 * fontSize * 1.34 + originalRow) * rows + gapHeight(gaps, rows, people);
 	return Math.max(160, Math.ceil(layout === 'compact' ? textHeight / 0.85 : textHeight + 32));
 }
 

@@ -34,6 +34,32 @@ for (const original of [false, true]) {
 	});
 }
 
+// The two languages of one speaker read as a pair: closer to each other than to the other
+// speaker, under one name, and every caption centred on the same line.
+for (const height of [160, 480]) {
+	test(`each speaker’s two languages are held together at ${height} px`, async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height });
+		await page.goto('/overlay/?language=bilingual-both');
+		await expect(page.locator('.captions .name')).toHaveText(['Remote', 'Room']);
+		const gaps = () =>
+			page.locator('.captions .row').evaluateAll((rows) => {
+				const boxes = rows.map((row) => row.getBoundingClientRect());
+				return boxes.slice(1).map((box, i) => Math.round(box.top - boxes[i].bottom));
+			});
+		await expect.poll(async () => (await gaps()).length).toBe(3);
+		const [remote, between, room] = await gaps();
+		expect(remote).toBe(room);
+		expect(between).toBeGreaterThan(2 * remote);
+		const centres = await page.locator('.captions .texts').evaluateAll((texts) =>
+			texts.map((text) => {
+				const box = text.getBoundingClientRect();
+				return Math.round(box.left + box.width / 2);
+			})
+		);
+		expect(new Set(centres).size).toBe(1);
+	});
+}
+
 // A notice for a break replaces the captions with one line, and shrinks, as a row does, until it
 // is inside a shallow strip. `?notice=` stands in for the operator's push in the preview.
 for (const height of [160, 72]) {

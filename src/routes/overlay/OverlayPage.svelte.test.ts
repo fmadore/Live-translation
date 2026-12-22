@@ -471,6 +471,48 @@ for (const { rows, original } of [
 	});
 }
 
+it('names each speaker once over both their languages, and nobody when one is on screen', async () => {
+	const restore = fakeStrip();
+	const view = render(Page);
+	await tick();
+	handlers.config({
+		fontSize: 38,
+		captionLayout: 'fit',
+		pace: 'immediate',
+		captionLanguage: 'fr',
+		secondCaptionLanguage: 'de'
+	});
+	const labels = () =>
+		Array.from(view.container.querySelectorAll('.speaker')).map((speaker) =>
+			Array.from(speaker.querySelectorAll('.label')).map((label) => label.textContent)
+		);
+	const say = (track: (typeof TRACKS)[number], turnId: number) =>
+		handlers.caption({
+			turnId,
+			text: `Caption ${turnId}.`,
+			sourceText: '',
+			...track,
+			final: true,
+			startMs: 0,
+			endMs: 1000
+		});
+	say(TRACKS[0], 1);
+	await tick();
+	expect(labels()).toEqual([[]]);
+	say(TRACKS[1], 2);
+	await tick();
+	expect(labels()).toEqual([['FR', 'DE']]);
+	say(TRACKS[2], 3);
+	say(TRACKS[3], 4);
+	await tick();
+	expect(labels()).toEqual([
+		['Remote', 'FR', 'DE'],
+		['Room', 'FR', 'DE']
+	]);
+	view.unmount();
+	restore();
+});
+
 it('reports a fit that needs no notice when one row has room, and an empty one at Stop', async () => {
 	const restore = fakeStrip();
 	const view = render(Page);
