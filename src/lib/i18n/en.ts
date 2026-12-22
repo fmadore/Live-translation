@@ -79,7 +79,8 @@ export const en = {
 			'Steadier groups partial updates every 450 ms. Completed text appears immediately. It reduces changes but cannot prevent provider corrections.',
 		bright: 'Bright slide',
 		dark: 'Dark slide',
-		sample: 'Clear captions help everyone follow the conversation.',
+		/** Short enough that both slides fit the settings window at the Large room size. */
+		sample: 'Captions for everyone',
 		preset: 'Reading presets',
 		standard: 'Standard',
 		projector: 'Large room',

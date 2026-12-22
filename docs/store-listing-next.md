@@ -91,7 +91,8 @@ its date. For What's new and the certification notes of the release that carries
 - **Setup and live view:** a disabled Start says what it is waiting for, and only required checks are
   amber; engines take one line until chosen; during a session, saving and clearing the transcript are
   under **Export**, and each source shows its state and level together. The screenshots of the
-  pre-flight, the engine list and the running rail are out of date too.
+  pre-flight, the engine list and the running rail are out of date too. In Settings → Captions the
+  bright and dark samples are in view together, so its screenshots change as well.
 
 ## What 2.5.0 adds
 

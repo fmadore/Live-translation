@@ -82,7 +82,7 @@ export const fr: Messages = {
 			'Le mode plus stable regroupe les résultats partiels toutes les 450 ms. Le texte final apparaît immédiatement. Les corrections du fournisseur restent possibles.',
 		bright: 'Diapositive claire',
 		dark: 'Diapositive sombre',
-		sample: 'Des sous-titres lisibles aident chacun à suivre la conversation.',
+		sample: 'Sous-titres pour tous',
 		preset: 'Préréglages de lecture',
 		standard: 'Standard',
 		projector: 'Grande salle',

@@ -81,7 +81,7 @@ export const de: Messages = {
 			'Ruhiger bündelt vorläufige Ergebnisse alle 450 ms. Fertiger Text erscheint sofort. Korrekturen des Anbieters bleiben möglich.',
 		bright: 'Helle Folie',
 		dark: 'Dunkle Folie',
-		sample: 'Gut lesbare Untertitel helfen allen, dem Gespräch zu folgen.',
+		sample: 'Untertitel für alle',
 		preset: 'Lesevoreinstellungen',
 		standard: 'Standard',
 		projector: 'Großer Raum',
