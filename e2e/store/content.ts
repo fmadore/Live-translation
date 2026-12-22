@@ -18,6 +18,13 @@ interface Content {
 	notice: string;
 	positions: [string, string];
 	sessions: [string, string, string];
+	/** The slide under the overlay, and the captions over it. */
+	slide: {
+		title: string;
+		subtitle: string;
+		points: [string, string, string];
+		captions: [string, string];
+	};
 }
 
 const EN = [
@@ -65,7 +72,20 @@ export const CONTENT: Record<Locale, Content> = {
 			'Community gardens — Annual seminar',
 			'Opening keynote — Digital Humanities',
 			'Urban mobility — Regional roundtable'
-		]
+		],
+		slide: {
+			title: 'Community gardens',
+			subtitle: 'What changes when neighbours grow food together',
+			points: [
+				'Three empty lots, now shared vegetable gardens',
+				'Volunteers meet every Saturday morning',
+				'Part of the harvest goes to the local food bank'
+			],
+			captions: [
+				'Over the past five years, our neighbourhood has turned three empty lots into shared vegetable gardens.',
+				'Volunteers meet every Saturday morning to water the beds and share the harvest.'
+			]
+		}
 	},
 	fr: {
 		talk: FR,
@@ -81,7 +101,20 @@ export const CONTENT: Record<Locale, Content> = {
 			'Jardins partagés — Séminaire annuel',
 			'Conférence inaugurale — Humanités numériques',
 			'Mobilité urbaine — Table ronde régionale'
-		]
+		],
+		slide: {
+			title: 'Jardins partagés',
+			subtitle: 'Ce qui change quand un quartier cultive ensemble',
+			points: [
+				'Trois terrains vagues devenus potagers collectifs',
+				'Rencontres des bénévoles chaque samedi matin',
+				'Une part de la récolte offerte à la banque alimentaire'
+			],
+			captions: [
+				'Depuis cinq ans, notre quartier a transformé trois terrains vagues en potagers collectifs.',
+				'Chaque samedi matin, les bénévoles arrosent et partagent la récolte.'
+			]
+		}
 	},
 	de: {
 		talk: DE,
@@ -97,6 +130,19 @@ export const CONTENT: Record<Locale, Content> = {
 			'Gemeinschaftsgärten — Jahresseminar',
 			'Eröffnungsvortrag — Digital Humanities',
 			'Mobilität in der Stadt — Regionales Forum'
-		]
+		],
+		slide: {
+			title: 'Gemeinschaftsgärten',
+			subtitle: 'Was sich verändert, wenn Nachbarn gemeinsam anbauen',
+			points: [
+				'Drei Brachflächen wurden zu gemeinsamen Gemüsebeeten',
+				'Freiwillige treffen sich jeden Samstagmorgen',
+				'Ein Teil der Ernte geht an die örtliche Tafel'
+			],
+			captions: [
+				'In fünf Jahren hat unser Viertel drei Brachflächen in Gemüsebeete verwandelt.',
+				'Jeden Samstagmorgen gießen Freiwillige die Beete und teilen die Ernte mit der Tafel.'
+			]
+		}
 	}
 };

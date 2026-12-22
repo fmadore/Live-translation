@@ -492,7 +492,7 @@ microphone, the sandboxed build.
 An Apple silicon Mac Studio, macOS 27.2, Mac Studio Speakers and a 1920 × 1080 display, no
 microphone; the **2.4.0 sandboxed build** (`Live Translation (sandbox).app`, ad hoc signed with
 `Sandbox.plist` and `Helper.plist`), driven through the accessibility interface while refreshing
-the 10 Mac App Store screenshots ([store-screenshots/mac/en](store-screenshots/README.md#mac-app-store-english)).
+the 10 Mac App Store screenshots ([store-screenshots/mac](store-screenshots/README.md#mac-app-store)).
 
 **Passed inside the App Sandbox:** startup in `~/Library/Containers/io.github.fmadore.live-translation/`
 with `overlay is a non-activating panel`, `Settings…` in the application menu, Light theme, Mac

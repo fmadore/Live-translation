@@ -411,7 +411,7 @@ history, models and WebView2 profile never touch a developer's own, and drives b
 windows over WebView2's DevTools port. Each test starts on a first-launch profile and can quit
 and relaunch the app on it, as the placement spec does to check that the overlay reopens where
 it was placed. Both suites test the last `npm run build`. `npm run screenshots:store` reuses the
-first one's stand-in core to take the Store screenshots
+first one's stand-in core to take both Stores' screenshots
 ([how](store-screenshots/README.md#recapturing)); it checks nothing and CI does not run it.
 
 ESLint (`eslint.config.js`) holds only typed checks that svelte-check cannot make: promises

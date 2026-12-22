@@ -1,11 +1,12 @@
 // The Store screenshots of the operator window. The interface is the real one, in the
 // production bundle; the core behind it is the style suite's stand-in, so no audio is captured
-// and no provider is called. `2-overlay.png` is not taken here: it shows the overlay over a
-// slide on a real desktop.
+// and no provider is called. The two projects are the two listings: Windows in the Dark theme,
+// macOS in the Light one. The Windows `2-overlay.png` is not taken here: it is a photograph of
+// the overlay over a slide on a real desktop.
 
 import { expect, test, type Page } from '@playwright/test';
 import type { Caption, Origin, StartOptions } from '../../src/lib/types';
-import type { FakeCore } from '../style/fakeCore';
+import { FakeCore } from '../style/fakeCore';
 import {
 	LOCALES,
 	openSettings,
@@ -31,6 +32,9 @@ const WHISPER_READY = (core: FakeCore) =>
 			inUse: false
 		}
 	]);
+
+/** Whether this is the Mac App Store's set. */
+const onMac = () => test.info().project.name === 'mac';
 
 const HAS_KEY = (core: FakeCore) => core.handle('has_api_key', () => true);
 
@@ -60,9 +64,13 @@ function open(
 	const [first, second] = CONTENT[locale].positions;
 	return openWindow(page, {
 		locale,
-		theme: 'dark',
+		theme: onMac() ? 'light' : 'dark',
 		now: START,
-		prepare,
+		prepare(core) {
+			// The Mac App Store build offers no link to a donation page (App Review 3.1.1).
+			if (onMac()) core.handle('support_link_allowed', () => false);
+			prepare?.(core);
+		},
 		stored: {
 			'session.options': JSON.stringify(options),
 			'overlay.placed': 'true',
@@ -116,18 +124,21 @@ function caption(origin: Origin, seconds: number, text: string, more: Partial<Ca
 }
 
 /** Scroll the column or dialog the heading is in until it stands just below the top edge. */
-const scrollToTop = (page: Page, heading: string) =>
-	page.getByRole('heading', { name: heading, exact: true }).evaluate((el) => {
-		el.style.scrollMarginTop = '12px';
+const scrollToTop = (page: Page, heading: string, margin = 12) =>
+	page.getByRole('heading', { name: heading, exact: true }).evaluate((el, px) => {
+		el.style.scrollMarginTop = `${px}px`;
 		el.scrollIntoView({ block: 'start', behavior: 'instant' });
-	});
+	}, margin);
+
+const file = (locale: Locale, name: string) =>
+	`docs/store-screenshots/${onMac() ? 'mac/' : ''}${locale}/${name}.png`;
 
 async function shoot(app: Operator, locale: Locale, name: string) {
 	await settle(app);
 	// No focus ring: the window is shown as a mouse leaves it.
 	await app.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 	await app.page.screenshot({
-		path: `docs/store-screenshots/${locale}/${name}.png`,
+		path: file(locale, name),
 		animations: 'disabled',
 		caret: 'hide'
 	});
@@ -149,7 +160,36 @@ for (const locale of LOCALES) {
 			await expect(
 				page.getByRole('button', { name: app.t.preflight.start.subtitles })
 			).toBeVisible();
+			// The Mac's window is shorter: past the profiles, to where the engine is in view.
+			if (onMac()) await scrollToTop(page, app.t.rail.step.whatToShow);
 			await shoot(app, locale, '1-whisper');
+		});
+
+		test('2-overlay', async ({ page }) => {
+			test.skip(!onMac(), 'taken by hand on Windows');
+			// The overlay's own window, see-through where the app leaves it so, then laid over the
+			// slide where macOS would show it.
+			const strip = { x: 84, y: 566, width: 1112, height: 176 };
+			await page.setViewportSize({ width: strip.width, height: strip.height });
+			const core = await FakeCore.install(page, 'overlay');
+			await page.addInitScript(() => {
+				localStorage.setItem('overlay.captionLayout', 'stable');
+				localStorage.setItem('overlay.scrimOpacity', '0.92');
+				localStorage.setItem('overlay.fontSize', '34');
+			});
+			await page.goto('/overlay/');
+			await core.emit('status', { state: 'running', origin: 'system' });
+			for (const [i, text] of say.slide.captions.entries())
+				await core.emit('caption', caption('system', 10 + i * 9, text));
+			await expect(page.locator('.captions')).toContainText(say.slide.captions[1].slice(-12));
+			await page.evaluate(() => document.fonts.ready);
+			const overlay = await page.screenshot({ omitBackground: true, animations: 'disabled' });
+
+			await page.setViewportSize({ width: 1280, height: 800 });
+			await page.goto('about:blank');
+			await page.setContent(slide(say.slide, overlay.toString('base64'), strip));
+			await page.locator('img').evaluate((img: HTMLImageElement) => img.decode());
+			await page.screenshot({ path: file(locale, '2-overlay') });
 		});
 
 		/** A Gemini session on system audio in two caption languages, under way. */
@@ -207,7 +247,7 @@ for (const locale of LOCALES) {
 			const second = page.getByRole('button', { name: startsWith(app.t.language.second) });
 			if ((await second.getAttribute('aria-expanded')) === 'true')
 				await second.dispatchEvent('click');
-			await scrollToTop(page, app.t.rail.step.engine);
+			await scrollToTop(page, app.t.rail.step.engine, onMac() ? 4 : 12);
 			await shoot(app, locale, '4-engines-glossary');
 		});
 
@@ -243,7 +283,8 @@ for (const locale of LOCALES) {
 			await page.getByLabel(t.transcript.find.field).fill(say.find);
 			await press(page, 'button', t.overlayNotice.openLabel);
 			await page.getByLabel(t.overlayNotice.field).fill(say.notice);
-			await scrollToTop(page, t.rail.arriving);
+			// The whole notice form; on the Mac's shorter window, without the meters above it.
+			await scrollToTop(page, onMac() ? t.overlayControls.heading : t.rail.arriving);
 			await levels(app, ['system', 'microphone']);
 			await shoot(app, locale, '5-transcript-markers');
 		});
@@ -307,10 +348,32 @@ for (const locale of LOCALES) {
 				'guard.durationWarningHours': '2'
 			});
 			await openSettings(app, app.t.design.app);
-			await scrollToTop(page, app.t.window.heading);
+			await scrollToTop(page, app.t.window.heading, onMac() ? 26 : 12);
 			await shoot(app, locale, '10-app-settings');
 		});
 	});
+}
+
+/** A plain slide on the talk, with the overlay window over it. */
+function slide(
+	{ title, subtitle, points }: (typeof CONTENT)[Locale]['slide'],
+	overlay: string,
+	{ x, y, width, height }: { x: number; y: number; width: number; height: number }
+) {
+	return `<!doctype html><style>
+		body { margin: 0; padding: 78px 84px; background: #f7f8f4; color: #1f2a25;
+			font: 30px/1.3 -apple-system, 'Segoe UI', Inter, sans-serif }
+		header { margin-left: -31px; padding-left: 25px; border-left: 7px solid #12805c }
+		h1 { margin: 0; font-size: 62px; line-height: 1.15; letter-spacing: -0.02em }
+		p { margin: 12px 0 0; font-size: 27px; color: #66736d }
+		ul { margin: 64px 0 0; padding-left: 32px }
+		li { margin-bottom: 30px }
+		li::marker { color: #12805c }
+		img { position: fixed; left: ${x}px; top: ${y}px; width: ${width}px; height: ${height}px }
+	</style>
+	<header><h1>${title}</h1><p>${subtitle}</p></header>
+	<ul>${points.map((point) => `<li>${point}</li>`).join('')}</ul>
+	<img alt="" src="data:image/png;base64,${overlay}">`;
 }
 
 /** Three saved sessions, in the log format `history.ts` writes. */

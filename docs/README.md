@@ -225,7 +225,7 @@ below for each version's notes and Store handoff, and the
 - [Release handoff](store-updates.md#release-1131-handoff); 1.13.1.0 was live in the Store from
   at least 13 November 2026 until 1.14.0.0 replaced it. The 1.13.1 Mac App Store submission was
   withdrawn on 23 November and replaced by 1.16.0.
-  [Mac App Store screenshots](store-screenshots/README.md#mac-app-store-english).
+  [Mac App Store screenshots](store-screenshots/README.md#mac-app-store).
 
 ## Release 1.12.0 (tagged 27 October 2026, replaced by 1.13.1)
 

@@ -30,9 +30,10 @@ System Audio Recording stall hint, and the optional StoreKit 2 tip jar
 
 The listing's primary language is English (U.K.). The promotional text, What's New, description and
 review notes below are updated for **2.5.0**. The store build never checks for new versions; only
-the disk image can. The updated English screenshots (ten images at 1280 × 800, Light theme, no
-alpha, captured on 21 December 2026 from the 2.4.0 sandboxed build) are in
-[store-screenshots/mac/en](store-screenshots/README.md#mac-app-store-english). The 5 November 2026
+the disk image can. The screenshots for the release after 2.5.0 (ten images at 2560 × 1600 in
+English, French and German, Light theme, no alpha) are in
+[store-screenshots/mac](store-screenshots/README.md#mac-app-store); a 2.5.0 submission takes the
+English ones of 2.4.0, at the tag `v2.5.0`. The 5 November 2026
 upload is a 1.12-era build: do not submit it. The Mac App Store version remains **free**, with
 every feature unlocked. Starting in **2.5.0**, the store build includes an optional StoreKit 2 **tip
 jar** of three consumable in-app purchases ([#203](https://github.com/fmadore/Live-translation/issues/203));
@@ -207,8 +208,9 @@ question touches generated content. The expected rating is 4+.
 
 Every paragraph is one unwrapped line for pasting. Screenshots must show the Mac app
 (Guideline 2.3.3), at one of App Store Connect's Mac sizes (1280 × 800, 1440 × 900, 2560 × 1600
-or 2880 × 1800), with no alpha channel. The current set, ten images at 1280 × 800 from the 2.4.0
-sandboxed build, is in [store-screenshots/mac/en](store-screenshots/README.md#mac-app-store-english).
+or 2880 × 1800), with no alpha channel. The set for the release after 2.5.0, ten images at 2560 × 1600 in each of
+the three languages, is in [store-screenshots/mac](store-screenshots/README.md#mac-app-store):
+compare it with the app on a Mac before uploading it.
 
 **Name** (30 characters at most): `Live Translation & Subtitles`
 

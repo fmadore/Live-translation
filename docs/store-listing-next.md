@@ -95,7 +95,8 @@ its date. For What's new and the certification notes of the release that carries
   two languages together.
 - **Screenshots:** nine of the ten are retaken in English, French and German for this release
   ([how, and what each shows](store-screenshots/README.md)); replace them in Partner Center when it
-  ships. The captions stay. The Mac App Store set still shows 2.4.0 and has to be retaken on a Mac.
+  ships. The captions stay. The Mac App Store set is retaken too, now in all three
+  languages; compare it with the app on a Mac before uploading it.
 
 ## What 2.5.0 adds
 
