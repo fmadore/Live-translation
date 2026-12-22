@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { render } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import LiveTurns from './LiveTurns.svelte';
 import { setLocale } from './i18n';
+import { en } from './i18n/en';
 import { currentCaptions, options } from './stores';
 import { CAPTION_TAIL_CHARS } from './captionLayout';
 import { DEFAULT_START_OPTIONS } from './startOptions';
@@ -97,7 +99,7 @@ it('shows a short turn as it is', () => {
 
 // Review U12: the operator window's captions carry their language, as the overlay's do, so
 // Narrator reads them with that language's voice and Arabic lays out right to left.
-it('gives each caption its language and direction, and leaves the original speech unknown', () => {
+it('gives each caption its language and direction, and leaves the original speech unknown', async () => {
 	options.set({
 		...DEFAULT_START_OPTIONS,
 		mode: 'translate',
@@ -115,9 +117,18 @@ it('gives each caption its language and direction, and leaves the original speec
 	expect(view.getByText('مرحبا بكم')).toHaveAttribute('dir', 'rtl');
 	expect(view.getByText('Bienvenue')).toHaveAttribute('lang', 'fr');
 	expect(view.getByText('Bienvenue')).toHaveAttribute('dir', 'ltr');
+	// One speaker, whatever the number of languages.
+	expect(view.getByText(en.stage.newestLast)).toBeInTheDocument();
+	expect(view.queryByText(en.stage.twoSpeakers)).toBeNull();
 	// The original speech is shown once, on the first language, in a language not known here.
 	expect(view.getByText('Welcome')).toHaveAttribute('lang', '');
 	expect(view.getByText('Welcome')).toHaveAttribute('dir', 'auto');
+	currentCaptions.update((shown) => ({
+		...shown,
+		microphone: { ...turn, origin: 'microphone', text: 'شكرا', sourceText: 'Thanks' }
+	}));
+	await tick();
+	expect(view.getByText(en.stage.twoSpeakers)).toBeInTheDocument();
 	view.unmount();
 });
 

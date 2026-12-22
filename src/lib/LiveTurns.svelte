@@ -42,6 +42,8 @@
 			];
 		})
 	);
+	/** People, not blocks: one speaker captioned in two languages has two. */
+	const speakers = $derived(new Set(liveTurns.map((turn) => turn.origin)).size);
 	// With two caption languages each speaker appears twice, so each block says which language
 	// it is in; the original speech is shown once, on the first.
 	const dual = $derived(laneCount($options) === 2);
@@ -55,7 +57,7 @@
 	<h2 class="kicker">{$t.stage.onScreen}</h2>
 	<span class="stretch"></span>
 	<span class="stage-note">
-		{liveTurns.length > 1 ? $t.stage.twoSpeakers : $t.stage.newestLast}
+		{speakers > 1 ? $t.stage.twoSpeakers : $t.stage.newestLast}
 	</span>
 </div>
 

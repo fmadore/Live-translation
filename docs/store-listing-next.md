@@ -86,15 +86,16 @@ its date. For What's new and the certification notes of the release that carries
 - **macOS:** Quit in the Dock and a log-out ask about unsaved lines, and the application menu
   follows the interface language. Neither has been seen on a Mac yet.
 - **Interface:** captions first in a stacked window, a regrouped transcript toolbar and a roomier
-  history. A credential store that is locked says so instead of asking for the key again. The
-  screenshots that show the transcript toolbar or Settings → History are out of date.
+  history. A credential store that is locked says so instead of asking for the key again.
 - **Setup and live view:** a disabled Start says what it is waiting for, and only required checks are
   amber; engines take one line until chosen; during a session, saving and clearing the transcript are
-  under **Export**, and each source shows its state and level together. The screenshots of the
-  pre-flight, the engine list and the running rail are out of date too. In Settings → Captions the
-  bright and dark samples are in view together, so its screenshots change as well.
+  under **Export**, and each source shows its state and level together. In
+  Settings → Captions the bright and dark samples are in view together.
 - **Two caption languages with two speakers.** The overlay names each speaker once and holds their
-  two languages together. A screenshot of the overlay with four rows shows the old layout.
+  two languages together.
+- **Screenshots:** nine of the ten are retaken in English, French and German for this release
+  ([how, and what each shows](store-screenshots/README.md)); replace them in Partner Center when it
+  ships. The captions stay. The Mac App Store set still shows 2.4.0 and has to be retaken on a Mac.
 
 ## What 2.5.0 adds
 

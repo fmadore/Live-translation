@@ -1,22 +1,25 @@
 # Store screenshots
 
-Captured 11 December 2026 from the **v2.2.0** build (`1920×1080`, 125% scaling in Microsoft Edge /
-WebView2, Dark theme, update checks disabled as in the Store package) in English (`en/`), French
-(`fr/`) and German (`de/`). Upload each language's 10 images in filename order, with the matching
-[caption](../store-listing.md#screenshots). This 10-screenshot set replaces the 6-image v1.16.1 set
-of 24 November 2026 and covers the redesigned v2.2.0 operator layout, Cohere Transcribe beside
-Whisper (*On this computer*), all five translation engines, *Names and terms*, live transcript
-markers and search, saved multi-monitor overlay positions, break notices, *Captions in Zoom*, and
-the cloud spending guard.
+Ten images in English (`en/`), French (`fr/`) and German (`de/`), `1920×1080` at 125% scaling,
+Dark theme. Upload each language's images in filename order, with the matching
+[caption](../store-listing.md#screenshots).
+
+- **Nine were taken on 22 December 2026** with `npm run screenshots:store`, from the interface
+  that follows 2.5.0. Upload them with the release that carries it, not before: the Store must
+  show the app people install.
+- **`2-overlay.png` is from the v2.2.0 build** (11 December 2026). One speaker in one language
+  looks the same since.
+
+The Store still shows the v2.2.0 set until then; it is in this folder at the tag `v2.5.0`.
 
 | File | Shows |
 | --- | --- |
 | `1-whisper.png` | Subtitles mode after an offline session (*On this computer*: Whisper or Cohere Transcribe), system audio checked, every pre-flight check green, transcript below. |
 | `2-overlay.png` | The transparent, click-through caption overlay locked low over a neutral slide (Stable reading, white captions on 92% black backing, 1920×1080). |
 | `3-bilingual.png` | The Live tab of a Gemini live-translation session into two caption languages with original speech above, live cost estimate, and one-click saved overlay positions in the running rail. |
-| `4-engines-glossary.png` | Translation setup: cloud and offline engines (Gemini 4 Live Translate, OpenAI, DeepL, Qwen LiveTranslate, On this computer), second caption language, and the expanded *Names and terms* list with import/export. |
-| `5-transcript-markers.png` | The running Transcript tab with highlighted in-transcript search (*Find*), a timestamped section marker, SRT export selector, and the break-notice form in the running rail. |
-| `6-zoom-captions.png` | The *Captions in Zoom* dialog over a running session: masked API token with reveal toggle, caption language and source selectors, and *Start sharing*. |
+| `4-engines-glossary.png` | Translation setup: cloud and offline engines (Gemini 4 Live Translate, OpenAI, DeepL, Qwen LiveTranslate, On this computer), second caption language, and the expanded *Names and terms* list. |
+| `5-transcript-markers.png` | The running Transcript tab with highlighted in-transcript search (*Find*), a timestamped section marker, the open *Export* menu set to SRT, and the break-notice form in the running rail. |
+| `6-zoom-captions.png` | The *Captions in Zoom* dialog over a running session: masked API token with reveal toggle, caption language selector, and *Start sharing*. |
 | `7-appearance.png` | Settings › Captions: presets, size, typeface, colours, contrast rating and both bright and dark slide previews. |
 | `8-reading.png` | Settings › Reading: Stable reading, caption update pace, editable filler-word list, and original speech under translations. |
 | `9-history.png` | Settings › Transcript history: saved sessions with titles, search and date/language filters, preview, and copy, export and delete controls. |
@@ -39,7 +42,9 @@ each listing language.
 `mac/en/` holds the Mac App Store set, captured on 21 December 2026 on an Apple silicon Mac Studio
 (macOS 27.2) from the **v2.4.0 sandboxed build** (`Live Translation (sandbox).app`, the store
 build's entitlements, ad hoc signed, Light theme), so no support link appears, as App Review
-requires. It matches the 10-screenshot Windows set in filename order (replacing the earlier 6-image
+requires. It still shows the interface of 2.4.0: recapture it on a Mac for the release after 2.5.0
+(the script below draws the Windows wording, and the App Store must show the Mac app). It matches
+the 10-screenshot Windows set in filename order (replacing the earlier 6-image
 November 2026 set). The listing is in English only (see
 [mac-app-store.md](../mac-app-store.md#the-listing-english-uk-for-240)). Upload in filename order.
 
@@ -98,12 +103,24 @@ with it.
 The home page's hero, `docs/assets/hero.webp`, is `en/2-overlay.png` resized to 1600×900 (WebP,
 quality 86): export it again when that screenshot changes.
 
-Re-capture whenever the UI these show changes, from a sideloaded MSIX or a release build of the
-release's tag rather than a dev build, and keep the same order and names in every language.
-Launch the app on an unlocked desktop: an overlay created while Windows is locked can stay
-invisible until it is moved and locked again. Since 1.9.0 the window follows Windows' light or
-dark app mode by default, so set Settings › App › Theme to **Dark** before
-capturing, whatever mode the capture PC is in: the whole set has to show one theme, and the
-current shots are dark. Check the current Microsoft
+Recapture whenever the interface these show changes. All but the overlay come from a script:
+
+```sh
+npm run build
+npm run screenshots:store
+```
+
+It opens the production interface in Edge, the engine WebView2 embeds, over the stand-in core of
+the style tests, plays the sample talk and writes over the nine files of each language. Nothing
+is captured, sent or billed: the meters, captions, saved sessions and cost come from
+`e2e/store/`, where the talk is in `content.ts` and each image is one test in
+`screenshots.spec.ts`. The user agent is a Windows one on any machine, so the wording is that of
+the Windows app. `-- -g " fr "` takes one language, and `BROWSER_PATH` names another Chromium
+where Edge is missing, as for the set of 22 December 2026. Look at every image before
+uploading it, and at the app itself for what the script cannot show.
+
+Take `2-overlay.png` by hand, from a sideloaded MSIX or a release build of the release's tag
+rather than a dev build. Launch the app on an unlocked desktop: an overlay created while Windows
+is locked can stay invisible until it is moved and locked again. Check the current Microsoft
 [screenshot requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images)
 and the [Store rules](../store-updates.md#screenshots) first.
