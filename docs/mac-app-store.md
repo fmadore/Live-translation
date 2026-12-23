@@ -42,11 +42,11 @@ What is ready in the repository:
   store's configuration (`src-tauri/tauri.appstore.conf.json` + `src-tauri/tauri.cohere.conf.json`)
   and the container migration that moves the disk image's data folder into the sandbox
   (`src-tauri/macos/container-migration.plist`);
-- a sandboxed variant built and started on every push by the *macOS test build* workflow, to
-  try on a Mac before the store build exists;
+- a sandboxed variant built and started by the *macOS test build* workflow, on every change to
+  `main` and on demand, to try on a Mac before the store build exists;
 - the *Mac App Store* workflow's `sandbox` job, which builds the app and `transcribe-helper` with
   the store's configuration, starts it in the sandbox and checks its container and the moved data
-  folder, on pull requests that touch the store build and before every upload;
+  folder, when the store build's files change on `main` and before every upload;
 - the question before audio first goes to each cloud provider (Guideline 5.1.2(i)), on every
   system ([decision](decisions/2026-11-05-mac-app-store.md));
 - Store-safe quick dictation to clipboard (`write_clipboard` via AppKit `NSPasteboard`, App Sandbox

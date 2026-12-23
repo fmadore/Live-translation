@@ -2,8 +2,8 @@ name: Linux test build
 
 # The Linux port (docs/linux.md): `.deb`, `.rpm` and AppImage bundles built on Ubuntu 22.04,
 # checked, started under a virtual X server with a PulseAudio server, and uploaded as a workflow
-# artifact. On a branch push that is all; release.yml calls this workflow for a tag and attaches
-# the artifact's three packages to the release.
+# artifact. On main, or run by hand on any branch, that is all; release.yml calls this workflow
+# for a tag and attaches the artifact's three packages to the release.
 #
 # Built on 22.04 rather than ci.yml's 24.04 so the AppImage, which bundles most libraries but
 # not glibc, runs on 22.04 and every later release. x64 only for now.
@@ -17,10 +17,9 @@ on:
         description: The tag to build.
         required: true
         type: string
-  # Any branch of this repository, as for the macOS test build. Branches only: a tag push
-  # would build the same commit again.
+  # What was merged, as for the macOS test build; a branch, with *Run workflow*.
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - .github/workflows/linux.yml
       - .github/actions/ubuntu-packages/**
@@ -41,8 +40,8 @@ on:
 permissions:
   contents: read
 
-# A branch's new push supersedes its running build; each main commit, and each release's call,
-# runs to the end.
+# A new build of a branch supersedes the one still running; each main commit, and each release's
+# call, runs to the end.
 concurrency:
   group: linux-${{ inputs.ref || (github.ref == 'refs/heads/main' && github.sha || github.ref) }}
   cancel-in-progress: ${{ inputs.ref == '' && github.ref != 'refs/heads/main' }}

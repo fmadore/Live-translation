@@ -198,11 +198,10 @@ window's styles and overflow in Edge, while `npm run test:e2e` builds a debug co
 drives it end to end (requiring the Rust toolchain); both test the output of the latest
 `npm run build`. CI checks the frontend, Rust on Linux, Windows x64/ARM64 and macOS, both
 Playwright suites, dependencies and workflows, and reports coverage (`npm run test:coverage`
-locally); every push also builds Mac and Linux test packages. Tagged releases produce Windows
-installers, a combined Store bundle, a notarised Mac disk image (also published to the Homebrew
-tap) and Linux `.deb`, `.rpm` and
-AppImage packages; Partner Center and App Store submissions are triggered
-manually.
+locally); each change merged to `main` also builds Mac and Linux test packages, and *Run workflow*
+builds them from any branch. Tagged releases produce Windows installers, a combined Store bundle, a
+notarised Mac disk image (also published to the Homebrew tap) and Linux `.deb`, `.rpm` and AppImage
+packages; Partner Center and App Store submissions are triggered manually.
 
 Originally created for the workshop *Digital Humanities and Artificial Intelligence in African
 Studies*, STIAS, Stellenbosch, 21–24 September 2026. Thanks to

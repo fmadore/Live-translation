@@ -21,11 +21,12 @@ on:
         description: Sign with the Developer ID and notarise (needs the APPLE_* secrets)
         type: boolean
         default: false
-  # Any branch of this repository, so a branch can be tried on a Mac before it has a pull
-  # request. Forks build in their own repositories. Branches only: a tag push would build the
-  # same commit again, and release.yml builds the release's Mac app itself.
+  # What was merged; any other branch, with *Run workflow*. macOS machines are few, five at once
+  # for the account, and ci.yml's macOS lane already compiles and tests a pull request that
+  # changes the Rust code. Every push to a branch used to build here as well: of 67 such builds in
+  # December 2026, none found anything. release.yml builds a tag's Mac app itself.
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - .github/workflows/macos.yml
       - .cargo/config.toml
@@ -44,7 +45,7 @@ on:
 permissions:
   contents: read
 
-# A branch's new push supersedes its running build; each main commit runs to the end.
+# A new build of a branch supersedes the one still running; each main commit runs to the end.
 concurrency:
   group: macos-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}

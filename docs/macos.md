@@ -152,8 +152,8 @@ from it: `Contents/MacOS` should hold both `live-translation` and `transcribe-he
 
 ## Getting a test build
 
-1. GitHub → **Actions → macOS test build**. Every push to a branch of the repository that
-   touches the app builds one. For a signed and notarised build, **Run workflow** on the branch
+1. GitHub → **Actions → macOS test build**. Every change to the app on `main` builds one, and
+   **Run workflow** any other branch. For a signed and notarised build, **Run workflow** on the branch
    with *sign* ticked (needs the secrets below).
 2. Download the artifact `live-translation-macos-<commit>` (kept 14 days). It holds:
    - `Live Translation_<version>_aarch64.dmg`, the direct app;
