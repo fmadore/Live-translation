@@ -25,7 +25,7 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
 | System audio | the chosen output's `.monitor` source, through the same host (`audio/loopback/linux_impl.rs`) | tested on PulseAudio 16 with null sinks |
 | Application capture | not offered (`applications::list` says unsupported) | to do: a PipeWire node per application |
 | Device changes | a worker lists devices every 2 s and compares (`audio/devices.rs`) | tested in the VM: a new output listed within seconds; an unplugged captured output ends the session with its sentence |
-| Caption overlay | Tauri's always-on-top and click-through; created unfocusable and no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 and under IceWM in the VM; Wayland to test |
+| Caption overlay | under X11 out of the window manager's hands while it shows captions, an ordinary always-on-top window in move mode (`overlay/linux_impl.rs`); click-through; created unfocusable and no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 and under IceWM in the VM, and with [six window managers](#the-overlay-and-window-managers) on a virtual screen; Wayland without XWayland to do |
 | Transcript export | the XDG desktop portal's file chooser (rfd); atomic write | tested in the VM (single export) |
 | External links | `xdg-open` | tested from the `.deb`; the AppImage to test |
 | API keys | the Secret Service (GNOME Keyring or KWallet), keyring's zbus backend | to test |
@@ -83,11 +83,12 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   portal over D-Bus, which works from any thread and leaves GTK's main loop, which Tauri runs,
   alone. GNOME, KDE Plasma and most other desktops ship a portal; a bare window manager may
   need `xdg-desktop-portal-gtk`.
-- **X11 first.** The overlay relies on staying on top, letting clicks through and not taking
-  focus. An X11 window manager honours all three. Wayland gives an application no say over
+- **X11 first.** The overlay relies on staying in front, letting clicks through and not taking
+  focus, and X11 allows all three. Wayland gives an application no say over
   stacking: GNOME ignores always-on-top, and global shortcuts need the GlobalShortcuts portal,
-  which Tauri's plugin does not use. Until the overlay is tried there, run the app under XWayland
-  (`GDK_BACKEND=x11`) on a Wayland session. A layer-shell overlay (KDE, wlroots compositors) and
+  which Tauri's plugin does not use. On a Wayland session, run the app under XWayland
+  (`GDK_BACKEND=x11`): under GNOME's compositor the captions then stay in front of a full-screen
+  slide. A layer-shell overlay (KDE, wlroots compositors) and
   shortcuts through the portal are the planned next step
   ([#314](https://github.com/fmadore/Live-translation/issues/314)); GNOME has no such protocol.
 - **The overlay is created unfocusable.** `tauri.linux.conf.json` gives it `focusable: false`
@@ -97,6 +98,16 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   operator window, active at launch. Move mode makes it focusable while it is dragged, as before.
   A platform configuration replaces the whole window list, so that file repeats both windows;
   `src/lib/windowConfig.test.ts` keeps them the same as `tauri.conf.json`.
+- **The window manager does not have the overlay while it shows captions.** Several put a focused
+  full-screen window, which slides are, in front of every window that is only always on top, so
+  the captions vanished behind the presentation, on KDE Plasma among others. Under X11 the overlay
+  is therefore an *override-redirect* window, as menus are: in front of full-screen windows,
+  panels and notifications, on every workspace, and in no list of windows. In move mode it is an
+  ordinary window again, for the window manager to drag and resize. Each change takes it off the
+  screen for a few milliseconds. Should it not come back, the app tries once more, then leaves it
+  always on top as before and says so in its log. `tauri.linux.conf.json` creates it hidden
+  (`visible: false`), and the setup shows it last: MATE's window manager, once it had had the
+  window at launch, sometimes no longer drew it.
 - **The overlay's transparency needs a compositor.** GNOME and KDE Plasma always composite; a
   bare X11 window manager without one (or Xvfb) draws the overlay's background black.
 - **The tray needs AppIndicator.** Tauri's tray on Linux loads `libayatana-appindicator3` at
@@ -207,9 +218,9 @@ one KDE Plasma system:
    Unplug a USB or Bluetooth output being captured: the session reports the output disconnected.
 4. Plug a headset in while the window is open: the lists update within a few seconds.
 5. Save a key, quit, relaunch: the key is still there (Secret Service), and Remove deletes it.
-6. Overlay on X11: stays above a full-screen browser and a presentation, lets clicks through,
-   does not take the keyboard; move mode drags and resizes it. Then the same under Wayland, and
-   under Wayland with `GDK_BACKEND=x11`.
+6. Overlay on X11: stays above a full-screen browser and a presentation, on KDE Plasma too, lets
+   clicks through, does not take the keyboard; move mode drags and resizes it. Then the same under
+   Wayland, and under Wayland with `GDK_BACKEND=x11`.
 7. Export a transcript and save several from History: the portal's dialogs open, and the files
    are written.
 8. *Get a key*, the support link and the Zoom guide open in the default browser, from the `.deb` and from
@@ -249,6 +260,24 @@ Whisper/VAD path now calls `whisper_rs::install_logging_hooks()`, routing its me
 `tracing` (silenced below `warn` by default; opt in with `RUST_LOG=whisper_rs=debug`).
 `transcribe-helper` is silenced, and `whisper-vulkan` writes only warnings and errors, which the
 app reads to say why the graphics processor failed.
+
+## The overlay and window managers
+
+On 23 December 2026 the app ran on a virtual screen, without a graphics processor, under one
+window manager after the other, with a slide in full screen and focused:
+
+| Window manager | Captions over the slide before | Now |
+| --- | --- | --- |
+| KWin 5.27 (KDE Plasma) | behind it | in front |
+| Marco 1.26 (MATE), Metacity 3.52, Openbox 3.6 | behind it | in front |
+| Mutter 46 (GNOME), Xfwm 4.18 (Xfce) | in front | in front |
+| Mutter 46 as a Wayland compositor, the app under XWayland | not tried | in front |
+
+Under each, the overlay was dragged, resized, put back with Escape, hidden, shown and closed with
+Alt+F4 in move mode, and let a click through; under Wayland, only moved. KWin, Xfwm and Marco were
+also killed and started again under the running app, and with KWin and Xfwm the overlay was put on
+a second display, which was then unplugged and plugged in again. Not tried: a real screen, KDE
+Plasma under Wayland, and other desktops.
 
 ## Still to do
 

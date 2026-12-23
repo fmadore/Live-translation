@@ -30,6 +30,7 @@
         "focus": false,
         "browserAcceleratorKeys": false,
         "focusable": false,
+        "visible": false,
         "center": true
       }
     ]

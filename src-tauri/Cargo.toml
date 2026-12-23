@@ -119,6 +119,8 @@ rfd = { version = "0.18.0", default-features = false }
 cpal = { version = "0.18", features = ["pulseaudio"] }
 rfd = "0.18.0"
 arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
+# For `src/overlay/linux_impl.rs`. It must stay at the version Tauri itself uses.
+gtk = "0.19"
 
 # Unix: child helper cleanup (`whisper/helper.rs`), Linux parent-death signal, and macOS process
 # start times.

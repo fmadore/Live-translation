@@ -3,8 +3,8 @@
 //! `alwaysOnTop` only places the overlay in the OS "topmost" band — it does not win that
 //! band. Any other topmost window (Zoom's meeting controls, a Teams call, a PowerPoint
 //! slideshow, a browser in presentation mode) is drawn above the overlay as soon as it is
-//! activated, which is exactly when captions matter most. So the overlay is re-raised to the
-//! top of the topmost band on a short timer while it is visible.
+//! activated, which is exactly when captions matter most. So on Windows the overlay is re-raised
+//! to the top of the topmost band on a short timer while it is visible.
 //!
 //! On Windows the overlay is also marked no-activate while it is click-through, so raising
 //! it can never pull focus away from the presenter's application. That flag is cleared in
@@ -17,15 +17,19 @@
 //! macOS; the level holds. While click-through it cannot become the key window, so showing or
 //! raising it never takes the keyboard from the presenter's application.
 //!
-//! On Linux the overlay keeps Tauri's always-on-top flag (re-asserted by the same timer) and,
-//! while click-through, refuses focus (GTK's `accept-focus`), as on macOS. An X11 window
-//! manager honours both. Wayland gives an application no say over stacking: whether the
-//! overlay stays on top there is the compositor's choice (`docs/linux.md`).
+//! On Linux the overlay also refuses focus while click-through (GTK's `accept-focus`), and under
+//! X11 it is then out of the window manager's hands: KDE's, among others, puts a focused
+//! full-screen window in front of one that is only always on top (`linux_impl`). It stays in
+//! front without a timer. Wayland gives an application no say over stacking: whether the overlay
+//! stays on top there is the compositor's choice (`docs/linux.md`).
 
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, WebviewWindow};
+
+#[cfg(target_os = "linux")]
+mod linux_impl;
 
 pub const OVERLAY_LABEL: &str = "overlay";
 
@@ -120,7 +124,8 @@ pub fn raise(window: &WebviewWindow) {
         }
     }
 
-    // Linux, or a main thread that is gone: re-assert the Tauri flag.
+    // A main thread that is gone; or Linux, where a window put on the screen is in front already
+    // and only one left to the window manager needs the flag.
     let _ = window.set_always_on_top(true);
 }
 
@@ -181,7 +186,8 @@ fn set_no_activate_style(window: &WebviewWindow, enabled: bool) {
     }
 }
 
-/// Keep the overlay out of the activation chain (Windows `WS_EX_NOACTIVATE`).
+/// Keep the overlay out of the activation chain (Windows `WS_EX_NOACTIVATE`), and under X11 out
+/// of the window manager's hands.
 ///
 /// Enabled together with click-through so the repeated raises stay invisible to the user;
 /// disabled in move mode so the window can take focus to be dragged.
@@ -207,6 +213,17 @@ pub fn set_no_activate(window: &WebviewWindow, enabled: bool) {
     {
         if let Err(error) = window.set_focusable(!enabled) {
             tracing::warn!("could not change whether the overlay takes focus: {error}");
+        }
+    }
+
+    // After the flags above, which the window manager reads as it takes the window back.
+    #[cfg(target_os = "linux")]
+    {
+        let target = window.clone();
+        if let Err(error) =
+            window.run_on_main_thread(move || linux_impl::set_unmanaged(&target, enabled))
+        {
+            tracing::warn!("could not change who stacks the overlay: {error}");
         }
     }
 
@@ -439,11 +456,12 @@ mod macos {
 
 /// Start the background loop that keeps the overlay on top of every other window.
 ///
-/// Runs for the lifetime of the app and stops if the overlay window is destroyed. Raising
-/// happens on the main thread, where window handles are safe to touch.
+/// Windows only. Runs for the lifetime of the app and stops if the overlay window is destroyed.
+/// Raising happens on the main thread, where window handles are safe to touch.
 pub fn spawn_topmost_keeper(app: &AppHandle) {
-    // The window level set by `raise` holds on macOS; a timer would only spend power.
-    if cfg!(target_os = "macos") {
+    // The window level set by `raise` holds on macOS, and the overlay stays in front by itself
+    // under X11, where raising it again would also lift it over a locked screen (`linux_impl`).
+    if !cfg!(windows) {
         return;
     }
     let app = app.clone();

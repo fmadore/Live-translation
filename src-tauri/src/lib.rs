@@ -388,9 +388,12 @@ pub fn run() {
                 let _ = window.set_ignore_cursor_events(true);
                 overlay::set_no_activate(&window, true);
                 overlay::raise(&window);
+                // Linux creates it hidden: no window manager is to have it before all of the above.
+                #[cfg(target_os = "linux")]
+                let _ = window.show();
             }
-            // Other topmost windows (Zoom, Teams, a slideshow) jump above the overlay when
-            // they are activated, so keep re-raising it for as long as the app runs.
+            // On Windows other topmost windows (Zoom, Teams, a slideshow) jump above the overlay
+            // when they are activated, so keep re-raising it for as long as the app runs.
             overlay::spawn_topmost_keeper(app.handle());
             // Unplugging the display the overlay sits on would otherwise strand the captions
             // where nobody can see or reach them. See `placement`.

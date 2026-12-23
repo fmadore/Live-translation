@@ -2338,6 +2338,7 @@ dependencies = [
  "dotenvy",
  "fs4",
  "futures-util",
+ "gtk",
  "helper-common",
  "keyring",
  "keyring-core",
