@@ -23,6 +23,7 @@ on:
     branches: ["**"]
     paths:
       - .github/workflows/linux.yml
+      - .github/actions/ubuntu-packages/**
       - .github/actions/vulkan-sdk/**
       - .cargo/config.toml
       - rust-toolchain.toml
@@ -66,12 +67,12 @@ jobs:
       # from LunarG's SDK below). Then what the start below runs under: a virtual X server, a D-Bus
       # session and PulseAudio.
       - name: Install Tauri system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev \
-            libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev \
-            librsvg2-dev pkg-config cmake clang libclang-dev rpm file libvulkan-dev \
-            xvfb xauth dbus-x11 pulseaudio
+        uses: ./.github/actions/ubuntu-packages
+        with:
+          packages: >-
+            libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev libsoup-3.0-dev
+            libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev pkg-config cmake
+            clang libclang-dev rpm file libvulkan-dev xvfb xauth dbus-x11 pulseaudio
 
       - name: Install Rust (rust-toolchain.toml)
         run: rustup toolchain install
@@ -161,9 +162,16 @@ jobs:
           helper="$(dirname "$exe")/whisper-vulkan"
           cohere="$(dirname "$exe")/transcribe-helper"
           file "$exe" "$helper" "$cohere"
-          # The newest glibc symbol each needs: none may pass 22.04's 2.35.
+          # The newest glibc each needs may not pass 22.04's: built on a newer Ubuntu, they would
+          # start there and on no older system.
           for binary in "$exe" "$helper" "$cohere"; do
-            objdump -T "$binary" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1
+            needs=$(objdump -T "$binary" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
+            echo "$(basename "$binary") needs $needs"
+            newest=$(printf '%s\n' "$needs" GLIBC_2.35 | sort -V | tail -n 1)
+            if [ -z "$needs" ] || [ "$newest" != GLIBC_2.35 ]; then
+              echo "::error::$(basename "$binary") needs ${needs:-no glibc that objdump can name}; Ubuntu 22.04 has GLIBC_2.35."
+              exit 1
+            fi
           done
           helper_libs=$(ldd "$helper")
           grep -q 'libvulkan.so.1' <<< "$helper_libs" \

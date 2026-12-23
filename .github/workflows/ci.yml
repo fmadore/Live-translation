@@ -206,11 +206,12 @@ jobs:
 
       - name: Install Tauri system dependencies
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev \
-            libsoup-3.0-dev libjavascriptcoregtk-4.1-dev pkg-config cmake clang libclang-dev \
-            libvulkan-dev glslc mesa-vulkan-drivers
+        uses: ./.github/actions/ubuntu-packages
+        with:
+          packages: >-
+            libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev libsoup-3.0-dev
+            libjavascriptcoregtk-4.1-dev pkg-config cmake clang libclang-dev libvulkan-dev glslc
+            mesa-vulkan-drivers
 
       - name: Configure native Whisper compiler
         if: runner.os == 'Windows'
@@ -346,11 +347,14 @@ jobs:
       # The pinned Cohere Transcribe 2 Nano file (528 MB), from the revision models.rs pins,
       # checked against its SHA-256. Downloaded rather than cached: four lanes' copies would
       # take a sixth of the repository's 10 GB of cache, and Hugging Face serves it in seconds.
+      # Now and then in minutes, on Windows; a minute below 500 kB/s starts it again.
       - name: Download the Cohere model
+        timeout-minutes: 20
         shell: bash
         run: |
           model="$RUNNER_TEMP/cohere-transcribe-2.0-nano-Q8_0.gguf"
-          curl --fail --location --retry 3 --silent --show-error --output "$model" \
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 30 \
+            --speed-limit 500000 --speed-time 60 --silent --show-error --output "$model" \
             https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q8_0.gguf
           # The file on standard input: Git Bash's sha256sum prefixes the digest with `\` when the
           # path holds a backslash. shasum on macOS, whose sha256sum takes no checklist on stdin.
