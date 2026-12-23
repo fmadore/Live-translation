@@ -1390,6 +1390,10 @@
 									From a terminal, <code>winget install 9PFB8LR3RR9X</code> installs the Store
 									package.
 								</li>
+								<li>
+									The installer on GitHub is for x64 and is not signed, so Windows shows a warning
+									first; on an ARM PC, use the Store.
+								</li>
 							</ul>
 							<div class="cta">
 								<a
@@ -1397,8 +1401,11 @@
 									href="https://apps.microsoft.com/detail/9PFB8LR3RR9X?referrer=appbadge&amp;mode=direct"
 									>Microsoft Store</a
 								>
-								<a class="button" href="https://github.com/fmadore/Live-translation/releases/latest"
-									>Installers on GitHub</a
+								<a
+									class="button"
+									href="https://github.com/fmadore/Live-translation/releases/latest"
+									data-asset="_x64-setup.exe"
+									>Installer (x64)</a
 								>
 							</div>
 						</div>

@@ -15,7 +15,30 @@ and refuses a plain tag without it. To correct a published body, edit the file a
 `gh release edit vX.Y.Z --notes-file docs/release-X.Y.Z.md`. Store status for each version is in
 the [Store release history](store-updates.md#release-history).
 
----
+## The download section
+
+Right after the first sentences, before what changed: many readers come for a file, and GitHub lists
+the nine of a release without saying which is for whom. Copy this with the version in place of
+`X.Y.Z`. `npm test` fails when a link does not lead to one of the files the release workflow makes,
+or leads to one made for the Microsoft Store (`src/lib/releaseNotes.test.ts`).
+
+```markdown
+## Download
+
+| Your computer | Recommended | Or a file from this page |
+| --- | --- | --- |
+| **Windows 11**, Intel or AMD | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) | [Installer](https://github.com/fmadore/Live-translation/releases/download/vX.Y.Z/Live.Translation_X.Y.Z_x64-setup.exe), or the [MSI](https://github.com/fmadore/Live-translation/releases/download/vX.Y.Z/Live.Translation_X.Y.Z_x64_en-US.msi) for a PC you manage |
+| **Windows 11**, ARM (Snapdragon) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) | None: both installers are made for Intel and AMD |
+| **macOS 15 or later**, Apple silicon | [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754), or `brew install --cask fmadore/tap/live-translation` | [Disk image](https://github.com/fmadore/Live-translation/releases/download/vX.Y.Z/Live.Translation_X.Y.Z_aarch64.dmg), signed and notarised |
+| **Linux**, x64 | | [.deb](https://github.com/fmadore/Live-translation/releases/download/vX.Y.Z/Live.Translation_X.Y.Z_amd64.deb) for Debian and Ubuntu, [.rpm](https://github.com/fmadore/Live-translation/releases/download/vX.Y.Z/Live.Translation_X.Y.Z_x86_64.rpm) for Fedora and openSUSE, or the [AppImage](https://github.com/fmadore/Live-translation/releases/download/vX.Y.Z/Live.Translation_X.Y.Z_amd64.AppImage) |
+
+The two stores offer a new version once they have approved it, some days after this page. The Windows
+installers and the Linux packages are not signed, so Windows shows a warning first:
+[installing, step by step](https://live-translation.frederickmadore.com/installing.html).
+
+The `.msixbundle` and `.msix` files listed under *Assets* are for the Microsoft Store, which signs
+them. They are not for installing: Windows refuses them.
+```
 
 ## Published releases
 

@@ -27,7 +27,7 @@ English, French and German interface · MIT licence**
 
 | Platform | How to install | Notes |
 | --- | --- | --- |
-| **Windows 11** (x64, ARM64) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) · `winget install 9PFB8LR3RR9X` · [EXE / MSI on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Store builds are signed and update automatically; GitHub installers are unsigned with an opt-in daily version check. |
+| **Windows 11** (x64, ARM64) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) · `winget install 9PFB8LR3RR9X` · [EXE / MSI on GitHub](https://github.com/fmadore/Live-translation/releases/latest), for x64 only | Store builds are signed and update automatically; on an ARM PC, use the Store. GitHub installers are unsigned with an opt-in daily version check. |
 | **macOS 15+** (Apple silicon) | [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754) · `brew install --cask fmadore/tap/live-translation` · [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Free Mac App Store build updates automatically ([submission notes](docs/mac-app-store.md)); signed and notarised disk image also available via Homebrew or GitHub ([macOS notes](docs/macos.md)). |
 | **Linux** (x64) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
