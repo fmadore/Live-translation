@@ -67,7 +67,7 @@ every system, in the same way: audio reaches it through local memory only, and i
 once the session ends. The speech-detection model that skips silence before either — and marks natural speech pauses
 locally for Gemini subtitles — is bundled with the app and is never downloaded.
 
-Whisper and Cohere model files download only when you click **Download model**. Downloads contact
+Whisper and Cohere model files download only when you click their **Download** button. Downloads contact
 Hugging Face and its file-delivery infrastructure (Whisper's from the `ggerganov/whisper.cpp`
 repository, Cohere's from `handy-computer`'s), which receive ordinary network request details such as
 your IP address, with no captured audio, captions or API keys. If a proxy server is configured in

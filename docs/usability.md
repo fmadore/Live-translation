@@ -58,7 +58,7 @@ to fetch again from the provider. Both Gemini engines share one key, and so do b
 
 Fresh installations open on Whisper with Base and automatic language detection. The pre-flight
 checklist's **Local transcription** row includes a direct download button showing the model's size
-(**Download Base (57 MB)**) with progress and Cancel, synced with the model step. Switching modes
+(**Download Base (57 MB)**) with progress and Cancel. Switching modes
 restores the engine you last used in that mode (`setup.lastEngines` in local storage); without one,
 Subtitles defaults to Whisper (or the built-in demo on unsupported processors) and Live
 translation defaults to Gemini. Switching modes keeps your audio source without starting capture

@@ -50,7 +50,7 @@
 			>
 				<span class="engine-body">
 					<span class="engine-name">{$t.provider.vendor[id]}</span>
-					{#if detailed}<span class="engine-model">
+					{#if detailed}<span class="engine-model" class:id={model.length > 1}>
 							{#if model.length > 1}{#each model as part, i (i)}{#if i}<wbr />{/if}<span
 										class="model-part"
 									>
@@ -106,11 +106,14 @@
 		font-weight: 600;
 	}
 	.engine-model {
-		font-family: var(--font-mono);
-		font-size: var(--type-caption);
+		font-size: var(--type-small);
 		line-height: var(--leading-tight);
 		color: var(--text-muted);
 		overflow-wrap: anywhere;
+	}
+	.engine-model.id {
+		font-family: var(--font-mono);
+		font-size: var(--type-caption);
 	}
 	/* Each part of an id stays whole; the line breaks only at the `<wbr>` between parts. */
 	.model-part {

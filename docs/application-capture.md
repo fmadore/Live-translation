@@ -6,7 +6,7 @@ capture through PipeWire is not yet implemented — see [Linux notes](linux.md))
 
 For **System audio** or **Both**, choose **System capture → One application**, select an open
 window, and run the level-only audio test before starting a live session. Click **Refresh
-devices**, which also reloads the application list, to update it. The other option, **All audio
+devices**, the round arrows beside the step's heading, to reload the application list too. The other option, **All audio
 on the selected output**, listens to your default or chosen output device as usual. Rehearsal and the built-in demonstration use
 their own bundled audio and never capture applications. Local Whisper receives the same selected
 application audio as any cloud engine; see [local Whisper](local-whisper.md) for offline buffering and

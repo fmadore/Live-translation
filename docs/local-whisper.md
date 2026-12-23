@@ -29,8 +29,10 @@ the demo cannot translate.
    **On this computer** (Whisper or Cohere Transcribe).
 2. Pick the spoken language, or leave **Detect automatically** selected. Naming the language helps
    with short utterances and avoids repeated language guessing.
-3. Click **Download model**. You need an internet connection for the download; after that,
-   captioning runs completely offline.
+3. In the checklist beside the setup, click the download button, which names the model you chose
+   and its size: **Download Base (57 MB)**. You need an internet connection for the download;
+   after that, captioning runs completely offline. **Remove model**, under the model list, frees
+   the space again.
 4. Start captioning. Captions flow to the overlay, transcript, history, recovery copy and exports
    just like any other engine.
 5. Click **Stop** when the meeting ends, and let **Finishing the transcript** complete before

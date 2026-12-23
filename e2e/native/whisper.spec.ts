@@ -22,7 +22,7 @@ test('Whisper Tiny captions the English rehearsal recording', async ({ app }, te
 	await operator.getByRole('combobox', { name: 'Model' }).selectOption('tiny');
 	const ready = announced('Model ready for offline transcription.');
 	if (!app.seededModel) {
-		await operator.getByRole('button', { name: 'Download model' }).click();
+		await operator.getByRole('button', { name: /^Download Tiny/ }).click();
 		await expect(ready).toHaveCount(1, { timeout: 5 * 60_000 });
 	}
 	await expect(ready).toHaveCount(1);

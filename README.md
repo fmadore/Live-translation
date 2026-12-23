@@ -97,7 +97,7 @@ English, French and German interface · MIT licence**
    installed from GitHub can check for new releases once a day if you opt in (see
    [new versions](#new-versions)).
 2. For offline captions, choose **Subtitles → On this computer**, pick a Whisper or Cohere
-   Transcribe model, your audio source and spoken language, then click **Download model**. Base
+   Transcribe model, your audio source and spoken language, then click **Download**. Base
    balances speed and accuracy on Whisper; try Tiny on slower hardware, or Cohere Nano for fast CPU
    transcription in its 14 languages. For translation, choose **Live translation**, then pick
    Gemini, OpenAI, DeepL or Qwen LiveTranslate with your API key and target language, or **Local

@@ -31,7 +31,7 @@ need the user's provider account, key and network connection, with possible usag
 Every localized description discloses these dependencies at the start.
 
 New installations open on **Whisper**, with Base and automatic language detection selected.
-The user chooses Download model and then Start; no download or capture starts automatically.
+The user chooses Download Base and then Start; no download or capture starts automatically.
 Existing saved setups are preserved on upgrade. The English/French scripted demo remains a
 setup-free way to check the overlay and export flow, and must always be labelled as a demo,
 never as speech recognition.

@@ -4,8 +4,6 @@
 	import { options, whisperModels } from './stores';
 	import { whisperEngine as engine } from './whisperProgress';
 	import {
-		cancelWhisperDownload as cancel,
-		downloadWhisperModel,
 		removeWhisperModel,
 		watchWhisperModels,
 		whisperDownloading as downloadingStore,
@@ -23,13 +21,12 @@
 	import ToolButton from './ui/ToolButton.svelte';
 
 	let { locked, browserMode }: { locked: boolean; browserMode: boolean } = $props();
-	// The download itself is `whisperDownload.ts`'s, shared with the pre-flight checklist's
-	// Whisper row, so one started from either shows here.
+	// Which model, and removing one. Downloading it is the pre-flight checklist's row, beside
+	// this step whenever it shows: a second button here only asked twice.
 	const busy = $derived($whisperModelBusy);
 	const selected = $derived($options.whisperModel ?? 'base');
 	const model = $derived($whisperModels.find((m) => m.id === selected));
 	const downloading = $derived($downloadingStore);
-	const percent = $derived(model ? Math.floor((model.downloadedBytes / model.bytes) * 100) : 0);
 	const translating = $derived($options.provider === 'whisper-translate');
 	const cohere = $derived(isCohereModel(selected));
 	// Turbo and Cohere's models only transcribe, so translation does not offer them; one chosen
@@ -38,9 +35,11 @@
 		WHISPER_MODELS.filter((id) => !translating || whisperModelTranslates(id) || id === selected)
 	);
 
-	function download() {
-		if (locked || browserMode) return;
-		void downloadWhisperModel(selected);
+	function optionText(id: WhisperModelId) {
+		const known = $whisperModels.find((m) => m.id === id);
+		return known
+			? `${$t.whisper[id]} (${$t.whisper.sizeMb(Math.ceil(known.bytes / 1048576))})`
+			: $t.whisper[id];
 	}
 	function remove() {
 		if (locked || browserMode) return;
@@ -59,12 +58,7 @@
 				($options = { ...$options, whisperModel: e.currentTarget.value as WhisperModelId })}
 		>
 			{#each offered as id (id)}
-				<option value={id}>
-					{$t.whisper[id]}{#if $whisperModels.find((m) => m.id === id)}
-						— {$t.whisper.sizeMb(
-							Math.ceil($whisperModels.find((m) => m.id === id)!.bytes / 1048576)
-						)}{/if}
-				</option>
+				<option value={id}>{optionText(id)}</option>
 			{/each}
 		</Select>
 	</Field>
@@ -80,38 +74,24 @@
 					? $t.whisper.cohereHint
 					: $t.whisper.hint}
 	</p>
-	<!-- A live region, so it says the model's state and nothing that ticks: the download is
-	     polled every 500 ms, and the percentage is the progress bar's to carry. -->
-	<p class="hint" role="status">
+	<!-- A live region, so it says the model's state and nothing that ticks: the percentage is
+	     the progress bar's, in the checklist. That a model is missing is on screen there too, in
+	     amber beside its download, so here it is only announced. -->
+	<p class="hint" class:sr-only={!model?.installed && !model?.downloading} role="status">
 		{model?.downloading
 			? $t.whisper.downloading
 			: model?.installed
 				? $t.whisper.ready
 				: $t.whisper.missing}
 	</p>
-	{#if model?.downloading}
-		<progress
-			value={model.downloadedBytes}
-			max={model.bytes}
-			aria-label={$t.whisper.downloading}
-			aria-valuetext="{percent}%"
-		></progress>
+	{#if model?.installed}
+		<ToolButton
+			disabled={locked || browserMode || busy || downloading || model.inUse}
+			onclick={remove}
+		>
+			{$t.whisper.remove}
+		</ToolButton>
 	{/if}
-	<div class="actions">
-		{#if busy || downloading}
-			<ToolButton disabled={locked || !downloading} onclick={cancel}>
-				{$t.whisper.cancel}
-			</ToolButton>
-		{:else if model?.installed}
-			<ToolButton disabled={locked || browserMode || model.inUse} onclick={remove}>
-				{$t.whisper.remove}
-			</ToolButton>
-		{:else}
-			<ToolButton disabled={locked || browserMode} onclick={download}>
-				{$t.whisper.download}
-			</ToolButton>
-		{/if}
-	</div>
 	<!-- Cohere's helper decodes on the processor only, so the switch is Whisper's alone; it
 	     keeps its setting for when a Whisper model is chosen again. -->
 	{#if !cohere}
@@ -149,14 +129,6 @@
 	}
 	.models > :global(.ui-field) {
 		align-self: stretch;
-	}
-	progress {
-		width: 100%;
-		accent-color: var(--accent);
-	}
-	.actions {
-		display: flex;
-		gap: var(--space-2);
 	}
 	.engine {
 		margin: 0;

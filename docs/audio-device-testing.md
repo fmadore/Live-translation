@@ -19,7 +19,7 @@ Regression tests exercise an STA caller and the real error-callback dispatch log
 
 ## How devices are handled
 
-The source section offers Refresh devices and an output selector for system audio.
+The source section has a Refresh devices button beside its heading and an output selector for system audio.
 Windows add/remove/state/property/default notifications trigger a coalesced refresh.
 Microphones and outputs are saved by endpoint ID; an older saved microphone name is migrated
 only when it identifies one device. While idle, a saved selection that is missing resets to the

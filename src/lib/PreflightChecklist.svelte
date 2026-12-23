@@ -40,9 +40,8 @@
 		$options.provider === 'whisper-translate' ? $t.whisper.translateTitle : $t.whisper.title
 	);
 
-	// A first run opens on Whisper with no model, and the model step is below the fold: the row
-	// that says a model is missing offers the download itself, through the same controller as
-	// the model step (`whisperDownload.ts`), so a download started here shows there too.
+	// The row that says a model is missing offers the download itself, through the controller the
+	// model step also watches (`whisperDownload.ts`): the only place to start or cancel one.
 	const whisperModelId = $derived($options.whisperModel ?? 'base');
 	const whisperModel = $derived($whisperModels.find((m) => m.id === whisperModelId));
 	const whisperInstalled = $derived(!!whisperModel?.installed);

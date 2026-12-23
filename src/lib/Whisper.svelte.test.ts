@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import WhisperModels from './WhisperModels.svelte';
 import WhisperActivity from './WhisperActivity.svelte';
@@ -51,56 +52,40 @@ beforeEach(() => {
 	mocks.models.mockResolvedValue([{ ...base }]);
 });
 
-it('offers the first-launch model download without downloading automatically', async () => {
+it('says each model’s size, and leaves downloading one to the checklist', async () => {
 	const view = render(WhisperModels, { locked: false, browserMode: false });
-	await waitFor(() => expect(mocks.models).toHaveBeenCalled());
-	expect(view.getByRole('combobox', { name: 'Model' })).toHaveValue('base');
-	expect(view.getByRole('button', { name: 'Download model' })).toBeEnabled();
+	const model = view.getByRole('combobox', { name: 'Model' });
+	expect(model).toHaveValue('base');
+	await waitFor(() => expect(model).toHaveTextContent(/Base — balanced \(57\sMB\)/));
+	expect(view.queryByRole('button')).toBeNull();
+	// The checklist says in amber that a model is missing; here it is only announced.
+	const status = view.getByRole('status');
+	expect(status).toHaveTextContent('Download a model before starting.');
+	expect(status).toHaveClass('sr-only');
 	expect(mocks.download).not.toHaveBeenCalled();
 });
 
-it('downloads the selected model, exposes cancellation, then refreshes offline readiness', async () => {
-	let finish!: () => void;
-	mocks.download.mockReturnValue(
-		new Promise<void>((resolve) => {
-			finish = resolve;
-		})
-	);
-	const view = render(WhisperModels, { locked: false, browserMode: false });
-	await waitFor(() => expect(mocks.models).toHaveBeenCalled());
-	await fireEvent.click(view.getByRole('button', { name: 'Download model' }));
-	expect(mocks.download).toHaveBeenCalledWith('base');
-	expect(view.getByRole('combobox', { name: 'Model' })).toBeDisabled();
-	whisperModels.set([{ ...base, downloading: true, downloadedBytes: base.bytes / 2 }]);
-	await waitFor(() =>
-		expect(view.getByRole('progressbar')).toHaveAttribute('value', String(base.bytes / 2))
-	);
-	await fireEvent.click(view.getByRole('button', { name: 'Cancel download' }));
-	expect(mocks.cancel).toHaveBeenCalledOnce();
+it('removes an installed model, except while it is in use or another downloads', async () => {
 	mocks.models.mockResolvedValue([{ ...base, installed: true }]);
-	finish();
-	await waitFor(() =>
-		expect(view.getByText('Model ready for offline transcription.')).toBeInTheDocument()
-	);
-	expect(view.getByRole('button', { name: 'Remove model' })).toBeEnabled();
-});
-
-it('keeps a failed download retryable and surfaces its error', async () => {
-	mocks.download.mockRejectedValue(new Error('offline download'));
 	const view = render(WhisperModels, { locked: false, browserMode: false });
-	await fireEvent.click(view.getByRole('button', { name: 'Download model' }));
-	await waitFor(() => expect(JSON.stringify(get(statusMessage))).toContain('offline download'));
-	expect(view.getByRole('button', { name: 'Download model' })).toBeEnabled();
-	expect(get(whisperModels)[0].installed).toBe(false);
+	const remove = await waitFor(() => view.getByRole('button', { name: 'Remove model' }));
+	expect(view.getByRole('status')).not.toHaveClass('sr-only');
+	whisperModels.set([{ ...base, installed: true, inUse: true }]);
+	await waitFor(() => expect(remove).toBeDisabled());
+	whisperModels.set([{ ...base, installed: true }]);
+	await waitFor(() => expect(remove).toBeEnabled());
+	await fireEvent.click(remove);
+	expect(mocks.remove).toHaveBeenCalledWith('base');
 });
 
-it('prevents model mutation in a running session and avoids native calls in a browser preview', async () => {
+it('prevents model changes in a running session and avoids native calls in a browser preview', async () => {
+	whisperModels.set([{ ...base, installed: true }]);
 	const view = render(WhisperModels, { locked: true, browserMode: true });
-	expect(view.getByRole('button', { name: 'Download model' })).toBeDisabled();
+	expect(view.getByRole('button', { name: 'Remove model' })).toBeDisabled();
 	expect(view.getByRole('combobox')).toBeDisabled();
 	expect(mocks.models).not.toHaveBeenCalled();
 	await view.rerender({ locked: false, browserMode: true });
-	expect(view.getByRole('button', { name: 'Download model' })).toBeDisabled();
+	expect(view.getByRole('button', { name: 'Remove model' })).toBeDisabled();
 });
 
 it('requires a separate confirmation to discard pending audio and clears progress when finished', async () => {
@@ -139,36 +124,20 @@ function watchLiveRegion(region: HTMLElement) {
 
 // Review U2: the download is polled every 500 ms and its status said the percentage, so
 // Narrator read "Downloading 41%", "42%"… for the whole download.
-it('announces the download starting and the model ready, and leaves the percentage to the bar', async () => {
-	let finish!: () => void;
-	mocks.download.mockReturnValue(
-		new Promise<void>((resolve) => {
-			finish = resolve;
-		})
-	);
+it('announces the download starting and the model ready, and never the percentage', async () => {
 	const view = render(WhisperModels, { locked: false, browserMode: false });
-	await waitFor(() => expect(view.getByRole('status')).toHaveTextContent('Download a model'));
-	await fireEvent.click(view.getByRole('button', { name: 'Download model' }));
-	whisperModels.set([{ ...base, downloading: true, downloadedBytes: base.bytes / 4 }]);
 	const status = view.getByRole('status');
-	await waitFor(() => expect(status).toHaveTextContent('Downloading model…'));
-	expect(view.getByRole('progressbar', { name: 'Downloading model…' })).toHaveAttribute(
-		'aria-valuetext',
-		'25%'
-	);
+	await waitFor(() => expect(status).toHaveTextContent('Download a model'));
+	whisperModels.set([{ ...base, downloading: true, downloadedBytes: base.bytes / 4 }]);
+	await waitFor(() => expect(status).toHaveTextContent(/^Downloading model…$/));
 
 	const changes = watchLiveRegion(status);
 	whisperModels.set([{ ...base, downloading: true, downloadedBytes: base.bytes / 2 }]);
-	await waitFor(() =>
-		expect(view.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '50%')
-	);
-	expect(status).toHaveTextContent(/^Downloading model…$/);
+	await tick();
 	expect(changes()).toBe(0);
 
-	mocks.models.mockResolvedValue([{ ...base, installed: true }]);
-	finish();
+	whisperModels.set([{ ...base, installed: true }]);
 	await waitFor(() => expect(status).toHaveTextContent('Model ready for offline transcription.'));
-	expect(view.queryByRole('progressbar')).not.toBeInTheDocument();
 });
 
 // Review U2: progress arrives about once a second and the backlog includes the window still
@@ -273,8 +242,6 @@ it('says what a Cohere model does, and hides the graphics switch it has no use f
 	expect(view.getByRole('combobox', { name: 'Model' })).toHaveValue('cohere-nano');
 	expect(view.getByText(/Cohere Transcribe 2 knows 14 languages/)).toBeInTheDocument();
 	expect(view.queryByRole('checkbox', { name: 'Use the graphics processor' })).toBeNull();
-	await fireEvent.click(view.getByRole('button', { name: 'Download model' }));
-	expect(mocks.download).toHaveBeenCalledWith('cohere-nano');
 });
 
 it('keeps a Cohere model out of translation, and says why one still chosen cannot start', async () => {
