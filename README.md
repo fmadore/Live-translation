@@ -101,8 +101,8 @@ English, French and German interface · MIT licence**
    Transcribe model, your audio source and spoken language, then click **Download**. Base
    balances speed and accuracy on Whisper; try Tiny on slower hardware, or Cohere Nano for fast CPU
    transcription in its 14 languages. For translation, choose **Live translation**, then pick
-   Gemini, OpenAI, DeepL or Qwen LiveTranslate with your API key and target language, or **Local
-   Whisper** for offline translation into English.
+   Gemini, OpenAI, DeepL or Qwen LiveTranslate with your API key and target language, or **On this
+   computer** for offline translation into English.
 3. Test the audio source, start the session, and use **Move overlay** to position the captions.
    Lock the overlay when you are ready to make it click-through again.
 4. Click **Pause** during breaks. Cloud connections close after their final turn, and local engines

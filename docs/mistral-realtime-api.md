@@ -24,7 +24,7 @@ the realtime models generated in the `mistralai` Python SDK 3.2.0 and the offici
 The same day, a [live check](#live-check-21-october-2026) ran both models. The 1 August 2026
 verification of Realtime 2602 used Mistral's earlier guide, which Mistral now files under
 [deprecated pages](https://docs.mistral.ai/studio/audio/deprecated/speech_to_text/realtime_transcription),
-and its [client-auth page](https://docs.mistral.ai/studio/audio/deprecated/speech_to_text/realtime_transcription/client_auth).
+and its client-auth page, which it has since taken down.
 
 **What Mistral may do with the audio** (read 23 December 2026). It may use API input and output to
 improve its services, and in free mode to train its models; the customer can refuse at any time, in
