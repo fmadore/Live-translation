@@ -1,6 +1,9 @@
 # The user guides, in the order the home page lists them (docs/index.html, section #guides).
 # _layouts/default.html calls a page in this list a guide and lists the others at its foot.
 # Adding a guide: add it here and to the home page's Guides section, with the same words.
+- page: installing.md
+  title: Installing and updating
+  blurb: Which file to download, what Windows and macOS ask, the first start, and removing the app.
 - page: local-whisper.md
   title: Offline captions with Whisper and Cohere
   blurb: Whisper and Cohere models, languages, offline English translation, GPU acceleration and cloud fallback.
@@ -18,7 +21,7 @@
   blurb: Alibaba Cloud Model Studio API key (Singapore region) for 60 languages.
 - page: usability.md
   title: Meeting controls and profiles
-  blurb: Pause, two caption languages, spending guard, profiles and shortcuts.
+  blurb: Pause, quick dictation, two caption languages, spending guard, profiles and shortcuts.
 - page: names-and-terms.md
   title: Names and terms
   blurb: Teach the engine speakers' names and jargon, one at a time or a list of up to 1,000.
@@ -37,3 +40,6 @@
 - page: accessibility.md
   title: Accessibility
   blurb: Keyboard control, Narrator, adjustable text size and contrast themes.
+- page: troubleshooting.md
+  title: Troubleshooting
+  blurb: No captions, a source that stops, a refused key, late captions, a hidden overlay, and what to do.

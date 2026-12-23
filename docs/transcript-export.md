@@ -20,15 +20,33 @@ the dialog is open stays unsaved and eligible for recovery. Writes go to a flush
 in the target folder before replacing the destination, so a failed write never truncates an
 existing file.
 
+## Formats
+
+| Format | Made for |
+| --- | --- |
+| **Word** (`.docx`) | A document to edit, print or send; it sets two languages side by side |
+| **Plain text** (`.txt`) | Reading, or pasting into another document |
+| **Markdown** (`.md`) | Notes: a note-taking app or an editor shows its headings and quotes |
+| **SRT** (`.srt`) | Subtitles for a video: almost every player and video editor reads it |
+| **WebVTT** (`.vtt`) | Subtitles for a video on a web page; it also keeps the markers |
+
 Word, Markdown and plain text preserve paragraph grouping and localised source labels: **Room** for
 the microphone and **Remote** for system audio, the same words the window and the overlay use. The
-Word document (`.docx`) has a title, the date and real heading and paragraph styles, so its look can
-be changed in one place, and each text is marked with its language for Word's spelling check. WebVTT
+Word document has a title, the date and real heading and paragraph styles, so its look can be changed
+in one place, and each text is marked with its language for Word's spelling check. WebVTT
 uses voice tags, and SRT prefixes each cue with its localised source name. Both keep every finalised line,
 order cues by start time, allow overlapping microphone and system cues, and support durations past
 24 hours. Single-frame turns get a minimum 1 ms duration. A cue is one caption line. Lines end at a
 pause, or after a few sentences when the speaker does not pause; Gemini Transcribe and Whisper end
 them where their own segments end.
+
+## Times
+
+**Include times** writes when each paragraph began beside its speaker, as `Room · 0:42:10` in Word
+and plain text and `**Room** · 0:42:10` in Markdown: the times the Transcript tab and History show. It
+applies to Copy, Save, History and the quit prompt, and is off by default. WebVTT and SRT always
+time every line, so it changes nothing there. A recovered transcript without timing has none to
+write, and the choice is hidden.
 
 Cue timing comes from the app's monotonic session clock rather than wall-clock timestamps or an
 audio recording. Cloud provider latency is included, so these are caption timings rather than
@@ -62,14 +80,6 @@ Gemini Transcribe returns it word for word, fillers and false starts included. S
 [history titles and search](transcript-history.md#titles-and-search) and
 [reading controls](caption-layout.md#reading-pace-and-preview).
 
-## Times
-
-**Include times** writes when each paragraph began beside its speaker, as `Room · 0:42:10` in Word
-and plain text and `**Room** · 0:42:10` in Markdown: the times the Transcript tab and History show. It
-applies to Copy, Save, History and the quit prompt, and is off by default. WebVTT and SRT always
-time every line, so it changes nothing there. A recovered transcript without timing has none to
-write, and the choice is hidden.
-
 ## Bilingual and two-language exports
 
 Translation keeps what was said before translating it. Whenever a transcript includes original
@@ -98,7 +108,7 @@ the exact session timestamp at which you added them. Because they sit beside the
 rather than inside them, timed exports, the overlay and Zoom sharing never mistake a marker for
 speech, and each marker cleanly ends the paragraph before it.
 
-![The Transcript tab during a session: Add marker, Find, the time range, Copy and Export, whose row holds Include original speech, the export format, Save as and Clear, then two caption lines, a marker, Q&A — Questions from the room, at 0:01:54, and a line still being spoken.](assets/guides/transcript-marker.png)
+![The Transcript tab during a session: Add marker, Find, the time range, Copy and Export, whose row holds Include original speech, the export format, Save as and Clear, then two caption lines, a marker, Q&A — Questions from the room, at 0:01:54, and a line still being spoken.](assets/guides/transcript-marker.webp)
 
 - **Word:** a heading, listed in Word's navigation pane. A table ends before it and starts again
   after it.
@@ -114,23 +124,3 @@ speech, and each marker cleanly ends the paragraph before it.
 Blank markers are numbered automatically in the interface language (**Section 2**,
 **Abschnitt 2**). Copy includes markers inside its time window, and History Copy and Save format
 markers identically.
-
-## Verification
-
-Automated tests cover cancelled saves and quits, captions arriving while the dialog is open,
-atomic replacement and failed-write clean-up, format persistence, untimed recovery, overlapping
-sources, session restarts, escaping and durations past 24 hours. For Word they cover the pairing of
-two languages, right-to-left text, characters the file format does not allow, and the package's
-parts. On 23 December 2026 sample documents in one, two and three columns also passed a check
-against the Word schema and opened correctly in LibreOffice; they have not been opened in Word.
-
-Native manual checks (issue #26, introduced in 1.2.3) remain part of release verification for
-development, NSIS and Store MSIX builds:
-
-- Save each format to a chosen folder, including paths with accents and spaces.
-- Reopen Save As and restart the app; confirm the last successful folder is remembered.
-- Pick an existing filename, decline overwriting, then overwrite on a second attempt.
-- Cancel from both the toolbar and the quit prompt; confirm nothing is written and the app stays
-  open.
-- Try an unwritable destination; confirm the previous file and unsaved indicator survive.
-- Open exported SRT and WebVTT files in a subtitle player and check two-source captions.

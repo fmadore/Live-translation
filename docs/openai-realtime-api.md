@@ -149,4 +149,4 @@ cargo test --manifest-path src-tauri/Cargo.toml --lib probe_target_language_code
 
 Record the returned codes and verdicts here and update the catalog if needed. An accepted
 session update proves configuration, not translation quality; the real-speech check is in
-[language coverage](language-coverage.md#live-acceptance-procedure).
+[language coverage](release-checks.md#to-try-with-real-speech).

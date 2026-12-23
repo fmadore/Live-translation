@@ -9,7 +9,7 @@
 
 	const shown = $derived(fit !== null && (fit.squeezed || fit.originalHidden || !fit.room));
 	// Said once per state, without the size: a resize moves the size without anything worth
-	// interrupting for (`docs/accessibility.md`). The visible notice carries the size.
+	// interrupting for (`docs/accessibility-checks.md`). The visible notice carries the size.
 	const announcement = $derived(
 		fit && shown
 			? [

@@ -159,7 +159,30 @@ does not certify newly added strings.
 ## Caption languages (issue #78)
 
 Caption languages have their own catalogue, `src/lib/languages.json`, independent of the
-interface: choosing one never changes the interface language. UI catalogues contain only the
-selector's copy; language names come from `Intl.DisplayNames` in the interface locale. The
-catalogue, search, favourites and text direction are described in
-[language coverage](language-coverage.md#catalogue).
+interface: choosing one never changes the interface language. The selector as the operator uses it is
+in [caption languages](language-coverage.md); what has been tried in each language is in
+[checks before a release](release-checks.md#caption-languages).
+
+`src/lib/languages.json` is the single source of truth for English fallback names, endonyms,
+provider memberships, source URLs and verification dates. After editing it, run
+`npm run generate:languages` to regenerate the TypeScript union and Rust enum checks;
+`npm run check:languages` (run by `npm run verify` and CI) catches drift. Norwegian uses `no`,
+with `nb` as a search alias rather than a duplicate row. Portuguese regional variants and Chinese
+script tags stay separate.
+
+Display names come from `Intl.DisplayNames` in the active interface locale, falling back to the
+catalogue's English name rather than a bare code. Search ignores combining accents and case,
+matching codes, English or localised names, endonyms and aliases, with prefix matches ranked
+ahead of substrings. An empty search lists pinned favourites first in pin order; the star beside
+each row toggles pinning. Favourites live in `language.favourites`, independent of session
+options, and persist across restarts. UI catalogues contain only the selector's own copy.
+
+Overlay captions carry the selected BCP-47 code and their own text direction. Arabic, Hebrew,
+Persian, Urdu and Sindhi are RTL; unknown auto-detected subtitles use `dir="auto"`, and Stable
+reading aligns to the start edge. Font stacks keep the system fallback after bundled Archivo
+for scripts the bundled font does not cover.
+
+The Rust core rejects unsupported targets as well as the interface. Cloud subtitle auto-detection
+ignores the saved translation target, while Whisper, Gemini Transcribe, Mistral and OpenAI
+transcription use the spoken-language selector. Gemini Transcribe also reports its detected
+`languageCode` per turn, which populates the live rail chip and drives automatic RTL layout.

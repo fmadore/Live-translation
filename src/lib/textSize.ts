@@ -12,7 +12,7 @@
 import { persisted, readStored } from './persisted';
 
 /** The choices, in percent. 90 is the one step below the system's size, checked against the
- *  layout in docs/accessibility.md; the steps above stop where 150% of Windows' 150% already
+ *  layout in docs/accessibility-checks.md; the steps above stop where 150% of Windows' 150% already
  *  reaches the 225% the layout is verified at. */
 export const TEXT_SIZES = [90, 100, 115, 130, 150] as const;
 export type TextSize = (typeof TEXT_SIZES)[number];

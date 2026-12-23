@@ -2,7 +2,7 @@
 // a new rectangle, Done — then the app is quit and started again on the same profile, and the
 // core reports that rectangle once the operator window has restored it. A runner has one
 // display, so this is the same-layout case; other layouts, the eight-layout cap and mixed DPI
-// are left to the unit tests and the manual checklist in docs/caption-layout.md.
+// are left to the unit tests and the manual checklist in docs/release-checks.md.
 //
 // And Move overlay finds an overlay stranded off every display (issue #137). A runner cannot
 // unplug a monitor, so the overlay strands itself, as a projector pulled out from under it

@@ -22,11 +22,15 @@ had 2.4.0 that day. The release sections below link each version's notes and Sto
 
 ## Using the app
 
+- [Installing and updating](installing.md): the file for each system, what Windows and macOS ask, the
+  first start, updates, and what stays behind when the app is removed.
+- [Troubleshooting](troubleshooting.md): by symptom, with the messages the app shows.
+  `src/lib/troubleshooting.test.ts` fails when a message it quotes is worded differently in the app.
 - [Offline captions with Whisper and Cohere](local-whisper.md): models (Large v3 Turbo and
   Cohere Transcribe included), languages, offline setup, translation into English, speech
   detection, the graphics processor, pending audio and Stop.
-- [Language coverage](language-coverage.md): translation targets, spoken-language selection and verification limits.
-- [Audio checks](audio-device-testing.md) and [application capture](application-capture.md).
+- [Caption languages](language-coverage.md): translation targets and spoken languages for each engine.
+- [Capturing one application](application-capture.md).
 - [Meeting controls and profiles](usability.md): Pause, two caption languages and shortcuts.
 - [Names and terms](names-and-terms.md): the spellings each engine is asked to favour, added
   one at a time, pasted or imported from a file, and exported.
@@ -36,11 +40,15 @@ had 2.4.0 that day. The release sections below link each version's notes and Sto
 - [Qwen LiveTranslate](qwen-livetranslate.md): setting up an Alibaba Cloud Model Studio API key
   (Singapore region) for 60 languages.
 - [Transcript export](transcript-export.md) and [optional history](transcript-history.md).
-- [Privacy](privacy.md), [accessibility checks](accessibility.md) and [interface localisation](localization.md).
+- [Privacy](privacy.md) and [accessibility](accessibility.md).
 
 ## Development
 
 - [Architecture](architecture.md), [Kalamu parity checklist](kalamu-parity.md) and [native Whisper build requirements](local-whisper.md#building).
+- [Checks before a release](release-checks.md): what the tests cover of each feature and what to try by
+  hand, with pages of their own for [accessibility](accessibility-checks.md) and
+  [audio devices](audio-device-testing.md).
+- [Interface localisation](localization.md).
 - [macOS port](macos.md): what is implemented, the test build and the checklist for a first run
   on a Mac ([#195](https://github.com/fmadore/Live-translation/issues/195)), and the
   [Mac App Store submission](mac-app-store.md), with its

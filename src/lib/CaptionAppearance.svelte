@@ -170,7 +170,7 @@
 				onchange={(percent) => overlay.setPalette({ scrimOpacity: percent / 100 })}
 			/>
 			<!-- Not a live region on purpose: this changes on every step of a colour drag, and
-		     `docs/accessibility.md` keeps announcements for things worth interrupting a
+		     `docs/accessibility-checks.md` keeps announcements for things worth interrupting a
 		     reader for. It is the description of the controls instead, so it is read on
 		     arrival at the one moment it is worth hearing. -->
 			<p class="contrast" class:warn={!$overlayContrast.passes} id={contrastId}>

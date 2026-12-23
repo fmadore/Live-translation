@@ -33,7 +33,7 @@
  *
  * ## The threshold
  *
- * 4.5:1, not the 3:1 WCAG allows for large text. `docs/accessibility.md` holds 4.5:1
+ * 4.5:1, not the 3:1 WCAG allows for large text. `docs/accessibility-checks.md` holds 4.5:1
  * everywhere else, and the one surface an audience reads from the back of a room is not the
  * place to hold less.
  */

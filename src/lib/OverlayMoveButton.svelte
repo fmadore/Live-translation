@@ -7,7 +7,7 @@
 	 *  is offered: the running rail, the pre-flight check and the settings panel.
 	 *
 	 *  Its name changes with the state, so it is not also a pressed toggle (see
-	 *  `docs/accessibility.md`); while moving, "Done" is the primary action instead. */
+	 *  `docs/accessibility-checks.md`); while moving, "Done" is the primary action instead. */
 	let {
 		idleVariant = 'default',
 		size = 'md',

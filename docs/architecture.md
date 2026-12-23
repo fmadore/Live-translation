@@ -128,7 +128,12 @@ The transcript is an explicit document with a saved state, not a scrolling side 
   height, with the turns still being spoken (`inFlightLines`) at its foot. **Copy** puts the
   last 5, 10 or 30 minutes, or everything, on the clipboard as plain text, in-flight turns
   included. **Find** searches the reader with `historySearch.ts`'s folding, placed back onto the
-  text (`transcriptFind.ts`), and highlights through the CSS Custom Highlight API.
+  text (`transcriptFind.ts`), and highlights through the CSS Custom Highlight API, which adds no
+  element to the text, so selecting and copying are as before. The search runs 150 ms after typing
+  stops and again when the log gains a line or a marker, never per caption delta: the turns still
+  being spoken are found once they are final. Each paragraph's folded text is kept while the
+  paragraph is unchanged, so a 4,000-line log costs one pass the first time and a lookup per
+  paragraph after that.
 - **Markers.** The operator's markers (`TranscriptMarker`) are a list beside the lines, not
   lines, so nothing that reads captions can take one for speech; their ids come from the lines'
   counter, which orders the two, and a marker makes the document unsaved as a line does. They
@@ -526,8 +531,14 @@ independent of presentation pacing and the display filter. `profiles.ts` validat
 profile snapshots; `MeetingProfiles.svelte` rechecks devices before loading and excludes API
 keys, process IDs and rehearsal state, and operator-only placement commands bring a saved
 rectangle that no display can show back onto one. Profiles never start a session.
-`liveActivity.ts` classifies per-source connection, audio and caption observations; it is not
-voice activity detection. See [usability](usability.md).
+`liveActivity.ts` classifies per-source connection, audio and caption observations, audio being a
+recent level above the RMS signal threshold; it is not voice activity detection, nor a diagnosis of
+a provider's failure. The built-in demo uses simulated input events. See
+[meeting controls](usability.md).
+
+Local storage holds the profiles under `meeting.profiles`, and the spending guard's three limits under
+`guard.idlePauseMinutes`, `guard.costWarningUsd` and `guard.durationWarningHours`, each off by default.
+The guard checks them every 15 seconds on the session clock's own tick, with no work per caption.
 
 Audio device lists carry stable endpoint IDs. `audio/devices.rs` forwards Windows
 notifications through a bounded worker queue; COM callbacks never enumerate or emit
@@ -639,6 +650,15 @@ The tap is cheap and cannot block: it filters by lane and origin, works out what
 to publish, cuts it into captions of at most 120 characters and `try_send`s them into a queue of
 64, counting a full queue as a drop. A sender task owns the queue, the HTTP client and Zoom's
 `seq` counter, and reports a `zoom-captions` status after each delivery or drop.
+
+Every caption carries `seq`, incrementing from the last accepted caption, and a retry reuses its
+number. If a caption is dropped, the sender asks Zoom for the latest accepted number before the next
+one. Requests time out after 3 seconds. Retryable failures (400, 403, 405, 408, 429, 500, 502, 503,
+504 and network errors) retry with randomised exponential backoff for about 5 seconds; all other
+errors give up immediately. A caption still waiting after 15 seconds is skipped. The app omits Zoom's
+undocumented `lang` parameter, because Zoom reportedly displays all posted languages simultaneously
+rather than letting attendees pick one. The cap of 120 characters follows Microsoft's guidance for
+Teams and may be adjusted after live testing.
 
 Only text that cannot change is published. `SessionManager::start` tells the module whether the
 session's provider only ever appends to an interim line (Gemini Live Translate, OpenAI,
@@ -765,7 +785,8 @@ in move mode restores the entry rectangle only if it still lies on a connected m
   `captionLayout.ts` finds a fitting suffix, preserving the newest words and handling long
   unbroken tokens. Viewport size, measured row width and font changes trigger refitting.
   Visible origins share the usable height after padding and row gaps, with system audio above
-  the microphone.
+  the microphone. The original speech, when shown, goes through the same search, in two lines when
+  the row has room for them and one otherwise.
 - **Compact** retains the previous-turn character budget and an adjustable typographic width.
 - **Stable reading** retains context per origin in a top-left viewport whose height is rounded
   down to complete lines, and scrolls by whole lines; font and resize changes re-measure. The
@@ -774,10 +795,43 @@ in move mode restores the entry rectangle only if it still lies on a connected m
   line re-wraps. It goes with the session: once the hold the other layouts give a finished caption
   has passed since the whole-session Idle, as the last words come just before that, or at once
   when another session begins.
+  A single turn that streams for minutes is bounded too: past 12,000 characters only its newest
+  10,000 to 12,000 are laid out, cut at a word, with no context before them (`stableTurnTail`). The
+  cut moves in 2,000-character steps rather than with every word, and lands thousands of characters
+  above the lines on screen, so those keep their wrap.
+
+**What fitting costs.** Fit window hands the fitting search up to 12,000 characters of context, and
+every probe is a synchronous layout. The search starts from the tail the region could possibly show
+(`captionReach`: two rows of slack, glyphs a fifth of the line height wide) and falls back to
+the whole text only if even that tail fits, so the result is unchanged. In headless Chromium at
+1500 px wide and 38 px with 12,000 characters of context, this took the median fit from 4.1 ms
+to 0.7 ms per caption per source. Line height is read once per font.
+
+The same 12,000 characters (`CAPTION_TAIL_CHARS` in `captionLayout.ts`), cut at a word, bound
+everything else that streams with a turn: the current turn in Fit window, its original speech, and the
+operator window's live stage, which shows the newest part of each current turn and its original rather
+than laying a turn of several minutes out again on every interim. The transcript keeps every
+word.
+
+**Two caption languages.** Each row is marked up with its own language. The space between two speakers
+is 26 px and the space between one speaker's languages 10 px, or 9 px and 3 px in a strip too shallow
+for the chosen size. In a browser, `/overlay?language=bilingual` previews one source in two languages,
+and `?language=bilingual-both` both sources in both: four rows. The preview shows the original speech
+on the remote row when the setting is on.
+
+**A notice** travels in `OverlayConfig.notice` as plain text, capped at 80 characters and never markup.
+`overlay.noticeUntilCaptions` is the switch that lets the first caption after a pause remove it. It
+takes the size one caption row would have in the strip (`fitRows` with one row), and
+`fitNoticeFont` shrinks it until the whole line fits the strip's height, down to the 12 px floor rows
+have; below that it is clipped as a row would be. While it is up, the overlay reports no fit to the
+operator window, since no caption rows are drawn. Named placements are kept under `overlay.presets` in
+local storage.
 
 Display-only filler cleanup runs before rendering and does not mutate caption events or
 transcript records. `cleanSpeech.ts` compiles the operator's word list into one whole-word
-matcher (`createFillerFilter`) and owns the list's validation and storage; the list travels in
+matcher (`createFillerFilter`) and owns the list's validation and storage: nothing is stored while the
+list is the built-in one, a customised list is JSON under `overlay.fillerWords`, and an emptied one is
+`[]` and removes nothing. The list travels in
 every `OverlayConfig` push beside the appearance but is not part of it. Stable reading cleans
 each turn once as it joins the context, so a mid-session change to the toggle or the list
 applies to the live turn and new turns.
@@ -875,7 +929,8 @@ A press does what a tray entry does: the core emits `tray-command` (`toggle-paus
 and button call, so a pause still goes through `pause_session` and the session's lifecycle
 lock, and the button labels and the tray menu follow the state that function changes. In the
 core, only a press (not a release) of a key it holds acts, and presses of the same combination
-less than 400 ms apart count as one, so a held key or a system that repeats acts once. There is
+less than 400 ms apart count as one, so a held key or a system that repeats acts once (Windows is
+asked for no auto-repeat). There is
 deliberately no Start or Stop key.
 
 Registration is Rust-only. The plugin's JavaScript package is not installed and no window is

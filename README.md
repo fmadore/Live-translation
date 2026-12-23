@@ -94,7 +94,8 @@ English, French and German interface · MIT licence**
 
 ## Start captioning
 
-1. [Download and install](#download) the app for your system (Windows, macOS or Linux). Copies
+1. [Download and install](#download) the app for your system (Windows, macOS or Linux); the
+   [installing guide](docs/installing.md) goes through each. Copies
    installed from GitHub can check for new releases once a day if you opt in (see
    [new versions](#new-versions)).
 2. For offline captions, choose **Subtitles → On this computer**, pick a Whisper or Cohere
@@ -112,6 +113,7 @@ English, French and German interface · MIT licence**
 
 A fresh installation opens on **Whisper** (Base, automatic language detection); existing setups are
 kept on upgrade. A scripted English/French demo lets you test the overlay with zero configuration.
+When something does not work, look in [troubleshooting](docs/troubleshooting.md) first.
 
 ## Privacy and local processing
 

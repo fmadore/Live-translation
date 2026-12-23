@@ -122,8 +122,7 @@ for completion before exporting a full transcript.
 ### Spending guard for cloud engines
 
 Leaving a cloud session running over lunch bills every open stream. **Settings → App → Cloud
-spending** offers three optional guards, each set to **Never** until you enable it
-(`guard.idlePauseMinutes`, `guard.costWarningUsd`, `guard.durationWarningHours`):
+spending** offers three optional guards, each set to **Never** until you enable it:
 
 - **Pause when nothing has been captioned for** 5, 10, 15 or 30 minutes. If no interim or final
   caption arrives from any source during that window, the app pauses the session cleanly so cloud
@@ -134,8 +133,7 @@ spending** offers three optional guards, each set to **Never** until you enable 
 - **Tell me when the estimated cost passes** $1–$50, and **when a session has run for** 1–8
   hours: shows a dismissible notice above the stage once per session without stopping captions.
 
-The guard watches cloud engines only, since local Whisper and the demo are free. It checks every
-15 seconds on the existing session clock with zero per-caption overhead.
+The guard watches cloud engines only: the engines on your computer and the demo are free.
 
 ![Settings, App tab: Minimize to tray, Cloud spending with idle pause and cost or duration warnings, and keyboard shortcuts.](assets/guides/spending-guard.png)
 
@@ -146,14 +144,12 @@ captions with a single centred line during a break. Preset phrases (**Captions p
 soon**, **Short break**) display immediately in the caption language when supported (English,
 French or German) and in the interface language otherwise, or you can type any custom message up
 to 80 characters and click **Show notice**. Click **Clear notice** to restore captions. With
-**Remove it when captions resume after a pause** enabled (the default,
-`overlay.noticeUntilCaptions`), the first caption after a pause clears the notice automatically.
-Notices shown while speech is still running (for instance over a video clip) stay until cleared;
-stopping the session always clears them.
+**Remove it when captions resume after a pause** on (the default), the first caption after a pause
+clears the notice automatically. Notices shown while speech is still running (for instance over a
+video clip) stay until cleared; stopping the session always clears them.
 
-The notice travels through the existing `OverlayConfig.notice` channel as plain text (capped at
-80 characters, never markup), shrinks down to 12 px if needed to fit a shallow strip, and is never
-saved to the transcript, sent to Zoom or stored on disk.
+A long notice is drawn smaller to fit a shallow strip. It is never saved to the transcript, sent to
+Zoom or stored on disk.
 
 ![Overlay controls in the running rail: caption size, Move and Hide overlay, saved positions (Projector bottom, Laptop top), Save position, and the Notice on the overlay form with presets and a custom message.](assets/guides/overlay-positions-notice.png)
 
@@ -163,22 +159,18 @@ Above step 01, click **Save current setup…** to save your first profile. Once 
 exists, the profile picker loads any saved profile directly when selected; click **Manage
 profiles** beside it to open the full list, where each profile offers **Load profile** and a menu
 for **Update with current setup**, **Rename** or confirmed deletion. Each save creates a named
-snapshot. Profiles persist locally across restarts, using `meeting.profiles` in webview local
-storage.
+snapshot, kept on this computer.
 
-A profile includes output mode, provider, caption language, audio source and device identifiers,
-caption appearance, reading pace, hold time, cleanup toggle and the current overlay rectangle.
-It excludes API keys, rehearsal mode, transcripts and application process identities. Loading
-does not start capture or change the opt-in history and recovery preferences.
+A profile holds the output mode, the engine, the caption language, the audio source and its devices,
+the caption appearance, reading pace and hold time, whether filler words are hidden, and where the
+overlay is. It does not hold API keys, transcripts, rehearsal or which application was captured.
+Loading one starts nothing, and leaves the history and recovery switches as they are.
 
-Loading is disabled during capture, an audio test or another setup operation. The app enumerates
-devices before applying the profile. Missing endpoints fall back to the system default with a
-notice; application capture remains unselected until the operator explicitly selects a process.
-The pre-flight must be checked again. A saved overlay rectangle is constrained to an available
-display's work area; a disconnected projector falls back to the primary display. Check placement
-after display or scaling changes. Only the operator window may invoke the placement commands.
-A loaded profile's rectangle also becomes the overlay's remembered placement for the current
-displays, which the next launch reopens without loading the profile again
+A profile cannot be loaded during a session, an audio test or another change of the setup. When one of
+its devices is not there, the app uses the system's default device and says so. An application to
+capture has to be selected again. Go through the pre-flight checklist once more after loading, and look
+where the overlay is after a change of displays or scaling: on a display that is gone, it moves to the
+main one. The place a profile gives the overlay is also where it opens at the next start
 ([caption layout](caption-layout.md#fit-window)).
 
 ## Reading and saved sessions
@@ -205,10 +197,7 @@ Whisper subtitles transcribe in the spoken language.
 Settings has **Captions**, **Reading**, **Transcript history** and **App** tabs. **App** also
 holds the interface language, the theme, the window's [text size](#text-size) and the
 [spending guard](#spending-guard-for-cloud-engines).
-The dialog and tab bar retain their dimensions when switching tabs; the content scrolls
-independently and starts at the top of each newly selected tab. Short tabs intentionally
-leave spare space. Use the Left and Right arrows, Home or End within the tab bar, and Tab to
-reach its content. Settings opens with focus on its selected tab, not on the corner button.
+Use the Left and Right arrows, Home or End to change tab, and Tab to reach what is in it.
 Changes apply immediately; close with the corner button or Escape. Until a session has been
 saved, **Transcript history** shows only its opt-ins and one sentence; the search, the date and
 language filters and the session reader appear with the first saved session.
@@ -231,20 +220,19 @@ next start. It does not change the caption overlay, whose captions keep their ow
 ## Input status
 
 The running rail describes each active source independently. Connection, reconnection and error
-states take precedence. A recent caption is shown as **Receiving captions**; otherwise a recent
-level above the existing RMS signal threshold is **Receiving audio**. When audio is arriving
-but captions have not arrived for 15 seconds, the app suggests checking the provider or the connection.
-Quiet inputs say **Listening — no recent audio signal**. These are observations, not speech
-detection or a diagnosis of provider failure. The built-in demo uses simulated input events.
+states come first. A source that was captioned a moment ago says **Receiving captions**, and one whose
+sound arrives says **Receiving audio**. When sound has arrived for 15 seconds without a caption, the app
+suggests checking the provider or the connection. A quiet one says **Listening — no recent audio
+signal**. The app tells sound from silence, not speech from other sounds: music counts as audio
+([no captions appear](troubleshooting.md#no-captions-appear)).
 A screen reader hears a source only when it stops with an error or goes 15 seconds without
 captions, not on every change of label.
 
 ## Keyboard controls
 
-These shortcuts apply while the operator window has focus, outside inputs, selects, editable
-text and dialogs. Repeated keydown and IME composition do not trigger commands. They are not
-system-wide hotkeys and cannot control the app while another application is focused; two of
-them have an opt-in system-wide twin ([below](#system-wide-pause-and-overlay-keys)).
+These shortcuts work while the app's window is in front, and not while you type in a field or a dialog
+is open. They cannot control the app while another application is in front; two of
+them have a twin that can, once you turn it on ([below](#system-wide-pause-and-overlay-keys)).
 
 | Shortcut | Action |
 | --- | --- |
@@ -266,8 +254,7 @@ not reload the window, which would lose the transcript on screen during a sessio
 
 A presenter running slides full screen on the same computer cannot reach the window's
 shortcuts without switching to it. **Settings → App → Use shortcuts while other apps are in
-front** (off by default, kept in webview storage like *Keep running in the tray*) adds two
-system-wide keys:
+front** (off by default) adds two system-wide keys:
 
 | Shortcut | macOS | Action |
 | --- | --- | --- |
@@ -279,11 +266,8 @@ system-wide keys:
 - **Held only while a session is running or paused.** An idle app holds no system-wide key,
   so another application can have the combination; the keys are released on Stop, when the
   switch goes off and when the app quits.
-- **The same action as the window's key, button and tray entry.** A press goes to the
-  operator window as a tray command and runs the same function, under the same conditions
-  (Pause only while a session runs and no start or stop is under way), so Pause/Resume, the
-  overlay toggle and the tray menu all follow. Holding the keys acts once: Windows is asked for
-  no auto-repeat, and presses less than 400 ms apart count as one.
+- **The same action as the window's key, button and tray entry**, under the same conditions: Pause works
+  only while a session runs. Holding the keys down acts once.
 - **Why these keys.** The window's own P and O, with Alt (Option) added, and Control rather
   than Command on a Mac. Ctrl+Shift+P opens a private browser window and ⇧⌘P is taken in many Mac
   apps; PowerPoint, Keynote, Zoom, Teams and the browsers leave Ctrl+Alt+Shift and ⌃⌥⇧ alone.
@@ -291,8 +275,8 @@ system-wide keys:
   Polish layout's Ó, for one), it cannot be typed while a session runs with the switch on.
   The keys are fixed in this version.
 - **When another app has the combination**, nothing else is affected: the other key still
-  works, the window's own shortcuts still work, and the Settings row says which combination
-  could not be registered, in a status region. On a Mac the system may accept a combination
+  works, the window's own shortcuts still work, and Settings says which combination
+  could not be registered. On a Mac the system may accept a combination
   another app also uses, so a clash is not always reported there.
 
 ## Markers and find in the transcript
@@ -309,35 +293,8 @@ session history when those are on, even before the first caption. SubRip omits m
 
 **Find** (or Ctrl+F), on the stage's **Transcript** tab, opens a field over the log with the
 match count (**2 of 7**), previous and next (Enter, Shift+Enter) and close (Escape, which hands
-focus back to where it was). Matching is History's search: case and compatibility forms are
-ignored, so *café* finds *CAFÉ* and an accent typed apart. Captions, the original speech when
-it is shown, and marker titles are searched. Matches are highlighted with the CSS Custom
-Highlight API, which adds no element to the text, so selecting and copying are as before; past
-a thousand matches only the current one is highlighted, though all are counted. While find is
+focus back to where it was). Capitals do not matter, accents do: *café* finds *CAFÉ*, not *cafe*.
+Captions, the original speech when it is shown, and marker titles are searched. What is still being
+spoken is found once its line is finished. Past a thousand matches only the current one is
+highlighted, though all are counted. While find is
 open, new captions do not move the log, so the current match stays where it is being read.
-
-The search runs 150 ms after typing stops and again when the log gains a line or a marker,
-never per caption delta: the turns still being spoken are found once they are final. Each
-paragraph's folded text is kept while the paragraph is unchanged, so a 4,000-line log costs one
-pass the first time and a lookup per paragraph after that.
-
-## Verification
-
-Automated tests cover interim batching without starvation, independent sources, immediate
-finalisation, stop cancellation, preference validation, profile round trips and hardware checks,
-profile controls, safe placement, the placement remembered per display layout (its signature,
-saving, the eight-layout cap and the launch restore), concurrent history renames, search,
-keyboard guards and live status classification. Gemini tests cover final/interim
-precedence, empty finals and a segment that ends without a final.
-German date regressions cover valid and invalid dates, leap years, calendar event handling,
-inclusive bounds and filter reset.
-
-Impeccable browser checks on 19 September 2026 used the real components with a temporary
-synthetic backend at 1280×800 and 800×600, in French and German and at 200% text scaling:
-appearance previews, the Large room preset, profile save/load, history search and title
-editing, input statuses, the stop shortcut and the two-source stable overlay at 1000×400. On
-20 September, Settings kept identical dialog and tab-bar positions across all four tabs at
-1280×800 and in a narrow preview. Browser checks do not exercise native storage, the native
-calendar popup, installed MSIX behaviour or cloud services; native mixed-DPI placement,
-keyboard operation in the packaged app and a fresh paid provider probe still require release
-acceptance.

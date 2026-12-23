@@ -10,7 +10,7 @@
 //!
 //! The overlay is deliberately excluded. Its captions are projected content whose size the
 //! operator sets for the room, the same reason it opts out of contrast themes — see
-//! `docs/accessibility.md`.
+//! `docs/accessibility-checks.md`.
 
 use tauri::{AppHandle, Emitter};
 

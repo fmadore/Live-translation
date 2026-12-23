@@ -74,17 +74,6 @@ replaces the file atomically via a flushed staging file; subsequent writes appen
 Because the log only grows, the History tab sends its cached byte lengths to `list_history` and
 decodes only new or grown files (plus any renamed older-format files).
 
-## Verification
-
-Automated tests cover opt-in behaviour, progressive writes, raw text preservation, separate
-session timelines, trailing partials, duration finalisation, restart readback, atomic replacement,
-interrupted writes, retry, corruption, deletion races, path validation, operator-only permissions
-and History UI actions.
-
-Native release checks run the built-in demo with history enabled, restart the packaged app, reopen
-two sessions, export and delete one, and confirm the other survives — plus ending a disposable demo
-run abruptly to verify its last saved snapshot.
-
 ## Titles and search
 
 Saved sessions can be renamed (up to 120 characters; clearing the title restores the date label),

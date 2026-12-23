@@ -142,7 +142,7 @@ before submission; a passing local check does not imply certification.
 - [ ] Scripted demo starts with no hardware, network or credentials, in English and French.
 - [ ] Overlay placement, its restore across launches and mixed-DPI displays, all reading
   modes, RTL text, filler list, profiles and shortcuts pass the
-  [layout](caption-layout.md#release-verification) and [accessibility](accessibility.md) checks.
+  [layout](release-checks.md#caption-layout) and [accessibility](accessibility-checks.md) checks.
 - [ ] Text/Markdown/SRT/VTT export, history, recovery, quit prompts and tray behaviour work under package identity.
 - [ ] Windows App Certification Kit passes on the final packages.
 - [ ] EN/FR/DE copy, final-package screenshots and the public privacy policy match this version.

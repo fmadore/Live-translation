@@ -285,7 +285,7 @@
 		const events = listenAll([
 			// Windows' accessibility text size, which WebView2 does not pass on by itself.
 			// This window honours it; the overlay deliberately does not — see
-			// `docs/accessibility.md`.
+			// `docs/accessibility-checks.md`.
 			followTextScale(),
 			on.caption(
 				inThisRun((c) => {

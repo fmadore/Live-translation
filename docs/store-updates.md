@@ -1727,7 +1727,7 @@ over unchanged.
   `models/ggml-silero-v5.1.2.bin` in both packages, and record the sizes and SHA-256 digests
   here.
 - [ ] Sideload-test the per-architecture MSIX packages and walk the
-  [accessibility release checklist](accessibility.md#release-checklist-manual-on-windows); under
+  [accessibility release checklist](accessibility-checks.md#release-checklist-manual-on-windows); under
   package identity, the helper starts on a PC with a usable graphics processor.
 - [ ] **Screenshots:** the current images, from 1.7.1, do not show the *Zoom captions* button
   (1.12.0), *Use the graphics processor* under the model, *Leave out the call heard by the room
@@ -1793,7 +1793,7 @@ over unchanged.
 4. **Sideload-test before submitting.** Install the bare per-architecture `.msix` with
    [`scripts/install-local-msix.ps1`](https://github.com/fmadore/Live-translation/blob/main/scripts/install-local-msix.ps1), *not* the bundle —
    signing a bundle does not sign the packages inside it. Walk the manual release checklist in
-   [`accessibility.md`](accessibility.md#release-checklist-manual-on-windows) against this
+   [`accessibility-checks.md`](accessibility-checks.md#release-checklist-manual-on-windows) against this
    install, because package identity changes how Windows treats the window.
 5. **Re-capture the screenshots** in every listing language if anything they show has
    changed — see [Screenshots](#screenshots).
@@ -1957,7 +1957,7 @@ It was tagged and published on GitHub on 27 October 2026. It replaced 1.11.0.
   files; svelte-check 556 files, 0 errors, 0 warnings; style 143 passed; Rust 358 passed,
   5 ignored; fmt, Clippy, lint, knip, format and languages clean.
 - **Tested:** Captions in Zoom passed in a real meeting on a free (Basic) account on 27 October
-  2026, on the Local Test build of #189 ([live verification](zoom-captions.md#live-verification)).
+  2026, on the Local Test build of #189 ([live verification](release-checks.md#captions-in-zoom)).
   The maintainer's pass over the release merge is not recorded.
 - **Tag:** `v1.12.0` (annotated) points to `ebff465`, the merge of
   [#191](https://github.com/fmadore/Live-translation/pull/191); no candidate.
@@ -1982,14 +1982,14 @@ Still open from this handoff, never recorded as done:
   this screen too* (host setup, the start check against a meeting not yet started, one started
   and an expired link, *Send test caption*, captions from Whisper and from a cloud engine, Stop
   and Start while sharing, *Stop sharing*), with the Zoom client version, account type and date
-  recorded in the [guide](zoom-captions.md#live-verification); the *Step-by-step setup guide*
+  recorded in the [guide](release-checks.md#captions-in-zoom); the *Step-by-step setup guide*
   link; the button's label and states and the dialog in English, French and German, with
   Narrator; the pre-flight asking for an application; the setup and transcript no longer
   jumping.
 - [ ] The Store fields checked in Partner Center.
 - [ ] `Live.Translation_1.12.0.msixbundle` verified with the [1.8.0 checks](#release-180-handoff)
   at 1.12.0.0; the sideload test and the
-  [accessibility release checklist](accessibility.md#release-checklist-manual-on-windows); WACK.
+  [accessibility release checklist](accessibility-checks.md#release-checklist-manual-on-windows); WACK.
 - [ ] The screenshot decision for the *Zoom captions* button.
 - [ ] The published privacy page showing the *Optional captions in Zoom* section.
 - [x] Submission in Partner Center and certification: live as 1.12.0.0, reported by the

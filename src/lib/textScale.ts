@@ -2,7 +2,7 @@
 //
 // Windows' *Make text bigger* slider does not reach web content inside WebView2, so the Rust
 // side reads `UISettings.TextScaleFactor` and hands it over — see `src-tauri/src/textscale.rs`
-// and docs/accessibility.md. macOS reports nothing, so the core answers 1 there. Settings ›
+// and docs/accessibility-checks.md. macOS reports nothing, so the core answers 1 there. Settings ›
 // App › Text size (`textSize.ts`) multiplies whichever it is, and this module writes the
 // product onto one custom property; the `--type-*` ramp in app.css multiplies every font size
 // in the window by it, and `:root`'s own font size carries it into the `em` breakpoints that

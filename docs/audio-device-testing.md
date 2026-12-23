@@ -46,6 +46,31 @@ pinned endpoint on notification or at most a second later while servicing captur
 Component tests verify stop-before-retry ordering and transcript preservation; controller
 tests cover device-list changes and teardown.
 
+### One application
+
+[Capturing one application](application-capture.md) is a capture of its own:
+
+- **Windows:** WASAPI process loopback of the selected process and its child processes. It runs
+  independently of a render endpoint, using explicit 48 kHz stereo float audio and a 20 ms shared/event
+  buffer.
+- **macOS:** a Core Audio process tap of the application and its helper processes, those whose bundle
+  identifier extends the application's, such as browser and Electron helpers
+  ([macOS notes](macos.md)).
+- **Linux:** not implemented; it needs a native PipeWire client ([Linux notes](linux.md)).
+
+On Windows, building the list opens a `PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE` handle on each
+listed process to read its start time and check whether it is still running; that handle cannot
+read memory or run code. Handles are opened only while **One application** is selected (when the
+operator chooses that mode or clicks **Refresh devices**), so capturing the full output never opens a
+handle on another process.
+
+The app checks both the process ID and its creation timestamp (keeping a live handle open on
+Windows, or checking `proc_pidinfo` on macOS), so PID reuse cannot silently redirect capture to
+a different program. A missing selection, an unsupported system or a capture failure never falls back
+to all system audio. The existing resampling, metering, bounded queues and provider clients are reused,
+and process enumeration never runs inside the real-time audio callback. Only the operator window can
+enumerate applications; the overlay has no permission to invoke it.
+
 ## Hardware matrix
 
 Run on Windows 11 with x64 and ARM64 packages where available. Record OS, driver, device,

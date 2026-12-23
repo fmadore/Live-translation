@@ -54,6 +54,35 @@ function markdownTargets(source: string): string[] {
 	return [...inline, ...references, ...html];
 }
 
+/** The places a link can name in a Markdown page: the ids that GitHub and Pages both make from its
+ *  headings, a second heading of the same words numbered. */
+function headingIds(source: string): Set<string> {
+	const ids = new Set<string>();
+	const prose = source.replace(/^(```|~~~)[\s\S]*?^\1/gm, '');
+	for (const [, heading] of prose.matchAll(/^#{1,6} +(.+?)\s*$/gm)) {
+		const id = heading
+			.replace(/\]\([^)]*\)/g, ']')
+			.toLowerCase()
+			.replace(/[^\p{L}\p{M}\p{N}\-_ ]/gu, '')
+			.replace(/ /g, '-');
+		let unique = id;
+		for (let n = 1; ids.has(unique); n++) unique = `${id}-${n}`;
+		ids.add(unique);
+	}
+	return ids;
+}
+
+/** Whether a relative link in a Markdown `file` leads to a file that exists and, when it names a
+ *  heading, to that heading. */
+function leadsSomewhere(file: string, target: string): boolean {
+	const path = pathOf(target);
+	const page = path ? resolve(dirname(file), path) : file;
+	if (!existsSync(page)) return false;
+	const id = target.split('#')[1];
+	if (!id || !page.endsWith('.md')) return true;
+	return headingIds(readFileSync(page, 'utf8')).has(decodeURIComponent(id));
+}
+
 describe('Markdown links in docs/', () => {
 	it('finds the documentation it checks', () => {
 		expect(markdownFiles(DOCS).length).toBeGreaterThan(20);
@@ -66,6 +95,16 @@ describe('Markdown links in docs/', () => {
 				.map((target) => `${relative(DOCS, file).split(sep).join('/')}: ${target}`)
 		);
 		expect(leaving).toEqual([]);
+	});
+
+	it('lead to pages and headings that exist, and so do those of the README', () => {
+		const lost = [...markdownFiles(DOCS), join(process.cwd(), 'README.md')].flatMap((file) =>
+			markdownTargets(readFileSync(file, 'utf8'))
+				.filter((target) => target.startsWith('#') || !isExternal(target))
+				.filter((target) => !leadsSomewhere(file, target))
+				.map((target) => `${relative(DOCS, file).split(sep).join('/')}: ${target}`)
+		);
+		expect(lost).toEqual([]);
 	});
 
 	it('are found in each form the check reads', () => {
@@ -119,6 +158,23 @@ describe('the public home page, docs/index.html', () => {
 		const anchors = targets.filter((target) => target.startsWith('#') && target.length > 1);
 		expect(anchors.length).toBeGreaterThan(0);
 		expect(anchors.filter((anchor) => !ids.has(anchor.slice(1)))).toEqual([]);
+	});
+
+	// The pages take the list at their foot from `_data/guides.yml`.
+	it('lists the guides as the pages do, in the same words', () => {
+		const list = [
+			...readFileSync(join(DOCS, '_data', 'guides.yml'), 'utf8').matchAll(
+				/^- page: (.+)\.md\n\s+title: (.+)\n\s+blurb: (.+)$/gm
+			)
+		].map(([, name, title, blurb]) => ({ name, title, blurb }));
+		const guides = /<section id="guides"[\s\S]*?<\/section>/.exec(body)?.[0] ?? '';
+		const shown = [
+			...guides.matchAll(
+				/<a href="(.+?)\.html">\s*<strong>(.+?)<\/strong>\s*<span\s*>([\s\S]+?)<\/span\s*>/g
+			)
+		].map(([, name, title, blurb]) => ({ name, title, blurb: blurb.replace(/\s+/g, ' ') }));
+		expect(list.length).toBeGreaterThan(10);
+		expect(shown).toEqual(list);
 	});
 
 	it('describes every image', () => {
