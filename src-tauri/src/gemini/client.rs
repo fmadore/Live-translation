@@ -59,6 +59,7 @@ pub struct GeminiClient {
 impl RealtimeProtocol for GeminiClient {
     const NAME: &'static str = "Gemini";
     const AUDIO_FRAME: (&'static str, &'static str) = AUDIO_FRAME;
+    const APPENDS: bool = true;
 
     fn origin(&self) -> Origin {
         self.config.origin

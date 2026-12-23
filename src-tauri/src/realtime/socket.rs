@@ -789,7 +789,7 @@ fn handle_socket_message<P: RealtimeProtocol, E: Events>(
             audio_seconds: usage.audio_seconds,
         });
     }
-    apply_caption(outcome.caption, acc, |acc, final_| {
+    apply_caption::<P>(outcome.caption, acc, |acc, final_| {
         emit_caption(events, proto.origin(), acc, final_);
     });
     outcome

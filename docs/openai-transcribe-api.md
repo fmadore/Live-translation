@@ -178,6 +178,8 @@ also prove the path while the room is quiet.
 - **Caption lines.** Deltas append to the line, the first without its leading space. A line
   closes once its text has been still for 900 ms, and stays open past that while its text does
   not end a sentence, up to the runner's four-second hold, as Mistral's do without turn events.
+  A speaker who does not pause that long gets a new line every two or three sentences instead
+  ([architecture](architecture.md#provider-contracts)).
   A completion adds nothing to the line unless its item streamed no delta, in which case its
   transcript is the line. A `failed` turn is logged and the session goes on.
 - **Pause and Stop.** The client commits what is still buffered and drains until every commit

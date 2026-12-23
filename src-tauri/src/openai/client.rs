@@ -70,6 +70,7 @@ impl RealtimeProtocol for OpenAiConfig {
         r#"{"type":"session.input_audio_buffer.append","audio":""#,
         r#""}"#,
     );
+    const APPENDS: bool = true;
 
     fn origin(&self) -> Origin {
         self.origin

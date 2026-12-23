@@ -26,7 +26,9 @@ Word document (`.docx`) has a title, the date and real heading and paragraph sty
 be changed in one place, and each text is marked with its language for Word's spelling check. WebVTT
 uses voice tags, and SRT prefixes each cue with its localised source name. Both keep every finalised line,
 order cues by start time, allow overlapping microphone and system cues, and support durations past
-24 hours. Single-frame turns get a minimum 1 ms duration.
+24 hours. Single-frame turns get a minimum 1 ms duration. A cue is one caption line. Lines end at a
+pause, or after a few sentences when the speaker does not pause; Gemini Transcribe and Whisper end
+them where their own segments end.
 
 Cue timing comes from the app's monotonic session clock rather than wall-clock timestamps or an
 audio recording. Cloud provider latency is included, so these are caption timings rather than

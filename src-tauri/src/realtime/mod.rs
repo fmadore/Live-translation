@@ -4,10 +4,11 @@
 //!
 //! `run_session` is the loop; `policy` decides what follows each connection (pure, so pause,
 //! handover and backoff are unit-tested), and `socket` opens, pumps and closes one connection.
-//! `turn_timer` decides when it finalizes a turn, and `send_timer` what it sends while no audio
-//! arrives (both pure too).
+//! `turn_timer` decides when it finalizes a turn, `long_line` where it does so for a speaker who
+//! does not pause, and `send_timer` what it sends while no audio arrives (all pure too).
 //! `wire` is for the providers: the pieces of a protocol more than one of them speaks.
 
+mod long_line;
 mod policy;
 mod send_timer;
 mod socket;
@@ -31,6 +32,7 @@ use crate::audio::AudioChunk;
 use crate::errors::{AppError, id};
 use crate::timing::SessionClock;
 use crate::types::{Caption, Origin, SessionState, StatusUpdate, UsageUpdate, events};
+pub(crate) use long_line::sentence_ends;
 pub(crate) use policy::parse_retry_after;
 use policy::{After, Reconnect, RunEnd};
 use socket::{Backlog, SocketIo};
@@ -38,9 +40,8 @@ use socket::{Backlog, SocketIo};
 #[cfg(test)]
 pub(crate) use turn_timer::MAX_HOLD;
 pub use wire::{
-    AUDIO_IDLE_AFTER, CLOSING_MARKS, SENTENCE_ENDERS, SILENCE_AFTER_AUDIO, Verdict, bearer_request,
-    classify, ends_sentence, idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log,
-    provider_error, ws_url,
+    AUDIO_IDLE_AFTER, SILENCE_AFTER_AUDIO, Verdict, bearer_request, classify, ends_sentence,
+    idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log, provider_error, ws_url,
 };
 
 /// Whether the operator has paused the session. One sender per session, a receiver per client.
@@ -347,6 +348,11 @@ pub trait RealtimeProtocol {
     const NAME: &'static str;
     /// The JSON before and after the base64 of an audio frame.
     const AUDIO_FRAME: (&'static str, &'static str);
+    /// Whether an open line's text only grows, what is shown of it never revised. The runner then
+    /// closes a long one between two sentences, for a speaker who does not pause (`long_line`).
+    /// False unless the provider says so: a line closed on text that can still change is wrong
+    /// for good.
+    const APPENDS: bool = false;
 
     fn origin(&self) -> Origin;
 
@@ -714,16 +720,28 @@ fn finish_source(cancel: &CancellationToken, finalize: impl FnOnce(), report: im
     report();
 }
 
-/// Emit what a handler asked for, then advance past a final turn. Split out from the socket
-/// path so tests can drive handlers through exactly the sequence the runner uses.
-fn apply_caption(
+/// Emit what a handler asked for, then advance past a final turn. A line that has grown long is
+/// closed where its last sentence ended, and the new words begin the next one; the original
+/// speech, which runs ahead of its translation, stays with the line it was shown under. Split out
+/// from the socket path so tests can drive handlers through exactly the sequence the runner uses.
+fn apply_caption<P: RealtimeProtocol>(
     update: CaptionUpdate,
     acc: &mut TurnAccumulator,
-    emit: impl FnOnce(&mut TurnAccumulator, bool),
+    mut emit: impl FnMut(&mut TurnAccumulator, bool),
 ) {
     match update {
         CaptionUpdate::None => {}
-        CaptionUpdate::Interim => emit(acc, false),
+        CaptionUpdate::Interim => {
+            if P::APPENDS
+                && let Some(end) = long_line::long_line_end(&acc.text)
+            {
+                let next = acc.text.split_off(end);
+                emit(acc, true);
+                acc.next_turn();
+                acc.text.push_str(next.trim_start());
+            }
+            emit(acc, false);
+        }
         CaptionUpdate::Final => {
             emit(acc, true);
             acc.next_turn();
@@ -840,7 +858,7 @@ pub(crate) mod test_support {
         pub fn send(&mut self, frame: &str) -> MessageOutcome {
             let outcome = self.proto.handle_message(frame, &mut self.acc);
             let captions = &mut self.captions;
-            apply_caption(outcome.caption, &mut self.acc, |acc, final_| {
+            apply_caption::<P>(outcome.caption, &mut self.acc, |acc, final_| {
                 captions.push(Emitted::of(acc, final_));
             });
             outcome
@@ -940,6 +958,43 @@ mod unit_tests {
         // A later caption in the same turn must not move the start.
         let again = *acc.started_ms.get_or_insert(9_999);
         assert_eq!(again, first);
+    }
+
+    /// Every caption's turn, start and end, and whether it was final.
+    #[derive(Default)]
+    struct Cues(std::sync::Mutex<Vec<(u64, u64, u64, bool)>>);
+
+    impl Events for Cues {
+        fn caption(&self, c: Caption<'_>) {
+            let cue = (c.turn_id, c.start_ms, c.end_ms, c.final_);
+            self.0.lock().unwrap().push(cue);
+        }
+
+        fn status(&self, _: StatusUpdate) {}
+    }
+
+    /// A long line closed between two sentences becomes two cues that meet: the first keeps its
+    /// start and ends as the next sentence's first word arrives, which is where the second starts.
+    #[test]
+    fn a_long_line_and_the_one_after_it_are_cues_that_meet() {
+        let mut acc = accumulator_at(60_000);
+        acc.started_ms = Some(48_000);
+        acc.source = "und so ging es weiter und weiter. Dann".into();
+        acc.text = format!("{}and on. Then", "and so we went on ".repeat(9));
+        let cues = Cues::default();
+        apply_caption::<crate::openai::OpenAiConfig>(
+            CaptionUpdate::Interim,
+            &mut acc,
+            |acc, final_| emit_caption(&cues, Origin::Microphone, acc, final_),
+        );
+        let cues = cues.0.into_inner().unwrap();
+        let [(0, 48_000, end, true), (1, start, _, false)] = cues[..] else {
+            panic!("{cues:?}");
+        };
+        assert!((60_000..61_000).contains(&end), "ended at {end} ms");
+        assert!((end..end + 1_000).contains(&start), "{end} ms, {start} ms");
+        assert_eq!(acc.text, "Then");
+        assert!(acc.source.is_empty(), "stayed with the line it was under");
     }
 
     /// …and the next turn must not inherit it, or every cue after the first would claim to

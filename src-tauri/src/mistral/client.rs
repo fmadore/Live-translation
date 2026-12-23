@@ -112,6 +112,7 @@ impl RealtimeProtocol for MistralClient {
     const NAME: &'static str = "Mistral";
     const AUDIO_FRAME: (&'static str, &'static str) =
         (r#"{"type":"input_audio.append","audio":""#, r#""}"#);
+    const APPENDS: bool = true;
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -295,9 +296,8 @@ impl RealtimeProtocol for MistralClient {
 
     /// Text can stall for longer than the idle boundary in the middle of a sentence. When turn
     /// detection says the speaker is still talking and the text has not ended a sentence, the
-    /// line stays open; a sentence that has ended still closes at the boundary, so a speaker
-    /// who never pauses for a turn end does not make one endless line. An empty turn holds
-    /// nothing open: after `MAX_HOLD` closed an unpunctuated line, turn detection can still say
+    /// line stays open; a sentence that has ended still closes at the boundary, though the turn
+    /// goes on. An empty turn holds nothing open: after `MAX_HOLD` closed an unpunctuated line, turn detection can still say
     /// mid-turn, and a Pause or Stop in a quiet room would wait for words that are not coming.
     fn keeps_turn_open(&self, acc: &TurnAccumulator) -> bool {
         !acc.is_empty() && self.mid_turn && !ends_sentence(&acc.text)

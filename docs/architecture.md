@@ -184,7 +184,7 @@ runner sends straight after a chunk's audio. See
 The subtitle backends and the built-in demo are unavailable in translation mode;
 `session/options.rs` enforces this through `Provider::can_translate`.
 
-Providers whose text has no turn boundary of its own close a line in the runner. Three rules
+Providers whose text has no turn boundary of its own close a line in the runner. Four rules
 apply, each opt-in through `RealtimeProtocol`:
 
 - **Idle boundary:** a line closes once new caption text has stopped for `finalize_after`
@@ -199,6 +199,13 @@ apply, each opt-in through `RealtimeProtocol`:
   detection says the speaker is talking and the text does not end a sentence; OpenAI's
   transcription, which has no turn events, while the text does not end a sentence; DeepL while
   it still has tentative text it may revise.
+- **Long line:** a speaker whose sentences follow each other faster than the idle boundary would
+  fill one line for minutes. So once a line holds 160 characters (80 of Chinese, Japanese or
+  Korean), it closes where a sentence has ended and the next has begun (`long_line.rs`), and the
+  second line starts, in the exports too, when its first words arrived. Abbreviations, initials,
+  ordinals and ellipses do not count as the end of a sentence. Only for engines whose text is never
+  revised (`APPENDS`: both of OpenAI's, Mistral, Qwen and Gemini Live Translate); a line DeepL or
+  Gemini Transcribe may still correct is never divided.
 
 See [Mistral's API notes](mistral-realtime-api.md#how-a-subtitle-line-closes) and
 [DeepL's](deepl-voice-api.md#how-a-caption-line-closes).

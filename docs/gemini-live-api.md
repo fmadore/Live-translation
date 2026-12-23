@@ -114,7 +114,9 @@ Both placements are pinned by `python-genai`'s converter tests (`tests/live/test
   `serverContent.turnComplete` during speech (verified live 11 December 2026), so the client
   closes a caption line whenever a translation delta ends a sentence (`ends_sentence`) and sets a
   2.5 s idle safety-net timer (`finalize_after`) for unpunctuated pauses, while still honouring
-  `turnComplete` whenever the server sends one.
+  `turnComplete` whenever the server sends one. When the deltas keep ending inside sentences, the
+  runner closes a long line between two of them
+  ([architecture](architecture.md#provider-contracts)).
 - `goAway` triggers an immediate planned reconnect. Google documents continuous 60-minute
   sessions for `gemini-4-live-translate` (against [the ten-minute cap](#the-ten-minute-cap) for
   live transcription), and a 120-second client inactivity timeout (`1008`, not reset by WebSocket
@@ -334,8 +336,8 @@ without a space (`…Use this recording toThe overlay before…`), breaks can fa
 varies between runs on identical audio. A caption therefore grows until the model closes the
 segment — on continuous speech, a paragraph. The client does not re-split: that would invent
 sentence boundaries and make text still being revised jump. Voxtral closes a line at a pause
-after a sentence or at a detected turn end, which gives shorter lines: a fair reason to prefer
-it for a speaker who rarely pauses.
+after a sentence, at a detected turn end or, for a speaker who does neither, after two or three
+sentences: a fair reason to prefer it for one who rarely pauses.
 
 **Continuous speech, 24 November 2026** (`every_frame_of_continuous_speech`: the English
 recording twice with no silence between, as Rehearse loops it, every frame printed). Transcribe

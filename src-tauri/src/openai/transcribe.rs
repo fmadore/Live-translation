@@ -299,6 +299,7 @@ impl RealtimeProtocol for OpenAiTranscribeClient {
     const NAME: &'static str = "OpenAI";
     const AUDIO_FRAME: (&'static str, &'static str) =
         (r#"{"type":"input_audio_buffer.append","audio":""#, r#""}"#);
+    const APPENDS: bool = true;
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -585,13 +586,13 @@ mod tests {
     }
 
     /// The recorded session through the client: the setup is confirmed by the `session.updated`
-    /// after `session.created`, every word streams into one growing line with no leading space,
-    /// and the completions add nothing the deltas did not.
+    /// after `session.created`, every word streams into a growing line with no leading space,
+    /// and the completions add nothing the deltas did not. No timer runs here to close a line at
+    /// the recording's pauses, so the first one closes for its length.
     #[test]
     fn the_recorded_session_streams_every_word_once() {
         let mut h = harness();
         let mut setups = 0;
-        let mut last = String::new();
         for line in RECORDED.lines() {
             let outcome = h.send(line);
             setups += usize::from(outcome.signal == Signal::SetupComplete);
@@ -600,19 +601,20 @@ mod tests {
                 "{line}"
             );
             assert_ne!(outcome.caption, CaptionUpdate::Final, "{line}");
-            if let Some(caption) = h.captions.last() {
-                last.clone_from(&caption.text);
-            }
         }
         assert_eq!(setups, 2, "one per session.updated");
         assert!(h.captions.iter().all(|c| !c.text.starts_with(' ')));
+        let open = h.captions.last();
+        let lines = h.captions.iter().filter(|c| c.final_).chain(open);
         assert_eq!(
-            last,
-            "This is a rehearsal recording for the live caption system. A speaker is \
-             presenting to an audience, and every sentence is transcribed and Shown on screen \
-             as it is spoken. Captions appear a moment after the words and are corrected once \
-             the sentence becomes clear. Use this recording to check the overlay before the \
-             room fills up."
+            lines.map(|c| c.text.as_str()).collect::<Vec<_>>(),
+            [
+                "This is a rehearsal recording for the live caption system. A speaker is \
+                 presenting to an audience, and every sentence is transcribed and Shown on \
+                 screen as it is spoken.",
+                "Captions appear a moment after the words and are corrected once the sentence \
+                 becomes clear. Use this recording to check the overlay before the room fills up."
+            ]
         );
         assert!(h.proto.streamed.is_empty(), "both items completed");
     }

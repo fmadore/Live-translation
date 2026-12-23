@@ -87,7 +87,9 @@ Audio frames use `session.input_audio_buffer.append`. The app reads
 `session.output_transcript.delta` for translated captions; output audio is ignored.
 
 Only output transcript activity arms the 900 ms idle caption boundary, so a source delta cannot
-finalize a caption before its translation arrives.
+finalize a caption before its translation arrives. For a speaker whose sentences follow each other
+faster than that, the runner closes a long line where one sentence has ended and the next has
+begun ([architecture](architecture.md#provider-contracts)).
 
 ## Graceful stop
 

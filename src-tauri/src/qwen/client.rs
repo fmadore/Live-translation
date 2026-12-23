@@ -85,6 +85,7 @@ impl RealtimeProtocol for QwenClient {
     const NAME: &'static str = "Qwen";
     const AUDIO_FRAME: (&'static str, &'static str) =
         (r#"{"type":"input_audio_buffer.append","audio":""#, r#""}"#);
+    const APPENDS: bool = true;
 
     fn origin(&self) -> Origin {
         self.config.origin

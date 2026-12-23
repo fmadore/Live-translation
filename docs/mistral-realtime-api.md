@@ -139,9 +139,12 @@ comes first ([architecture](architecture.md#provider-contracts) has the runner's
    checks again after another 900 ms. The line closes anyway once its text has been still
    for four seconds. Text stalls for more than 900 ms inside sentences on both models: on the
    rehearsal recordings, `Une | oratrice` and `Utilisez cet | enregistrement`. A line that
-   ends a sentence still closes at the idle boundary. Otherwise a speaker who never pauses long
-   enough for a `turn.end` would fill one line for minutes: the English rehearsal recording
-   has a single `turn.end`, at its very end.
+   ends a sentence still closes at the idle boundary.
+4. **Long line.** Sentences less than 900 ms apart reach neither boundary, and Mistral sends no
+   `turn.end` for a speaker who goes on: the English rehearsal recording has a single one, at its
+   very end. Until 23 December 2026 such a speaker filled one line for as long as they spoke. Now a
+   line of 160 characters (80 of Chinese or Japanese) closes where its last sentence ended, as
+   soon as the next one begins: the runner's rule for every engine whose text is never revised.
 
 All of it follows audio: a word is written once a streaming delay of audio has come after it, and
 turn detection needs silence to hear a pause. A Windows system source delivers none when nothing

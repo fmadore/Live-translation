@@ -344,3 +344,76 @@ async fn the_last_words_before_the_audio_stops_are_captioned() {
     assert_eq!(lines, ["Can we meet on Friday?"]);
     engine.cancel.cancel();
 }
+
+/// What `provider`'s server sends as `words` are heard after `line`.
+fn hears(provider: Provider, line: &str, words: &str) -> String {
+    match provider {
+        Provider::Gemini => {
+            format!(r#"{{"serverContent":{{"outputTranscription":{{"text":"{words}"}}}}}}"#)
+        }
+        Provider::OpenAi => {
+            format!(r#"{{"type":"session.output_transcript.delta","delta":"{words}"}}"#)
+        }
+        Provider::OpenAiTranscribe => format!(
+            r#"{{"type":"conversation.item.input_audio_transcription.delta","item_id":"1","delta":"{words}"}}"#
+        ),
+        Provider::Mistral => format!(r#"{{"type":"transcription.text.delta","text":"{words}"}}"#),
+        Provider::Qwen => format!(r#"{{"type":"response.text.delta","delta":"{words}"}}"#),
+        // These send the line anew each time, and may word it differently.
+        Provider::GeminiTranscribe => format!(
+            r#"{{"serverContent":{{"interimInputTranscription":{{"text":"{line}{words}"}}}}}}"#
+        ),
+        Provider::DeepL => format!(
+            r#"{{"target_transcript_update":{{"concluded":[],"tentative":[{{"text":"{line}{words}","start_time":0,"end_time":1000}}]}}}}"#
+        ),
+        Provider::OnDevice | Provider::Whisper | Provider::WhisperTranslate => {
+            panic!("{provider:?} has no server")
+        }
+    }
+}
+
+/// A speaker who does not pause gets a line for every few sentences, whatever the engine closes
+/// its lines on: a minute of it used to be one line. Only from an engine that is done with the
+/// text, though. One that may still revise it closes its own.
+#[tokio::test(start_paused = true)]
+async fn fluent_speech_is_not_one_endless_line() {
+    tick_clock();
+    for provider in CLOUD {
+        let mut engine = connect(provider).await;
+        let mut said = String::from("Sentence 0");
+        engine.reply(&hears(provider, "", &said)).await;
+        for next in 1..=20 {
+            // No pause, and never one message that ends where a sentence does.
+            let last = format!(" words and stops. Sentence {next}");
+            for words in [" has", " all of", " its", &last] {
+                sleep(Duration::from_millis(300)).await;
+                engine.reply(&hears(provider, &said, words)).await;
+                said.push_str(words);
+            }
+        }
+        sleep(Duration::from_millis(300)).await;
+        let (mut lines, mut open) = (Vec::new(), String::new());
+        while let Ok((_, event)) = engine.events.try_recv() {
+            match event {
+                Event::Caption { text, final_: true } => lines.push(text),
+                Event::Caption { text, .. } => open = text,
+                _ => {}
+            }
+        }
+        if matches!(provider, Provider::GeminiTranscribe | Provider::DeepL) {
+            assert_eq!((lines.len(), &open), (0, &said), "{provider:?}");
+            continue;
+        }
+        for line in &lines {
+            assert!(line.starts_with("Sentence "), "{provider:?}: {line}");
+            assert!(line.ends_with(" stops."), "{provider:?}: {line}");
+            assert!(line.len() >= 160, "{provider:?}: {line}");
+        }
+        lines.push(open);
+        for line in &lines {
+            assert!(line.len() < 220, "{provider:?}: {line}");
+        }
+        assert_eq!(lines.join(" "), said, "{provider:?}");
+        engine.cancel.cancel();
+    }
+}
