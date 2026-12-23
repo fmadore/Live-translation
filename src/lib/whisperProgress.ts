@@ -3,7 +3,9 @@
 // leaving now would discard.
 
 import { derived, writable } from 'svelte/store';
-import type { Origin, WhisperEngine, WhisperProgress } from './types';
+import { originStates } from './stores';
+import { trackOrigin } from './types';
+import type { Origin, Track, WhisperEngine, WhisperProgress } from './types';
 
 /** Whisper transcribes 10-second windows: `WINDOW` in `src-tauri/src/whisper/segment.rs`. */
 export const WINDOW_SECONDS = 10;
@@ -18,15 +20,33 @@ export const KEEPING_UP_SECONDS = 2 * WINDOW_SECONDS + 1;
 
 export const whisperProgress = writable<Partial<Record<Origin, WhisperProgress>>>({});
 
-/** The larger source backlog, in whole seconds rounded up: the sources run side by side, so
- *  the longer one is how long finishing takes. */
+/** The larger backlog of `sources`, in whole seconds rounded up: they run side by side, so the
+ *  longer one is how long finishing takes. */
+function longest(sources: WhisperProgress[]): number {
+	return Math.ceil(Math.max(0, ...sources.map((p) => p.pendingMs)) / 1000);
+}
+
+/** What the whole run has left to transcribe, in seconds. */
 export const whisperPendingSeconds = derived(whisperProgress, (progress) =>
-	Math.ceil(Math.max(0, ...Object.values(progress).map((p) => p.pendingMs)) / 1000)
+	longest(Object.values(progress))
 );
 
-/** Some source has stopped taking audio and is working through what is left. */
-export const whisperFinalizing = derived(whisperProgress, (progress) =>
-	Object.values(progress).some((p) => p.finalizing)
+/** What the sources that take no more audio have left to transcribe, in seconds; null while none
+ *  is finishing. A source that has finished says so in its last report. */
+export const whisperFinishingSeconds = derived(whisperProgress, (progress) => {
+	const finishing = Object.values(progress).filter((p) => p.finalizing);
+	return finishing.length > 0 ? longest(finishing) : null;
+});
+
+/** Whether every source still at work, a cloud one included, is finishing: after Stop, or when
+ *  the others have ended. */
+export const whisperOnlyFinishing = derived([originStates, whisperProgress], ([states, progress]) =>
+	(Object.keys(states) as Track[]).every(
+		(track) =>
+			states[track] === 'idle' ||
+			states[track] === 'error' ||
+			progress[trackOrigin(track)]?.finalizing
+	)
 );
 
 export function noteWhisperProgress(update: WhisperProgress) {

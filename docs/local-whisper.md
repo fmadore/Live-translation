@@ -38,7 +38,9 @@ the demo cannot translate.
 5. Click **Stop** when the meeting ends, and let **Finishing the transcript** complete before
    exporting so nothing at the end is cut off. The pending counter shows the length of audio still
    queued, not the wall-clock time left to decode it. Discarding queued audio asks for
-   confirmation and marks the transcript as incomplete.
+   confirmation and marks the transcript as incomplete. When one of two sources ends by itself, an
+   unplugged microphone say, what it had left is finished in the same way while the other goes on;
+   discarding would end both, so it is offered only once nothing else is being captioned.
 
 ![Subtitles with On this computer chosen and the Base model selected but not yet downloaded: the Local transcription check offers Download Base (57 MB), and the running cost reads Free.](assets/guides/whisper-download.png)
 

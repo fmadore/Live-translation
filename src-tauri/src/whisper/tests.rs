@@ -28,7 +28,8 @@ fn speech(start_ms: u64) -> TimedChunk {
 enum Recorded {
     Status(SessionState, Option<&'static str>),
     Caption(String),
-    Progress(u64),
+    /// The backlog, and whether the source is finishing.
+    Progress(u64, bool),
     Turn(u64),
 }
 
@@ -60,14 +61,6 @@ impl Recorder {
             .iter()
             .filter(|r| matches!(r, Recorded::Caption(_)))
             .count()
-    }
-
-    fn last_progress(&self) -> Option<u64> {
-        let recorded = self.0.lock().unwrap();
-        recorded.iter().rev().find_map(|r| match r {
-            Recorded::Progress(pending_ms) => Some(*pending_ms),
-            _ => None,
-        })
     }
 }
 
@@ -101,7 +94,7 @@ impl Events for Recorder {
 
 impl LocalEvents for Recorder {
     fn progress(&self, progress: Progress) {
-        self.push(Recorded::Progress(progress.pending_ms));
+        self.push(Recorded::Progress(progress.pending_ms, progress.finalizing));
     }
 }
 
@@ -171,8 +164,46 @@ async fn stop_drains_every_accepted_frame_then_reports_idle() {
     assert_eq!(events.statuses(), [RUNNING, IDLE]);
     assert!(events.captions() > 0);
     assert_eq!(spool.pending_ms(), 0);
-    assert_eq!(events.last_progress(), Some(0));
     assert!(failure.lock().unwrap().is_none());
+}
+
+/// The window shows a source as finishing from the end of its input until told otherwise, and in
+/// a session on two sources the other one goes on: the source that ended kept the strip, and its
+/// Discard, up for the rest of the session. The report comes after the status, so that a source
+/// never seems to run on while it is neither finishing nor ended.
+#[tokio::test]
+async fn however_a_source_ends_the_last_it_says_is_that_nothing_is_left_to_finish() {
+    type Infer = fn(&Spool, &CancellationToken, Emit<'_>, Report<'_>) -> Result<()>;
+    let endings: [(&str, bool, Infer); 3] = [
+        ("transcribed", false, echo),
+        ("discarded", true, echo),
+        ("failed", false, |_, _, _, _| panic!("ggml aborted")),
+    ];
+    for (ending, discard, infer) in endings {
+        let (pipeline, input) = pipeline();
+        let events = pipeline.events.clone();
+        for i in 0..20 {
+            input.send(speech(i * 100)).await.unwrap();
+        }
+        drop(input);
+        if discard {
+            pipeline.abort.cancel();
+        }
+        drive(pipeline, infer).await;
+
+        let recorded = events.0.lock().unwrap();
+        assert!(
+            recorded
+                .iter()
+                .any(|r| matches!(r, Recorded::Progress(_, true))),
+            "{ending}: {recorded:?}"
+        );
+        assert_eq!(
+            recorded.last(),
+            Some(&Recorded::Progress(0, false)),
+            "{ending}: {recorded:?}"
+        );
+    }
 }
 
 /// A source continued by Whisper after its cloud engine ended: its lines carry on from the

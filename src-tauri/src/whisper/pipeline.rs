@@ -50,6 +50,7 @@ pub(super) fn inference_threads(logical: usize) -> i32 {
 pub(super) struct Progress {
     pub(super) origin: Origin,
     pub(super) pending_ms: u64,
+    /// Working through what is left, its input at an end. Taken back by the last report.
     pub(super) finalizing: bool,
 }
 
@@ -315,7 +316,6 @@ pub(super) async fn drive<E: LocalEvents>(
                 .and_then(|r| r)
         });
     capture_cancel.cancel();
-    progress(&app, origin, &spool);
     let result = result.and_then(|_| {
         ensure!(
             !abort.is_cancelled(),
@@ -339,6 +339,13 @@ pub(super) async fn drive<E: LocalEvents>(
     } else {
         app.status(StatusUpdate::source(origin, SessionState::Idle, None));
     }
+    // However it ended, and whatever a discard left behind, this source has finished. The other
+    // one may be running on.
+    app.progress(Progress {
+        origin,
+        pending_ms: 0,
+        finalizing: false,
+    });
 }
 
 /// What a source's windows are decoded as: the spoken language, or `None` to detect it; whether

@@ -449,7 +449,9 @@ impl SessionManager {
         Ok(())
     }
 
-    /// Available while Stop owns the lifecycle lock and drains a long local backlog.
+    /// Throw away what the local engines have left to transcribe, and end the session with it:
+    /// the window offers it only while every source still at work is finishing, and uses it to
+    /// cancel a dictation. Available while Stop owns the lifecycle lock and drains a long backlog.
     pub fn discard_local_pending(&self) {
         if let Some(abort) = lock(&self.local_abort).as_ref() {
             abort.cancel();

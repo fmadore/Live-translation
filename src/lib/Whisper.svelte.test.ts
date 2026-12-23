@@ -111,6 +111,63 @@ it('requires a separate confirmation to discard pending audio and clears progres
 	view.unmount();
 });
 
+// One of two sources has ended — its device was unplugged, say — with audio left, and the other
+// captions on. Discarding ends the run, the other source with it.
+it('offers no Discard while another source runs on, and says what is finishing has left', async () => {
+	originStates.set({ microphone: 'running', system: 'running' });
+	const view = render(WhisperActivity);
+	const discard = () => view.queryByRole('button', { name: 'Discard remaining audio' });
+	noteWhisperProgress({ origin: 'microphone', pendingMs: 8000, finalizing: true });
+	noteWhisperProgress({ origin: 'system', pendingMs: 12000, finalizing: false });
+	await waitFor(() => expect(view.getByText(/Finishing the transcript.* 8 s/)).toBeInTheDocument());
+	expect(discard()).not.toBeInTheDocument();
+
+	// Stop: the other source finishes as well.
+	noteWhisperProgress({ origin: 'system', pendingMs: 12000, finalizing: true });
+	await waitFor(() => expect(discard()).toBeInTheDocument());
+	expect(view.getByText(/Finishing the transcript.* 12 s/)).toBeInTheDocument();
+	// The one that finishes first leaves the question about the other standing.
+	await fireEvent.click(discard()!);
+	originStates.set({ microphone: 'idle', system: 'running' });
+	await tick();
+	expect(view.getByRole('alert')).toBeInTheDocument();
+	noteWhisperProgress({ origin: 'microphone', pendingMs: 0, finalizing: false });
+	await tick();
+	expect(view.getByRole('alert')).toBeInTheDocument();
+	view.unmount();
+});
+
+it('takes the finishing strip away once the source that ended has been transcribed', async () => {
+	originStates.set({ microphone: 'running', system: 'running' });
+	const view = render(WhisperActivity);
+	noteWhisperProgress({ origin: 'system', pendingMs: 12000, finalizing: false });
+	noteWhisperProgress({ origin: 'microphone', pendingMs: 8000, finalizing: true });
+	await waitFor(() => expect(view.getByText(/Finishing the transcript.* 8 s/)).toBeInTheDocument());
+	noteWhisperProgress({ origin: 'microphone', pendingMs: 0, finalizing: false });
+	originStates.set({ microphone: 'error', system: 'running' });
+	await waitFor(() => expect(view.queryByText(/Finishing the transcript/)).not.toBeInTheDocument());
+	expect(view.queryByRole('button')).not.toBeInTheDocument();
+	view.unmount();
+});
+
+it('waits for a cloud source before it offers Discard, and takes the question back', async () => {
+	originStates.set({ microphone: 'running', system: 'running' });
+	const view = render(WhisperActivity);
+	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: true });
+	await waitFor(() => expect(view.getByText(/Finishing the transcript.*30 s/)).toBeInTheDocument());
+	expect(view.queryByRole('button')).not.toBeInTheDocument();
+	originStates.set({ microphone: 'idle', system: 'running' });
+	await waitFor(() => expect(view.getByRole('button')).toBeInTheDocument());
+	await fireEvent.click(view.getByRole('button', { name: 'Discard remaining audio' }));
+	expect(view.getByRole('alert')).toBeInTheDocument();
+	// The operator continues the microphone with another engine meanwhile.
+	originStates.set({ microphone: 'connecting', system: 'running' });
+	await waitFor(() => expect(view.queryByRole('alert')).not.toBeInTheDocument());
+	expect(view.queryByRole('button')).not.toBeInTheDocument();
+	expect(mocks.discard).not.toHaveBeenCalled();
+	view.unmount();
+});
+
 /** Counts what Narrator would hear: a live region is announced when its content changes. */
 function watchLiveRegion(region: HTMLElement) {
 	const observer = new MutationObserver(() => {});

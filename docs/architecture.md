@@ -284,7 +284,9 @@ would clear its error.
 
 For Whisper, Stop cancels capture and closes input, then waits for every accepted frame and
 the final partial window, with no cloud drain timeout; an independent abort token lets the
-operator discard the remaining audio while Stop waits. The writer and inference worker cancel
+operator discard the remaining audio while Stop waits. Discarding ends the run, so the window
+offers it only while every source still at work is finishing; a source's last report, sent after
+its final status, is that it has nothing left to finish. The writer and inference worker cancel
 capture even on unwind, and producer outcome guards publish failures before EOF. Pause keeps
 processing the backlog but drops newly captured frames before the writer queue; a second of
 idle input releases the window the worker holds, so the last words before a Pause or a quiet
