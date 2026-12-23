@@ -109,12 +109,17 @@ One sentence each, for What's new (1,500 characters, so choose) and for the rele
 
 **Sessions**
 
-- F5 and Ctrl+R no longer reload the window, which lost the transcript.
+- F5 and Ctrl+R no longer reload the window, which lost the transcript. A window that is loaded again
+  all the same, as macOS does when its web process fails, finds the session: Stop, the clock and the
+  new captions are back.
+- Markers, the clock and the running cost start with the captions, also when a local model takes a while
+  to load.
 - A network that stands still for a moment delays the captions instead of losing words. If it stays
   too slow, the source says so and reconnects.
 - If a cloud engine fails, the app offers to go on with offline Whisper even when it was opened on that
   engine, and says once why it stopped.
-- A session whose sources have all ended is finished at once, last words included.
+- A session whose sources have all ended is finished at once, last words included. A device that fails
+  after Stop is no longer reported.
 - The running cost of a Gemini session is the published price times the time, instead of a figure that
   could be far too low; that of a Qwen session uses what Alibaba reports.
 - The rates say on which day each was checked, with a link to today's.
@@ -130,6 +135,8 @@ One sentence each, for What's new (1,500 characters, so choose) and for the rele
 - With session history on, the app quits, and lets the computer sign out, without asking once every
   caption is in the history.
 - An API key saved while the keychain was slow to answer is no longer shown as missing.
+- Only a key saved in the app counts: one set in the environment for another tool is no longer used, nor
+  billed.
 
 **The window**
 
