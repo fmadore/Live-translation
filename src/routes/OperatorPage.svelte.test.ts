@@ -11,15 +11,16 @@ import { get } from 'svelte/store';
 import { mockTauri, type TauriMock } from '#lib/testing/tauriMock.js';
 import { IDLE_CORE } from '#lib/testing/idleCore.js';
 import { OVERLAY_GEOMETRY_KEY } from '#lib/overlayGeometry.js';
-import type { AppError } from '#lib/errors.js';
-import type { Caption, StatusUpdate, WhisperModelInfo } from '#lib/types.js';
+import { describeError, type AppError } from '#lib/errors.js';
+import type { Caption, StartOptions, StatusUpdate, WhisperModelInfo } from '#lib/types.js';
 
 // The stores read their preferences as they load, and in this pool storage outlives a test
 // file, so the page is imported only once nothing is stored.
 localStorage.clear();
 const { default: Page } = await import('./+page.svelte');
-const { applyStatus, clearTranscript, options, stageView, whisperModels } =
+const { applyStatus, clearTranscript, options, stageView, transcript, whisperModels } =
 	await import('#lib/stores.js');
+const { decodeSession, historyEnabled } = await import('#lib/history.js');
 const { idlePauseMinutes } = await import('#lib/spendingGuard.js');
 const { aiConsent } = await import('#lib/aiConsent.js');
 const { DEFAULT_START_OPTIONS } = await import('#lib/startOptions.js');
@@ -298,12 +299,14 @@ it('offers offline Whisper when a cloud engine fails in a window that opened on 
 	expect(core.callsTo('whisper_models')).toHaveLength(1);
 });
 
-// U1: every source of a run fails, and the core keeps what is left of that session until the
-// next start stops it — so the stop's whole-session Idle, carrying the old failure, reaches the
-// window while the rehearsal is starting. It used to take the rehearsal's rail with it (the
-// saved source, its meter and its cost) and put the old failure back on the status line.
+// U1: every source of a run fails, and the core keeps what is left of that session until it is
+// stopped, with an Idle that carries the failure again. When the rehearsal was what stopped it,
+// that Idle took the rehearsal's rail with it (the saved source, its meter and its cost) and put
+// the old failure back on the status line.
 it('rehearses on the sample after a run that ended by itself, without its old failure', async () => {
+	const failure: AppError = { id: 'error.whisperSession', detail: 'decoder stalled' };
 	core.handle('whisper_models', () => [BASE_INSTALLED]);
+	core.handle('stop_session', () => core.emit('status', { state: 'idle', message: failure }));
 	render(Page);
 	const start = await screen.findByRole('button', { name: 'Start subtitles' });
 	await waitFor(() => expect(start).toBeEnabled());
@@ -311,7 +314,6 @@ it('rehearses on the sample after a run that ended by itself, without its old fa
 	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(1));
 	await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
 	await screen.findByRole('button', { name: 'Stop captions' });
-	const failure: AppError = { id: 'error.whisperSession', detail: 'decoder stalled' };
 	await core.emit('status', {
 		state: 'error',
 		origin: 'microphone',
@@ -320,10 +322,6 @@ it('rehearses on the sample after a run that ended by itself, without its old fa
 	const rehearse = await screen.findByRole('button', { name: 'Rehearse' });
 	expect(screen.getAllByText(/decoder stalled/).length).toBeGreaterThan(0);
 
-	// As `SessionManager::start` does with a session nobody stopped: `stop_active` first.
-	core.handle('start_session', async () => {
-		await core.emit('status', { state: 'idle', message: failure, run: core.run - 1 });
-	});
 	await waitFor(() => expect(rehearse).toBeEnabled());
 	await fireEvent.click(rehearse);
 	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(2));
@@ -794,6 +792,7 @@ it('counts a dictation as the one stream it is, whatever the setup captures', as
 	expect(await screen.findByText(en.cost.estimate)).toBeInTheDocument();
 	expect(screen.queryByText(/^×2/)).toBeNull();
 	await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+	await screen.findByRole('button', { name: 'Dictate' });
 });
 
 // The guard's own notice has a Resume, but it can be dismissed.
@@ -836,6 +835,7 @@ it('resumes a dictation the spending guard paused, by its button or by the Pause
 			false
 		]);
 		await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+		await screen.findByRole('button', { name: 'Dictate' });
 	} finally {
 		vi.useRealTimers();
 		idlePauseMinutes.set(0);
@@ -879,4 +879,181 @@ it('holds the window for dictated text the clipboard refused', async () => {
 	expect(core.callsTo('confirm_close')).toHaveLength(0);
 	await core.emit('close-requested');
 	await waitFor(() => expect(core.callsTo('confirm_close')).toHaveLength(1));
+});
+
+// ---- A run that ends by itself ------------------------------------------------------------
+// The core reports the failure at once and goes on holding the session: a cloud engine can send
+// the end of the sentence seconds later, and the core lets go only when it is asked to stop.
+
+const micLost = {
+	state: 'error',
+	origin: 'microphone',
+	message: { id: 'error.micStream' }
+} satisfies StatusUpdate;
+
+async function pressButton(name: string) {
+	const button = await screen.findByRole('button', { name });
+	await waitFor(() => expect(button).toBeEnabled());
+	await fireEvent.click(button);
+}
+
+/** A meeting on a cloud engine, its sources running. */
+async function meet(setup: Partial<StartOptions> = {}) {
+	aiConsent.set(['Mistral']);
+	core.handle('has_api_key', () => true);
+	options.set({ ...DEFAULT_START_OPTIONS, provider: 'mistral', mode: 'transcribe', ...setup });
+	render(Page);
+	await pressButton('Start subtitles');
+	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(1));
+	await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
+	await screen.findByRole('button', { name: 'Stop captions' });
+}
+
+/** What the engine still has to send when its run is stopped, sent once the test lets it: the
+ *  words, then the run's Idle, then the answer, as `SessionManager::stop_active` does. */
+function drains(...words: Caption[]) {
+	let release = () => {};
+	const drained = new Promise<void>((resolve) => (release = resolve));
+	core.handle('stop_session', async () => {
+		await drained;
+		for (const caption of words.splice(0)) await core.emit('caption', caption);
+		await core.emit('status', { state: 'idle' } satisfies StatusUpdate);
+	});
+	return () => release();
+}
+
+const logged = () => get(transcript).map((line) => line.text);
+
+it('stops a run whose microphone was lost, and logs its last words once', async () => {
+	const release = drains(said(2, 'We turn to the budget for next year.'));
+	await meet();
+	await core.emit('caption', said(1, 'Good morning.'));
+	await core.emit('caption', { ...said(2, 'We turn to'), final: false } satisfies Caption);
+	await core.emit('status', micLost);
+	await waitFor(() => expect(core.callsTo('stop_session')).toHaveLength(1));
+	// Nobody pressed Stop, so nothing says that something is under way.
+	expect(screen.getByRole('button', { name: 'Start subtitles' })).toBeEnabled();
+	release();
+	await waitFor(() =>
+		expect(logged()).toEqual(['We turn to the budget for next year.', 'Good morning.'])
+	);
+	// Why it ended is still said, by the banner and to a screen reader.
+	expect(screen.getByRole('region', { name: en.devices.lost })).toBeInTheDocument();
+	expect(screen.getAllByRole('status').map((region) => region.textContent)).toContain(
+		describeError(micLost.message, en)
+	);
+	expect(core.callsTo('stop_session')).toHaveLength(1);
+});
+
+it('finishes one run before the next, each with its own words', async () => {
+	const files = new Map<string, string>();
+	core.handle('write_history', ({ id, contents }) => files.set(String(id), String(contents)));
+	core.handle('append_history', ({ id, contents }) =>
+		files.set(String(id), files.get(String(id)) + String(contents))
+	);
+	historyEnabled.set(true);
+	try {
+		const release = drains(said(2, 'The end of the first.'));
+		await meet();
+		await core.emit('caption', said(1, 'The first.'));
+		await core.emit('status', micLost);
+		await pressButton('Start subtitles');
+		await screen.findByRole('button', { name: 'Starting…' });
+		expect(core.callsTo('start_session')).toHaveLength(1);
+
+		const first = core.run;
+		release();
+		await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(2));
+		await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
+		await core.emit('caption', { ...said(3, 'Late, from the first.'), run: first });
+		await core.emit('caption', said(1, 'The second.'));
+		await fireEvent.click(await screen.findByRole('button', { name: 'Stop captions' }));
+		await screen.findByRole('button', { name: 'Start subtitles' });
+		expect(logged()).toEqual(['The second.', 'The end of the first.', 'The first.']);
+		await waitFor(() => {
+			const records = [...files].map(([id, contents]) => decodeSession(contents, id));
+			expect(records.map((record) => record?.lines.map((line) => line.text))).toEqual([
+				['The end of the first.', 'The first.'],
+				['The second.']
+			]);
+		});
+	} finally {
+		historyEnabled.set(false);
+	}
+});
+
+it('does not dictate the last words of a meeting that ended by itself', async () => {
+	core.handle('write_clipboard', () => null);
+	const release = drains(said(2, 'The end of the meeting.'));
+	await meet();
+	await core.emit('status', micLost);
+	await pressButton('Dictate');
+	release();
+	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(2));
+	await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
+	await core.emit('caption', said(1, 'My own note.'));
+	await fireEvent.click(await screen.findByRole('button', { name: 'Stop & copy' }));
+	await waitFor(() => expect(core.callsTo('write_clipboard')).toEqual([{ text: 'My own note.' }]));
+	expect(logged()).toEqual(['The end of the meeting.']);
+});
+
+it('copies a dictation that ended by itself before the next one begins', async () => {
+	let copied = () => {};
+	core.handle('write_clipboard', () => new Promise<void>((resolve) => (copied = resolve)));
+	const release = drains(said(2, 'And its end.'));
+	await dictate();
+	await core.emit('caption', said(1, 'The first note.'));
+	await core.emit('status', micLost);
+	await pressButton('Dictate');
+	expect(core.callsTo('write_clipboard')).toEqual([]);
+	release();
+	await waitFor(() =>
+		expect(core.callsTo('write_clipboard')).toEqual([{ text: 'The first note. And its end.' }])
+	);
+	expect(core.callsTo('start_session')).toHaveLength(1);
+	copied();
+	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(2));
+	core.handle('write_clipboard', () => null);
+	await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
+	await core.emit('caption', said(1, 'The second note.'));
+	await fireEvent.click(await screen.findByRole('button', { name: 'Stop & copy' }));
+	await waitFor(() =>
+		expect(core.callsTo('write_clipboard').at(-1)).toEqual({ text: 'The second note.' })
+	);
+});
+
+// The microphone can fail to open before the other source has said anything.
+it('goes on with the source that opened when the other did not', async () => {
+	aiConsent.set(['Mistral']);
+	core.handle('has_api_key', () => true);
+	options.set({ ...DEFAULT_START_OPTIONS, provider: 'mistral', source: 'both' });
+	render(Page);
+	await pressButton('Start subtitles');
+	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(1));
+	await core.emit('status', { ...micLost, message: { id: 'error.micCapture' } });
+	await screen.findByRole('region', { name: en.devices.lost });
+	await core.emit('status', { state: 'connecting', origin: 'system' } satisfies StatusUpdate);
+	await core.emit('status', { state: 'running', origin: 'system' } satisfies StatusUpdate);
+	await screen.findByRole('button', { name: 'Stop captions' });
+	expect(core.callsTo('stop_session')).toHaveLength(0);
+});
+
+// A sample, or a recording, has an end of its own.
+it('leaves the window idle, with its lines, when the only source comes to its end', async () => {
+	core.handle('whisper_models', () => [BASE_INSTALLED]);
+	render(Page);
+	await pressButton('Rehearse');
+	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(1));
+	await core.emit('status', { state: 'running', origin: 'system' } satisfies StatusUpdate);
+	await core.emit('caption', {
+		...said(1, 'The whole sample.'),
+		origin: 'system'
+	} satisfies Caption);
+	await core.emit('status', { state: 'idle', origin: 'system' } satisfies StatusUpdate);
+	await waitFor(() => expect(core.callsTo('stop_session')).toHaveLength(1));
+	await waitFor(() =>
+		expect(screen.getByRole('button', { name: 'Start subtitles' })).toBeEnabled()
+	);
+	expect(screen.getByText(en.state.idle)).toBeInTheDocument();
+	expect(logged()).toEqual(['The whole sample.']);
 });

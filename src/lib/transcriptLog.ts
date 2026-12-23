@@ -249,10 +249,9 @@ export function endTranscriptSession(at?: Date): Promise<void> {
 	return sessionHistory.finish(at);
 }
 
-/** The transcript's part of `beginSession`: close the previous run's record and open this
- *  one's, without discarding already finalized lines. */
+/** The transcript's part of `beginSession`: open the run's record, without discarding already
+ *  finalized lines. */
 export function beginTranscriptRun(sessionOptions: StartOptions) {
-	void endTranscriptSession();
 	trackEngines.set({});
 	detectedLanguages.set({});
 	sessionHistory.begin(sessionOptions);

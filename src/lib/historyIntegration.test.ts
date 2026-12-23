@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { beginSession, pushCaption, clearTranscript, applyStatus } from './stores';
+import { beginSession, pushCaption, clearTranscript, applyStatus, options } from './stores';
 import { historyEnabled, sessionHistory, decodeSession } from './history';
+import { DEFAULT_START_OPTIONS } from './startOptions';
 import { api } from './tauri';
 import type { Caption } from './types';
 
@@ -41,30 +42,51 @@ it('archives each run independently of clear and the combined document timeline,
 	expect(saved[0].lines[0].sourceText).toBe('Euh, premier');
 });
 
-// A run whose every source ends by itself — a provider failure — has no Stop to close its
-// record. It used to stay open until the next Start or quit, which stamped that moment as
-// its end and claimed the whole gap as recorded time.
-it('closes the record when every source of a run ends by itself', async () => {
-	const files = new Map<string, string>();
-	vi.spyOn(api, 'writeHistory').mockImplementation(async (id, raw) => {
-		files.set(id, raw);
-	});
-	historyEnabled.set(true);
-	beginSession();
-	applyStatus({ state: 'running', origin: 'system' });
-	pushCaption({
-		turnId: 1,
-		text: 'Before the failure',
-		sourceText: '',
-		origin: 'system',
-		final: true,
-		startMs: 0,
-		endMs: 1000
-	});
-	applyStatus({ state: 'error', origin: 'system' });
-	await sessionHistory.flush();
-	const [[id, raw]] = [...files];
-	expect(decodeSession(raw, id)?.endedAt).not.toBeNull();
+// The record closes with the run, so the words a failed source still had to send are in it, and
+// at the moment that source failed: closed by the next Start or quit, as it once was, it claimed
+// all the time in between.
+it('closes the record of a run that ended by itself at that moment, with its last words', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	try {
+		const files = new Map<string, string>();
+		vi.spyOn(api, 'writeHistory').mockImplementation(async (id, raw) => {
+			files.set(id, raw);
+		});
+		vi.spyOn(api, 'appendHistory').mockImplementation(async (id, raw) => {
+			files.set(id, files.get(id) + raw);
+		});
+		historyEnabled.set(true);
+		options.set({ ...DEFAULT_START_OPTIONS, source: 'system' });
+		const failed = Date.parse('2026-12-23T10:00:00Z');
+		vi.setSystemTime(failed - 60_000);
+		beginSession();
+		applyStatus({ state: 'running', origin: 'system' });
+		const caption: Caption = {
+			turnId: 1,
+			text: 'Before the failure',
+			sourceText: '',
+			origin: 'system',
+			final: true,
+			startMs: 0,
+			endMs: 1000
+		};
+		pushCaption(caption);
+		pushCaption({ ...caption, turnId: 2, text: 'And the', final: false });
+		vi.setSystemTime(failed);
+		applyStatus({ state: 'error', origin: 'system' });
+		vi.setSystemTime(failed + 4000);
+		pushCaption({ ...caption, turnId: 2, text: 'And the words after it' });
+		applyStatus({ state: 'idle' });
+		await sessionHistory.flush();
+		const [[id, raw]] = [...files];
+		expect(decodeSession(raw, id)).toMatchObject({
+			endedAt: '2026-12-23T10:00:00.000Z',
+			durationMs: 60_000,
+			lines: [{ text: 'And the words after it' }, { text: 'Before the failure' }]
+		});
+	} finally {
+		vi.useRealTimers();
+	}
 });
 
 // Starting a replacement drains the old session, and its Idle can arrive after the new run

@@ -14,7 +14,7 @@ import { KEEPING_UP_SECONDS, whisperPendingSeconds } from './whisperProgress';
 
 interface DictationRunParts {
 	dictation: DictationController;
-	session: Pick<ReturnType<typeof createSessionController>, 'busy' | 'stop'>;
+	session: Pick<ReturnType<typeof createSessionController>, 'busy' | 'stop' | 'settle'>;
 	launch: Pick<LaunchController, 'opening'>;
 	/** Whisper runs in this session, so there can be audio it has not transcribed yet. */
 	whisperRuns: () => boolean;
@@ -25,11 +25,11 @@ export function createDictationRun({ dictation, session, launch, whisperRuns }: 
 	const running = fromStore(isRunning);
 	const busy = fromStore(session.busy);
 	let ending = $state(false);
+	let settling: Promise<void> | null = null;
 
 	/** `ended` when the dictation ended by itself: its microphone or its engine failed. */
 	async function end(copy: boolean, ended = false): Promise<void> {
 		ending = true;
-		const failure = get(statusMessage);
 		try {
 			// On Cancel, drop dictation immediately so nothing flashes on the idle stage while
 			// capture drains; on Stop & copy, wait for the engine to drain final words first.
@@ -38,11 +38,9 @@ export function createDictationRun({ dictation, session, launch, whisperRuns }: 
 			// drain is short, and leaves the model loaded for the next dictation.
 			const discard = !copy && whisperRuns() && get(whisperPendingSeconds) > KEEPING_UP_SECONDS;
 			if (discard) await api.discardWhisperPending().catch(() => {});
-			await session.stop();
+			await (ended ? session.settle() : session.stop());
 			// The core reports the audio it was told to drop as a failure.
 			if (discard) statusMessage.set('');
-			// The core's Idle can clear the reason, which nothing else on screen gives.
-			if (ended && !get(statusMessage)) statusMessage.set(failure);
 			// A failure that left no text has said why; "Nothing was heard" would contradict it.
 			if (copy) await dictation.finish(!ended || dictation.hasText);
 		} finally {
@@ -51,18 +49,21 @@ export function createDictationRun({ dictation, session, launch, whisperRuns }: 
 	}
 
 	// If dictation ends unexpectedly (for instance a disconnected microphone or provider error),
-	// keep and copy the speech that had arrived rather than losing it silently. Through a Stop,
-	// which waits for the words the engine still had to send.
+	// keep and copy the speech that had arrived rather than losing it silently, the words the
+	// engine still had to send included.
+	const settle = () => (settling ??= end(true, true).finally(() => (settling = null)));
 	$effect(() => {
 		if (dictation.active && !ending && !running.current && !busy.current && !launch.opening)
-			void untrack(() => end(true, true));
+			void untrack(settle);
 	});
 
 	return {
-		/** Stop & copy. */
-		stop: () => end(true),
+		/** Stop & copy, or the end of one that is ending by itself. */
+		stop: () => settling ?? end(true),
 		/** Cancel: the words are dropped and the clipboard is left alone. */
 		cancel: () => end(false),
+		/** End one that ended by itself; its text is copied once this is done. */
+		settle,
 		/** Take a caption of a dictation, so that it reaches neither the transcript nor the overlay;
 		 *  false when it is another run's. One that comes after its dictation has ended is dropped. */
 		noteCaption(caption: Caption): boolean {

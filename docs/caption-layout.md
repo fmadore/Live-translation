@@ -66,10 +66,10 @@ naturally. Once the area fills, the viewport advances one complete rendered line
 there is no continuous centring, animated scrolling, or moving caret. Earlier turns keep the
 same colour, so finishing a turn does not appear to move the reading point.
 
-This mode keeps the session's caption context in memory, including during pauses; Stop
-clears it. Once 180 lines have scrolled out of view, the oldest are dropped at the start of a
-rendered line, keeping 60 hidden lines; cutting only at a line start means no line already on
-screen re-wraps. A single turn that streams for minutes is bounded too, as Fit window and
+This mode keeps the session's caption context in memory, including during pauses. When the
+session ends, its last lines stay for the reading pause below, then clear. Once 180 lines have
+scrolled out of view, the oldest are dropped at the start of a rendered line, keeping 60 hidden
+lines; cutting only at a line start means no line already on screen re-wraps. A single turn that streams for minutes is bounded too, as Fit window and
 Compact bound theirs: past 12,000 characters only its newest 10,000 to 12,000 are laid out,
 cut at a word, with no context before them (`stableTurnTail`). The cut moves in 2,000-character
 steps rather than with every word, and lands thousands of characters above the lines on
@@ -227,7 +227,8 @@ See [accessibility](accessibility.md#release-checklist-manual-on-windows) and th
 Fit window and Compact keep finished captions for a configurable **2–30 seconds** (default
 4 seconds). This is a per-source reading pause after its latest completed caption, not a
 minimum display time that delays new speech. Unfinished, stalled text still expires after
-3 seconds. Stable reading keeps its session-long context, bounded as described above.
+3 seconds. Stable reading keeps its session-long context, bounded as described above, and
+gives the last lines of a session the same pause.
 
 **Immediate** is the default. **Steadier** presents the most recent interim hypothesis
 every 450 ms per source, without waiting indefinitely for silence. Final text and turn

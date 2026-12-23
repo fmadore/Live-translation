@@ -89,6 +89,7 @@ it('prevents model changes in a running session and avoids native calls in a bro
 });
 
 it('requires a separate confirmation to discard pending audio and clears progress when finished', async () => {
+	options.update((setup) => ({ ...setup, source: 'system' }));
 	applyStatus({ state: 'running', origin: 'system' });
 	const view = render(WhisperActivity);
 	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: true });
@@ -240,6 +241,7 @@ it('shows the backlog only once Whisper falls behind, without announcing the cou
 });
 
 it('announces finishing once and a confirmed discard once, not the seconds counting down', async () => {
+	options.update((setup) => ({ ...setup, source: 'system' }));
 	applyStatus({ state: 'running', origin: 'system' });
 	const view = render(WhisperActivity);
 	const status = view.getByRole('status');

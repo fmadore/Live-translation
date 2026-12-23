@@ -9,6 +9,7 @@ import {
 	inThisRun,
 	isRunning,
 	noteNumber,
+	options,
 	reportedUsage,
 	run,
 	runOver,
@@ -20,7 +21,7 @@ import type { StatusUpdate } from './types';
 /** The newest run's number: they go on from one test to the next, as from one run to the next. */
 let newest = 0;
 const begin = () => {
-	beginSession(DEFAULT_START_OPTIONS);
+	beginSession();
 	newest += 1;
 	return newest;
 };
@@ -34,6 +35,7 @@ const RUNNING = { state: 'running', origin: 'system' } as const;
 const IDLE = { state: 'idle' } as const;
 
 beforeEach(() => {
+	options.set({ ...DEFAULT_START_OPTIONS, source: 'system' });
 	applyStatus(IDLE);
 	statusMessage.set('');
 });
@@ -73,6 +75,46 @@ it('does not take an earlier run’s end for its own', () => {
 
 	hear(now, IDLE);
 	expect(get(run).phase).toBe('over');
+});
+
+// A capture thread Stop gave up on can report minutes later, when nothing runs.
+it('leaves out what comes from a run that is over', () => {
+	const over = begin();
+	hear(over, RUNNING);
+	hear(over, IDLE);
+	hear(over, { state: 'error', origin: 'system', message: { id: 'error.systemCapture' } });
+	expect(get(run).phase).toBe('over');
+	expect(get(statusMessage)).toBe('');
+});
+
+it('is ending once every source has ended, and says why until something else is said', () => {
+	options.set({ ...DEFAULT_START_OPTIONS, source: 'microphone' });
+	const failure = { id: 'error.micStream' };
+	const said: unknown[] = [];
+	const number = begin();
+	hear(number, { state: 'running', origin: 'microphone' });
+	const unsubscribe = statusMessage.subscribe((message) => said.push(message));
+	hear(number, { state: 'error', origin: 'microphone', message: failure });
+	expect(get(run).phase).toBe('ending');
+	expect(get(isRunning)).toBe(false);
+	// The core's Idle says nothing of a lost device, and repeats what Whisper said.
+	hear(number, { ...IDLE, message: { ...failure } });
+	expect(get(run).phase).toBe('over');
+	// Never cleared and set again: a screen reader would read it out twice.
+	expect(said).toEqual(['', failure]);
+	expect(get(statusMessage)).toBe(failure);
+	unsubscribe();
+});
+
+it('has not ended while a source has yet to report', () => {
+	options.set({ ...DEFAULT_START_OPTIONS, source: 'both' });
+	const number = begin();
+	hear(number, { state: 'error', origin: 'microphone', message: { id: 'error.micCapture' } });
+	expect(get(run).phase).toBe('starting');
+	hear(number, { state: 'connecting', origin: 'system' });
+	expect(get(run).phase).toBe('running');
+	hear(number, { state: 'error', origin: 'system' });
+	expect(get(run).phase).toBe('ending');
 });
 
 it('does not charge a run for an earlier one, still draining', () => {

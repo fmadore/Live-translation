@@ -24,7 +24,8 @@ type RunPhase =
 	 *  open while the fallback banner offers that (#248): the clock, the running layout and the
 	 *  history record carry on, as the core's session does. */
 	| 'held'
-	/** Every source has ended; the core still holds the session. */
+	/** Every source has ended by itself; the core holds the session until it is stopped, and what
+	 *  they still had to say is on its way. */
 	| 'ending'
 	/** The core has ended it, or never started it. */
 	| 'over';
@@ -37,8 +38,9 @@ export interface Run {
 	/** Its start by this computer's clock, for the elapsed time and the running cost. Null once
 	 *  its sources have ended. */
 	startedAt: number | null;
-	/** While it is held, when its last source ended. */
-	heldSince: number | null;
+	/** When its last source ended, which is when the run did, however long it is held or takes to
+	 *  be over. Null while a source is active. */
+	endedAt: number | null;
 }
 
 const NO_RUN: Run = {
@@ -46,7 +48,7 @@ const NO_RUN: Run = {
 	phase: 'over',
 	number: null,
 	startedAt: null,
-	heldSince: null
+	endedAt: null
 };
 
 export const run = writable<Run>(NO_RUN);
@@ -68,12 +70,13 @@ export function noteNumber(number: number) {
 	}
 }
 
-/** `handler`, called for the current run's events alone: an earlier run's can still be on their
- *  way. */
+/** `handler`, called for the current run's events alone, until it is over: an earlier run's can
+ *  still be on their way, as can those of a capture thread the core gave up on. */
 export function inThisRun<T>(handler: (event: T) => void) {
 	return (event: T & OfRun) => {
 		noteNumber(event.run);
-		if (get(run).number === event.run) handler(event);
+		const { number, phase } = get(run);
+		if (number === event.run && phase !== 'over') handler(event);
 	};
 }
 
@@ -96,5 +99,11 @@ export const sourcesActive = derived(run, ({ phase }) => phase === 'running');
 /** Whether the run is on, so that Stop is there and the setup stays locked: a held run too, until
  *  the operator continues or declines it. */
 export const isRunning = derived(run, ({ phase }) => phase === 'running' || phase === 'held');
+
+/** Whether the run can still bring captions: until it is over, when it ended by itself too. */
+export const mayBringCaptions = derived(
+	run,
+	({ phase }) => phase !== 'starting' && phase !== 'over'
+);
 
 export const sessionStartedAt = derived(run, ({ startedAt }) => startedAt);

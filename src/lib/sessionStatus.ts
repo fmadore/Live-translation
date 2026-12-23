@@ -5,11 +5,17 @@
 // `transcriptLog.ts` and `sourceActivity.ts`, never below them.
 
 import { derived, get, writable } from 'svelte/store';
-import { addReport, billedAt, type BillingChange, type ReportedTrackUsage } from './billing';
+import {
+	addReport,
+	billedAt,
+	runStreams,
+	type BillingChange,
+	type ReportedTrackUsage
+} from './billing';
 import { describeError, isAppError, type AppError } from './errors';
 import type { Messages } from './i18n/en';
 import { options } from './preferences';
-import { beginRun, isRunning, run } from './run';
+import { beginRun, run } from './run';
 import { activityTimes, micLevel, systemLevel } from './sourceActivity';
 import {
 	beginTranscriptRun,
@@ -56,8 +62,6 @@ export const sessionState = derived(originStates, (m): SessionState => {
 });
 
 // ---- The held run (#248) ----------------------------------------------------
-// Continuing a held run resumes it; declining (Not now, Stop) ends it with the history record
-// closed at the failure's time, so its duration does not run on.
 
 /** The failures that end a source the fallback banner can continue. */
 const FALLBACK_FAILURES: readonly string[] = ['error.providerStopped', 'error.providerRejected'];
@@ -72,18 +76,11 @@ export function endsForFallback(u: StatusUpdate): boolean {
 	);
 }
 
-/** The held run's end, for the history record, or undefined when the run is not held. */
-function heldRunEnd(): Date | undefined {
-	const { heldSince } = get(run);
-	return heldSince === null ? undefined : new Date(heldSince);
-}
-
-/** Decline the held run: end it as an ended run always ended, at the time it really ended. */
+/** Decline the held run: it ends as one that nothing could continue. */
 export function endHeldRun() {
-	const end = heldRunEnd();
-	if (!end) return;
-	run.update((current) => ({ ...current, phase: 'ending', startedAt: null, heldSince: null }));
-	void endTranscriptSession(end);
+	run.update((current) =>
+		current.phase === 'held' ? { ...current, phase: 'ending', startedAt: null } : current
+	);
 }
 
 /** Whether the operator has paused the run: set when the core accepts the request, so the
@@ -186,6 +183,15 @@ const isActive = (state: SessionState) => state !== 'idle' && state !== 'error';
 
 /** Apply one status of the current run (`inThisRun`). */
 export function applyStatus(u: StatusUpdate) {
+	// The run's end, the one thing the core says of a session as a whole. Why its sources ended by
+	// themselves stays on the status line: the core repeats it here for Whisper, and has nothing to
+	// say of a lost device.
+	if (!u.origin && u.state === 'idle') {
+		const explained = get(run).phase === 'ending' && get(statusMessage);
+		endRun();
+		if (!explained) statusMessage.set(u.message ?? '');
+		return;
+	}
 	if (u.origin) {
 		const origin = u.origin;
 		if (u.engine) {
@@ -221,7 +227,7 @@ export function applyStatus(u: StatusUpdate) {
 				for (const track of tracks) delete next[track];
 				return next;
 			});
-			if (!Object.values(get(originStates)).some(isActive)) sourcesEnded(u);
+			if (everySourceEnded()) sourcesEnded(u);
 		} else {
 			// The first of them starts the run, and one continued by another engine resumes a
 			// held run.
@@ -229,16 +235,12 @@ export function applyStatus(u: StatusUpdate) {
 				...current,
 				phase: 'running',
 				startedAt: current.startedAt ?? Date.now(),
-				heldSince: null
+				endedAt: null
 			}));
 		}
-	} else if (u.state === 'idle') {
-		endRun();
 	}
 	if (u.message) {
 		statusMessage.set(u.message);
-	} else if (!u.origin && u.state === 'idle') {
-		statusMessage.set('');
 	} else if (
 		u.origin &&
 		!Object.values(get(originStates)).includes('reconnecting') &&
@@ -248,38 +250,40 @@ export function applyStatus(u: StatusUpdate) {
 	}
 }
 
-/** No source of the run is active any more; the last ended with `u`. */
+/** Whether every source of the run has ended. One that has yet to report has not: the other can
+ *  fail to open before it says anything. */
+function everySourceEnded(): boolean {
+	const states = get(originStates);
+	const reported = (Object.keys(states) as Track[]).map(trackOrigin);
+	const { tracks } = runStreams(get(run).kind, get(options));
+	return (
+		!Object.values(states).some(isActive) &&
+		tracks.every((track) => reported.includes(trackOrigin(track)))
+	);
+}
+
+/** Every source of the run has ended, the last of them with `u`. The run is over once the core has
+ *  stopped it, which the page asks for unless another engine can continue: until then the end of
+ *  a sentence can still arrive. */
 function sourcesEnded(u: StatusUpdate) {
-	if (get(run).phase === 'over') return;
-	const wasRunning = get(isRunning);
-	// On a failure another engine can continue, the run is held while the banner offers it
-	// (`sourceFallback.svelte.ts`).
-	if (wasRunning && endsForFallback(u)) {
-		run.update((current) => ({ ...current, phase: 'held', heldSince: Date.now() }));
-		return;
-	}
-	run.update((current) => ({ ...current, phase: 'ending', startedAt: null, heldSince: null }));
-	// They ended by themselves, through a provider failure or a capture that died, so no Stop
-	// closes the record. Left open, it would be closed by the next Start or quit and claim all
-	// the time in between.
-	if (wasRunning) void endTranscriptSession();
+	run.update((current) => {
+		if (current.phase !== 'starting' && current.phase !== 'running') return current;
+		const endedAt = Date.now();
+		return current.phase === 'running' && endsForFallback(u)
+			? { ...current, phase: 'held', endedAt }
+			: { ...current, phase: 'ending', startedAt: null, endedAt };
+	});
 }
 
 /** The run is over: the core has sent the Idle that ends it, never started it, or holds none. */
 export function endRun() {
-	// Commit any in-flight caption so it can be saved, and close the run's record. Stop closes it
-	// as well, but only once its call to the core has answered, and not at all when that call
-	// fails; and the core also ends a session with no Stop behind it, when a preflight test needs
-	// the devices. A record left open here is closed by the next Start or quit, and claims all the
-	// time in between. Closing is idempotent, so a record Stop or a quit has already closed keeps
-	// its end time. A held run the operator stopped ended when its last source did.
-	void endTranscriptSession(heldRunEnd());
-	run.update((current) => ({ ...current, phase: 'over', startedAt: null, heldSince: null }));
-	clearSources();
-}
-
-/** Clear what each source last reported, so the meters don't freeze at their last value. */
-function clearSources() {
+	const { endedAt } = get(run);
+	// Commits what is in flight, so that it can be saved, and closes the run's record at the time
+	// its last source ended, or now. One left open would be closed by the next Start or quit, and
+	// claim all the time in between.
+	void endTranscriptSession(endedAt === null ? undefined : new Date(endedAt));
+	run.update((current) => ({ ...current, phase: 'over', startedAt: null, endedAt: null }));
+	// Per source, so the meters don't freeze at their last value.
 	originStates.set({});
 	activityTimes.set({});
 	runningSince.set({});
@@ -291,6 +295,8 @@ function clearSources() {
 
 /** Prepare the monitor for a new run without discarding already finalized transcript lines. */
 export function beginSession(sessionOptions = get(options)) {
+	// The one before is over by now, unless the core could not be asked to stop it.
+	endRun();
 	if (sessionOptions.dictate) {
 		// Dictation stays separate from the meeting transcript and history.
 		trackEngines.set({});
@@ -298,7 +304,6 @@ export function beginSession(sessionOptions = get(options)) {
 	} else {
 		beginTranscriptRun(sessionOptions);
 	}
-	clearSources();
 	billingChanges.set([]);
 	reportedUsage.set({});
 	connectedAt = {};

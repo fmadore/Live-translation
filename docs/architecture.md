@@ -294,13 +294,20 @@ That is also where the lines the echo guard drops are left out, Zoom is offered 
 dictation is kept to the operator window. Levels and Whisper's backlog are not numbered: the next
 one replaces a late one.
 
-The operator window keeps one record of the run (`src/lib/run.ts`): its number, its kind, its start
-and its phase. It is starting until a source reports, then running, or held while another engine
-could continue it (below), then ending once every source has ended and only the core still holds
-the session. A run that is starting takes the first number above every earlier run's, from an event
-or from the answer to Start, and statuses and usage with any other number are ignored. Only the
-Idle the core sends for the run, or a start it refused, makes it over, and Stop lasts until the
-window has that Idle.
+The operator window keeps one record of the run (`src/lib/run.ts`): its number, its kind, its
+phase, its start and when its last source ended. It is starting until a source reports, then
+running, or held while another engine could continue it (below), then ending once every source has
+ended by itself. A run that is starting takes the first number above every earlier run's, from an
+event or from the answer to Start; events with any other number, or of a run that is over, are
+ignored. Only the Idle the core sends for the run, or a start it refused, makes it over, and Stop
+lasts until the window has that Idle.
+
+The core goes on holding a session whose sources have all ended, and a cloud engine can still be
+sending the end of a sentence. So the window has a run that is ending stopped at once (`settle` in
+`sessionController.ts`), with nothing shown as under way: those words are logged in their own run,
+a dictation is copied with them, and a Start pressed meanwhile waits for it. The run's history
+record closes when it is over, at the time its last source ended, and the status line goes on
+saying why.
 
 ## Concurrency and shutdown
 
@@ -746,7 +753,9 @@ in move mode restores the entry rectangle only if it still lies on a connected m
   down to complete lines, and scrolls by whole lines; font and resize changes re-measure. The
   context is trimmed only at a rendered line start: once 180 lines are hidden, the line
   component measures the live layout and hands back the offset that leaves 60, so no visible
-  line re-wraps. A whole-session idle event clears it.
+  line re-wraps. It goes with the session: once the hold the other layouts give a finished caption
+  has passed since the whole-session Idle, as the last words come just before that, or at once
+  when another session begins.
 
 Display-only filler cleanup runs before rendering and does not mutate caption events or
 transcript records. `cleanSpeech.ts` compiles the operator's word list into one whole-word

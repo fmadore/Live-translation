@@ -9,7 +9,7 @@
 	import { refreshWhisperModels } from '#lib/whisperDownload.js';
 	import { isLocalWhisper } from '#lib/providers.js';
 	import { ledgerCost, runStreams } from '#lib/billing.js';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import MeetingProfiles from '#lib/MeetingProfiles.svelte';
 	import OperatorToolbar from '#lib/OperatorToolbar.svelte';
 	import SessionControls from '#lib/SessionControls.svelte';
@@ -96,6 +96,7 @@
 	onDestroy(() => dictation.dispose());
 	const overlay = createOverlayController();
 	const stop = () => (dictation.active ? dictationRun.stop() : session.stop());
+	const settle = () => (dictation.active ? dictationRun.settle() : session.settle());
 	const quit = createQuitController({
 		stop,
 		settleDictation: dictation.settleForQuit,
@@ -168,6 +169,7 @@
 		profileBusy: () => profileBusy,
 		engineBlocker: () => engineBlocker,
 		applicationReady: (selected) => preflight.applicationReady(selected),
+		settle,
 		launching: () => device.clear(),
 		onDictateBegin: dictation.begin,
 		onDictateAbort: dictation.abort
@@ -196,6 +198,13 @@
 		})
 	});
 	onDestroy(() => fallback.dispose());
+	// The core goes on holding a run whose sources have all ended by themselves, so it is stopped
+	// here, which also brings the words they still had to say. A dictation sees to its own, and one
+	// source may be on its way to Whisper as the other ends.
+	$effect(() => {
+		if ($run.phase === 'ending' && !dictation.active && !$sessionBusy && !fallback.switching)
+			void untrack(session.settle);
+	});
 	// Whisper runs in this session, from the start or since a source was continued with it.
 	const whisperRuns = $derived(
 		isLocalWhisper($options.provider) ||
@@ -259,12 +268,14 @@
 			// This window honours it; the overlay deliberately does not — see
 			// `docs/accessibility.md`.
 			followTextScale(),
-			on.caption((c) => {
-				if (dictationRun.noteCaption(c)) return;
-				pushCaption(c);
-				// A notice on the overlay waits for this after a break; free while there is none.
-				overlay.noteCaption();
-			}),
+			on.caption(
+				inThisRun((c) => {
+					if (dictationRun.noteCaption(c)) return;
+					pushCaption(c);
+					// A notice on the overlay waits for this after a break; free while there is none.
+					overlay.noteCaption();
+				})
+			),
 			on.usage(inThisRun(applyUsage)),
 			on.level((l) => {
 				preflight.noteLevel(l);

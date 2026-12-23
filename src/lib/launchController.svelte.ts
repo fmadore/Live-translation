@@ -22,6 +22,8 @@ export interface LaunchPort {
 	engineBlocker: () => EngineBlocker | null;
 	/** The chosen application to capture is running, when the setup names one. */
 	applicationReady: (options: StartOptions) => boolean;
+	/** Let a run that ended by itself be over, a dictation's text copied with it. */
+	settle: () => Promise<void>;
 	/** Called as a launch goes ahead, before the start: the capture-failure banner goes. */
 	launching: () => void;
 	/** Called when a quick dictation run begins (before start) and if starting fails.
@@ -218,6 +220,8 @@ export class LaunchController {
 		if (!(await this.#consent(this.#options.current.provider))) return;
 		this.#starting = true;
 		try {
+			// First, so that its last words are its own.
+			await this.#port.settle();
 			this.#port.launching();
 			const selected = build(this.#options.current);
 			if (selected.dictate) this.#port.onDictateBegin?.(continued);

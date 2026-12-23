@@ -62,7 +62,14 @@ vi.mock('./overlayController.svelte', () => ({
 	})
 }));
 import Page from '../routes/+page.svelte';
-import { options, applyStatus, transcript, pushCaption, clearTranscript } from './stores';
+import {
+	options,
+	applyStatus,
+	beginSession,
+	transcript,
+	pushCaption,
+	clearTranscript
+} from './stores';
 import { locale } from './i18n';
 import { aiConsent } from './aiConsent';
 import type { RunStatus, StatusUpdate } from './types';
@@ -97,6 +104,7 @@ it('reselecting an application stops capture without widening scope or discardin
 	});
 	const view = render(Page);
 	await waitFor(() => expect(native.handlers.status).toBeTypeOf('function'));
+	beginSession();
 	report({ state: 'running', origin: 'microphone' });
 	pushCaption({
 		origin: 'microphone',
@@ -151,6 +159,7 @@ it('keeps the failed endpoint until an explicit fallback and drains before resta
 	});
 	const view = render(Page);
 	await waitFor(() => expect(native.handlers.status).toBeTypeOf('function'));
+	beginSession();
 	report({ state: 'running', origin: 'microphone' });
 	pushCaption({
 		origin: 'microphone',
@@ -197,6 +206,7 @@ it('tests audio while the capture-failure banner is up', async () => {
 	native.startAudioTest.mockResolvedValue(undefined);
 	const view = render(Page);
 	await waitFor(() => expect(native.handlers.status).toBeTypeOf('function'));
+	beginSession();
 	report({ state: 'running', origin: 'microphone' });
 	report({
 		state: 'error',

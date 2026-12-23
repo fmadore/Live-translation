@@ -130,6 +130,17 @@ describe('preparing to close', () => {
 		expect(mocks.confirmClose).not.toHaveBeenCalled();
 	});
 
+	it('waits for the last words of a session that ended by itself', async () => {
+		startRunning();
+		applyStatus({ state: 'error', origin: 'microphone', message: { id: 'error.micStream' } });
+		const stop = vi.fn(async () => {
+			pushCaption(caption(1, 'said just before the microphone went'));
+			applyStatus({ state: 'idle' });
+		});
+		expect(await prepareClose(stop)).toEqual({ endedSession: false, prompt: true });
+		expect(stop).toHaveBeenCalledOnce();
+	});
+
 	it('asks before quitting on unsaved lines from an already-stopped session', async () => {
 		pushCaption(caption(1, 'kept in memory only'));
 		const stop = vi.fn().mockResolvedValue(undefined);

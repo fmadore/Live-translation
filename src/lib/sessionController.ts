@@ -7,6 +7,7 @@ import {
 	isRunning,
 	noteNumber,
 	pauseRequested,
+	run,
 	runOver,
 	sourcesActive,
 	statusMessage
@@ -37,6 +38,29 @@ export function createSessionController(
 	let switching: Promise<void> | null = null;
 	let stopping: Promise<void> | null = null;
 
+	/** Have the core stop its session, and see the run over here too. Calls share one stop. */
+	function end(): Promise<void> {
+		stopping ??= (async () => {
+			const pendingSwitch = switching;
+			await startup?.catch(() => {});
+			try {
+				const ended = await port.stopSession();
+				// With nothing to stop, the core sends no Idle.
+				if (ended === null) endRun();
+				else await runOver(ended);
+				// Its record is closed by now; this waits until it is written.
+				await endTranscriptSession();
+			} catch (error) {
+				statusMessage.set(asStatus(error));
+			} finally {
+				await pendingSwitch?.catch(() => {});
+				stopping = null;
+				busy.set(false);
+			}
+		})();
+		return stopping;
+	}
+
 	return {
 		busy,
 		async start(options: StartOptions): Promise<boolean> {
@@ -54,7 +78,7 @@ export function createSessionController(
 			// changes, so switching back restores it; only a run that can use it sends it.
 			// Likewise the spoken language: only an engine that takes it gets it, and Gemini
 			// Transcribe only one it knows, as its picker shows (#249).
-			const run: StartOptions = {
+			const selected: StartOptions = {
 				...options,
 				secondTargetLanguage: second ?? null,
 				spokenLanguage: spokenLanguageFor(
@@ -63,8 +87,8 @@ export function createSessionController(
 					options.whisperModel
 				)
 			};
-			beginSession(run);
-			const work = Promise.resolve().then(() => port.startSession(run));
+			beginSession(selected);
+			const work = Promise.resolve().then(() => port.startSession(selected));
 			startup = work;
 			try {
 				noteNumber(await work);
@@ -109,27 +133,16 @@ export function createSessionController(
 			}
 		},
 		stop(): Promise<void> {
-			if (stopping) return stopping;
-			const pendingSwitch = switching;
 			busy.set(true);
-			stopping = (async () => {
-				await startup?.catch(() => {});
-				try {
-					const ended = await port.stopSession();
-					// With nothing to stop, the core sends no Idle.
-					if (ended === null) endRun();
-					else await runOver(ended);
-					// Its record is closed by now; this waits until it is written.
-					await endTranscriptSession();
-				} catch (error) {
-					statusMessage.set(asStatus(error));
-				} finally {
-					await pendingSwitch?.catch(() => {});
-					stopping = null;
-					busy.set(false);
-				}
-			})();
-			return stopping;
+			// What was said of a run while it went on is done with. One that ended by itself has said
+			// why, and that stays.
+			if (get(isRunning)) statusMessage.set('');
+			return end();
+		},
+		/** End a run whose every source has ended by itself, and which the core still holds: its last
+		 *  words are in once this is done. Nobody pressed Stop, so it does not show as busy. */
+		async settle(): Promise<void> {
+			if (stopping || get(run).phase === 'ending') await end();
 		}
 	};
 }

@@ -54,13 +54,14 @@ function wire() {
 	const build = () => {
 		const session = createSessionController();
 		const dictation = createDictationController();
-		const launch = createLaunchController({
+		const launch: ReturnType<typeof createLaunchController> = createLaunchController({
 			browserMode: false,
 			start: session.start,
 			sessionBusy: session.busy,
 			profileBusy: () => false,
 			engineBlocker: () => null,
 			applicationReady: () => true,
+			settle: () => (dictation.active ? run.settle() : session.settle()),
 			launching: () => {},
 			onDictateBegin: dictation.begin,
 			onDictateAbort: dictation.abort
@@ -161,9 +162,12 @@ describe('a dictation that ends by itself', () => {
 	});
 
 	it('does not say that nothing was heard when the microphone never opened', async () => {
-		const { dictation } = await dictating();
+		const { dictation, run } = await dictating();
 		applyStatus({ ...micLost, message: { id: 'error.micCapture' } });
-		await expect.poll(() => dictation.active).toBe(false);
+		flushSync();
+		// The device banner's Retry stops first.
+		await run.stop();
+		expect(dictation.active).toBe(false);
 		expect(dictation.lastResult).toBeNull();
 		expect(copies()).toEqual([]);
 	});

@@ -222,6 +222,22 @@ it('holds the app until the history has written the last line, and again for a l
 	}
 });
 
+// Its last words are on their way, and nothing else would hold the app for them.
+it('holds the app until a run that ended by itself is over', async () => {
+	await mount();
+	beginSession();
+	try {
+		applyStatus({ state: 'running', origin: 'microphone' });
+		await expect.poll(guards).toEqual([false, true]);
+		applyStatus({ state: 'error', origin: 'microphone', message: { id: 'error.micStream' } });
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(guards()).toEqual([false, true]);
+	} finally {
+		applyStatus({ state: 'idle' });
+	}
+	await expect.poll(guards).toEqual([false, true, false]);
+});
+
 it('holds the app for captions that are in no file while History is off', async () => {
 	await mount();
 	pushCaption({ ...spoken, final: true });

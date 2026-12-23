@@ -40,6 +40,7 @@ function setup(
 		profileBusy: () => ready.profileBusy,
 		engineBlocker: () => (ready.engine ? null : 'model'),
 		applicationReady: () => ready.application,
+		settle: session.settle,
 		launching,
 		...port
 	});

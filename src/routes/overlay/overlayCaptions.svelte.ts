@@ -69,6 +69,8 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 	let width = $state(initial.width);
 	let showOriginal = $state(initial.showOriginal);
 	const timers: Partial<Record<Track, ReturnType<typeof setTimeout>>> = {};
+	/** Runs once a session is over, in Stable reading: its last lines go when it ends. */
+	let leaving: ReturnType<typeof setTimeout> | undefined;
 
 	// Compact keeps captions subtitle-sized. A turn streams until it completes, which during
 	// continuous speech can run for many sentences, so only the most recent slice of it is
@@ -198,6 +200,8 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 		previous = {};
 		history = {};
 		for (const timer of Object.values(timers)) clearTimeout(timer);
+		clearTimeout(leaving);
+		leaving = undefined;
 	}
 
 	return {
@@ -214,14 +218,19 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 		push(caption: Caption) {
 			presenter.push(caption);
 		},
-		/** A session or source ending: commit or drop what is buffered, and in Stable reading
-		 *  clear the retained context when the whole session stops. */
+		/** A session or source ending: commit or drop what is buffered. Stable reading's text goes
+		 *  with the session, once there has been time to read its last words, which come just before
+		 *  the end; or at once when another session begins. */
 		status(status: StatusUpdate) {
+			if (leaving && status.origin) clearAll();
 			if (status.state === 'idle' || status.state === 'error') {
-				if (!status.origin && layout !== 'stable') presenter.flush();
+				if (!status.origin) presenter.flush();
 				presenter.clear(status.origin, status.lane);
 			}
-			if (layout === 'stable' && status.state === 'idle' && !status.origin) clearAll();
+			if (layout === 'stable' && status.state === 'idle' && !status.origin) {
+				clearTimeout(leaving);
+				leaving = setTimeout(clearAll, hold * 1000);
+			}
 		},
 		setHold(seconds: number) {
 			hold = holdSeconds(seconds);
@@ -274,6 +283,7 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 		dispose() {
 			presenter.clear();
 			for (const timer of Object.values(timers)) clearTimeout(timer);
+			clearTimeout(leaving);
 		}
 	};
 }

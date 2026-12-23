@@ -12,6 +12,7 @@ import {
 	hasInFlightLines,
 	isRunning,
 	markers,
+	mayBringCaptions,
 	options,
 	recoveryEnabled,
 	sessionState,
@@ -44,6 +45,7 @@ export function syncNative({
 }) {
 	if (!desktop) return;
 	const running = fromStore(isRunning);
+	const unfinished = fromStore(mayBringCaptions);
 	const atRisk = fromStore(transcriptAtRisk);
 	const speaking = fromStore(hasInFlightLines);
 	const trayOnClose = fromStore(closeToTray);
@@ -63,7 +65,7 @@ export function syncNative({
 	// quit commits it, so it holds the close too. Derived, so a session does not send the guard
 	// again with every turn.
 	const guard = $derived(
-		shouldGuardClose(atRisk.current || speaking.current, running.current, dictation.holdsText)
+		shouldGuardClose(atRisk.current || speaking.current, unfinished.current, dictation.holdsText)
 	);
 	$effect(() => {
 		void api.setCloseGuard(guard, messages.current.prompt.signOut).catch(() => {});

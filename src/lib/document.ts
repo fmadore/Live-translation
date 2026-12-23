@@ -234,8 +234,9 @@ export type CloseChoice = 'save' | 'discard' | 'cancel';
  *
  * A running session counts even with an empty transcript: closing mid-session has to stop
  * capture and let the provider flush its last turn before the document can be finalized,
- * which cannot happen if the window has already gone. When neither holds, close is left
- * alone entirely, so an unresponsive front-end can never make the window unclosable.
+ * which cannot happen if the window has already gone. So does one that ended by itself, until
+ * it is over. When neither holds, close is left alone entirely, so an unresponsive front-end can
+ * never make the window unclosable.
  *
  * `atRisk` is caption text that would be lost (`transcriptAtRisk`), and `dictated` is dictated
  * text that is in this window only: it is in no transcript, so nothing else would hold the close

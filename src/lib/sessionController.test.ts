@@ -243,6 +243,82 @@ describe('session coordination', () => {
 		expect(get(controller.busy)).toBe(false);
 	});
 
+	it('settles a run that ended by itself with one quiet stop, which Stop joins', async () => {
+		const { controller, stopSession, hear } = fakeCore();
+		await controller.start(get(options));
+		hear({ state: 'running', origin: 'microphone' });
+		// Nothing has ended yet.
+		await controller.settle();
+		expect(stopSession).not.toHaveBeenCalled();
+
+		hear({ state: 'error', origin: 'microphone', message: { id: 'error.micStream' } });
+		stopSession.mockImplementationOnce(async () => newest);
+		const settling = controller.settle();
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(get(controller.busy)).toBe(false);
+		const stopping = controller.stop();
+		expect(get(controller.busy)).toBe(true);
+		hear({ state: 'idle' });
+		await Promise.all([settling, stopping]);
+		expect(stopSession).toHaveBeenCalledOnce();
+		expect(get(controller.busy)).toBe(false);
+	});
+
+	// The device banner's Retry stops first, and a quit does; the run had ended before either.
+	it('keeps the reason a run ended by itself through a later Stop', async () => {
+		const { controller, hear } = fakeCore();
+		await controller.start(get(options));
+		hear({ state: 'running', origin: 'microphone' });
+		hear({ state: 'error', origin: 'microphone', message: { id: 'error.micStream' } });
+		await controller.stop();
+		expect(get(statusMessage)).toEqual({ id: 'error.micStream' });
+	});
+
+	// Whisper transcribes what is left before its source ends.
+	it('drops what a run said while it went on once it is stopped', async () => {
+		const { controller, stopSession, hear } = fakeCore();
+		await controller.start(get(options));
+		hear({ state: 'running', origin: 'microphone' });
+		statusMessage.set('The overlay is hidden.');
+		stopSession.mockImplementationOnce(async () => {
+			hear({ state: 'idle', origin: 'microphone' });
+			hear({ state: 'idle' });
+			return newest;
+		});
+		await controller.stop();
+		expect(get(statusMessage)).toBe('');
+
+		// The core says again that one of its sources had failed on the way.
+		await controller.start(get(options));
+		hear({ state: 'running', origin: 'microphone' });
+		const failure = { id: 'error.whisperSession' };
+		stopSession.mockImplementationOnce(async () => {
+			hear({ state: 'idle', origin: 'microphone' });
+			hear({ state: 'idle', message: failure });
+			return newest;
+		});
+		await controller.stop();
+		expect(get(statusMessage)).toBe(failure);
+	});
+
+	// The core sends the Idle before it answers, and the history is written after that.
+	it('has a start wait for all of the ending, not for the Idle alone', async () => {
+		const { controller, stopSession, hear } = fakeCore();
+		await controller.start(get(options));
+		hear({ state: 'running', origin: 'microphone' });
+		hear({ state: 'error', origin: 'microphone', message: { id: 'error.micStream' } });
+		let answer!: (ended: number) => void;
+		stopSession.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+		void controller.settle();
+		await new Promise((resolve) => setTimeout(resolve));
+		hear({ state: 'idle' });
+		const started = controller.settle().then(() => controller.start(get(options)));
+		await new Promise((resolve) => setTimeout(resolve));
+		answer(newest);
+		expect(await started).toBe(true);
+		await controller.stop();
+	});
+
 	it('ends the run itself when the core has none to stop', async () => {
 		const { controller, stopSession, hear } = fakeCore();
 		await controller.start(get(options));
@@ -343,6 +419,7 @@ describe('continuing a source with another engine', () => {
 	});
 
 	it('does not pause a held run, which has no source left to pause', async () => {
+		options.update((setup) => ({ ...setup, source: 'system' }));
 		const pauseSession = vi.fn();
 		const controller = createSessionController({
 			startSession: vi.fn(),

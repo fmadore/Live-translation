@@ -18,6 +18,7 @@ import {
 	endTranscriptSession,
 	isRunning,
 	markers,
+	mayBringCaptions,
 	transcript,
 	transcriptAtRisk,
 	transcriptDirty
@@ -92,11 +93,8 @@ export async function prepareClose(
 	// a few seconds, and stopping a session takes longer than that.
 	await acknowledgeClose();
 
-	let endedSession = false;
-	if (get(isRunning)) {
-		endedSession = true;
-		await withTimeout(stopSession(), timeoutMs);
-	}
+	const endedSession = get(isRunning);
+	if (get(mayBringCaptions)) await withTimeout(stopSession(), timeoutMs);
 	if (await settleDictation?.()) return { endedSession, prompt: false, kept: true };
 	// A turn that never got an explicit turn-complete is still the operator's text. With History
 	// on, this also waits for the last of it to be written.

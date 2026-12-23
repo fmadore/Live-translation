@@ -99,7 +99,7 @@ describe('overlay captions', () => {
 		c.dispose();
 	});
 
-	it('retains Stable reading across pauses and clears it when the session stops', () => {
+	it('retains Stable reading across pauses and lets it be read when the session ends', () => {
 		const c = createOverlayCaptions({ ...fit, layout: 'stable' });
 		c.push(caption('system', 1, 'One.'));
 		c.push(caption('system', 2, 'Two.'));
@@ -107,8 +107,25 @@ describe('overlay captions', () => {
 		expect(c.lines[0]).toMatchObject({ lead: ' One.', text: 'Two.' });
 		c.status({ state: 'idle', origin: 'system' });
 		expect(c.lines).toHaveLength(1);
+		// A recording's or a sample's last words come just before the end of the session.
+		c.push(caption('system', 3, 'Three.'));
 		c.status({ state: 'idle' });
+		vi.advanceTimersByTime(3999);
+		expect(c.lines[0]).toMatchObject({ lead: ' One. Two.', text: 'Three.' });
+		vi.advanceTimersByTime(1);
 		expect(c.lines).toEqual([]);
+		c.dispose();
+	});
+
+	it('clears Stable reading at once when another session begins', () => {
+		const c = createOverlayCaptions({ ...fit, layout: 'stable' });
+		c.push(caption('system', 1, 'The last session.'));
+		c.status({ state: 'idle' });
+		c.status({ state: 'connecting', origin: 'system' });
+		expect(c.lines).toEqual([]);
+		c.push(caption('system', 1, 'This one.'));
+		vi.advanceTimersByTime(60_000);
+		expect(c.lines[0]).toMatchObject({ lead: '', text: 'This one.' });
 		c.dispose();
 	});
 

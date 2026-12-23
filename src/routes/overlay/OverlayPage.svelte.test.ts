@@ -79,6 +79,7 @@ it('retains stable captions across pauses, cleans only displayed text, and clear
 	await tick();
 	expect(view.getByText('Hello. Next sentence.')).toBeTruthy();
 	handlers.status({ state: 'idle' });
+	await vi.advanceTimersByTimeAsync(4000);
 	await tick();
 	expect(view.container.querySelector('.captions')).toBeNull();
 	view.unmount();
@@ -172,7 +173,7 @@ it('restores caption expiry when leaving stable mode after its old timer elapsed
 	view.unmount();
 });
 
-it('honors a custom hold time and cancels buffered interim text on stable Stop', async () => {
+it('honors a custom hold time, in Stable reading for the last words of a session', async () => {
 	vi.useFakeTimers();
 	vi.stubGlobal(
 		'ResizeObserver',
@@ -209,8 +210,12 @@ it('honors a custom hold time and cancels buffered interim text on stable Stop',
 	expect(view.container.querySelector('.captions')).toBeNull();
 	handlers.config({ fontSize: 38, captionLayout: 'stable', pace: 'steady' });
 	handlers.caption({ ...c, turnId: 2, final: false, text: 'Pending' });
+	handlers.caption({ ...c, turnId: 2, final: false, text: 'Pending words' });
 	handlers.status({ state: 'idle' });
-	await vi.advanceTimersByTimeAsync(500);
+	await vi.advanceTimersByTimeAsync(7999);
+	await tick();
+	expect(view.getByText('Pending words')).toBeTruthy();
+	await vi.advanceTimersByTimeAsync(1);
 	await tick();
 	expect(view.container.querySelector('.captions')).toBeNull();
 	expect(c.text).toBe('Final text');
