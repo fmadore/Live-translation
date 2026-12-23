@@ -4,6 +4,7 @@
 import { derived, get, writable } from 'svelte/store';
 import { cleanMarkerLabel, isDirty, newestDocumentId, NOTHING_SAVED } from './document';
 import { historyEnabled, historyError, historyRevision, sessionHistory } from './history';
+import { recovery } from './recovery';
 import { runSetup } from './run';
 import { noteActivity } from './sourceActivity';
 import { providerDetectsLanguage } from './providers';
@@ -256,7 +257,11 @@ export function endTranscriptSession(at?: Date): Promise<void> {
  *  the recording's; its dialog has asked about the one on screen. */
 export function beginTranscriptRun(sessionOptions: StartOptions, elapsedMs: number) {
 	// One that has lasted already is taken up again, and what is there is its own.
-	if (sessionOptions.recording && !elapsedMs) clearTranscript();
+	if (sessionOptions.recording && !elapsedMs) {
+		clearTranscript();
+		// The copy kept against a crash is of what was there.
+		void recovery.clear().catch(() => {});
+	}
 	trackEngines.set({});
 	detectedLanguages.set({});
 	sessionHistory.begin(sessionOptions);

@@ -175,6 +175,8 @@ it('transcribes a recording to its end, and leaves its transcript to be saved', 
 		mode: 'transcribe',
 		recording: { name: 'interview.mp3', durationMs: 2_710_000 }
 	});
+	// The transcript it replaces is gone, and so is the copy kept of it against a crash.
+	expect(core.callsTo('clear_recovery')).toHaveLength(1);
 	const stage = within(screen.getByRole('main'));
 	const progress = await stage.findByRole('progressbar', { name: 'Transcribing' });
 	await waitFor(() => expect(progress).toHaveAttribute('aria-valuetext', '12:40 of 45:10'));
@@ -1317,6 +1319,7 @@ it('goes on with a recording, its earlier lines included, to its end', async () 
 		{ text: 'It began in 1994.', startMs: 700_000 },
 		{ text: 'Thank you for having me.', startMs: 62_000 }
 	]);
+	expect(core.callsTo('clear_recovery')).toEqual([]);
 
 	await core.emit('status', { state: 'idle', origin: 'system' } satisfies StatusUpdate);
 	await waitFor(() => expect(core.callsTo('stop_session')).toHaveLength(1));

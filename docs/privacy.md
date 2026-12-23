@@ -135,9 +135,9 @@ Microsoft Store copy [has a folder of its own](#windows), and so have [macOS](#m
 - It is never uploaded, transmitted or shared; the developer operates no service that could receive
   it.
 - Only one file exists, with no history: each write replaces the previous one.
-- It is deleted automatically as soon as you save the transcript, clear the log, answer the
-  unsaved-transcript prompt, close the app with every caption in the session history, turn recovery
-  off, or restore or decline it at the next launch.
+- It is deleted automatically as soon as you save the transcript, clear the log, transcribe a
+  recording in its place, answer the unsaved-transcript prompt, close the app with every caption in
+  the session history, turn recovery off, or restore or decline it at the next launch.
 - After a clean exit, no recovery file remains. It appears at startup only after a crash or power
   cut, when the app asks whether to restore or delete it. If only the app's window is reloaded while
   a session or a recording goes on, its lines are put back without asking.
