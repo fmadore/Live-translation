@@ -59,7 +59,14 @@ and [Server events](https://www.alibabacloud.com/help/en/model-studio/live-trans
    twice, and a session ended on a caption with no translation whose original speech repeated
    the whole passage; `live_session_shows_each_sentence_once_after_a_pause` in `live_probe.rs`
    checks both against the live service.
-6. On Pause or Stop, send `{"type":"session.finish"}` and drain until `session.finished`.
+6. `response.done` ends a response and carries `response.usage`. Its counts are those of the
+   session so far, not of the response: Alibaba asks for the last report rather than their sum. The
+   client reports what they grew by since the one before (`added_usage`): `audio_tokens` of the
+   input at $7.50/M and `text_tokens` of the output at $20/M. The input's `text_tokens` are the
+   model's own prompt and not billed. The report replaces the cost estimate for the time since the
+   last one, so a quiet hour, whose silence is not billed, no longer costs what an hour of speech
+   does. A connection lost before its first pause keeps the estimate.
+7. On Pause or Stop, send `{"type":"session.finish"}` and drain until `session.finished`.
 
 Alibaba does not say what this model does with speech that is already in the caption language. The
 older `qwen3.5` model has `same_language_skip_options` to leave its text out, for Chinese and English

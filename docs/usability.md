@@ -104,8 +104,8 @@ billed until you click **Resume**. The running cost estimate counts only streame
 at each engine's own rate: ended streams stop ticking, and a source switched to offline Whisper
 costs nothing from that point on
 ([local Whisper](local-whisper.md#when-a-cloud-engine-stops-continue-with-whisper)). Mistral
-subtitles and OpenAI subtitles also report what they bill, which replaces the estimate for the
-time each report covers; for the other engines the figure stays an estimate. With
+subtitles, OpenAI subtitles and Qwen also report what they bill, which replaces the estimate for
+the time each report covers; for the other engines the figure stays an estimate. With
 **Whisper**, Pause stops new audio from entering recognition or temporary storage while any queued
 speech finishes decoding. The built-in demo pauses between scripted lines.
 

@@ -14,8 +14,8 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 use super::protocol::{ServerEvent, SessionUpdate};
 use crate::realtime::{
     AUDIO_IDLE_AFTER, CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol,
-    SILENCE_AFTER_AUDIO, TurnAccumulator, bearer_request, ends_sentence, idle_keepalive_after,
-    parse_or_log, provider_error, ws_url,
+    ReportedUsage, SILENCE_AFTER_AUDIO, TurnAccumulator, bearer_request, ends_sentence,
+    idle_keepalive_after, parse_or_log, provider_error, ws_url,
 };
 use crate::types::{Origin, TargetLanguage};
 
@@ -23,6 +23,12 @@ use crate::types::{Origin, TargetLanguage};
 pub const DEFAULT_QWEN_MODEL: &str = "qwen3.8-livetranslate-flash-realtime";
 /// International (Singapore) Model Studio endpoint host.
 pub const DEFAULT_QWEN_HOST: &str = "dashscope-intl.aliyuncs.com";
+
+/// Alibaba's list prices in Singapore, in USD for a million tokens: of the speech it takes and of
+/// the text it writes. Of the rest it counts, its own prompt is not billed and no speech is asked
+/// for. `providers.ts` has the hourly figure they come to.
+const AUDIO_INPUT_RATE: f64 = 7.5;
+const TEXT_OUTPUT_RATE: f64 = 20.0;
 
 /// 100 ms of 16 kHz silence keeps a quiet system-audio session within DashScope's gateway idle
 /// timeout (server-side VAD skips silence for billing).
@@ -49,6 +55,7 @@ impl QwenConfig {
             config: self,
             streamed: false,
             source_streamed: false,
+            counted: [0; 2],
         }
     }
 
@@ -79,6 +86,29 @@ pub struct QwenClient {
     /// The same for the source transcript: whether the open item has sent deltas, so its
     /// `completed` transcript is already on screen under the lines it went with.
     source_streamed: bool,
+    /// The tokens of speech and of text that the session had used at its last report.
+    counted: [u64; 2],
+}
+
+impl QwenClient {
+    /// What a finished response adds to the bill. Its `usage` counts from the start of the session,
+    /// so Alibaba asks for the last one rather than their sum.
+    fn added_usage(&mut self, response: &serde_json::Value) -> Option<ReportedUsage> {
+        let count = |tokens: &str| response["usage"].pointer(tokens)?.as_u64();
+        let [speech, text] = self.counted;
+        self.counted = [
+            speech.max(count("/input_tokens_details/audio_tokens")?),
+            text.max(count("/output_tokens_details/text_tokens")?),
+        ];
+        let (speech, text) = (self.counted[0] - speech, self.counted[1] - text);
+        let cost = speech as f64 * AUDIO_INPUT_RATE + text as f64 * TEXT_OUTPUT_RATE;
+        Some(ReportedUsage {
+            cost_usd: cost / 1_000_000.0,
+            input_tokens: Some(speech),
+            output_tokens: Some(text),
+            audio_seconds: None,
+        })
+    }
 }
 
 impl RealtimeProtocol for QwenClient {
@@ -150,6 +180,7 @@ impl RealtimeProtocol for QwenClient {
             "session.updated" => {
                 self.streamed = false;
                 self.source_streamed = false;
+                self.counted = [0; 2];
                 MessageOutcome::setup_complete()
             }
             "session.finished" => MessageOutcome::control(MessageControl::Closed),
@@ -217,6 +248,10 @@ impl RealtimeProtocol for QwenClient {
                 }
                 MessageOutcome::default()
             }
+            "response.done" => MessageOutcome {
+                usage: ev.response.and_then(|ended| self.added_usage(&ended)),
+                ..MessageOutcome::default()
+            },
             _ => MessageOutcome::default(),
         }
     }
@@ -294,6 +329,50 @@ mod tests {
 
     fn harness() -> Harness<QwenClient> {
         Harness::new(config("").into_client())
+    }
+
+    /// Alibaba's example of the event that ends a response, with other counts.
+    fn response_done(speech: u64, text: u64) -> String {
+        serde_json::json!({
+            "event_id": "event_1",
+            "type": "response.done",
+            "response": {
+                "id": "resp_1",
+                "status": "completed",
+                "usage": {
+                    "total_tokens": 20 + speech + text,
+                    "input_tokens": 20 + speech,
+                    "output_tokens": text,
+                    "input_tokens_details": { "text_tokens": 20, "audio_tokens": speech },
+                    "output_tokens_details": { "text_tokens": text },
+                },
+            },
+        })
+        .to_string()
+    }
+
+    /// Each response counts from the start of the session, so it adds only what is new in it. The
+    /// first has the counts of the live run of 3 December 2026.
+    #[test]
+    fn a_response_reports_what_it_added_to_the_bill() {
+        let mut h = harness();
+        let report = |cost_usd, speech, text| ReportedUsage {
+            cost_usd,
+            input_tokens: Some(speech),
+            output_tokens: Some(text),
+            audio_seconds: None,
+        };
+        let first = Some(report(0.003_32, 168, 103));
+        assert_eq!(h.send(&response_done(168, 103)).usage, first);
+        let without = h.send(r#"{"type":"response.done","response":{"usage":null}}"#);
+        assert!(without.usage.is_none());
+        let second = Some(report(0.002_59, 132, 80));
+        assert_eq!(h.send(&response_done(300, 183)).usage, second);
+
+        // A new connection is a new session, which counts from nothing.
+        h.send(r#"{"type":"session.updated"}"#);
+        assert_eq!(h.send(&response_done(168, 103)).usage, first);
+        assert!(h.captions.is_empty());
     }
 
     #[test]

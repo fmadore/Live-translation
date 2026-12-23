@@ -120,6 +120,9 @@ pub struct ServerEvent {
     /// Final source transcript on `conversation.item.input_audio_transcription.completed`.
     #[serde(default)]
     pub transcript: Option<String>,
+    /// The response that a `response.done` ends, with the session's usage so far.
+    #[serde(default)]
+    pub response: Option<serde_json::Value>,
     /// Present on `error` (and `conversation.item.input_audio_transcription.failed`) events.
     #[serde(default)]
     pub error: Option<serde_json::Value>,

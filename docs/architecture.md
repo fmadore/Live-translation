@@ -262,7 +262,8 @@ an accepted setup resets the count. When a WebSocket handshake or DeepL REST ses
 answers HTTP 429 or 503 with a numeric `Retry-After` header, the reconnect policy waits at
 least that many seconds (plus a 1 s margin and per-connection jitter, capped at 300 s) instead of
 retrying early. When a cloud provider reports actual billing usage (`usage.prompt_audio_seconds`
-on Mistral `transcription.done`, or the `duration` usage on each OpenAI subtitle completion), the
+on Mistral `transcription.done`, the `duration` usage on each OpenAI subtitle completion, or what
+Qwen's token counts grew by at a `response.done`), the
 runner emits incremental `usage` events so the cost meter and spending guard use real figures for
 the time a report covers, from the start of the connection that sent it, and time-based estimates
 for the rest: a connection that ended without a report keeps its estimate (`billing.ts`). Gemini's

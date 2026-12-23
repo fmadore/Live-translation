@@ -463,8 +463,8 @@ pub struct Caption<'a> {
 }
 
 /// Incremental real billing usage reported by a cloud provider (`usage.prompt_audio_seconds`
-/// from Mistral `transcription.done`, a `duration` from an OpenAI subtitle completion). The
-/// frontend adds `cost_usd` to the track's reported total and switches that track from time
+/// from Mistral `transcription.done`, a `duration` from an OpenAI subtitle completion, tokens from
+/// a Qwen `response.done`). The frontend adds `cost_usd` to the track's reported total and switches that track from time
 /// estimates up to this point.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

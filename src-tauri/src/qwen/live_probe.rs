@@ -154,11 +154,12 @@ async fn live_probe_singapore_rehearsal() -> anyhow::Result<()> {
             "response.done" => {
                 let usage = &event["response"]["usage"];
                 println!("[{elapsed_ms:>5} ms] response.done usage: {usage}");
+                // Each counts from the start of the session: the last is the total.
                 if let Some(a) = usage["input_tokens_details"]["audio_tokens"].as_u64() {
-                    total_audio_tokens += a;
+                    total_audio_tokens = a;
                 }
                 if let Some(t) = usage["output_tokens_details"]["text_tokens"].as_u64() {
-                    total_output_text_tokens += t;
+                    total_output_text_tokens = t;
                 }
             }
             _ => {
