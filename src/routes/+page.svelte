@@ -100,7 +100,7 @@
 		toggleOverlayVisible: () => overlay.toggleOverlayVisible(),
 		// The system-wide Pause key, under the same conditions as the window's own.
 		togglePause: async () => {
-			if ($isRunning && !$sessionBusy && !dictationRunning) await session.pause(!$pauseRequested);
+			if ($isRunning && !$sessionBusy) await session.pause(!$pauseRequested);
 		},
 		openSettings: () => (settingsOpen = true)
 	});
@@ -385,14 +385,7 @@
 		if (command === 'larger') overlay.setFont($overlayFontSize + 2);
 		if (command === 'smaller') overlay.setFont($overlayFontSize - 2);
 		if (command === 'toggleOverlay' && !browserMode) void overlay.toggleOverlayVisible();
-		if (
-			command === 'togglePause' &&
-			!browserMode &&
-			$isRunning &&
-			!$sessionBusy &&
-			!dictationRunning
-		)
-			togglePause();
+		if (command === 'togglePause' && !browserMode && $isRunning && !$sessionBusy) togglePause();
 		if (command === 'toggleDictate' && !browserMode && !profileBusy && !$sessionBusy) {
 			if (dictation.active) void dictationRun.stop();
 			else if (!$isRunning) void launch.dictate();
@@ -522,7 +515,7 @@
 					overlayNoticeShown={!!overlay.notice}
 					onResume={() => void session.pause(false)}
 					{pausedNotice}
-					onShowNotice={() => overlay.setNotice(pausedNotice)}
+					onShowNotice={dictationRunning ? undefined : () => overlay.setNotice(pausedNotice)}
 				/>
 			{/if}
 			{#if $isRunning && !dictationRunning}

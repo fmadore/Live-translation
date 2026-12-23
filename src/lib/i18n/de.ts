@@ -1246,6 +1246,7 @@ export const de: Messages = {
 			'Wählen Sie eine lokale oder Cloud-Engine zum Diktieren – die integrierte Demo verwendet kein Mikrofon.',
 		kicker: 'Diktat',
 		listening: 'Hört zu – sprechen Sie ins Mikrofon und wählen Sie dann Stoppen & kopieren.',
+		paused: 'Pausiert – wählen Sie Fortsetzen, um weiter zu diktieren, oder Stoppen & kopieren.',
 		copied: 'In die Zwischenablage kopiert – mit Strg+V einfügen',
 		nothingHeard: 'Nichts erkannt – nichts in die Zwischenablage kopiert.',
 		copyFailed:

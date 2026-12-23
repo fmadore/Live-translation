@@ -20,6 +20,7 @@ localStorage.clear();
 const { default: Page } = await import('./+page.svelte');
 const { applyStatus, clearTranscript, options, stageView, whisperModels } =
 	await import('#lib/stores.js');
+const { idlePauseMinutes } = await import('#lib/spendingGuard.js');
 const { aiConsent } = await import('#lib/aiConsent.js');
 const { DEFAULT_START_OPTIONS } = await import('#lib/startOptions.js');
 const { exportFormat } = await import('#lib/exportFormat.js');
@@ -793,6 +794,52 @@ it('counts a dictation as the one stream it is, whatever the setup captures', as
 	expect(await screen.findByText(en.cost.estimate)).toBeInTheDocument();
 	expect(screen.queryByText(/^×2/)).toBeNull();
 	await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+});
+
+// The guard's own notice has a Resume, but it can be dismissed.
+it('resumes a dictation the spending guard paused, by its button or by the Pause key', async () => {
+	aiConsent.set(['Mistral']);
+	core.handle('has_api_key', () => true);
+	options.set({ ...DEFAULT_START_OPTIONS, provider: 'mistral', mode: 'transcribe' });
+	idlePauseMinutes.set(5);
+	// Only the date is moved by hand; the session clock goes on ticking.
+	vi.useFakeTimers({ toFake: ['Date'] });
+	try {
+		render(Page);
+		const button = await screen.findByRole('button', { name: 'Dictate' });
+		await waitFor(() => expect(button).toBeEnabled());
+		await fireEvent.click(button);
+		await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(1));
+		await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
+		vi.setSystemTime(Date.now() + 6 * 60_000);
+		await waitFor(() => expect(core.callsTo('pause_session')).toHaveLength(1), { timeout: 3000 });
+		await core.emit('status', { state: 'paused', origin: 'microphone' } satisfies StatusUpdate);
+
+		await fireEvent.click(await screen.findByRole('button', { name: en.guard.dismiss }));
+		expect(screen.queryByRole('button', { name: /on the overlay/ })).toBeNull();
+		const panel = screen.getByRole('region', { name: 'Dictation' });
+		expect(panel).toHaveTextContent(en.dictation.paused);
+		await fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+		await waitFor(() => expect(core.callsTo('pause_session')).toHaveLength(2));
+		await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
+		await waitFor(() => expect(panel).toHaveTextContent(en.dictation.listening));
+		expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
+
+		await fireEvent.keyDown(window, { code: 'KeyP', key: 'P', ctrlKey: true, shiftKey: true });
+		await waitFor(() => expect(core.callsTo('pause_session')).toHaveLength(3));
+		await core.emit('tray-command', 'toggle-pause');
+		await waitFor(() => expect(core.callsTo('pause_session')).toHaveLength(4));
+		expect(core.callsTo('pause_session').map(({ paused }) => paused)).toEqual([
+			true,
+			false,
+			true,
+			false
+		]);
+		await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+	} finally {
+		vi.useRealTimers();
+		idlePauseMinutes.set(0);
+	}
 });
 
 it('does not quit on a dictation the clipboard refused, and quits the next time', async () => {

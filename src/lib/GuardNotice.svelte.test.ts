@@ -71,6 +71,10 @@ it('says why the session was paused, with Resume and the overlay notice beside i
 	// With a notice already up, the offer is not made again.
 	await view.rerender({ overlayNoticeShown: true });
 	expect(screen.queryByRole('button', { name: /on the overlay/ })).toBeNull();
+	// Nor is it for a dictation, which the room is not reading.
+	await view.rerender({ overlayNoticeShown: false, onShowNotice: undefined });
+	expect(screen.queryByRole('button', { name: /on the overlay/ })).toBeNull();
+	expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
 });
 
 it('says once the estimate and the length have passed, and offers only to dismiss them', async () => {

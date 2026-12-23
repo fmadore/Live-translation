@@ -85,6 +85,37 @@ describe('the session actions', () => {
 		expect(resume).not.toHaveAttribute('aria-pressed');
 	});
 
+	// A dictation has no Pause button, but the spending guard pauses a silent one, and so does the
+	// Pause key.
+	it('offer Resume beside Stop & copy while a dictation is paused, and only then', async () => {
+		originStates.set({ microphone: 'running' });
+		const onPause = vi.fn();
+		const view = render(SessionControls, { props: { ...idle, dictating: true, onPause } });
+		expect(view.queryByRole('button', { name: /Resume|Pause/ })).toBeNull();
+
+		originStates.set({ microphone: 'paused' });
+		await view.rerender({ paused: true });
+		const resume = view.getByRole('button', { name: 'Resume' });
+		expect(resume).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+P');
+		resume.focus();
+		await fireEvent.click(resume);
+		expect(onPause).toHaveBeenCalledOnce();
+
+		// The button goes with the pause, and leaves the keyboard on the one beside it.
+		await view.rerender({ paused: false });
+		expect(view.queryByRole('button', { name: 'Resume' })).toBeNull();
+		await waitFor(() => expect(view.getByRole('button', { name: 'Stop & copy' })).toHaveFocus());
+	});
+
+	it('keep the keyboard on Pause as it turns into Resume', async () => {
+		originStates.set({ system: 'running' });
+		const view = render(SessionControls, { props: idle });
+		view.getByRole('button', { name: 'Pause' }).focus();
+		await view.rerender({ paused: true });
+		await tick();
+		expect(view.getByRole('button', { name: 'Resume' })).toHaveFocus();
+	});
+
 	it('leave Rehearse without a shortcut of its own', () => {
 		const rehearse = controls().getAllByRole('button')[1];
 		expect(rehearse).not.toHaveAttribute('aria-keyshortcuts');

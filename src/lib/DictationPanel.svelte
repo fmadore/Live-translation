@@ -4,7 +4,7 @@
 	import { handFocus } from './focus';
 	import { locale, t } from './i18n';
 	import { languageName } from './languages';
-	import { options } from './stores';
+	import { options, pauseRequested } from './stores';
 	import ToolButton from './ui/ToolButton.svelte';
 
 	/** Live dictation readout while recording, and the compact clipboard confirmation banner
@@ -65,7 +65,9 @@
 				{/if}
 			</p>
 		{:else}
-			<p class="placeholder">{$t.dictation.listening}</p>
+			<p class="placeholder">
+				{$pauseRequested ? $t.dictation.paused : $t.dictation.listening}
+			</p>
 		{/if}
 	</section>
 {:else if result}

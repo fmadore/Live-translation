@@ -41,6 +41,9 @@ what you speak into another language when Translation mode is selected.
   another window while Whisper finished decoding. Clicking **Cancel** discards the dictation
   without touching your clipboard, and does not wait for Whisper to work through what it was
   behind on.
+- **Pausing.** A dictation has no Pause button, but `Ctrl+Shift+P` / `⇧⌘P` pauses and resumes it,
+  and the [spending guard](#spending-guard-for-cloud-engines) pauses one that has gone silent.
+  While it is paused, **Resume** stands beside **Stop & copy**.
 - **If something interrupts it.** When the microphone fails, retrying from the message carries on
   the same dictation with the words you already said. Text the clipboard refuses stays in the window
   until you copy or dismiss it: if you dictate again meanwhile, it comes back once you dismiss the
@@ -121,9 +124,10 @@ spending** offers three optional guards, each set to **Never** until you enable 
 
 - **Pause when nothing has been captioned for** 5, 10, 15 or 30 minutes. If no interim or final
   caption arrives from any source during that window, the app pauses the session cleanly so cloud
-  connections close and billing stops until you click **Resume**. A banner above the stage explains
-  why, with **Resume** and a shortcut to show a break notice on the overlay; resuming by any means
-  clears it. It never stops the session or alters the transcript.
+  connections close and billing stops until you click **Resume**. Time spent connecting or
+  reconnecting does not count. A banner above the stage explains why, with **Resume** and, outside
+  a dictation, a shortcut to show a break notice on the overlay; resuming by any means clears it.
+  It never stops the session or alters the transcript.
 - **Tell me when the estimated cost passes** $1–$50, and **when a session has run for** 1–8
   hours: shows a dismissible notice above the stage once per session without stopping captions.
 

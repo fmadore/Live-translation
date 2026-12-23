@@ -1254,6 +1254,7 @@ export const fr: Messages = {
 			'Choisissez un moteur local ou cloud pour dicter — la démonstration intégrée n’utilise pas de microphone.',
 		kicker: 'Dictée',
 		listening: 'À l’écoute — parlez dans votre microphone, puis choisissez Arrêter et copier.',
+		paused: 'En pause — choisissez Reprendre pour continuer la dictée, ou Arrêter et copier.',
 		copied: 'Copié dans le presse-papiers — collez avec Ctrl+V',
 		nothingHeard: 'Aucune parole détectée — rien n’a été copié dans le presse-papiers.',
 		copyFailed:

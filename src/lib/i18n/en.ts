@@ -1312,6 +1312,7 @@ export const en = {
 			'Choose a local or cloud engine to dictate — the built-in demonstration does not use a microphone.',
 		kicker: 'Dictation',
 		listening: 'Listening — speak into your microphone, then choose Stop & copy.',
+		paused: 'Paused — choose Resume to go on dictating, or Stop & copy.',
 		copied: 'Copied to clipboard — paste with Ctrl+V',
 		nothingHeard: 'Nothing was heard — nothing was copied to the clipboard.',
 		copyFailed: 'Could not copy to the clipboard — copy the text below manually.',
