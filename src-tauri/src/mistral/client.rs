@@ -9,9 +9,9 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{ServerEvent, SessionUpdate};
 use crate::realtime::{
-    CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, ReportedUsage,
-    Signal, TurnAccumulator, bearer_request, ends_sentence, idle_keepalive, parse_or_log,
-    provider_error, ws_url,
+    AUDIO_IDLE_AFTER, CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol,
+    ReportedUsage, SILENCE_AFTER_AUDIO, Signal, TurnAccumulator, bearer_request, ends_sentence,
+    idle_keepalive, parse_or_log, provider_error, ws_url,
 };
 use crate::types::Origin;
 
@@ -153,6 +153,17 @@ impl RealtimeProtocol for MistralClient {
     /// November 2026 on the system source of a quiet meeting). Silence goes out well before.
     fn keepalive(&self) -> Option<Keepalive> {
         Some(idle_keepalive())
+    }
+
+    fn audio_idle_after(&self) -> Option<Duration> {
+        Some(AUDIO_IDLE_AFTER)
+    }
+
+    /// A word is written once a streaming delay of audio has followed it, and turn detection
+    /// needs half a second of silence to end the turn. 3.1's `input_audio.flush_now` would ask for
+    /// the words at once, but nothing says that it works beside turn detection.
+    fn silence_after_audio(&self) -> Duration {
+        SILENCE_AFTER_AUDIO
     }
 
     fn closing_json(&mut self) -> Result<Vec<String>> {

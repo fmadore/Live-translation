@@ -13,8 +13,9 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{ServerEvent, SessionUpdate};
 use crate::realtime::{
-    CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
-    bearer_request, ends_sentence, idle_keepalive_after, parse_or_log, provider_error, ws_url,
+    AUDIO_IDLE_AFTER, CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol,
+    SILENCE_AFTER_AUDIO, TurnAccumulator, bearer_request, ends_sentence, idle_keepalive_after,
+    parse_or_log, provider_error, ws_url,
 };
 use crate::types::{Origin, TargetLanguage};
 
@@ -104,6 +105,16 @@ impl RealtimeProtocol for QwenClient {
 
     fn keepalive(&self) -> Option<Keepalive> {
         Some(idle_keepalive_after(KEEPALIVE_AFTER))
+    }
+
+    fn audio_idle_after(&self) -> Option<Duration> {
+        Some(AUDIO_IDLE_AFTER)
+    }
+
+    /// The server's voice detection ends a response after 2.5 seconds of silence, and has no
+    /// frame that asks for it sooner while it is on.
+    fn silence_after_audio(&self) -> Duration {
+        SILENCE_AFTER_AUDIO
     }
 
     fn closing_json(&mut self) -> Result<Vec<String>> {

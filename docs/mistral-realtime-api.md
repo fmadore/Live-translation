@@ -143,6 +143,14 @@ comes first ([architecture](architecture.md#provider-contracts) has the runner's
    enough for a `turn.end` would fill one line for minutes: the English rehearsal recording
    has a single `turn.end`, at its very end.
 
+All of it follows audio: a word is written once a streaming delay of audio has come after it, and
+turn detection needs silence to hear a pause. A Windows system source delivers none when nothing
+plays, so half a second after its audio stops the runner sends three seconds of silence, as a
+microphone would, or less if audio is back sooner (`silence_after_audio`). Without it the last
+words waited for the next speaker and opened that line. The silence is billed like any audio, about
+$0.0004 a pause. 3.1's `input_audio.flush_now` asks for the words at once, but its effect beside
+turn detection is not documented (see [the pending check](#live-check-pending-on-31)).
+
 ## Glossary
 
 Step 03 of the setup sheet has a **Names and terms** list (see `GlossaryList.svelte`): speaker

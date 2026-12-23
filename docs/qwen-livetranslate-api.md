@@ -40,6 +40,9 @@ and [Server events](https://www.alibabacloud.com/help/en/model-studio/live-trans
    So does every `Throttling.*` code Alibaba lists under 429 as "try again later" (`RateQuota`,
    `BurstRate`, `Concurrency`, `ServiceOverloaded`, `ResourceExhausted`);
    `Throttling.AllocationQuota`, a quota to be raised, ends it.
+   When system audio stops, the runner also sends three seconds of silence at the pace of live
+   audio, or less if audio is back sooner (`silence_after_audio`): the server ends a response
+   after 2.5 s of silence, and gets none from a Windows source that has stopped delivering.
 5. Receive `conversation.item.input_audio_transcription.delta` / `.completed` into `acc.source`,
    and `response.text.delta` into `acc.text`. Because continuous speech keeps one response open
    until 2.5 s of silence or `session.finish`, the client closes a caption line on

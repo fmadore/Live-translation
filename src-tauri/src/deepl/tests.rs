@@ -612,13 +612,13 @@ impl Client {
 }
 
 /// A loopback stand-in for `api.deepl.com`'s session endpoint, one request per connection.
-struct Rest {
+pub(crate) struct Rest {
     listener: TcpListener,
-    base: String,
+    pub(crate) base: String,
 }
 
 /// One request as the server read it.
-struct Request {
+pub(crate) struct Request {
     /// `POST /v3/voice/realtime HTTP/1.1`, as sent.
     line: String,
     /// Every header line, lower-cased.
@@ -627,14 +627,14 @@ struct Request {
 }
 
 impl Rest {
-    async fn bind() -> Self {
+    pub(crate) async fn bind() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         Self { listener, base }
     }
 
     /// Answer the next request with `status` and a JSON `body`.
-    async fn answer(&self, status: &str, body: &str) -> Request {
+    pub(crate) async fn answer(&self, status: &str, body: &str) -> Request {
         let (stream, request) = self.receive().await;
         Self::respond(stream, status, body).await;
         request

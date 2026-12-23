@@ -511,8 +511,12 @@ async fn pump<P: RealtimeProtocol, E: Events>(
     let mut last_caption = Instant::now();
     // What goes out while no audio arrives; `quiet` sleeps until something may be due.
     let keepalive = proto.keepalive();
-    let keepalive_after = keepalive.as_ref().map(|keepalive| keepalive.after);
-    let mut sends = SendTimer::new(proto.audio_idle_after(), keepalive_after, Instant::now());
+    let mut sends = SendTimer::new(
+        proto.audio_idle_after(),
+        proto.silence_after_audio(),
+        keepalive.as_ref().map(|keepalive| keepalive.after),
+        Instant::now(),
+    );
     if replayed {
         sends.live(Instant::now());
     }
@@ -706,7 +710,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                             sends.filler(Instant::now());
                         }
                     }
-                    (Due::Keepalive, Some(keepalive)) => {
+                    (Due::Silence, Some(keepalive)) => {
                         if let Err(end) = conn.send_chunk(proto, &keepalive.silence.pcm_le).await {
                             return end;
                         }
@@ -1053,6 +1057,10 @@ mod tests {
             Ok(None)
         }
 
+        fn audio_idle_after(&self) -> Option<Duration> {
+            None
+        }
+
         fn handle_message(&mut self, _text: &str, _acc: &mut TurnAccumulator) -> MessageOutcome {
             MessageOutcome::default()
         }
@@ -1318,6 +1326,10 @@ mod tests {
 
         fn setup_json(&self) -> anyhow::Result<Option<String>> {
             Ok(None)
+        }
+
+        fn audio_idle_after(&self) -> Option<Duration> {
+            None
         }
 
         fn backlog_pace(&self) -> Option<Duration> {

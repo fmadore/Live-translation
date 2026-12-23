@@ -25,6 +25,11 @@ pub use transcribe::{DEFAULT_TRANSCRIBE_MODEL, GeminiTranscribeConfig};
 /// keeps a silent source alive while costing ~0.16% of continuous input audio tokens.
 const KEEPALIVE_AFTER: Duration = Duration::from_secs(60);
 
+/// When audio stops arriving, `audioStreamEnd` makes both models finish what they have heard.
+/// Google's guide asks for it "when the audio stream is paused for more than a second", and lets
+/// the client go on sending audio at any time after it.
+const AUDIO_PAUSED_AFTER: Duration = Duration::from_secs(1);
+
 fn gemini_keepalive() -> Keepalive {
     idle_keepalive_after(KEEPALIVE_AFTER)
 }

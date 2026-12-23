@@ -164,6 +164,17 @@ the same way with its code 3401, asks for the same). A DeepL Free key (`:fx`) is
 when saved and again at Start (`error.deeplPaidPlan`): the Voice API is not on the free host.
 See [`deepl-voice-api.md`](deepl-voice-api.md).
 
+When system audio stops, the provider is told. A microphone goes on with silence when nobody
+speaks, but WASAPI loopback delivers nothing while nothing plays, and a provider that writes the
+last words only as more audio follows them would hold them back until the keepalive. So once live
+audio has stopped arriving for `audio_idle_after`, the runner sends, once until more arrives
+(`send_timer.rs`), the provider's own frames for it (`on_audio_idle`): Gemini's `audioStreamEnd`,
+after the second its guide names or the 400 ms pause Silero cuts at, OpenAI translation's padding
+and OpenAI subtitles' commit. Mistral, DeepL and Qwen have no frame that fits, and get three
+seconds of silence instead (`silence_after_audio`), at the pace of live audio and only until live
+audio is back. `audio_idle_after` has no default, so a new provider has to answer it, and one test
+takes every client through the same pause (`realtime/tests/engines.rs`).
+
 OpenAI's two rows are split like Gemini's, on one stored key. Its transcription session has no
 turn detection of its own: the client commits the audio buffer at the end of each turn, from
 the loudness of the chunks it sends, through `RealtimeProtocol::after_audio`, a frame the

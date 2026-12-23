@@ -191,6 +191,12 @@ app). The runner therefore sends what `RealtimeProtocol::keepalive` asks for: 10
 whenever no audio has gone out for 10 seconds. Speech resets the wait, so a talking room sends
 nothing extra. If DeepL bills the silence, it is a fraction of a percent of the audio.
 
+DeepL revises its tentative text as more audio arrives, and the only message that concludes it,
+`end_of_source_media`, ends the session. When system audio stops, the runner therefore sends what a
+microphone would in the pause: after half a second, 100 ms of silence every 100 ms, for three
+seconds or until audio is back (`RealtimeProtocol::silence_after_audio`). At that pace it stays
+under DeepL's limit of twice real time.
+
 ## How a caption line closes
 
 The caption is the target transcript; the source transcript is the operator's monitor. A turn
@@ -305,6 +311,8 @@ Until the live probe runs with a paid key:
   the socket went;
 - the target codes in [languages](#languages), `en-US` and `zh-HANS` especially;
 - the keepalive: that 100 ms of silence every 10 seconds keeps a quiet session open;
+- that three seconds of silence after system audio stops are enough for DeepL to conclude what it
+  holds;
 - what a resume returns once the latest token has expired, and how long tokens live;
 - whether DeepL closes the socket itself after `end_of_stream`;
 - the 2× real-time cap against the paced handover replay.

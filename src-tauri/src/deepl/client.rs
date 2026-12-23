@@ -46,8 +46,9 @@ use super::protocol::{
 };
 use super::session::{self, Refusal};
 use crate::realtime::{
-    CaptionUpdate, Keepalive, MessageControl, MessageOutcome, PrepareError, RealtimeProtocol,
-    TurnAccumulator, Verdict, classify, ends_sentence, idle_keepalive, parse_or_log,
+    AUDIO_IDLE_AFTER, CaptionUpdate, Keepalive, MessageControl, MessageOutcome, PrepareError,
+    RealtimeProtocol, SILENCE_AFTER_AUDIO, TurnAccumulator, Verdict, classify, ends_sentence,
+    idle_keepalive, parse_or_log,
 };
 use crate::types::{Origin, TargetLanguage};
 
@@ -415,6 +416,16 @@ impl RealtimeProtocol for DeepLClient {
         Some(idle_keepalive())
     }
 
+    fn audio_idle_after(&self) -> Option<Duration> {
+        Some(AUDIO_IDLE_AFTER)
+    }
+
+    /// DeepL revises tentative text as more audio arrives, and its only frame that concludes it
+    /// (`end_of_source_media`) ends the session.
+    fn silence_after_audio(&self) -> Duration {
+        SILENCE_AFTER_AUDIO
+    }
+
     /// DeepL caps input streaming at twice real time (50 ms per 100 ms chunk). Pace handover
     /// backlog replay at 60 ms (~1.67× real time) so a reconnect never bursts past the cap while
     /// still catching up cleanly against 100 ms live capture.
@@ -497,4 +508,4 @@ fn check_streaming_scheme(url: &Url, allow_plain: bool) -> Result<()> {
 
 #[cfg(test)]
 #[path = "tests.rs"]
-mod tests;
+pub(crate) mod tests;

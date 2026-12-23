@@ -120,6 +120,10 @@ Both placements are pinned by `python-genai`'s converter tests (`tests/live/test
   live transcription), and a 120-second client inactivity timeout (`1008`, not reset by WebSocket
   pings); both Gemini clients send 100 ms of silence after 60 quiet seconds and treat a `1008`
   inactivity close as retryable.
+- System audio on Windows stops arriving when nothing plays. After a second of that the client
+  sends `audioStreamEnd`, which Google's Live API guide asks for "when the audio stream is paused
+  for more than a second" to flush cached audio; audio may follow at any time. Before 23 December
+  2026 it sent nothing, and the end of the last sentence waited for more speech or the keepalive.
 - A transient provider `error` reconnects with backoff; any other ends the source with a status the
   operator sees.
 
@@ -373,7 +377,8 @@ Google's documented **Hybrid VAD**:
 - On Windows event-driven WASAPI loopback, when remote audio stops and no silent chunks arrive,
   `on_audio_idle` sends `audioStreamEnd: true` after 400 ms if speech was open.
 - On processors lacking ggml's required instruction sets (or if the bundled Silero model is
-  missing), Silero is skipped and the client falls back cleanly to server-side automatic VAD.
+  missing), Silero is skipped and the client falls back cleanly to server-side automatic VAD, with
+  `audioStreamEnd` after a second without audio, as for Live Translate.
 
 **Live check, 11 December 2026** (`hybrid_vad_on_continuous_speech`): on the identical 42-second
 continuous stream (`rehearsal-en.wav` twice with no silence between), Hybrid VAD made 9 pause

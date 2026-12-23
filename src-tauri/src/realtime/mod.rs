@@ -38,8 +38,9 @@ use socket::{Backlog, SocketIo};
 #[cfg(test)]
 pub(crate) use turn_timer::MAX_HOLD;
 pub use wire::{
-    CLOSING_MARKS, SENTENCE_ENDERS, Verdict, bearer_request, classify, ends_sentence,
-    idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log, provider_error, ws_url,
+    AUDIO_IDLE_AFTER, CLOSING_MARKS, SENTENCE_ENDERS, SILENCE_AFTER_AUDIO, Verdict, bearer_request,
+    classify, ends_sentence, idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log,
+    provider_error, ws_url,
 };
 
 /// Whether the operator has paused the session. One sender per session, a receiver per client.
@@ -391,20 +392,24 @@ pub trait RealtimeProtocol {
         None
     }
 
-    /// How long after live audio stops arriving the runner should invoke [`Self::on_audio_idle`],
-    /// once per speech burst. Used by providers where Windows event-driven WASAPI loopback going
-    /// silent after speech would otherwise leave a partial 200 ms frame unaligned (OpenAI
-    /// Translate) or a client-side VAD turn uncommitted (OpenAI Subtitles). Never fires while
-    /// live chunks keep arriving (as on a continuous microphone) and never loops during prolonged
-    /// silence.
-    fn audio_idle_after(&self) -> Option<Duration> {
-        None
-    }
+    /// How long live audio may stop arriving before the provider is told that it has, so that it
+    /// finishes the last sentence: [`Self::on_audio_idle`], then [`Self::silence_after_audio`],
+    /// once until more arrives. A microphone never gets there, because its silence is audio too.
+    /// System audio does (see [`Self::keepalive`]), and a provider that writes the last words
+    /// only as more audio follows them would hold them back until the keepalive, or put them
+    /// before the next speaker's. No default, so that a new provider has to answer.
+    fn audio_idle_after(&self) -> Option<Duration>;
 
-    /// Frames to send once no live audio has arrived for [`Self::audio_idle_after`] after at
-    /// least one live chunk. See [`Self::audio_idle_after`].
+    /// The provider's own frames for that. See [`Self::audio_idle_after`].
     fn on_audio_idle(&mut self) -> anyhow::Result<Vec<String>> {
         Ok(Vec::new())
+    }
+
+    /// For a provider without such a frame: how much silence lets it finish. It is the
+    /// keepalive's, one chunk at a time at the pace of live audio, as a microphone would send it,
+    /// until it is over or live audio is back. See [`Self::audio_idle_after`].
+    fn silence_after_audio(&self) -> Duration {
+        Duration::ZERO
     }
 
     /// Minimum interval between chunks when replaying a handover backlog. `None` replays as

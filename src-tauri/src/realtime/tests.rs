@@ -9,6 +9,8 @@
 //! acknowledgement waits out the ~40 ms delayed-ACK timer, thousands of parks in which the
 //! paused clock would race through a test's listening window.
 
+mod engines;
+
 use std::time::Duration;
 
 use base64::Engine;
@@ -211,6 +213,10 @@ impl RealtimeProtocol for Fake {
             after,
             silence: AudioChunk { pcm_le: vec![0] },
         })
+    }
+
+    fn audio_idle_after(&self) -> Option<Duration> {
+        None
     }
 
     fn backlog_pace(&self) -> Option<Duration> {

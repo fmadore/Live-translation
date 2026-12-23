@@ -8,7 +8,7 @@ use anyhow::Result;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{AUDIO_FRAME, AUDIO_STREAM_END, ServerMessage, SetupMessage};
-use super::{gemini_keepalive, gemini_request};
+use super::{AUDIO_PAUSED_AFTER, gemini_keepalive, gemini_request};
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageOutcome, RealtimeProtocol, TurnAccumulator, ends_sentence,
     parse_or_log,
@@ -79,6 +79,14 @@ impl RealtimeProtocol for GeminiClient {
 
     fn keepalive(&self) -> Option<Keepalive> {
         Some(gemini_keepalive())
+    }
+
+    fn audio_idle_after(&self) -> Option<Duration> {
+        Some(AUDIO_PAUSED_AFTER)
+    }
+
+    fn on_audio_idle(&mut self) -> Result<Vec<String>> {
+        Ok(vec![AUDIO_STREAM_END.to_string()])
     }
 
     fn wait_for_setup_complete(&self) -> bool {

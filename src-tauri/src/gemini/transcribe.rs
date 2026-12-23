@@ -15,7 +15,7 @@ use super::protocol::{
     ACTIVITY_END, ACTIVITY_START, AUDIO_FRAME, AUDIO_STREAM_END, ServerMessage,
     TranscribeSetupMessage,
 };
-use super::{gemini_keepalive, gemini_request};
+use super::{AUDIO_PAUSED_AFTER, gemini_keepalive, gemini_request};
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageOutcome, RealtimeProtocol, TurnAccumulator, parse_or_log,
 };
@@ -339,20 +339,26 @@ impl RealtimeProtocol for GeminiTranscribeClient {
     }
 
     /// When Windows event-driven WASAPI loopback stops delivering chunks after remote speech,
-    /// `after_audio` sees no quiet chunks. Flush once `PAUSE_TO_CUT` passes with speech open.
+    /// `after_audio` sees no quiet chunks. Flush once `PAUSE_TO_CUT` passes with speech open, or,
+    /// without Silero to say whether any is, after the pause Google's guide names.
     fn audio_idle_after(&self) -> Option<Duration> {
-        self.hybrid_vad.is_some().then_some(PAUSE_TO_CUT)
+        Some(if self.hybrid_vad.is_some() {
+            PAUSE_TO_CUT
+        } else {
+            AUDIO_PAUSED_AFTER
+        })
     }
 
     fn on_audio_idle(&mut self) -> Result<Vec<String>> {
-        if self
+        let speech_open = self
             .hybrid_vad
             .as_mut()
-            .is_some_and(HybridVad::on_audio_idle)
-        {
-            return Ok(vec![AUDIO_STREAM_END.to_string()]);
-        }
-        Ok(Vec::new())
+            .is_none_or(HybridVad::on_audio_idle);
+        Ok(if speech_open {
+            vec![AUDIO_STREAM_END.to_string()]
+        } else {
+            Vec::new()
+        })
     }
 
     fn wait_for_setup_complete(&self) -> bool {
@@ -1244,7 +1250,7 @@ mod client_tests {
     }
 
     #[test]
-    fn hybrid_vad_flushes_on_audio_idle_for_quiet_loopback_and_stays_off_without_vad() {
+    fn quiet_loopback_flushes_open_speech_with_silero_and_after_a_second_without_it() {
         let mut hybrid = hybrid_client();
         assert_eq!(hybrid.audio_idle_after(), Some(PAUSE_TO_CUT));
         // Quiet session: nothing to flush.
@@ -1254,10 +1260,11 @@ mod client_tests {
         assert_eq!(hybrid.on_audio_idle().unwrap(), [AUDIO_STREAM_END]);
         assert!(hybrid.on_audio_idle().unwrap().is_empty());
 
-        // Without Silero (unsupported CPU or missing model): pure server-side VAD fallback.
+        // Without Silero (unsupported CPU or missing model): the server alone cuts on pauses, and
+        // is told when the audio itself pauses.
         let mut plain = client();
-        assert_eq!(plain.audio_idle_after(), None);
-        assert!(plain.on_audio_idle().unwrap().is_empty());
+        assert_eq!(plain.audio_idle_after(), Some(AUDIO_PAUSED_AFTER));
+        assert_eq!(plain.on_audio_idle().unwrap(), [AUDIO_STREAM_END]);
         for _ in 0..20 {
             assert_eq!(plain.after_audio(&pcm_chunk(10_000)), None);
         }

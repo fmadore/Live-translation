@@ -1,0 +1,346 @@
+//! The cloud engines' real clients through the runner, against a loopback server: the rules that
+//! every engine has to keep, each in its own way. Nothing here reaches a provider.
+
+use super::*;
+use crate::gemini::GeminiConfig;
+use crate::types::{Provider, TargetLanguage};
+
+/// Every engine that opens a connection. A new one does not compile until `connect` can start it,
+/// and belongs here as well.
+const CLOUD: [Provider; 7] = [
+    Provider::Gemini,
+    Provider::GeminiTranscribe,
+    Provider::OpenAi,
+    Provider::OpenAiTranscribe,
+    Provider::Mistral,
+    Provider::DeepL,
+    Provider::Qwen,
+];
+
+/// One engine's client, running, with the test at both ends of it: its source and its server.
+struct Connected {
+    provider: Provider,
+    events: mpsc::UnboundedReceiver<(Instant, Event)>,
+    audio: mpsc::Sender<AudioChunk>,
+    cancel: CancellationToken,
+    server: WebSocketStream<TcpStream>,
+}
+
+/// Start `provider`'s client on a loopback server and see it Running.
+async fn connect(provider: Provider) -> Connected {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let host = listener.local_addr().unwrap().to_string();
+    let origin = Origin::System;
+    let (api_key, model) = ("key".to_string(), "model".to_string());
+    let target = TargetLanguage::En;
+    match provider {
+        Provider::Gemini => {
+            let config = GeminiConfig {
+                api_key,
+                model,
+                host,
+                target_language_code: target.bcp47().into(),
+                glossary: Vec::new(),
+                origin,
+            };
+            run(provider, config.into_client(), listener, GEMINI_READY).await
+        }
+        Provider::GeminiTranscribe => {
+            let config = crate::gemini::GeminiTranscribeConfig {
+                api_key,
+                model,
+                host,
+                language_codes: &[],
+                custom_vocabulary: Vec::new(),
+                vad: None,
+                origin,
+            };
+            run(provider, config.into_client(), listener, GEMINI_READY).await
+        }
+        Provider::OpenAi => {
+            let config = crate::openai::OpenAiConfig {
+                api_key,
+                model,
+                transcribe_model: "transcribe".into(),
+                host,
+                target_language_code: target.bcp47().into(),
+                origin,
+            };
+            run(provider, config, listener, SESSION_UPDATED).await
+        }
+        Provider::OpenAiTranscribe => {
+            let config = crate::openai::OpenAiTranscribeConfig {
+                api_key,
+                model,
+                host,
+                keywords: Vec::new(),
+                language: None,
+                origin,
+            };
+            run(provider, config.into_client(), listener, SESSION_UPDATED).await
+        }
+        Provider::Mistral => {
+            let config = crate::mistral::MistralConfig {
+                api_key,
+                model,
+                host,
+                target_streaming_delay_ms: crate::mistral::DEFAULT_TARGET_STREAMING_DELAY_MS,
+                context_bias: Vec::new(),
+                language: None,
+                origin,
+            };
+            run(provider, config.into_client(), listener, SESSION_UPDATED).await
+        }
+        // Its session is asked for over REST first, and its socket takes no setup message.
+        Provider::DeepL => {
+            let rest = crate::deepl::tests::Rest::bind().await;
+            let config = crate::deepl::DeepLConfig {
+                api_key,
+                api_base: rest.base.clone(),
+                target,
+                glossary_id: None,
+                spoken_terms_id: None,
+                origin,
+            };
+            let ticket = format!(r#"{{"streaming_url":"ws://{host}/","token":"token"}}"#);
+            let answer = tokio::spawn(async move { rest.answer("200 OK", &ticket).await });
+            let engine = run(provider, config.into_client(), listener, "").await;
+            answer.await.unwrap();
+            engine
+        }
+        Provider::Qwen => {
+            let config = crate::qwen::QwenConfig {
+                api_key,
+                model,
+                host,
+                target,
+                glossary: Vec::new(),
+                origin,
+            };
+            run(provider, config.into_client(), listener, SESSION_UPDATED).await
+        }
+        Provider::OnDevice | Provider::Whisper | Provider::WhisperTranslate => {
+            panic!("{provider:?} opens no connection")
+        }
+    }
+}
+
+const GEMINI_READY: &str = r#"{"setupComplete":{}}"#;
+const SESSION_UPDATED: &str = r#"{"type":"session.updated"}"#;
+
+/// `ready` is the server's answer to the setup message; empty for a client that sends none.
+async fn run<P: RealtimeProtocol + Send + 'static>(
+    provider: Provider,
+    client: P,
+    listener: TcpListener,
+    ready: &str,
+) -> Connected {
+    let (recorder, mut events) = mpsc::unbounded_channel();
+    let (audio, audio_rx) = mpsc::channel(5);
+    let (_pause, pause) = watch::channel(false);
+    let cancel = CancellationToken::new();
+    tokio::spawn(run_session(
+        Recorder(recorder, Finals::default(), Details::default()),
+        client,
+        audio_rx,
+        cancel.clone(),
+        SessionClock::start(),
+        pause,
+        Track::default(),
+    ));
+    let (stream, _) = timeout(GUARD, listener.accept()).await.unwrap().unwrap();
+    stream.set_nodelay(true).unwrap();
+    let mut server = accept_async(stream).await.unwrap();
+    if !ready.is_empty() {
+        let setup = timeout(GUARD, server.next()).await.unwrap().unwrap();
+        assert!(setup.unwrap().is_text());
+        server.send(Message::text(ready)).await.unwrap();
+    }
+    for state in [SessionState::Connecting, SessionState::Running] {
+        let (_, event) = timeout(GUARD, events.recv()).await.unwrap().unwrap();
+        assert_eq!(event, status(state));
+    }
+    Connected {
+        provider,
+        events,
+        audio,
+        cancel,
+        server,
+    }
+}
+
+/// What a client sent.
+#[derive(Debug, PartialEq, Eq)]
+enum Sent {
+    /// One loud chunk of the source's.
+    Speech,
+    /// So many milliseconds of it.
+    Silence(usize),
+    Message(String),
+}
+
+/// One thing sent, or a run of silence: from and until how many milliseconds after the test began
+/// to listen, to the nearest ten.
+#[derive(Debug, PartialEq, Eq)]
+struct Told {
+    from: u128,
+    until: u128,
+    sent: Sent,
+}
+
+impl Connected {
+    /// Bytes in a millisecond of this engine's audio.
+    fn rate(&self) -> usize {
+        self.provider.input_sample_rate() as usize * 2 / 1_000
+    }
+
+    /// 100 ms of speech, or of silence.
+    async fn chunk(&self, loud: bool) {
+        let pcm_le = vec![if loud { 0x22 } else { 0 }; 100 * self.rate()];
+        self.audio
+            .try_send(AudioChunk { pcm_le })
+            .expect("the producer queue overflowed");
+        sleep(Duration::from_millis(100)).await;
+    }
+
+    async fn reply(&mut self, message: &str) {
+        self.server.send(Message::text(message)).await.unwrap();
+    }
+
+    fn read(&self, frame: &str) -> Sent {
+        // The one long run of base64 in a frame is its audio.
+        let Some(audio) = frame.split('"').find(|part| part.len() > 200) else {
+            return Sent::Message(frame.to_string());
+        };
+        let pcm = base64::engine::general_purpose::STANDARD
+            .decode(audio)
+            .unwrap();
+        if pcm.iter().all(|&byte| byte == 0) {
+            Sent::Silence(pcm.len() / self.rate())
+        } else {
+            Sent::Speech
+        }
+    }
+
+    /// What the client sends in the next `duration`, silence in a row counted as one.
+    async fn told_within(&mut self, duration: Duration) -> Vec<Told> {
+        let began = Instant::now();
+        let mut told: Vec<Told> = Vec::new();
+        while let Ok(message) = timeout_at(began + duration, self.server.next()).await {
+            let Message::Text(frame) = message.expect("the client went away").unwrap() else {
+                continue;
+            };
+            let at = (began.elapsed().as_millis() + 5) / 10 * 10;
+            match (self.read(&frame), told.last_mut()) {
+                (
+                    Sent::Silence(more),
+                    Some(Told {
+                        until,
+                        sent: Sent::Silence(length),
+                        ..
+                    }),
+                ) => {
+                    *until = at;
+                    *length += more;
+                }
+                (sent, _) => told.push(Told {
+                    from: at,
+                    until: at,
+                    sent,
+                }),
+            }
+        }
+        told
+    }
+}
+
+/// A microphone goes on with silence when nobody speaks. System audio on Windows stops arriving
+/// when nothing plays, and a provider that writes the last words only as more audio follows them
+/// then holds them back until the keepalive, ten seconds to a minute later. Every engine is told
+/// instead, once per pause and never while chunks keep coming.
+#[tokio::test(start_paused = true)]
+async fn every_engine_is_told_that_the_audio_stopped() {
+    tick_clock();
+    let mut wrong = Vec::new();
+    for provider in CLOUD {
+        let told = match provider {
+            // Google asks for it "when the audio stream is paused for more than a second".
+            Provider::Gemini | Provider::GeminiTranscribe => Told {
+                from: 1_000,
+                until: 1_000,
+                sent: Sent::Message(r#"{"realtimeInput":{"audioStreamEnd":true}}"#.into()),
+            },
+            Provider::OpenAi => Told {
+                from: 500,
+                until: 500,
+                sent: Sent::Silence(600),
+            },
+            Provider::OpenAiTranscribe => Told {
+                from: 500,
+                until: 500,
+                sent: Sent::Message(r#"{"type":"input_audio_buffer.commit"}"#.into()),
+            },
+            // As a microphone would: a chunk every 100 ms, for as long as the slowest needs.
+            Provider::Mistral | Provider::DeepL | Provider::Qwen => Told {
+                from: 500,
+                until: 3_400,
+                sent: Sent::Silence(3_000),
+            },
+            Provider::OnDevice | Provider::Whisper | Provider::WhisperTranslate => continue,
+        };
+        let mut engine = connect(provider).await;
+        for spell in ["first", "second"] {
+            for _ in 0..20 {
+                engine.chunk(true).await;
+            }
+            // `chunk` returns 100 ms after the last of them went out.
+            let mut seen = engine.told_within(Duration::from_secs(9)).await;
+            let chunks = seen.extract_if(.., |told| told.sent == Sent::Speech);
+            assert_eq!(chunks.count(), 20, "{provider:?}");
+            for told in &mut seen {
+                told.from += 100;
+                told.until += 100;
+            }
+            if seen != std::slice::from_ref(&told) {
+                wrong.push((provider, spell, seen));
+            }
+        }
+        engine.cancel.cancel();
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// What that is for, on a server that writes each word 480 ms of audio after it, as Mistral's
+/// does: a question is captioned whole, not without the words it ends with.
+#[tokio::test(start_paused = true)]
+async fn the_last_words_before_the_audio_stops_are_captioned() {
+    tick_clock();
+    let mut engine = connect(Provider::Mistral).await;
+    let words = ["Can", " we", " meet", " on", " Friday?"];
+    // Three chunks a word, and the source goes quiet with the last one.
+    for _ in 0..words.len() * 3 {
+        engine.chunk(true).await;
+    }
+    let stopped = Instant::now();
+    let mut chunks = 0;
+    while let Ok(message) = timeout(Duration::from_secs(5), engine.server.next()).await {
+        if !message.unwrap().unwrap().is_text() {
+            continue;
+        }
+        chunks += 1;
+        if let Some(at) = (0..words.len()).find(|at| chunks == (at + 1) * 3 + 5) {
+            let word = words[at];
+            let delta = format!(r#"{{"type":"transcription.text.delta","text":"{word}"}}"#);
+            engine.reply(&delta).await;
+        }
+    }
+    let mut lines = Vec::new();
+    while let Ok((at, event)) = engine.events.try_recv() {
+        if let Event::Caption { text, final_: true } = event {
+            lines.push(text);
+            assert!(at - stopped < Duration::from_secs(3), "{:?}", at - stopped);
+        }
+    }
+    assert_eq!(lines, ["Can we meet on Friday?"]);
+    engine.cancel.cancel();
+}
