@@ -10,7 +10,10 @@
 	import '@fontsource/ibm-plex-mono/500.css';
 	import '@fontsource/ibm-plex-mono/600.css';
 	import '../app.css';
+	import { limitContextMenu } from '#lib/contextMenu.js';
 	let { children } = $props();
 </script>
+
+<svelte:window oncontextmenu={limitContextMenu} />
 
 {@render children()}

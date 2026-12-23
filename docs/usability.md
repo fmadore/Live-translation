@@ -249,9 +249,9 @@ them have an opt-in system-wide twin ([below](#system-wide-pause-and-overlay-key
 | Ctrl+F | Find in the transcript, on the stage's Transcript tab |
 
 Shortcut help lives in **Settings → App**. Start and Stop show their shortcut inside the button. Existing overlay
-move-mode keys are unchanged. On a Mac each Ctrl is ⌘ (⇧⌘M, ⌘F). Ctrl+F is taken from the
-webview: the browser's own find bar never opens in the app's place, and outside the
-Transcript tab the key does nothing.
+move-mode keys are unchanged. On a Mac each Ctrl is ⌘ (⇧⌘M, ⌘F). Outside the
+Transcript tab Ctrl+F does nothing. The browser keys of the webview are off: F5 and Ctrl+R do
+not reload the window, which would lose the transcript on screen during a session.
 
 ### System-wide Pause and overlay keys
 

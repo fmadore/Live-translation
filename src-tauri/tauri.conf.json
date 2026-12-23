@@ -24,6 +24,7 @@
         "minWidth": 980,
         "minHeight": 660,
         "resizable": true,
+        "browserAcceleratorKeys": false,
         "center": true
       },
       {
@@ -40,6 +41,7 @@
         "resizable": true,
         "maximizable": false,
         "focus": false,
+        "browserAcceleratorKeys": false,
         "center": true
       }
     ]
