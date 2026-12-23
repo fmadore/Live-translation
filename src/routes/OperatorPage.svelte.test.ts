@@ -709,6 +709,10 @@ it('cancels dictation without writing to the clipboard and disables Dictate for 
 	expect(screen.getByRole('button', { name: 'Dictate' })).toBeDisabled();
 });
 
+// How a dictation ends, with every order the core's answers can come in, is tested without the
+// window (`dictationRun.svelte.test.ts`). Here is what the window adds: its buttons, the retry of
+// a lost microphone and the quit.
+
 /** Start a dictation on an installed Whisper model, and play the core's first status. */
 async function dictate() {
 	core.handle('whisper_models', () => [
@@ -743,19 +747,6 @@ const said = (turnId: number, text: string): Caption => ({
 	endMs: turnId * 1000 + 900
 });
 
-it('copies the last words of a dictation when they arrive after the core answered Stop', async () => {
-	core.handle('write_clipboard', () => null);
-	core.handle('stop_session', () => null);
-	await dictate();
-	await core.emit('caption', said(1, 'First.'));
-	await fireEvent.click(screen.getByRole('button', { name: 'Stop & copy' }));
-	await waitFor(() => expect(core.callsTo('stop_session')).toHaveLength(1));
-	await core.emit('caption', said(2, 'And last.'));
-	await core.emit('status', { state: 'idle' } satisfies StatusUpdate);
-	await waitFor(() => expect(core.callsTo('write_clipboard')).toHaveLength(1));
-	expect(core.callsTo('write_clipboard')[0]).toEqual({ text: 'First. And last.' });
-});
-
 it('continues as a dictation when its microphone is retried', async () => {
 	core.handle('write_clipboard', () => null);
 	await dictate();
@@ -778,25 +769,6 @@ it('continues as a dictation when its microphone is retried', async () => {
 	expect(screen.queryByRole('region', { name: 'Transcript' })).toBeNull();
 });
 
-it('drops Whisper’s backlog when a dictation is cancelled, without reporting it as a failure', async () => {
-	await dictate();
-	await core.emit('whisper-progress', {
-		origin: 'microphone',
-		pendingMs: 60_000,
-		finalizing: false
-	});
-	core.handle('stop_session', async () => {
-		await core.emit('status', {
-			state: 'idle',
-			message: { id: 'error.whisperSession', detail: 'Remaining audio was discarded' }
-		} satisfies StatusUpdate);
-	});
-	await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-	await waitFor(() => expect(core.callsTo('stop_session')).toHaveLength(1));
-	expect(core.callsTo('discard_whisper_pending')).toHaveLength(1);
-	await waitFor(() => expect(screen.queryByText(/Remaining audio was discarded/)).toBeNull());
-});
-
 it('does not quit on a dictation the clipboard refused, and quits the next time', async () => {
 	core.handle('write_clipboard', () => Promise.reject({ id: 'error.clipboardWrite' }));
 	await dictate();
@@ -812,66 +784,6 @@ it('does not quit on a dictation the clipboard refused, and quits the next time'
 		await core.emit('close-requested');
 		expect(core.callsTo('confirm_close')).not.toHaveLength(0);
 	});
-});
-
-const micLost = {
-	state: 'error',
-	origin: 'microphone',
-	message: { id: 'error.micStream' }
-} satisfies StatusUpdate;
-
-it('copies the words still on their way when the microphone of a dictation fails', async () => {
-	core.handle('write_clipboard', () => null);
-	core.handle('stop_session', async () => {
-		await core.emit('caption', said(2, 'And last.'));
-		await core.emit('status', { state: 'idle' } satisfies StatusUpdate);
-	});
-	await dictate();
-	await core.emit('caption', said(1, 'First.'));
-	await core.emit('status', micLost);
-	await waitFor(() => expect(core.callsTo('write_clipboard')).toHaveLength(1));
-	expect(core.callsTo('write_clipboard')[0]).toEqual({ text: 'First. And last.' });
-	expect(screen.getAllByText(en.error.micStream, { exact: false })).not.toHaveLength(0);
-});
-
-it('does not say that nothing was heard when the microphone never opened', async () => {
-	await dictate();
-	await core.emit('status', { ...micLost, message: { id: 'error.micCapture' } });
-	await waitFor(() => expect(core.callsTo('stop_session')).toHaveLength(1));
-	await waitFor(() => expect(screen.queryByRole('region', { name: 'Dictation' })).toBeNull());
-	expect(screen.queryByText(en.dictation.nothingHeard)).toBeNull();
-	expect(core.callsTo('write_clipboard')).toHaveLength(0);
-});
-
-it('keeps the dictated text when a retry does not start', async () => {
-	core.handle('write_clipboard', () => Promise.reject({ id: 'error.clipboardWrite' }));
-	await dictate();
-	await core.emit('caption', said(1, 'Before.'));
-	await core.emit('status', micLost);
-	await waitFor(() => expect(core.callsTo('write_clipboard')).toHaveLength(1));
-	core.handle('start_session', () => Promise.reject({ id: 'error.whisperSession' }));
-	await fireEvent.click(await screen.findByRole('button', { name: en.devices.alone.retry }));
-	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(2));
-	const panel = await screen.findByRole('region', { name: 'Dictation' });
-	await waitFor(() => expect(panel).toHaveTextContent('Before.'));
-});
-
-it('does not report a cancelled backlog that the core reports after its answer', async () => {
-	await dictate();
-	await core.emit('whisper-progress', {
-		origin: 'microphone',
-		pendingMs: 60_000,
-		finalizing: false
-	});
-	const message = { id: 'error.whisperSession', detail: 'Remaining audio was discarded' } as const;
-	core.handle('stop_session', async () => {
-		await core.emit('status', { state: 'error', origin: 'microphone', message });
-		setTimeout(() => void core.emit('status', { state: 'idle', message }), 30);
-	});
-	await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-	const again = await screen.findByRole('button', { name: 'Dictate' });
-	await waitFor(() => expect(again).not.toHaveAttribute('aria-disabled', 'true'));
-	expect(screen.queryByText(/Remaining audio was discarded/)).toBeNull();
 });
 
 it('holds the window for dictated text the clipboard refused', async () => {

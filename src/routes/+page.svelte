@@ -2,7 +2,6 @@
 	import WhisperActivity from '#lib/WhisperActivity.svelte';
 	import { whisperModels } from '#lib/stores.js';
 	import {
-		KEEPING_UP_SECONDS,
 		noteWhisperProgress,
 		whisperEngine,
 		whisperPendingSeconds
@@ -10,7 +9,7 @@
 	import { refreshWhisperModels } from '#lib/whisperDownload.js';
 	import { isLocalWhisper } from '#lib/providers.js';
 	import { ledgerCost, runTracks } from '#lib/billing.js';
-	import { onDestroy, onMount, untrack } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import MeetingProfiles from '#lib/MeetingProfiles.svelte';
 	import OperatorToolbar from '#lib/OperatorToolbar.svelte';
 	import SessionControls from '#lib/SessionControls.svelte';
@@ -39,6 +38,7 @@
 	import { createSetupActions } from '#lib/setupActions.js';
 	import { createDeviceFailure } from '#lib/deviceFailure.svelte.js';
 	import { createDictationController } from '#lib/dictationController.svelte.js';
+	import { createDictationRun } from '#lib/dictationRun.svelte.js';
 	import { createSourceFallback } from '#lib/sourceFallback.svelte.js';
 	import { createRecoveryOffer } from '#lib/recoveryOffer.svelte.js';
 	import { createZoomCaptions } from '#lib/zoomCaptions.svelte.js';
@@ -53,7 +53,7 @@
 	import { provideOperatorContext } from '#lib/operatorContext.js';
 	import { createLaunchController } from '#lib/launchController.svelte.js';
 	import { shortcut } from '#lib/shortcuts.js';
-	import { api, on, isTauri } from '#lib/tauri.js';
+	import { on, isTauri } from '#lib/tauri.js';
 	import { listenAll } from '#lib/coreEvents.js';
 	import { describeError } from '#lib/errors.js';
 	import {
@@ -92,32 +92,8 @@
 	const session = createSessionController();
 	const dictation = createDictationController();
 	onDestroy(() => dictation.dispose());
-	let stoppingDictation = $state(false);
-	/** `ended` when the dictation ended by itself: its microphone or its engine failed. */
-	async function stopDictation(copy: boolean, ended = false) {
-		stoppingDictation = true;
-		const failure = $statusMessage;
-		try {
-			// On Cancel, drop dictation immediately so nothing flashes on the idle stage while
-			// capture drains; on Stop & copy, wait for the engine to drain final words first.
-			if (!copy) await dictation.finish(false);
-			// Nobody will read what Whisper still has to transcribe. Within a window or two the
-			// drain is short, and leaves the model loaded for the next dictation.
-			const discard = !copy && whisperRuns && $whisperPendingSeconds > KEEPING_UP_SECONDS;
-			if (discard) await api.discardWhisperPending().catch(() => {});
-			await session.stop();
-			// The core reports the audio it was told to drop as a failure.
-			if (discard) statusMessage.set('');
-			// The core's Idle can clear the reason, which nothing else on screen gives.
-			if (ended && !$statusMessage) statusMessage.set(failure);
-			// A failure that left no text has said why; "Nothing was heard" would contradict it.
-			if (copy) await dictation.finish(!ended || dictation.hasText);
-		} finally {
-			stoppingDictation = false;
-		}
-	}
 	const overlay = createOverlayController();
-	const stop = () => (dictation.active ? stopDictation(true) : session.stop());
+	const stop = () => (dictation.active ? dictationRun.stop() : session.stop());
 	const quit = createQuitController({
 		stop,
 		settleDictation: dictation.settleForQuit,
@@ -197,13 +173,12 @@
 	const rehearsalRunning = $derived(launch.rehearsalRunning);
 	const dictationRunning = $derived(launch.dictationRunning);
 
-	// If dictation ends unexpectedly (for instance a disconnected microphone or provider error),
-	// keep and copy the speech that had arrived rather than losing it silently. Through a Stop,
-	// which waits for the words the engine still had to send.
-	$effect(() => {
-		if (dictation.active && !stoppingDictation && !$isRunning && !$sessionBusy && !launch.opening) {
-			void untrack(() => stopDictation(true, true));
-		}
+	// Stop & copy, Cancel, and a dictation that ends by itself.
+	const dictationRun = createDictationRun({
+		dictation,
+		session,
+		launch,
+		whisperRuns: () => whisperRuns
 	});
 
 	// A cloud source that ended mid-session, continued with offline Whisper in the same run
@@ -289,13 +264,7 @@
 			// `docs/accessibility.md`.
 			followTextScale(),
 			on.caption((c) => {
-				if (launch.kind === 'dictation') {
-					if (dictation.active) {
-						if (!(c.final && !c.text.trim())) noteActivity(c.origin, 'caption');
-						dictation.noteCaption(c);
-					}
-					return;
-				}
+				if (dictationRun.noteCaption(c)) return;
 				pushCaption(c);
 				// A notice on the overlay waits for this after a break; free while there is none.
 				overlay.noteCaption();
@@ -355,7 +324,7 @@
 	// window's state.
 	syncNative({ desktop: !browserMode, overlay, clock, dictation });
 
-	const cancelDictation = () => void stopDictation(false);
+	const cancelDictation = () => void dictationRun.cancel();
 	const togglePause = () => void session.pause(!$pauseRequested);
 
 	const actions = createSetupActions({
@@ -431,7 +400,7 @@
 		)
 			togglePause();
 		if (command === 'toggleDictate' && !browserMode && !profileBusy && !$sessionBusy) {
-			if (dictation.active) void stopDictation(true);
+			if (dictation.active) void dictationRun.stop();
 			else if (!$isRunning) void launch.dictate();
 		}
 		if (command === 'toggleSession' && !browserMode && !profileBusy && !$sessionBusy) {

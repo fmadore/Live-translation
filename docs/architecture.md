@@ -344,6 +344,7 @@ engine, F2), `deviceFailure.svelte.ts` (capture failure recovery), `recoveryOffe
 caption link, held in memory only), `updateCheck.svelte.ts` (the new-version notice and its
 question), `spendingGuard.svelte.ts` (the cloud spending guard, on the session clock's own tick)
 `dictationController.svelte.ts` (dictated text and its way to the clipboard),
+`dictationRun.svelte.ts` (what ends a dictation, what becomes of its words then, and its captions),
 `tipJarController.svelte.ts` (the Mac App Store's tips)
 and `nativeSync.svelte.ts` (effects that mirror state to the core and the overlay). These
 controllers expose reactive getters and explicit actions; they do not subscribe globally when
