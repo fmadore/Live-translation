@@ -91,6 +91,10 @@ macOS, **Open system settings** opens the page where that failure is put right.
 | *The application being captioned has closed* | Open it, choose it again in the list, then start. The app never captures another one in its place. |
 | *The output being captioned was disconnected or turned off* | Choose another output, then start. |
 
+**On Linux, up to version 2.6.0,** system audio stops by itself after about three minutes, and other
+programs can lose their sound until you close the app. Restarting the app gives another three
+minutes. The next version has the correction.
+
 ## A cloud engine does not work
 
 ### The provider refuses the key
