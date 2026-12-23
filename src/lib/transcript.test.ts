@@ -185,6 +185,49 @@ describe('formatTranscript', () => {
 	});
 });
 
+describe('times', () => {
+	const at = new Date('2026-09-24T10:00:00Z');
+	const spoken: TranscriptLine[] = [
+		{
+			id: 3,
+			origin: 'system',
+			text: 'Merci.',
+			sourceText: '',
+			startMs: 2_532_900,
+			endMs: 2_534_000
+		},
+		{ id: 2, origin: 'microphone', text: 'everyone.', sourceText: '', startMs: 6500, endMs: 7000 },
+		{ id: 1, origin: 'microphone', text: 'Hello', sourceText: '', startMs: 5000, endMs: 6000 }
+	];
+
+	it('are those of each paragraph’s first line', () => {
+		expect(groupTranscript(spoken).map((p) => p.startMs)).toEqual([5000, 2_532_900]);
+	});
+
+	it('are written beside each speaker, only when asked for', () => {
+		const written = (format: 'text' | 'markdown', times: boolean) =>
+			formatTranscript(spoken, format, at, DEFAULT_LABELS, { times });
+		expect(written('text', true)).toBe(
+			'Room · 0:00:05\nHello everyone.\n\nRemote · 0:42:12\nMerci.\n'
+		);
+		expect(written('markdown', true)).toContain('\n**Remote** · 0:42:12\n\nMerci.\n');
+		expect(written('text', false)).toBe('Room\nHello everyone.\n\nRemote\nMerci.\n');
+	});
+
+	it('are left out for a line that has none', () => {
+		expect(formatTranscript(lines, 'text', at, DEFAULT_LABELS, { times: true })).toBe(
+			formatTranscript(lines, 'text')
+		);
+	});
+
+	it('change nothing in the formats that time every line already', () => {
+		for (const format of ['srt', 'vtt'] as const)
+			expect(formatTranscript(spoken, format, at, DEFAULT_LABELS, { times: true })).toBe(
+				formatTranscript(spoken, format, at)
+			);
+	});
+});
+
 describe('transcriptFilename', () => {
 	it('uses a filesystem-safe local timestamp and requested extension', () => {
 		const date = new Date(2026, 8, 21, 9, 7, 5);
@@ -222,7 +265,8 @@ describe('bilingual export', () => {
 				origin: 'microphone',
 				text: 'We begin with the colonial archive.',
 				sourceText: 'Nous commençons par l’archive coloniale.',
-				lane: 0
+				lane: 0,
+				startMs: 0
 			}
 		]);
 		expect(hasOriginalSpeech(translated)).toBe(true);

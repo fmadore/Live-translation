@@ -1063,6 +1063,7 @@ export const de: Messages = {
 		format: 'Exportformat',
 		plainText: 'Reiner Text',
 		includeOriginal: 'Originalwortlaut einschließen',
+		includeTimes: 'Zeitangaben einschließen',
 		markersNeedFormat: 'Wählen Sie Text, Markdown oder WebVTT, um die Marken zu speichern.',
 		noTiming:
 			'Dieses wiederhergestellte Transkript hat keine Zeitangaben. Speichern Sie es als Text oder Markdown.',

@@ -4,8 +4,9 @@ Export your session transcript as plain text, Markdown, SubRip (SRT) or WebVTT, 
 minutes to the clipboard while a meeting is still under way.
 
 Choose a format in the transcript toolbar and click **Save as…**. While captions run, the toolbar
-keeps to **Add marker**, **Find** (on the Transcript tab) and **Copy**: **Export** opens the format, **Include original speech**,
-**Save as…** and **Clear** in a row under it, and Escape puts them away. The
+keeps to **Add marker**, **Find** (on the Transcript tab) and **Copy**: **Export** opens the format,
+**Include original speech**, **Include times**, **Save as…** and **Clear** in a row under it, and
+Escape puts them away. The
 chosen format carries across Start, Stop, restarts and the History view. Your system's native Save
 As dialog opens, asks before overwriting an existing file, and adds the default file extension.
 The app remembers the last successful export folder across restarts, falling back to Documents if
@@ -39,8 +40,9 @@ text, with timed formats disabled and explained rather than given guessed timest
 While a session runs, the stage offers two tabs: **Live** (current turns with the transcript
 underneath) and **Transcript**, which gives the full log the entire stage. Your choice is
 remembered. The transcript view displays turns still being spoken at the bottom, plus the original
-speech under each paragraph when **Include original speech** is ticked, so what you see matches
-what Save and Copy write. New lines never jump the scroll position while you are scrolled up or
+speech under each paragraph when **Include original speech** is ticked, as Save and Copy write it.
+Each paragraph has the time it began beside it, counted from the start of the session, to find a
+passage again or to quote it; the times are left out of a selection. New lines never jump the scroll position while you are scrolled up or
 selecting text; click **Jump to latest** to return to the bottom, and press Ctrl+A inside the log
 to select only the transcript.
 
@@ -55,6 +57,14 @@ alter exported text or the date-based filename. Raw export text is what the prov
 Gemini Transcribe returns it word for word, fillers and false starts included. See
 [history titles and search](transcript-history.md#titles-and-search) and
 [reading controls](caption-layout.md#reading-pace-and-preview).
+
+## Times
+
+**Include times** writes when each paragraph began beside its speaker, as `Room · 0:42:10` in plain
+text and `**Room** · 0:42:10` in Markdown: the times the Transcript tab and History show. It
+applies to Copy, Save, History and the quit prompt, and is off by default. WebVTT and SRT always
+time every line, so it changes nothing there. A recovered transcript without timing has none to
+write, and the choice is hidden.
 
 ## Bilingual and two-language exports
 

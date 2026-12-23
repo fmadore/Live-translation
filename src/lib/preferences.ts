@@ -108,6 +108,10 @@ export const recoveryEnabled = persistedFlag('recovery.enabled');
 /** Write the original speech under each translation in a saved transcript. */
 export const exportOriginal = persistedFlag('transcript.includeOriginal');
 
+/** Write when each paragraph begins in a saved or copied transcript. Off by default too: the
+ *  times are for finding a passage in a recording, not for reading. */
+export const exportTimes = persistedFlag('transcript.includeTimes');
+
 /** Show the original speech as a smaller line under each translated caption. */
 export const overlayShowOriginal = persistedFlag(SHOW_ORIGINAL_KEY);
 

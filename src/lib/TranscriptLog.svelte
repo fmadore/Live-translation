@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { t } from './i18n';
-	import { captionDirection } from './languages';
 	import {
 		detectedLanguages,
 		loggedLanguage,
@@ -9,13 +8,7 @@
 		trackEngines,
 		trackLanguage
 	} from './stores';
-	import {
-		createItemReuse,
-		groupTranscript,
-		markerTime,
-		markerTitle,
-		withMarkers
-	} from './transcript';
+	import { createItemReuse, groupTranscript, markerTitle, withMarkers } from './transcript';
 	import {
 		createFindIndex,
 		keepCurrent,
@@ -23,15 +16,10 @@
 		type FindMatch,
 		type FindTarget
 	} from './transcriptFind';
-	import {
-		trackOf,
-		type Origin,
-		type OutputMode,
-		type TranscriptLine,
-		type TranscriptMarker
-	} from './types';
+	import { trackOf, type OutputMode, type TranscriptLine, type TranscriptMarker } from './types';
 	import ToolButton from './ui/ToolButton.svelte';
 	import TranscriptFind from './TranscriptFind.svelte';
+	import TranscriptRows, { type RowSpeech } from './TranscriptRows.svelte';
 
 	/** The transcript as it will be saved — chronological, grouped into readable paragraphs,
 	 *  newest at the bottom — and the turns still being spoken under it in the reader. It
@@ -62,9 +50,15 @@
 		showOriginal: boolean;
 	} = $props();
 
-	// The log names the two sides of the room; the saved file names the devices
-	// (`export.origin`). Both follow the interface language.
-	const sideLabel = $derived<Record<Origin, string>>($t.transcript.side);
+	/** A finished paragraph's language is the one it was logged in; a turn still being spoken is
+	 *  in its track's, or the one its engine has just detected. */
+	function languageOf(row: RowSpeech, pending: boolean): string | undefined {
+		if (!pending) return loggedLanguage(row);
+		const track = trackOf(row.origin, row.lane);
+		return (
+			row.language ?? trackLanguage($options, track, $trackEngines) ?? $detectedLanguages[track]
+		);
+	}
 
 	const paragraphs = $derived(groupTranscript(transcript, markers));
 	// The paragraphs with the markers between them, in the order they were added.
@@ -262,35 +256,6 @@
      selection would copy. -->
 <span id={pendingNoteId} hidden>{$t.transcript.inProgress}</span>
 
-<!-- The caption text carries the language it is in, as the overlay's does (review U12), so
-     Narrator reads it with that language's voice and a right-to-left language lays out as
-     one. Unknown — a subtitle engine detecting the language, a recovered line — is `lang=""`
-     with the direction taken from the text. The original speech is in the spoken language,
-     which this window does not know. -->
-{#snippet caption(
-	text: string,
-	language: string | undefined,
-	interim: boolean,
-	original: string,
-	findKey: string | undefined
-)}
-	<span
-		class="text"
-		lang={language ?? ''}
-		dir={captionDirection(language)}
-		data-find={findKey ? `p${findKey}` : undefined}
-	>
-		{text}{#if interim}<span class="caret" aria-hidden="true"></span>{/if}{#if original}<span
-				class="original"
-				lang=""
-				dir="auto"
-				data-find={findKey ? `o${findKey}` : undefined}
-			>
-				{original}
-			</span>{/if}
-	</span>
-{/snippet}
-
 {#if reader && findOpen}
 	<TranscriptFind
 		bind:query
@@ -318,55 +283,7 @@
 			onkeydown={selectLog}
 			bind:this={logEl}
 		>
-			<ul class="log">
-				{#each items as item (item.kind === 'marker' ? `m${item.marker.id}` : item.paragraph.id)}
-					{#if item.kind === 'marker'}
-						<!-- A marker is a heading inside the log, so a screen reader can move from one
-						     talk to the next by heading. -->
-						<li class="marker">
-							<span class="marker-time">{markerTime(item.marker.atMs)}</span>
-							<h3 class="marker-title" data-find="m{item.marker.id}">
-								{markerTitle(item.marker, item.number, sectionLabel)}
-							</h3>
-						</li>
-					{:else}
-						{@const paragraph = item.paragraph}
-						<li class="origin-{paragraph.origin}">
-							<span class="side">
-								{sideLabel[paragraph.origin]}{#if paragraph.language}<span class="language">
-										{paragraph.language}
-									</span>{/if}
-							</span>
-							{@render caption(
-								paragraph.text,
-								loggedLanguage(paragraph),
-								false,
-								showOriginal && paragraph.lane === 0 ? paragraph.sourceText : '',
-								String(paragraph.id)
-							)}
-						</li>
-					{/if}
-				{/each}
-				<!-- Keyed by track: a turn keeps its row while it streams, whatever id it has. -->
-				{#each pending as line (`${line.origin}-${line.lane ?? 0}`)}
-					<li class="origin-{line.origin} pending" aria-describedby={pendingNoteId}>
-						<span class="side">
-							{sideLabel[line.origin]}{#if line.language}<span class="language">
-									{line.language}
-								</span>{/if}
-						</span>
-						{@render caption(
-							line.text,
-							line.language ??
-								trackLanguage($options, trackOf(line.origin, line.lane), $trackEngines) ??
-								$detectedLanguages[trackOf(line.origin, line.lane)],
-							true,
-							showOriginal && (line.lane ?? 0) === 0 ? line.sourceText : '',
-							undefined
-						)}
-					</li>
-				{/each}
-			</ul>
+			<TranscriptRows {items} {pending} {pendingNoteId} {reader} {showOriginal} {languageOf} />
 		</div>
 		{#if !following}
 			<ToolButton
@@ -413,57 +330,10 @@
 		color: var(--text-muted);
 		word-break: break-word;
 	}
-	.log {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
 	.log-scroll {
 		/* 180px at 100% — about six rows, in `em` so it stays about six rows. */
 		max-height: 11.25em;
 		overflow-y: auto;
-	}
-	.log li {
-		display: grid;
-		grid-template-columns: 4.25em 1fr;
-		gap: var(--space-3);
-	}
-	/* Two pixels down, so the small-capital label sits on the baseline of the first line of
-	   the larger text beside it rather than above it. */
-	.side {
-		padding-top: 2px;
-		font-size: var(--type-caption);
-		font-weight: 500;
-		line-height: var(--leading-body);
-		letter-spacing: var(--tracking-caps);
-		text-transform: uppercase;
-	}
-	/* The same identity as the live turns above: blue is the room, and only the room. The
-	   remote side is the default speaker, so its marker stays neutral. */
-	.origin-microphone .side {
-		color: var(--room-soft);
-	}
-	/* With two caption languages the paragraphs alternate, so each names its language under
-	   the speaker, as a code: the column is too narrow for a name. */
-	.language {
-		display: block;
-		font-family: var(--font-mono);
-		color: var(--text-muted);
-	}
-	.origin-system .side {
-		color: var(--text-muted);
-	}
-	/* Lines short enough to find the start of the next one: in a wide window they ran to three
-	   hundred characters. */
-	.text {
-		max-width: 75ch;
-		font-size: var(--type-body);
-		line-height: var(--leading-body);
-		color: var(--text-muted);
-		text-wrap: pretty;
 	}
 
 	/* ---- Transcript reader ------------------------------------------------------ */
@@ -479,43 +349,6 @@
 		.log-scroll.reader {
 			max-height: none;
 		}
-	}
-	/* The text being read, not a record of what has gone by: body colour, not muted. */
-	.reader .text {
-		color: var(--text-body);
-	}
-	.reader .log {
-		gap: var(--space-3);
-	}
-	.original {
-		display: block;
-		margin-top: var(--space-1);
-		font-size: var(--type-small);
-		color: var(--text-muted);
-	}
-	/* A marker divides the log: a rule above, its time where a speaker's label would be, and
-	   its title in the accent, so a talk's start is found by eye in a long log. */
-	.log li.marker {
-		align-items: baseline;
-		padding-top: var(--space-2);
-		border-top: 1px solid var(--line-strong);
-	}
-	.marker-time {
-		padding-top: 2px;
-		font-family: var(--font-mono);
-		font-size: var(--type-caption);
-		font-weight: 500;
-		line-height: var(--leading-body);
-		color: var(--text-muted);
-		font-variant-numeric: tabular-nums;
-	}
-	.marker-title {
-		margin: 0;
-		font-size: var(--type-body);
-		font-weight: 600;
-		line-height: var(--leading-body);
-		color: var(--accent-soft);
-		overflow-wrap: anywhere;
 	}
 
 	/* Find: every match marked, the current one stronger. Drawn by the CSS Custom Highlight
@@ -536,21 +369,6 @@
 		:global(::highlight(transcript-find-current)) {
 			background-color: Highlight;
 			color: HighlightText;
-		}
-	}
-
-	.caret {
-		display: inline-block;
-		width: 3px;
-		height: 0.9em;
-		background: var(--accent);
-		margin-inline-start: var(--space-2);
-		vertical-align: -2px;
-		animation: blink 1.1s steps(1) infinite;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.caret {
-			animation: none;
 		}
 	}
 </style>

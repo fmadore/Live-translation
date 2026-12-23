@@ -475,14 +475,54 @@ it('previews a two-language session with the original once, each line in its lan
 	await waitFor(() => expect(view.container.querySelector('.session')).not.toBeNull());
 	await fireEvent.click(view.container.querySelector('.session')!);
 	const preview = view.getByRole('region', { name: 'Saved transcript' });
-	const originals = preview.querySelectorAll('.source');
+	const originals = preview.querySelectorAll('.original');
 	expect(originals).toHaveLength(1);
+	expect(originals[0]).toHaveTextContent('Um, hello.');
 	expect(originals[0]).toHaveAttribute('lang', '');
 	expect(originals[0]).toHaveAttribute('dir', 'auto');
 	const arabic = view.getByText('مرحبا');
 	expect(arabic).toHaveAttribute('lang', 'ar');
 	expect(arabic).toHaveAttribute('dir', 'rtl');
 	expect(view.getByText('Euh, bonjour.')).toHaveAttribute('lang', 'fr');
+	view.unmount();
+});
+
+it('shows a session in paragraphs, each with when it began and who spoke', async () => {
+	const line = saved.lines[0];
+	const session: SavedSession = {
+		...saved,
+		lines: [
+			{
+				...line,
+				id: 4,
+				origin: 'microphone',
+				text: 'Merci.',
+				startMs: 2_530_000,
+				endMs: 2_531_000
+			},
+			{ ...line, id: 3, text: 'everyone.', startMs: 6500, endMs: 7000 },
+			{ ...line, id: 1, text: 'Hello', startMs: 5000, endMs: 6000 }
+		],
+		markers: [{ id: 2, atMs: 6200, label: 'Second talk' }]
+	};
+	vi.mocked(api.listHistory).mockResolvedValue(
+		listing({ id: session.id, contents: encodeSessionLog(session) })
+	);
+	const view = render(TranscriptHistory);
+	await waitFor(() => expect(view.container.querySelector('.session')).not.toBeNull());
+	await fireEvent.click(view.container.querySelector('.session')!);
+	const preview = view.getByRole('region', { name: 'Saved transcript' });
+	const rows = [...preview.querySelectorAll('li')].map((row) => [
+		row.querySelector('.time')?.textContent,
+		row.querySelector('.side')?.textContent?.trim(),
+		(row.querySelector('.text, .marker-title')?.firstChild?.textContent ?? '').trim()
+	]);
+	expect(rows).toEqual([
+		['0:00:05', 'Remote', 'Hello'],
+		['0:00:06', undefined, 'Second talk'],
+		['0:00:06', 'Remote', 'everyone.'],
+		['0:42:10', 'Room', 'Merci.']
+	]);
 	view.unmount();
 });
 

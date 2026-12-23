@@ -16,6 +16,7 @@ const TranscriptMonitor = (await import('./TranscriptMonitor.svelte')).default;
 const {
 	clearTranscript,
 	exportOriginal,
+	exportTimes,
 	pushCaption,
 	recoveryEnabled,
 	restoreTranscript,
@@ -316,6 +317,24 @@ describe('the bilingual export option', () => {
 	});
 });
 
+describe('the option to write times', () => {
+	it('is offered only when every line has one, and remembers the choice', async () => {
+		exportTimes.set(false);
+		const lines = seed(2).map((line, i) => ({ ...line, startMs: i * 1000, endMs: i * 1000 + 500 }));
+		const { getByRole } = mount(lines);
+		const option = getByRole('checkbox', { name: 'Include times' });
+		expect(option).not.toBeChecked();
+		await fireEvent.click(option);
+		expect(get(exportTimes)).toBe(true);
+		exportTimes.set(false);
+	});
+
+	it('is not offered for a recovered transcript without times', () => {
+		const { queryByRole } = mount(seed(2));
+		expect(queryByRole('checkbox', { name: 'Include times' })).toBeNull();
+	});
+});
+
 // Issue #124: the operator reads back during the meeting and hands the last few minutes to an
 // assistant, without stopping the session.
 describe('copying', () => {
@@ -479,6 +498,23 @@ describe('the transcript reader', () => {
 		const rows = within(getByRole('region', { name: 'Transcript' })).getAllByRole('listitem');
 		expect(rows.at(-1)).toHaveTextContent(interim.text);
 		expect(rows.at(-1)).toHaveAccessibleDescription('Still being spoken');
+	});
+
+	it('says when each paragraph and the turn being spoken began', () => {
+		pushCaption(interim);
+		const lines = seed(1).map((line) => ({ ...line, startMs: 2_530_000, endMs: 2_531_000 }));
+		const { getByRole } = mount(lines, { live: true, reader: true });
+		const rows = within(getByRole('region', { name: 'Transcript' })).getAllByRole('listitem');
+		expect(rows.map((row) => row.querySelector('.time')?.textContent)).toEqual([
+			'0:42:10',
+			'0:00:01'
+		]);
+	});
+
+	it('keeps the few rows under the live captions to who spoke and what was said', () => {
+		const lines = seed(1).map((line) => ({ ...line, startMs: 2_530_000, endMs: 2_531_000 }));
+		const { container } = mount(lines, { live: true });
+		expect(container.querySelector('.time')).toBeNull();
 	});
 
 	it('leaves the turn being spoken to the live view', () => {

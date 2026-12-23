@@ -6,7 +6,7 @@ import { get } from 'svelte/store';
 
 import { locale, t } from './i18n';
 import { languageName } from './languages';
-import { exportOriginal, markers, markTranscriptSaved, transcript } from './stores';
+import { exportOriginal, exportTimes, markers, markTranscriptSaved, transcript } from './stores';
 import { api } from './tauri';
 import { recovery } from './recovery';
 import {
@@ -15,9 +15,10 @@ import {
 	type TranscriptFormat,
 	type TranscriptLabels
 } from './transcript';
+import type { TranscriptLine, TranscriptMarker } from './types';
 
 /** What a document written now calls itself and its speakers, in the interface language. */
-export function exportLabels(): TranscriptLabels {
+function exportLabels(): TranscriptLabels {
 	const messages = get(t);
 	return {
 		title: messages.export.title,
@@ -27,6 +28,21 @@ export function exportLabels(): TranscriptLabels {
 		tag: messages.locale.tag,
 		section: messages.marker.section
 	};
+}
+
+/** A transcript as it is saved and copied: in the interface language, with what the operator
+ *  chose to have in it (`ExportOptions.svelte`). */
+export function transcriptDocument(
+	lines: TranscriptLine[],
+	marks: readonly TranscriptMarker[],
+	format: TranscriptFormat,
+	createdAt: Date
+): string {
+	return formatTranscript(lines, format, createdAt, exportLabels(), {
+		original: get(exportOriginal),
+		times: get(exportTimes),
+		markers: marks
+	});
 }
 
 /**
@@ -45,10 +61,7 @@ export async function saveTranscriptDocument(
 	const marks = get(markers);
 	if (!lines.length && (!marks.length || format === 'srt')) return '';
 	const path = await api.saveTranscript(
-		formatTranscript(lines, format, now, exportLabels(), {
-			original: get(exportOriginal),
-			markers: marks
-		}),
+		transcriptDocument(lines, marks, format, now),
 		transcriptFilename(now, format)
 	);
 	if (!path) return '';
