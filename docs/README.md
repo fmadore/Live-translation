@@ -17,6 +17,7 @@ user guides the home page lists are in [`_data/guides.yml`](https://github.com/f
 
 These guides describe **[2.6.0](https://github.com/fmadore/Live-translation/releases/tag/v2.6.0)**, prepared on 22 December 2026. Both Stores
 had 2.4.0 that day. The release sections below link each version's notes and Store handoff; the
+[23 December review](app-review-2026-12-23.md) lists what is open, and the
 [app reviews](app-review-2026-12-21.md) and [archive](archive/) keep earlier audits.
 
 ## Using the app
