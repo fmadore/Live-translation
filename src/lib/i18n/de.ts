@@ -638,7 +638,6 @@ export const de: Messages = {
 				: `${failed} von ${total} ausgewählten Sitzungen wurden nicht abgeschlossen.`
 	},
 	overlayControls: {
-		stable: 'Ruhiger Lesemodus',
 		cleanSpeech: 'Fülllaute ausblenden',
 		cleanSpeechHint: 'Nur im Overlay. Das Transkript behält den Originaltext.',
 		showOriginal: 'Originalwortlaut unter der Übersetzung zeigen',
@@ -672,8 +671,20 @@ export const de: Messages = {
 		smaller: 'Kleinere Untertitel',
 		larger: 'Größere Untertitel',
 		captionLayout: 'Untertitel-Layout',
-		fitWindow: 'An Fenster anpassen',
-		compact: 'Kompakt',
+		layouts: {
+			fit: {
+				name: 'An Fenster anpassen',
+				note: 'Füllt das Overlay mit so vielen Zeilen, wie passen. Die neuesten Wörter bleiben unten.'
+			},
+			stable: {
+				name: 'Ruhiger Lesemodus',
+				note: 'Die Zeilen beginnen links und bleiben stehen, zum Mitlesen. Ältere rollen heraus.'
+			},
+			compact: {
+				name: 'Kompakt',
+				note: 'Kurze, zentrierte Zeilen in der Breite, die Sie einstellen.'
+			}
+		},
 		captionWidth: 'Zeilenbreite',
 		narrower: 'Kürzere Untertitelzeilen',
 		wider: 'Längere Untertitelzeilen',

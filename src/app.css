@@ -276,6 +276,14 @@ select {
 	outline-offset: var(--focus-offset);
 }
 
+/* A browser draws a checkbox at 13px whatever the text around it; this one grows with it. */
+input[type='checkbox'] {
+	flex: none;
+	width: 1rem;
+	height: 1rem;
+	margin: 0;
+	accent-color: var(--accent);
+}
 /* A checkbox draws its own focus ring inside its box; the offset above would cut into the
    label beside it. */
 input[type='checkbox']:focus-visible {
@@ -577,8 +585,7 @@ input {
 	cursor: default;
 }
 .ui-pref input {
-	accent-color: var(--accent);
-	margin-top: 0.2rem;
+	margin-top: 1px;
 }
 .ui-pref small {
 	display: block;

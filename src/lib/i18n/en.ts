@@ -668,7 +668,6 @@ export const en = {
 			`${failed} of ${total} selected sessions did not complete.`
 	},
 	overlayControls: {
-		stable: 'Stable reading',
 		cleanSpeech: 'Hide filler words',
 		cleanSpeechHint: 'Overlay only. The transcript keeps the original text.',
 		showOriginal: 'Show the original speech under translations',
@@ -701,8 +700,20 @@ export const en = {
 		smaller: 'Smaller captions',
 		larger: 'Larger captions',
 		captionLayout: 'Caption layout',
-		fitWindow: 'Fit window',
-		compact: 'Compact',
+		layouts: {
+			fit: {
+				name: 'Fit window',
+				note: 'Fills the overlay with as many lines as fit. The newest words stay at the bottom.'
+			},
+			stable: {
+				name: 'Stable reading',
+				note: 'Lines start at the left and stay where they are, for reading along. Older ones scroll out.'
+			},
+			compact: {
+				name: 'Compact',
+				note: 'Short, centred lines of the width you set.'
+			}
+		},
 		captionWidth: 'Line width',
 		narrower: 'Shorter caption lines',
 		wider: 'Longer caption lines',

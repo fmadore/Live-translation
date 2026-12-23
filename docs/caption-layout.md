@@ -6,9 +6,12 @@ update and which filler words are hidden on screen.
 *Inspired by [issue #77](https://github.com/fmadore/Live-translation/issues/77), with thanks to
 @valentinrabot for the responsive-layout suggestion.*
 
+**Settings → Reading → Caption layout** shows the three layouts side by side, each drawn as it
+sets its lines.
+
 ## Fit window
 
-**Settings → Reading → Caption layout → Fit window** is the default layout, and Settings stays
+**Fit window** is the default layout, and Settings stays
 accessible while a session runs. Making the overlay wider fits more words per line; making it
 taller reveals more recent context. Font size stays fixed, captions stay bottom-aligned with
 margins, and the newest words always take priority when space tightens.

@@ -645,7 +645,6 @@ export const fr: Messages = {
 				: `${failed} des ${total} sessions sélectionnées n’ont pas abouti.`
 	},
 	overlayControls: {
-		stable: 'Lecture stable',
 		cleanSpeech: 'Masquer les hésitations',
 		cleanSpeechHint:
 			'Uniquement dans la surimpression. La transcription conserve le texte original.',
@@ -679,8 +678,20 @@ export const fr: Messages = {
 		smaller: 'Réduire les sous-titres',
 		larger: 'Agrandir les sous-titres',
 		captionLayout: 'Disposition des sous-titres',
-		fitWindow: 'Adapter à la fenêtre',
-		compact: 'Compact',
+		layouts: {
+			fit: {
+				name: 'Adapter à la fenêtre',
+				note: 'Remplit la surimpression d’autant de lignes que possible. Les derniers mots restent en bas.'
+			},
+			stable: {
+				name: 'Lecture stable',
+				note: 'Les lignes partent de la gauche et ne bougent pas, pour suivre en lisant. Les plus anciennes défilent.'
+			},
+			compact: {
+				name: 'Compact',
+				note: 'Des lignes courtes et centrées, de la largeur que vous réglez.'
+			}
+		},
 		captionWidth: 'Largeur des lignes',
 		narrower: 'Raccourcir les lignes de sous-titres',
 		wider: 'Allonger les lignes de sous-titres',

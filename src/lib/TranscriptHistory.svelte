@@ -640,11 +640,6 @@
 		margin-bottom: var(--space-2);
 	}
 	/* The row's checkbox, on the line of the session's name inside the button beside it. */
-	li > input,
-	.select-all input {
-		accent-color: var(--accent);
-		flex: none;
-	}
 	li > input {
 		margin-top: var(--space-3);
 	}

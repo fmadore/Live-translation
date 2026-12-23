@@ -280,6 +280,11 @@
 	.settings > :global(*) {
 		flex-shrink: 0;
 	}
+	/* A menu or a stepper as wide as the panel puts its value a screen away from its label. */
+	.settings :global(:is(.ui-field, .ui-stepper)),
+	.settings > .rail-section > :global(:is(.ui-select, .ui-tool.wide)) {
+		max-width: 26rem;
+	}
 	.kicker {
 		flex: 0 0 auto;
 	}
