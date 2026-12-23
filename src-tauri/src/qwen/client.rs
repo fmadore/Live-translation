@@ -263,58 +263,16 @@ impl RealtimeProtocol for QwenClient {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{Arc, Mutex};
-
     use futures_util::{SinkExt, StreamExt};
     use tokio::net::TcpListener;
-    use tokio::sync::{mpsc, watch};
     use tokio_tungstenite::accept_async;
     use tokio_tungstenite::tungstenite::Message;
-    use tokio_util::sync::CancellationToken;
 
     use super::*;
     use crate::audio::AudioChunk;
-    use crate::realtime::test_support::{Emitted, Harness, handshake};
-    use crate::realtime::{Events, Signal, Track, run_session};
-    use crate::timing::SessionClock;
-    use crate::types::{Caption, SessionState, StatusUpdate};
-
-    #[derive(Clone, Debug)]
-    struct RecordedCaption {
-        text: String,
-        source_text: String,
-        final_: bool,
-    }
-
-    #[derive(Clone, Default)]
-    struct Recorder {
-        captions: Arc<Mutex<Vec<RecordedCaption>>>,
-        statuses: Arc<Mutex<Vec<StatusUpdate>>>,
-    }
-
-    impl Recorder {
-        fn captions(&self) -> Vec<RecordedCaption> {
-            self.captions.lock().unwrap().clone()
-        }
-
-        fn statuses(&self) -> Vec<StatusUpdate> {
-            self.statuses.lock().unwrap().clone()
-        }
-    }
-
-    impl Events for Recorder {
-        fn caption(&self, caption: Caption<'_>) {
-            self.captions.lock().unwrap().push(RecordedCaption {
-                text: caption.text.to_string(),
-                source_text: caption.source_text.to_string(),
-                final_: caption.final_,
-            });
-        }
-
-        fn status(&self, update: StatusUpdate) {
-            self.statuses.lock().unwrap().push(update);
-        }
-    }
+    use crate::realtime::Signal;
+    use crate::realtime::test_support::{Client, Emitted, Harness, handshake, interim, status};
+    use crate::types::SessionState;
 
     fn config(api_key: &str) -> QwenConfig {
         QwenConfig {
@@ -646,11 +604,8 @@ mod tests {
     async fn loopback_session_streams_and_drains_through_session_finish() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let (ready_tx, ready_rx) = tokio::sync::oneshot::channel();
-        let (audio_seen_tx, audio_seen_rx) = tokio::sync::oneshot::channel();
 
         let server = tokio::spawn(async move {
-            let mut audio_seen_tx = Some(audio_seen_tx);
             let (stream, _) = listener.accept().await.unwrap();
             let mut ws = accept_async(stream).await.unwrap();
 
@@ -676,7 +631,6 @@ mod tests {
             ))
             .await
             .unwrap();
-            let _ = ready_tx.send(());
 
             let mut saw_audio = false;
             let mut saw_finish = false;
@@ -697,9 +651,6 @@ mod tests {
                             ))
                             .await
                             .unwrap();
-                            if let Some(tx) = audio_seen_tx.take() {
-                                let _ = tx.send(());
-                            }
                         }
                         Some("session.finish") => {
                             saw_finish = true;
@@ -724,51 +675,19 @@ mod tests {
         let mut cfg = config("sk-loopback");
         cfg.host = addr.to_string();
 
-        let events = Recorder::default();
-        let (audio_tx, audio_rx) = mpsc::channel(4);
-        let cancel = CancellationToken::new();
-        let (_pause_tx, pause_rx) = watch::channel(false);
+        let mut client = Client::start(cfg.into_client());
+        client.expect(status(SessionState::Connecting)).await;
+        client.expect(status(SessionState::Running)).await;
+        let pcm_le = vec![0; 3_200];
+        client.audio.send(AudioChunk { pcm_le }).await.unwrap();
+        client.expect(interim("")).await;
+        client.expect(interim("Hello")).await;
 
-        let runner = tokio::spawn(run_session(
-            events.clone(),
-            cfg.into_client(),
-            audio_rx,
-            cancel.clone(),
-            SessionClock::start(),
-            pause_rx,
-            Track::default(),
-        ));
-
-        // Wait until setup is complete so the initial stale-audio drain does not drop our chunk.
-        tokio::time::timeout(Duration::from_secs(5), ready_rx)
-            .await
-            .unwrap()
-            .unwrap();
-        audio_tx
-            .send(AudioChunk {
-                pcm_le: vec![0; 3_200],
-            })
-            .await
-            .unwrap();
-        // Wait until the server has received the audio chunk and sent the deltas, then stop.
-        tokio::time::timeout(Duration::from_secs(5), audio_seen_rx)
-            .await
-            .unwrap()
-            .unwrap();
-        cancel.cancel();
-
-        runner.await.unwrap();
+        client.cancel.cancel();
+        let last = client.next().await;
+        assert_eq!(last.line(), Some("Hello"));
+        assert_eq!(last.source_text, "Bonjour");
+        client.finished().await;
         server.await.unwrap();
-
-        let states: Vec<SessionState> = events.statuses().into_iter().map(|s| s.state).collect();
-        assert!(states.contains(&SessionState::Running), "{states:?}");
-        assert!(
-            events
-                .captions()
-                .iter()
-                .any(|c| c.final_ && c.text == "Hello" && c.source_text == "Bonjour"),
-            "{:?}",
-            events.captions()
-        );
     }
 }

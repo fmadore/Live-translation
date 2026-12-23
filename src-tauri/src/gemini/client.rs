@@ -331,6 +331,7 @@ mod live_probe {
     use super::*;
     use crate::audio::fixture::load_fixture;
     use crate::audio::{chunk_samples, resample::f32_to_pcm16_le};
+    use crate::realtime::test_support::{Client, show};
 
     const RATE: u32 = 16_000;
 
@@ -667,80 +668,17 @@ mod live_probe {
     #[tokio::test]
     #[ignore = "streams ~21s of English to gemini-4-live-translate through run_session and bills the key"]
     async fn live_session_finalizes_continuous_sentences() {
-        use crate::audio::AudioChunk;
-        use crate::realtime::Events;
-        use crate::types::{Caption, StatusUpdate};
-
-        struct Recorded {
-            at: std::time::Instant,
-            turn_id: u64,
-            text: String,
-            source_text: String,
-            is_final: bool,
-        }
-        struct Recorder(std::sync::mpsc::Sender<Recorded>);
-        impl Events for Recorder {
-            fn caption(&self, caption: Caption<'_>) {
-                let _ = self.0.send(Recorded {
-                    at: std::time::Instant::now(),
-                    turn_id: caption.turn_id,
-                    text: caption.text.to_string(),
-                    source_text: caption.source_text.to_string(),
-                    is_final: caption.final_,
-                });
-            }
-            fn status(&self, _status: StatusUpdate) {}
-        }
-
         let english = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-en.wav"))
             .expect("the bundled rehearsal fixture should load");
-        let client = translate_config("fr", Vec::new()).into_client();
-
-        let (events, recorded) = std::sync::mpsc::channel();
-        let (audio, audio_rx) = tokio::sync::mpsc::channel(5);
-        let (_pause, pause_rx) = tokio::sync::watch::channel(false);
-        let cancel = tokio_util::sync::CancellationToken::new();
-        let session = tokio::spawn(crate::realtime::run_session(
-            Recorder(events),
-            client,
-            audio_rx,
-            cancel.clone(),
-            crate::timing::SessionClock::start(),
-            pause_rx,
-            crate::realtime::Track {
-                lane: 0,
-                turns: crate::realtime::TurnCounter::default(),
-            },
-        ));
-        let started = std::time::Instant::now();
-        for chunk in english.chunks(chunk_samples(RATE)) {
-            let mut pcm_le = Vec::new();
-            f32_to_pcm16_le(chunk, &mut pcm_le);
-            audio.send(AudioChunk { pcm_le }).await.unwrap();
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
+        let started = tokio::time::Instant::now();
+        let client = Client::start(translate_config("fr", Vec::new()).into_client());
+        client.play(&english, RATE).await;
         // Let the trailing sentence flush via sentence-end or the 2.5 s idle timer.
         tokio::time::sleep(Duration::from_secs(4)).await;
-        cancel.cancel();
-        session.await.unwrap();
+        let reports = client.stop().await;
 
-        let finals: Vec<Recorded> = recorded
-            .try_iter()
-            .filter_map(|caption| {
-                if caption.is_final && !caption.text.is_empty() {
-                    println!(
-                        "{:>5.1}s FINAL #{}: {}  [src: {}]",
-                        caption.at.duration_since(started).as_secs_f32(),
-                        caption.turn_id,
-                        caption.text,
-                        caption.source_text
-                    );
-                    Some(caption)
-                } else {
-                    None
-                }
-            })
-            .collect();
+        let mut finals = show(&reports, started);
+        finals.retain(|report| report.line() != Some(""));
         println!(
             "gemini-4-live-translate via run_session: {} finals",
             finals.len()

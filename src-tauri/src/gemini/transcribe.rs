@@ -1527,6 +1527,7 @@ mod live_probe {
     use crate::audio::{chunk_samples, resample::f32_to_pcm16_le};
     use crate::gemini::DEFAULT_HOST;
     use crate::gemini::protocol::AUDIO_STREAM_END;
+    use crate::realtime::test_support::{Client, show};
 
     /// The Live API replies in **binary** frames carrying UTF-8 JSON, not text frames —
     /// undocumented, and the reason this probe reads them the way `realtime/socket.rs` does
@@ -1893,61 +1894,16 @@ mod live_probe {
         (stream, ends)
     }
 
-    /// Records what `run_session` reports, with when.
-    struct Live(std::sync::mpsc::Sender<(std::time::Instant, String, bool)>);
-
-    impl crate::realtime::Events for Live {
-        fn caption(&self, caption: crate::types::Caption<'_>) {
-            let _ = self.0.send((
-                std::time::Instant::now(),
-                caption.text.to_string(),
-                caption.final_,
-            ));
-        }
-
-        fn status(&self, update: crate::types::StatusUpdate) {
-            if let Some(error) = update.message {
-                println!(
-                    "status {:?}: {}",
-                    update.state,
-                    error.detail.unwrap_or_default()
-                );
-            }
-        }
-    }
-
     /// The three passages through the real runner and the production client, at the pace of
     /// speech, printing each final caption as the app would show it and how long after its
     /// passage's audio ended it came.
     #[tokio::test]
     #[ignore = "streams about eighty seconds of the bundled fixtures to Google and bills the key; run with --ignored"]
     async fn captions_across_three_passages_as_the_app_shows_them() {
-        use crate::audio::AudioChunk;
-
         let (stream, ends) = three_passage_stream();
-        let (events, recorded) = std::sync::mpsc::channel();
-        let (audio, audio_rx) = tokio::sync::mpsc::channel(5);
-        let (_pause, pause_rx) = tokio::sync::watch::channel(false);
-        let cancel = tokio_util::sync::CancellationToken::new();
-        let session = tokio::spawn(crate::realtime::run_session(
-            Live(events),
-            config(&[]).into_client(),
-            audio_rx,
-            cancel.clone(),
-            crate::timing::SessionClock::start(),
-            pause_rx,
-            crate::realtime::Track {
-                lane: 0,
-                turns: crate::realtime::TurnCounter::default(),
-            },
-        ));
-        let started = std::time::Instant::now();
-        for chunk in stream.chunks(chunk_samples(RATE)) {
-            let mut pcm_le = Vec::new();
-            f32_to_pcm16_le(chunk, &mut pcm_le);
-            audio.send(AudioChunk { pcm_le }).await.unwrap();
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
+        let started = tokio::time::Instant::now();
+        let client = Client::start(config(&[]).into_client());
+        client.play(&stream, RATE).await;
         println!(
             "audio sent in {:.1}s; passages end at {:.1}s, {:.1}s and {:.1}s of audio",
             started.elapsed().as_secs_f32(),
@@ -1957,23 +1913,10 @@ mod live_probe {
         );
         // The last segment's final, then Stop: the close drain flushes what is left.
         tokio::time::sleep(Duration::from_secs(15)).await;
-        cancel.cancel();
-        session.await.unwrap();
-
-        let events: Vec<_> = recorded.try_iter().collect();
-        let mut interims = 0usize;
-        let mut finals = Vec::new();
-        for (at, text, final_) in &events {
-            if *final_ {
-                let at = at.duration_since(started).as_secs_f32();
-                println!("{at:>6.1}s FINAL ({interims} interim before): {text}");
-                interims = 0;
-                finals.push(text.clone());
-            } else {
-                interims += 1;
-            }
-        }
-        assert!(finals.iter().filter(|t| !t.is_empty()).count() >= 3);
+        let reports = client.stop().await;
+        let mut finals = show(&reports, started);
+        finals.retain(|report| report.line() != Some(""));
+        assert!(finals.len() >= 3);
     }
 
     /// The English rehearsal recording twice with no silence between, as Rehearse loops it,
@@ -2104,8 +2047,6 @@ mod live_probe {
     #[tokio::test]
     #[ignore = "streams ~42s of continuous speech with Hybrid VAD to Google and bills the key"]
     async fn hybrid_vad_on_continuous_speech() {
-        use crate::audio::AudioChunk;
-
         let vad_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("resources")
             .join(crate::whisper::vad::RESOURCE);
@@ -2122,47 +2063,17 @@ mod live_probe {
         }
         .into_client();
 
-        let (events, recorded) = std::sync::mpsc::channel();
-        let (audio, audio_rx) = tokio::sync::mpsc::channel(5);
-        let (_pause, pause_rx) = tokio::sync::watch::channel(false);
-        let cancel = tokio_util::sync::CancellationToken::new();
-        let session = tokio::spawn(crate::realtime::run_session(
-            Live(events),
-            client,
-            audio_rx,
-            cancel.clone(),
-            crate::timing::SessionClock::start(),
-            pause_rx,
-            crate::realtime::Track {
-                lane: 0,
-                turns: crate::realtime::TurnCounter::default(),
-            },
-        ));
-        let started = std::time::Instant::now();
-        for chunk in stream.chunks(chunk_samples(RATE)) {
-            let mut pcm_le = Vec::new();
-            f32_to_pcm16_le(chunk, &mut pcm_le);
-            audio.send(AudioChunk { pcm_le }).await.unwrap();
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
+        let started = tokio::time::Instant::now();
+        let client = Client::start(client);
+        client.play(&stream, RATE).await;
         tokio::time::sleep(Duration::from_secs(4)).await;
-        cancel.cancel();
-        session.await.unwrap();
+        let reports = client.stop().await;
 
-        let finals: Vec<String> = recorded
-            .try_iter()
-            .filter_map(|(at, text, final_)| {
-                if final_ && !text.is_empty() {
-                    println!(
-                        "{:>6.1}s FINAL: {text}",
-                        at.duration_since(started).as_secs_f32()
-                    );
-                    Some(text)
-                } else {
-                    None
-                }
-            })
+        let mut finals: Vec<&str> = show(&reports, started)
+            .into_iter()
+            .filter_map(|report| report.line())
             .collect();
+        finals.retain(|text| !text.is_empty());
         let joined = finals.join(" ");
         println!("Hybrid VAD through run_session: {} finals", finals.len());
         assert!(

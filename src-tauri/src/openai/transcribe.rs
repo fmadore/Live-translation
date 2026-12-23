@@ -470,8 +470,12 @@ impl RealtimeProtocol for OpenAiTranscribeClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audio::AudioChunk;
     use crate::realtime::Signal;
-    use crate::realtime::test_support::{Emitted, Harness, handshake};
+    use crate::realtime::test_support::{
+        Client, Emitted, Harness, Report, final_, handshake, interim, show, status,
+    };
+    use crate::types::SessionState;
 
     /// The events of the live probe of 23 November 2026 (`docs/openai-transcribe-api.md`), as
     /// the server sent them: the English rehearsal recording, committed once 8 s in and once at
@@ -926,36 +930,6 @@ mod tests {
         assert!((rms(&mixed) - 12.5_f64.sqrt()).abs() < 1e-9);
     }
 
-    /// What `run_session` reported, for the runs through the real runner below.
-    #[derive(Debug)]
-    enum Seen {
-        Running,
-        Caption(std::time::Instant, String, bool),
-        Problem(String),
-    }
-
-    struct Record(std::sync::mpsc::Sender<Seen>);
-
-    impl crate::realtime::Events for Record {
-        fn caption(&self, caption: crate::types::Caption<'_>) {
-            let seen = Seen::Caption(
-                std::time::Instant::now(),
-                caption.text.to_string(),
-                caption.final_,
-            );
-            let _ = self.0.send(seen);
-        }
-
-        fn status(&self, update: crate::types::StatusUpdate) {
-            let seen = match update.message {
-                Some(error) => Seen::Problem(format!("{:?}: {:?}", update.state, error.detail)),
-                None if update.state == crate::types::SessionState::Running => Seen::Running,
-                None => return,
-            };
-            let _ = self.0.send(seen);
-        }
-    }
-
     /// The type of the next text frame the client sent; `None` once it has closed.
     async fn next_frame(
         ws: &mut tokio_tungstenite::WebSocketStream<tokio::net::TcpStream>,
@@ -992,8 +966,7 @@ mod tests {
     /// The whole client through the real runner, against a loopback server that answers as
     /// OpenAI did in the recorded session: it waits for `session.updated`, commits after a
     /// pause in the speech, and on Stop commits the rest and closes once that has completed.
-    // Two workers: the test waits on its captions with a blocking receive.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn the_runner_streams_commits_and_drains_against_a_loopback_server() {
         use futures_util::SinkExt;
         use tokio_tungstenite::tungstenite::Message;
@@ -1028,52 +1001,24 @@ mod tests {
             (sent, closing, closed)
         });
 
-        let (events, seen) = std::sync::mpsc::channel();
-        let (audio, audio_rx) = tokio::sync::mpsc::channel(5);
-        let (_pause, pause_rx) = tokio::sync::watch::channel(false);
-        let cancel = tokio_util::sync::CancellationToken::new();
-        let session = tokio::spawn(crate::realtime::run_session(
-            Record(events),
-            config.into_client(),
-            audio_rx,
-            cancel.clone(),
-            crate::timing::SessionClock::start(),
-            pause_rx,
-            crate::realtime::Track {
-                lane: 0,
-                turns: crate::realtime::TurnCounter::default(),
-            },
-        ));
-        let next = || seen.recv_timeout(Duration::from_secs(10)).unwrap();
-        assert!(matches!(next(), Seen::Running));
+        let mut client = Client::start(config.into_client());
+        client.expect(status(SessionState::Connecting)).await;
+        client.expect(status(SessionState::Running)).await;
         // A second of speech and half a second of quiet, then one more word for the drain.
         for level in [3_000; 10].into_iter().chain([0; 5]).chain([3_000]) {
             let pcm_le = chunk(level);
-            audio
-                .send(crate::audio::AudioChunk { pcm_le })
-                .await
-                .unwrap();
+            client.audio.send(AudioChunk { pcm_le }).await.unwrap();
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        let mut captions: Vec<(String, bool)> = Vec::new();
-        while !captions.iter().any(|(text, _)| text == "Hello there.") {
-            if let Seen::Caption(_, text, final_) = next() {
-                captions.push((text, final_));
-            }
-        }
-        cancel.cancel();
+        client.expect(interim("Hello there.")).await;
+        client.cancel.cancel();
         let (sent, closing, closed) = tokio::time::timeout(Duration::from_secs(10), server)
             .await
             .unwrap()
             .unwrap();
-        tokio::time::timeout(Duration::from_secs(10), session)
-            .await
-            .unwrap()
-            .unwrap();
-        captions.extend(seen.try_iter().filter_map(|seen| match seen {
-            Seen::Caption(_, text, final_) => Some((text, final_)),
-            _ => None,
-        }));
+        client.expect(interim("Hello there. Bye.")).await;
+        client.expect(final_("Hello there. Bye.")).await;
+        client.finished().await;
 
         let mut expected = vec!["input_audio_buffer.append".to_string(); 15];
         expected.push("input_audio_buffer.commit".to_string());
@@ -1086,12 +1031,6 @@ mod tests {
             closed,
             "the client closed once the drain's commit completed"
         );
-        let finals: Vec<&str> = captions
-            .iter()
-            .filter(|(_, final_)| *final_)
-            .map(|(text, _)| text.as_str())
-            .collect();
-        assert_eq!(finals.join(" "), "Hello there. Bye.", "{captions:?}");
     }
 
     /// Both rehearsal recordings through the real runner and the real endpoint, at the pace of
@@ -1101,8 +1040,7 @@ mod tests {
     #[ignore = "streams the bundled fixtures to OpenAI and bills the key; run with --ignored"]
     async fn the_rehearsal_recordings_through_the_real_endpoint() {
         use crate::audio::fixture::load_fixture;
-        use crate::audio::resample::{Resampler, f32_to_pcm16_le};
-        use crate::audio::{AudioChunk, chunk_samples};
+        use crate::audio::resample::Resampler;
 
         for (file, keywords, language) in [
             ("rehearsal-en.wav", Vec::new(), None),
@@ -1123,61 +1061,23 @@ mod tests {
             let mut speech = Vec::new();
             Resampler::new(16_000, 24_000).process(&samples, &mut speech);
 
-            let (events, seen) = std::sync::mpsc::channel();
-            let (audio, audio_rx) = tokio::sync::mpsc::channel(5);
-            let (_pause, pause_rx) = tokio::sync::watch::channel(false);
-            let cancel = tokio_util::sync::CancellationToken::new();
-            let session = tokio::spawn(crate::realtime::run_session(
-                Record(events),
-                config.into_client(),
-                audio_rx,
-                cancel.clone(),
-                crate::timing::SessionClock::start(),
-                pause_rx,
-                crate::realtime::Track {
-                    lane: 0,
-                    turns: crate::realtime::TurnCounter::default(),
-                },
-            ));
             // As in the room: the operator starts the session, then the speaker speaks. Audio
             // queued while the session sets up is dropped as stale when it starts streaming.
-            loop {
-                match seen.try_recv() {
-                    Ok(Seen::Running) => break,
-                    Ok(Seen::Problem(problem)) => panic!("{problem}"),
-                    Ok(Seen::Caption(..)) => {}
-                    Err(_) => tokio::time::sleep(Duration::from_millis(10)).await,
-                }
-            }
-            let started = std::time::Instant::now();
-            for chunk in speech.chunks(chunk_samples(24_000)) {
-                let mut pcm_le = Vec::new();
-                f32_to_pcm16_le(chunk, &mut pcm_le);
-                audio.send(AudioChunk { pcm_le }).await.unwrap();
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
+            let mut client = Client::start(config.into_client());
+            client.expect(status(SessionState::Connecting)).await;
+            client.expect(status(SessionState::Running)).await;
+            let started = tokio::time::Instant::now();
+            client.play(&speech, 24_000).await;
             // Two seconds of the room going quiet, then Stop.
-            for _ in 0..20 {
-                let pcm_le = vec![0; 4_800];
-                audio.send(AudioChunk { pcm_le }).await.unwrap();
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
-            cancel.cancel();
-            session.await.unwrap();
-
+            client.play(&[0.0; 48_000], 24_000).await;
             println!("{file}:");
-            let mut finals = 0;
-            for event in seen.try_iter() {
-                match event {
-                    Seen::Caption(at, text, true) => {
-                        finals += 1;
-                        println!("{:>8.1?}  {text}", at.duration_since(started));
-                    }
-                    Seen::Problem(problem) => panic!("{problem}"),
-                    _ => {}
-                }
-            }
-            assert!(finals > 0, "no caption from {file}");
+            let reports = client.stop().await;
+            assert!(
+                !show(&reports, started).is_empty(),
+                "no caption from {file}"
+            );
+            let failed = |report: &Report| report.detail.is_some();
+            assert!(!reports.iter().any(failed), "{reports:#?}");
         }
     }
 }

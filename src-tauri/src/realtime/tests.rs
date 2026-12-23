@@ -16,8 +16,6 @@ use std::time::Duration;
 use base64::Engine;
 use futures_util::{SinkExt, StreamExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{mpsc, watch};
-use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep, timeout, timeout_at};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
@@ -25,17 +23,14 @@ use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::{self, Message};
 use tokio_tungstenite::{WebSocketStream, accept_async};
-use tokio_util::sync::CancellationToken;
 
 use super::policy::{INITIAL_BACKOFF, MAX_SETUP_FAILURES, STABLE_CONNECTION, UNCONFIRMED_OPEN};
 use super::socket::{
     CLOSE_DRAIN_TIMEOUT, INBOUND_TIMEOUT, QUIET_BEFORE_CLOSE, SETUP_TIMEOUT, USAGE_DRAIN_TIMEOUT,
 };
+use super::test_support::{Client, Event, GUARD, Report, final_, interim, status};
 use super::turn_timer::MAX_HOLD;
 use super::*;
-
-/// Long enough for any step of any test, short enough that a hang fails in seconds.
-const GUARD: Duration = Duration::from_secs(120);
 
 fn tick_clock() {
     tokio::spawn(async {
@@ -43,77 +38,6 @@ fn tick_clock() {
             sleep(Duration::from_millis(1)).await;
         }
     });
-}
-
-#[derive(Debug, PartialEq, Eq)]
-enum Event {
-    Status(SessionState, Option<&'static str>),
-    Caption {
-        text: String,
-        final_: bool,
-    },
-    /// Seconds of audio, all the fake's server reports.
-    Usage(u64),
-}
-
-fn status(state: SessionState) -> Event {
-    Event::Status(state, None)
-}
-
-fn interim(text: &str) -> Event {
-    Event::Caption {
-        text: text.into(),
-        final_: false,
-    }
-}
-
-fn final_(text: &str) -> Event {
-    Event::Caption {
-        text: text.into(),
-        final_: true,
-    }
-}
-
-/// Every final caption's turn id and start, in the order they were emitted.
-type Finals = std::sync::Arc<std::sync::Mutex<Vec<(u64, u64)>>>;
-
-/// The detail of every status that carried one, in the order they were reported.
-type Details = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
-
-struct Recorder(mpsc::UnboundedSender<(Instant, Event)>, Finals, Details);
-
-impl Events for Recorder {
-    fn caption(&self, caption: Caption<'_>) {
-        if caption.final_ {
-            self.1
-                .lock()
-                .unwrap()
-                .push((caption.turn_id, caption.start_ms));
-        }
-        let event = Event::Caption {
-            text: caption.text.to_string(),
-            final_: caption.final_,
-        };
-        let _ = self.0.send((Instant::now(), event));
-    }
-
-    fn status(&self, update: StatusUpdate) {
-        let message = update.message;
-        let detail = message.as_ref().and_then(|message| message.detail.clone());
-        self.2.lock().unwrap().extend(detail);
-        let event = Event::Status(update.state, message.map(|message| message.id));
-        let _ = self.0.send((Instant::now(), event));
-    }
-
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "the tests report whole seconds"
-    )]
-    fn usage(&self, update: crate::types::UsageUpdate) {
-        let seconds = update.audio_seconds.unwrap() as u64;
-        let _ = self.0.send((Instant::now(), Event::Usage(seconds)));
-    }
 }
 
 /// A provider reduced to its control flow. The server speaks in bare words: `ready` confirms
@@ -328,91 +252,12 @@ const COMMIT: u8 = 0xc0;
 const FINALIZE_AFTER: Duration = Duration::from_millis(900);
 const TURN_GRACE: Duration = Duration::from_millis(480);
 
-/// One source's client, driven the way `SessionBuilder` drives it.
-struct Client {
-    events: mpsc::UnboundedReceiver<(Instant, Event)>,
-    audio: mpsc::Sender<AudioChunk>,
-    pause: watch::Sender<bool>,
-    cancel: CancellationToken,
-    task: JoinHandle<()>,
-    finals: Finals,
-    details: Details,
-}
-
 impl Client {
-    fn start(url: &str) -> Self {
-        Self::start_with(Fake::new(url))
-    }
-
-    fn start_with(fake: Fake) -> Self {
-        Self::start_on(fake, SessionClock::start(), TurnCounter::default())
-    }
-
-    /// A client on a session's clock and a source's turn counter, as `SessionBuilder` makes
-    /// one when a source starts, or is continued by another engine.
-    fn start_on(fake: Fake, clock: SessionClock, turns: TurnCounter) -> Self {
-        let finals = Finals::default();
-        let details = Details::default();
-        let (recorder, events) = mpsc::unbounded_channel();
-        // The producer queue's real size: what a handover can hold without the runner's help.
-        let (audio, audio_rx) = mpsc::channel(5);
-        let (pause, pause_rx) = watch::channel(false);
-        let cancel = CancellationToken::new();
-        let task = tokio::spawn(run_session(
-            Recorder(recorder, finals.clone(), details.clone()),
-            fake,
-            audio_rx,
-            cancel.clone(),
-            clock,
-            pause_rx,
-            Track { lane: 0, turns },
-        ));
-        Self {
-            events,
-            audio,
-            pause,
-            cancel,
-            task,
-            finals,
-            details,
-        }
-    }
-
-    /// The next event, which must be `expected`; returns when it was reported.
-    async fn expect(&mut self, expected: Event) -> Instant {
-        let (at, event) = timeout(GUARD, self.events.recv())
-            .await
-            .unwrap_or_else(|_| panic!("still waiting for {expected:?}"))
-            .unwrap_or_else(|| panic!("the runner ended before {expected:?}"));
-        assert_eq!(event, expected);
-        at
-    }
-
-    /// The Reconnecting reported as the connection was lost, whose detail must be `reason`;
-    /// returns when it was reported.
-    async fn expect_lost(&mut self, reason: &str) -> Instant {
-        let lost = Event::Status(SessionState::Reconnecting, Some(id::PROVIDER_RECONNECTING));
-        let at = self.expect(lost).await;
-        assert_eq!(self.details.lock().unwrap().last().unwrap(), reason);
-        at
-    }
-
     /// One 100 ms chunk from the producer, tagged so the server can tell them apart.
     fn speak(&self, tag: u8) {
         self.audio
             .try_send(AudioChunk { pcm_le: vec![tag] })
             .expect("the producer queue overflowed");
-    }
-
-    /// Wait for the runner to end, then check it reported nothing more.
-    async fn finished(mut self) {
-        timeout(GUARD, self.task)
-            .await
-            .expect("the runner did not end")
-            .unwrap();
-        if let Ok((_, event)) = self.events.try_recv() {
-            panic!("unexpected {event:?}");
-        }
     }
 }
 
@@ -524,7 +369,7 @@ impl Peer {
 
 /// Connect, accept setup and report Running: the start every scenario shares.
 async fn running(server: &Server) -> (Client, Peer, Instant) {
-    let mut client = Client::start(&server.url);
+    let mut client = Client::start(Fake::new(&server.url));
     client.expect(status(SessionState::Connecting)).await;
     let mut peer = server.accept().await;
     peer.ready().await;
@@ -676,7 +521,7 @@ async fn a_quiet_close_still_collects_the_usage_a_provider_reports_last() {
     let server = Server::bind().await;
     let mut fake = Fake::new(&server.url);
     fake.usage_on_close = true;
-    let mut client = Client::start_with(fake);
+    let mut client = Client::start(fake);
     client.expect(status(SessionState::Connecting)).await;
     let mut peer = server.accept().await;
     peer.ready().await;
@@ -687,7 +532,12 @@ async fn a_quiet_close_still_collects_the_usage_a_provider_reports_last() {
     client.pause.send_replace(true);
     assert_eq!(peer.recv().await, Frame::Text("end".into()));
     peer.send("done:30").await;
-    client.expect(Event::Usage(30)).await;
+    client
+        .expect(Event::Usage {
+            cost_usd: 0.01,
+            audio_seconds: Some(30.0),
+        })
+        .await;
     let at = client.expect(status(SessionState::Paused)).await;
     assert!(
         at - paused_at < Duration::from_millis(500),
@@ -761,7 +611,7 @@ async fn a_drain_without_a_signal_ends_once_the_caption_text_is_still() {
     const QUIET_AFTER: Duration = Duration::from_millis(500);
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start_with(Fake {
+    let mut client = Client::start(Fake {
         drain_quiet_after: Some(QUIET_AFTER),
         ..Fake::new(&server.url)
     });
@@ -908,7 +758,7 @@ async fn a_planned_handover_drains_then_reconnects_at_once_and_replays_the_gap_i
 async fn speech_while_a_fresh_session_sets_up_is_sent_once_it_streams() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start(&server.url);
+    let mut client = Client::start(Fake::new(&server.url));
     client.expect(status(SessionState::Connecting)).await;
     let mut peer = server.accept().await;
     // A second of speech while the provider takes its time to confirm the setup: twice what
@@ -1081,7 +931,7 @@ const PACE: Duration = Duration::from_millis(60);
 /// Connect, hand over with chunks 1 to `last` spoken in the gap, and return as the first of them
 /// reaches the new socket: a paced replay under way, with the rest still held.
 async fn replaying(server: &Server, last: u8, pace: Duration) -> (Client, Peer) {
-    let mut client = Client::start_with(Fake {
+    let mut client = Client::start(Fake {
         backlog_pace: Some(pace),
         ..Fake::new(&server.url)
     });
@@ -1221,7 +1071,7 @@ async fn a_client_cut_off_mid_turn_still_finalizes_it() {
     let ended = timeout(GUARD, &mut client.task).await.unwrap();
     assert!(ended.unwrap_err().is_cancelled());
     client.expect(final_("cut off")).await;
-    assert!(client.events.try_recv().is_err(), "nothing more");
+    assert!(client.reports.try_recv().is_err(), "nothing more");
 }
 
 /// B11: a Stop during a handover's drain ends it at once, rather than waiting out the provider's
@@ -1390,7 +1240,7 @@ async fn a_refusing_close_mid_stream_ends_the_source() {
 async fn a_bare_normal_closure_during_setup_is_retried() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start(&server.url);
+    let mut client = Client::start(Fake::new(&server.url));
     client.expect(status(SessionState::Connecting)).await;
     let mut peer = server.accept().await;
     peer.close(1000, "").await;
@@ -1418,7 +1268,7 @@ async fn a_bare_normal_closure_during_setup_is_retried() {
 async fn a_socket_dropped_during_setup_counts_towards_the_setup_cap() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start(&server.url);
+    let mut client = Client::start(Fake::new(&server.url));
     client.expect(status(SessionState::Connecting)).await;
     for attempt in 1..=MAX_SETUP_FAILURES {
         drop(server.accept().await);
@@ -1484,14 +1334,14 @@ fn a_close_is_reported_with_its_code_and_reason() {
 async fn a_setup_that_is_never_confirmed_ends_the_source_after_a_few_tries() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start(&server.url);
+    let mut client = Client::start(Fake::new(&server.url));
     client.expect(status(SessionState::Connecting)).await;
     let mut peers = Vec::new();
     for attempt in 1..=MAX_SETUP_FAILURES {
         // Held open and never answered.
         let started = Instant::now();
         peers.push(server.accept().await);
-        let (at, event) = timeout(GUARD, client.events.recv()).await.unwrap().unwrap();
+        let Report { at, event, .. } = client.next().await;
         assert!(at - started >= SETUP_TIMEOUT, "attempt {attempt}");
         if attempt < MAX_SETUP_FAILURES {
             assert_eq!(
@@ -1515,7 +1365,7 @@ async fn a_setup_that_is_never_confirmed_ends_the_source_after_a_few_tries() {
 async fn a_close_worth_retrying_during_setup_reconnects_with_backoff() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start(&server.url);
+    let mut client = Client::start(Fake::new(&server.url));
     client.expect(status(SessionState::Connecting)).await;
     let mut peer = server.accept().await;
     let closed_at = Instant::now();
@@ -1545,7 +1395,7 @@ async fn a_close_worth_retrying_during_setup_reconnects_with_backoff() {
 async fn a_transient_error_during_setup_is_retried_and_an_accepted_setup_resets_the_count() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start(&server.url);
+    let mut client = Client::start(Fake::new(&server.url));
     client.expect(status(SessionState::Connecting)).await;
     for _ in 1..MAX_SETUP_FAILURES {
         let mut peer = server.accept().await;
@@ -1576,7 +1426,7 @@ async fn a_transient_error_during_setup_is_retried_and_an_accepted_setup_resets_
 async fn a_policy_close_during_setup_ends_the_source_at_once() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start(&server.url);
+    let mut client = Client::start(Fake::new(&server.url));
     client.expect(status(SessionState::Connecting)).await;
     let mut peer = server.accept().await;
     peer.close(1008, "Requested entity was not found.").await;
@@ -1594,7 +1444,7 @@ async fn a_policy_close_during_setup_ends_the_source_at_once() {
 async fn stop_during_setup_closes_the_socket() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start(&server.url);
+    let mut client = Client::start(Fake::new(&server.url));
     client.expect(status(SessionState::Connecting)).await;
     let mut peer = server.accept().await;
 
@@ -1608,7 +1458,7 @@ async fn stop_during_setup_closes_the_socket() {
 async fn pause_during_setup_closes_without_reporting_running() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start(&server.url);
+    let mut client = Client::start(Fake::new(&server.url));
     client.expect(status(SessionState::Connecting)).await;
     let mut peer = server.accept().await;
 
@@ -1626,7 +1476,7 @@ async fn pause_during_setup_closes_without_reporting_running() {
 async fn pause_during_a_slow_connect_takes_effect_at_once() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start(&server.url);
+    let mut client = Client::start(Fake::new(&server.url));
     client.expect(status(SessionState::Connecting)).await;
     sleep(Duration::from_secs(1)).await;
 
@@ -1853,7 +1703,7 @@ async fn the_runner_closes_a_turn_with_what_the_provider_holds_unshown() {
 #[tokio::test(start_paused = true)]
 async fn a_request_that_cannot_be_built_ends_the_source_without_retrying() {
     tick_clock();
-    let mut client = Client::start("ws://not a host");
+    let mut client = Client::start(Fake::new("ws://not a host"));
     client.expect(status(SessionState::Connecting)).await;
     client
         .expect(Event::Status(
@@ -1868,7 +1718,7 @@ async fn a_request_that_cannot_be_built_ends_the_source_without_retrying() {
 async fn a_setup_that_cannot_be_built_ends_the_source_before_connecting() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start_with(Fake {
+    let mut client = Client::start(Fake {
         broken_setup: true,
         ..Fake::new(&server.url)
     });
@@ -1959,7 +1809,7 @@ async fn text_inside_a_long_grace_does_not_close_the_turn_early() {
 async fn a_hanging_preparation_yields_to_pause_stop_and_its_timeout() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start_with(Fake {
+    let mut client = Client::start(Fake {
         prepare: Prepare::Hang,
         ..Fake::new(&server.url)
     });
@@ -1997,7 +1847,7 @@ async fn a_hanging_preparation_yields_to_pause_stop_and_its_timeout() {
 async fn a_refused_preparation_ends_the_source() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start_with(Fake {
+    let mut client = Client::start(Fake {
         prepare: Prepare::Reject(403),
         ..Fake::new(&server.url)
     });
@@ -2017,7 +1867,7 @@ async fn a_refused_preparation_ends_the_source() {
 async fn a_quiet_source_sends_silence_to_a_provider_that_needs_it() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start_with(Fake {
+    let mut client = Client::start(Fake {
         keepalive: Some(Duration::from_secs(5)),
         ..Fake::new(&server.url)
     });
@@ -2051,7 +1901,7 @@ async fn a_quiet_source_sends_silence_to_a_provider_that_needs_it() {
 async fn a_socket_closed_at_once_without_a_word_counts_towards_the_setup_cap() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start_with(Fake {
+    let mut client = Client::start(Fake {
         setup_ack: false,
         ..Fake::new(&server.url)
     });
@@ -2087,7 +1937,7 @@ async fn a_socket_closed_at_once_without_a_word_counts_towards_the_setup_cap() {
 async fn a_quiet_socket_that_stays_open_or_one_that_spoke_is_not_a_failed_setup() {
     tick_clock();
     let server = Server::bind().await;
-    let mut client = Client::start_with(Fake {
+    let mut client = Client::start(Fake {
         setup_ack: false,
         ..Fake::new(&server.url)
     });
@@ -2137,15 +1987,20 @@ async fn pause_drains_while_the_provider_holds_words_still_to_come() {
     client.finished().await;
 }
 
-/// One source's caption turns on the server's side: `text:` then `final`, once per line.
-async fn caption_lines(client: &mut Client, peer: &mut Peer, lines: &[&str]) {
+/// One source's caption turns on the server's side: `text:` then `final`, once per line. The turn
+/// id and the start of each.
+async fn caption_lines(client: &mut Client, peer: &mut Peer, lines: &[&str]) -> Vec<(u64, u64)> {
+    let mut turns = Vec::new();
     for line in lines {
         peer.send(&format!("text:{line}")).await;
         client.expect(interim(line)).await;
         peer.send("final").await;
-        client.expect(final_(line)).await;
+        let closed = client.next().await;
+        assert_eq!(closed.line(), Some(*line));
+        turns.push((closed.turn_id, closed.start_ms));
         sleep(Duration::from_millis(200)).await;
     }
+    turns
 }
 
 /// #248: the provider ends a source on its quota, and the operator continues it with another
@@ -2162,7 +2017,7 @@ async fn a_fatal_end_then_a_switch_continues_the_source_with_increasing_turn_ids
     let mut peer = first.accept().await;
     peer.ready().await;
     client.expect(status(SessionState::Running)).await;
-    caption_lines(&mut client, &mut peer, &["one", "two"]).await;
+    let mut all = caption_lines(&mut client, &mut peer, &["one", "two"]).await;
     peer.send("fatal").await;
     client
         .expect(Event::Status(
@@ -2170,7 +2025,6 @@ async fn a_fatal_end_then_a_switch_continues_the_source_with_increasing_turn_ids
             Some(id::PROVIDER_STOPPED),
         ))
         .await;
-    let before = client.finals.lock().unwrap().clone();
     assert!(client.cancel.is_cancelled(), "the source ended");
     client.finished().await;
 
@@ -2180,10 +2034,8 @@ async fn a_fatal_end_then_a_switch_continues_the_source_with_increasing_turn_ids
     let mut peer = second.accept().await;
     peer.ready().await;
     replacement.expect(status(SessionState::Running)).await;
-    caption_lines(&mut replacement, &mut peer, &["three", "four"]).await;
-    let after = replacement.finals.lock().unwrap().clone();
+    all.extend(caption_lines(&mut replacement, &mut peer, &["three", "four"]).await);
 
-    let all: Vec<_> = before.iter().chain(&after).collect();
     assert_eq!(all.len(), 4);
     assert!(
         all.windows(2).all(|pair| pair[1].0 > pair[0].0),
@@ -2218,7 +2070,7 @@ async fn the_other_source_captions_through_a_switch() {
     remote_peer.ready().await;
     system.expect(status(SessionState::Running)).await;
 
-    caption_lines(&mut microphone, &mut room_peer, &["hello"]).await;
+    let mut turns = caption_lines(&mut microphone, &mut room_peer, &["hello"]).await;
     remote_peer.send("fatal").await;
     system
         .expect(Event::Status(
@@ -2227,7 +2079,7 @@ async fn the_other_source_captions_through_a_switch() {
         ))
         .await;
     system.finished().await;
-    caption_lines(&mut microphone, &mut room_peer, &["still here"]).await;
+    turns.extend(caption_lines(&mut microphone, &mut room_peer, &["still here"]).await);
 
     let replaced = Server::bind().await;
     let mut system = Client::start_on(Fake::new(&replaced.url), clock, system_turns);
@@ -2235,19 +2087,13 @@ async fn the_other_source_captions_through_a_switch() {
     let mut replaced_peer = replaced.accept().await;
     replaced_peer.ready().await;
     system.expect(status(SessionState::Running)).await;
-    caption_lines(&mut microphone, &mut room_peer, &["and again"]).await;
+    turns.extend(caption_lines(&mut microphone, &mut room_peer, &["and again"]).await);
     caption_lines(&mut system, &mut replaced_peer, &["back"]).await;
 
-    let ids: Vec<u64> = microphone
-        .finals
-        .lock()
-        .unwrap()
-        .iter()
-        .map(|f| f.0)
-        .collect();
+    let ids: Vec<u64> = turns.iter().map(|turn| turn.0).collect();
     assert_eq!(ids, [0, 1, 2], "the microphone's own ids, untouched");
     assert!(
-        microphone.events.try_recv().is_err(),
+        microphone.reports.try_recv().is_err(),
         "no status from the microphone"
     );
     for client in [microphone, system] {
@@ -2279,7 +2125,7 @@ async fn a_provider_final_disarms_the_turn_timer() {
     // translation arrives.
     sleep(FINALIZE_AFTER * 2).await;
     assert!(
-        client.events.try_recv().is_err(),
+        client.reports.try_recv().is_err(),
         "stale turn timer finalized the next turn with empty translation text"
     );
 
@@ -2302,7 +2148,7 @@ async fn drain_waits_when_keeps_turn_open_even_without_a_closing_frame() {
     let server = Server::bind().await;
     let mut fake = Fake::new(&server.url);
     fake.no_close_frame = true;
-    let mut client = Client::start_with(fake);
+    let mut client = Client::start(fake);
     client.expect(status(SessionState::Connecting)).await;
     let mut peer = server.accept().await;
     peer.ready().await;
@@ -2333,7 +2179,7 @@ async fn slow_prepare_and_setup_do_not_count_as_stable_streaming_uptime() {
     let server = Server::bind().await;
     let mut fake = Fake::new(&server.url);
     fake.prepare = Prepare::Delay(Duration::from_secs(14));
-    let mut client = Client::start_with(fake);
+    let mut client = Client::start(fake);
     client.expect(status(SessionState::Connecting)).await;
 
     let mut peer = server.accept().await;

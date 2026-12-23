@@ -326,7 +326,7 @@ fn is_context_window_error(error: &serde_json::Value) -> bool {
 mod tests {
     use super::*;
     use crate::realtime::Signal;
-    use crate::realtime::test_support::{Emitted, Harness, handshake};
+    use crate::realtime::test_support::{Client, Emitted, Harness, handshake, interim, show};
 
     fn config(api_key: &str) -> MistralConfig {
         MistralConfig {
@@ -742,27 +742,6 @@ mod tests {
         assert!(matches!(h.send(overflow).control, MessageControl::Fatal(_)));
     }
 
-    /// Records what `run_session` reports, with when, for the live check below.
-    struct Live(std::sync::mpsc::Sender<(std::time::Instant, String, bool)>);
-
-    impl crate::realtime::Events for Live {
-        fn caption(&self, caption: crate::types::Caption<'_>) {
-            let event = (
-                std::time::Instant::now(),
-                caption.text.to_string(),
-                caption.final_,
-            );
-            let _ = self.0.send(event);
-        }
-
-        fn status(&self, update: crate::types::StatusUpdate) {
-            if let Some(error) = update.message {
-                let detail = format!("{:?}: {}", update.state, error.detail.unwrap_or_default());
-                let _ = self.0.send((std::time::Instant::now(), detail, false));
-            }
-        }
-    }
-
     /// The French recording through the real runner, with Realtime 3 accepting turn detection
     /// and a glossary. Its text stalls mid-sentence for longer than the idle boundary, yet every
     /// caption must close on a whole sentence; and the first sentence, the one followed by a
@@ -770,60 +749,37 @@ mod tests {
     #[tokio::test]
     #[ignore = "streams the bundled fixture to Mistral and bills the key; run with --ignored"]
     async fn realtime_3_closes_a_sentence_at_its_detected_end() {
-        use crate::audio::fixture::load_fixture;
-        use crate::audio::{AudioChunk, chunk_samples, resample::f32_to_pcm16_le};
-
         let _ = dotenvy::dotenv();
         let mut config = config(
             &std::env::var("MISTRAL_API_KEY")
                 .expect("set MISTRAL_API_KEY, or copy .env.example to .env at the repo root"),
         );
         config.context_bias = vec!["Voxtral".into(), "sous-titres".into()];
-        let samples = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-fr.wav"))
-            .expect("the bundled rehearsal fixture should load");
+        let speech = crate::audio::fixture::load_fixture(std::path::Path::new(
+            "resources/fixtures/rehearsal-fr.wav",
+        ))
+        .expect("the bundled rehearsal fixture should load");
 
-        let (events, recorded) = std::sync::mpsc::channel();
-        let (audio, audio_rx) = tokio::sync::mpsc::channel(5);
-        let (_pause, pause_rx) = tokio::sync::watch::channel(false);
-        let cancel = tokio_util::sync::CancellationToken::new();
-        let session = tokio::spawn(crate::realtime::run_session(
-            Live(events),
-            config.into_client(),
-            audio_rx,
-            cancel.clone(),
-            crate::timing::SessionClock::start(),
-            pause_rx,
-            crate::realtime::Track::default(),
-        ));
-        // At the pace of speech: a recording sent at once is not what a room sounds like.
-        for chunk in samples.chunks(chunk_samples(16_000)) {
-            let mut pcm_le = Vec::new();
-            f32_to_pcm16_le(chunk, &mut pcm_le);
-            audio.send(AudioChunk { pcm_le }).await.unwrap();
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
-        cancel.cancel();
-        session.await.unwrap();
+        let started = tokio::time::Instant::now();
+        let client = Client::start(config.into_client());
+        client.play(&speech, 16_000).await;
+        let reports = client.stop().await;
 
-        let events: Vec<_> = recorded.try_iter().collect();
-        let finals: Vec<_> = events.iter().filter(|(_, _, final_)| *final_).collect();
-        for (at, text, _) in &finals {
-            println!("{:>12?} {text}", at.duration_since(events[0].0));
-        }
+        let lines = show(&reports, started);
         assert!(
-            finals.len() >= 2,
-            "expected the first sentence as a caption of its own: {events:#?}"
+            lines.len() >= 2,
+            "expected the first sentence as a caption of its own: {reports:#?}"
         );
-        for (_, text, _) in &finals {
+        for text in lines.iter().filter_map(|report| report.line()) {
             assert!(ends_sentence(text), "cut mid-sentence: {text}");
         }
-        let (closed, first, _) = finals[0];
+        let first = lines[0].line().unwrap();
         assert!(first.contains("en direct"), "{first}");
-        let (spoken, _, _) = events
+        let spoken = reports
             .iter()
-            .rfind(|(at, text, final_)| !final_ && at < closed && text == first)
+            .rfind(|report| report.at < lines[0].at && report.event == interim(first))
             .expect("the sentence was shown before it was closed");
-        let after = closed.duration_since(*spoken);
+        let after = lines[0].at - spoken.at;
         println!("closed {after:?} after its last word");
         assert!(
             after < FINALIZE_AFTER,

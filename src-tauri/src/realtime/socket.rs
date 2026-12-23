@@ -1007,26 +1007,12 @@ async fn drain<P: RealtimeProtocol, E: Events>(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
-
     use tokio::sync::{mpsc, watch};
     use tokio_tungstenite::accept_async;
 
+    use super::super::test_support::{Event, recorder, status, unread};
     use super::*;
     use crate::timing::SessionClock;
-    use crate::types::Caption;
-
-    /// The states a connection reported.
-    #[derive(Default)]
-    struct States(Mutex<Vec<SessionState>>);
-
-    impl super::super::Events for States {
-        fn caption(&self, _caption: Caption<'_>) {}
-
-        fn status(&self, update: StatusUpdate) {
-            self.0.lock().unwrap().push(update.state);
-        }
-    }
 
     /// A provider like DeepL: no setup acknowledgement, so `open` returns as the socket opens
     /// and `stream` is where a Pause is first looked at.
@@ -1083,8 +1069,8 @@ mod tests {
         conn: &mut Connection,
         backlog: &mut Backlog,
         paused: bool,
-    ) -> (RunEnd, Vec<SessionState>) {
-        let events = States::default();
+    ) -> (RunEnd, Vec<Event>) {
+        let (events, mut reports) = recorder();
         let cancel = CancellationToken::new();
         let (_pause_tx, mut pause) = watch::channel(paused);
         let io = SocketIo {
@@ -1101,7 +1087,11 @@ mod tests {
             crate::realtime::TurnCounter::default(),
         );
         let end = stream(io, &mut NoAck, &mut acc, conn).await;
-        (end, events.0.into_inner().unwrap())
+        let reports = unread(&mut reports);
+        (
+            end,
+            reports.into_iter().map(|report| report.event).collect(),
+        )
     }
 
     /// A Pause that lands once the socket is open but before streaming starts: for a provider
@@ -1111,9 +1101,9 @@ mod tests {
     async fn a_pause_as_the_socket_opens_closes_it_before_running() {
         let (mut conn, mut server) = connected().await;
         let (_audio, mut backlog) = holding(1);
-        let (end, states) = stream_with(&mut conn, &mut backlog, true).await;
+        let (end, reported) = stream_with(&mut conn, &mut backlog, true).await;
         assert!(matches!(end, RunEnd::Paused), "{end:?}");
-        assert!(states.is_empty(), "reported {states:?}");
+        assert!(reported.is_empty(), "{reported:?}");
         assert!(matches!(server.next().await, Some(Ok(Message::Close(_)))));
     }
 
@@ -1124,12 +1114,12 @@ mod tests {
         let (mut conn, _server) = connected().await;
         conn.write.close().await.unwrap();
         let (_audio, mut backlog) = holding(2);
-        let (end, states) = stream_with(&mut conn, &mut backlog, false).await;
+        let (end, reported) = stream_with(&mut conn, &mut backlog, false).await;
         let RunEnd::Failed(error) = end else {
             panic!("expected a failure, got {end:?}");
         };
         assert_eq!(error.to_string(), "failed to send audio chunk");
-        assert_eq!(states, [SessionState::Running]);
+        assert_eq!(reported, [status(SessionState::Running)]);
     }
 
     /// With seven seconds behind it and the producer dropping what is said now, a connection has
@@ -1219,7 +1209,7 @@ mod tests {
     #[tokio::test]
     async fn audio_idle_fires_once_after_audio_stops_and_rearms_on_next_chunk() {
         let (mut conn, mut server) = connected().await;
-        let events = States::default();
+        let (events, _reports) = recorder();
         let (audio_tx, mut backlog) = holding(0);
         let cancel = CancellationToken::new();
         let (_pause_tx, mut pause) = watch::channel(false);
@@ -1320,7 +1310,7 @@ mod tests {
     #[tokio::test]
     async fn paced_backlog_spaces_chunks_and_keeps_live_audio_in_order() {
         let (mut conn, mut server) = connected().await;
-        let events = States::default();
+        let (events, _reports) = recorder();
         let (audio_tx, mut backlog) = holding(3);
         let cancel = CancellationToken::new();
         let (_pause_tx, mut pause) = watch::channel(false);

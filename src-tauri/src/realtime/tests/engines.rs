@@ -1,6 +1,7 @@
 //! The cloud engines' real clients through the runner, against a loopback server: the rules that
 //! every engine has to keep, each in its own way. Nothing here reaches a provider.
 
+use super::super::test_support::unread;
 use super::*;
 use crate::gemini::GeminiConfig;
 use crate::types::{Provider, TargetLanguage};
@@ -20,9 +21,7 @@ const CLOUD: [Provider; 7] = [
 /// One engine's client, running, with the test at both ends of it: its source and its server.
 struct Connected {
     provider: Provider,
-    events: mpsc::UnboundedReceiver<(Instant, Event)>,
-    audio: mpsc::Sender<AudioChunk>,
-    cancel: CancellationToken,
+    client: Client,
     server: WebSocketStream<TcpStream>,
 }
 
@@ -135,19 +134,7 @@ async fn run<P: RealtimeProtocol + Send + 'static>(
     listener: TcpListener,
     ready: &str,
 ) -> Connected {
-    let (recorder, mut events) = mpsc::unbounded_channel();
-    let (audio, audio_rx) = mpsc::channel(5);
-    let (_pause, pause) = watch::channel(false);
-    let cancel = CancellationToken::new();
-    tokio::spawn(run_session(
-        Recorder(recorder, Finals::default(), Details::default()),
-        client,
-        audio_rx,
-        cancel.clone(),
-        SessionClock::start(),
-        pause,
-        Track::default(),
-    ));
+    let mut client = Client::start(client);
     let (stream, _) = timeout(GUARD, listener.accept()).await.unwrap().unwrap();
     stream.set_nodelay(true).unwrap();
     let mut server = accept_async(stream).await.unwrap();
@@ -157,14 +144,11 @@ async fn run<P: RealtimeProtocol + Send + 'static>(
         server.send(Message::text(ready)).await.unwrap();
     }
     for state in [SessionState::Connecting, SessionState::Running] {
-        let (_, event) = timeout(GUARD, events.recv()).await.unwrap().unwrap();
-        assert_eq!(event, status(state));
+        client.expect(status(state)).await;
     }
     Connected {
         provider,
-        events,
-        audio,
-        cancel,
+        client,
         server,
     }
 }
@@ -197,7 +181,8 @@ impl Connected {
     /// 100 ms of speech, or of silence.
     async fn chunk(&self, loud: bool) {
         let pcm_le = vec![if loud { 0x22 } else { 0 }; 100 * self.rate()];
-        self.audio
+        self.client
+            .audio
             .try_send(AudioChunk { pcm_le })
             .expect("the producer queue overflowed");
         sleep(Duration::from_millis(100)).await;
@@ -305,7 +290,7 @@ async fn every_engine_is_told_that_the_audio_stopped() {
                 wrong.push((provider, spell, seen));
             }
         }
-        engine.cancel.cancel();
+        engine.client.cancel.cancel();
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
@@ -335,14 +320,15 @@ async fn the_last_words_before_the_audio_stops_are_captioned() {
         }
     }
     let mut lines = Vec::new();
-    while let Ok((at, event)) = engine.events.try_recv() {
-        if let Event::Caption { text, final_: true } = event {
-            lines.push(text);
-            assert!(at - stopped < Duration::from_secs(3), "{:?}", at - stopped);
+    for report in unread(&mut engine.client.reports) {
+        if let Some(line) = report.line() {
+            lines.push(line.to_string());
+            let after = report.at - stopped;
+            assert!(after < Duration::from_secs(3), "{after:?}");
         }
     }
     assert_eq!(lines, ["Can we meet on Friday?"]);
-    engine.cancel.cancel();
+    engine.client.cancel.cancel();
 }
 
 /// What `provider`'s server sends as `words` are heard after `line`.
@@ -384,21 +370,17 @@ async fn a_full_stop_that_comes_late_is_not_a_line() {
             engine.reply(&hears(provider, line, words)).await;
             sleep(Duration::from_secs(5)).await;
         }
-        let mut captions = Vec::new();
-        while let Ok((_, event)) = engine.events.try_recv() {
-            if let Event::Caption { .. } = event {
-                captions.push(event);
-            }
-        }
-        if captions
+        let reports = unread(&mut engine.client.reports);
+        let events: Vec<Event> = reports.into_iter().map(|report| report.event).collect();
+        if events
             != [
                 interim("Thank you for coming"),
                 final_("Thank you for coming"),
             ]
         {
-            wrong.push((provider, captions));
+            wrong.push((provider, events));
         }
-        engine.cancel.cancel();
+        engine.client.cancel.cancel();
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
@@ -424,8 +406,8 @@ async fn fluent_speech_is_not_one_endless_line() {
         }
         sleep(Duration::from_millis(300)).await;
         let (mut lines, mut open) = (Vec::new(), String::new());
-        while let Ok((_, event)) = engine.events.try_recv() {
-            match event {
+        for report in unread(&mut engine.client.reports) {
+            match report.event {
                 Event::Caption { text, final_: true } => lines.push(text),
                 Event::Caption { text, .. } => open = text,
                 _ => {}
@@ -445,6 +427,6 @@ async fn fluent_speech_is_not_one_endless_line() {
             assert!(line.len() < 220, "{provider:?}: {line}");
         }
         assert_eq!(lines.join(" "), said, "{provider:?}");
-        engine.cancel.cancel();
+        engine.client.cancel.cancel();
     }
 }

@@ -14,6 +14,8 @@ mod policy;
 mod send_timer;
 mod socket;
 #[cfg(test)]
+pub(crate) mod test_support;
+#[cfg(test)]
 mod tests;
 mod turn_timer;
 mod untranslated;
@@ -771,93 +773,6 @@ pub fn emit_caption(events: &impl Events, origin: Origin, acc: &mut TurnAccumula
     });
 }
 
-/// Drives a provider's `handle_message` the way the runner does, recording captions instead
-/// of emitting them, so each wire format can be tested without an `AppHandle` or a socket.
-#[cfg(test)]
-pub(crate) mod test_support {
-    use tokio_tungstenite::tungstenite::handshake::client::generate_request;
-
-    use super::*;
-
-    /// A provider's handshake as its server receives it: the URI the client dials, then the
-    /// request byte for byte, with the per-connection random `Sec-WebSocket-Key` masked. The
-    /// providers pin theirs with it, so a request builder they share cannot change what any one
-    /// of them sends.
-    pub fn handshake(request: Request) -> String {
-        let uri = request.uri().to_string();
-        let (bytes, key) = generate_request(request).expect("a well-formed handshake");
-        let wire = String::from_utf8(bytes).expect("an ASCII handshake");
-        format!("{uri}\n{}", wire.replace(&key, "<key>"))
-    }
-
-    /// One caption event as the runner would have emitted it.
-    #[derive(Debug, PartialEq, Eq)]
-    pub struct Emitted {
-        pub turn_id: u64,
-        pub text: String,
-        pub source_text: String,
-        pub final_: bool,
-    }
-
-    impl Emitted {
-        pub fn interim(turn_id: u64, text: &str, source_text: &str) -> Self {
-            Self::new(turn_id, text, source_text, false)
-        }
-
-        pub fn final_(turn_id: u64, text: &str, source_text: &str) -> Self {
-            Self::new(turn_id, text, source_text, true)
-        }
-
-        fn new(turn_id: u64, text: &str, source_text: &str, final_: bool) -> Self {
-            Self {
-                turn_id,
-                text: text.to_string(),
-                source_text: source_text.to_string(),
-                final_,
-            }
-        }
-
-        fn of(acc: &TurnAccumulator, final_: bool) -> Self {
-            Self::new(acc.id, &acc.text, &acc.source, final_)
-        }
-    }
-
-    pub struct Harness<P> {
-        pub proto: P,
-        pub acc: TurnAccumulator,
-        pub captions: Vec<Emitted>,
-    }
-
-    impl<P: RealtimeProtocol> Harness<P> {
-        pub fn new(proto: P) -> Self {
-            Self {
-                proto,
-                acc: TurnAccumulator::new(SessionClock::start(), 0, TurnCounter::default()),
-                captions: Vec::new(),
-            }
-        }
-
-        /// One server frame, through the same caption path as `handle_socket_message`.
-        pub fn send(&mut self, frame: &str) -> MessageOutcome {
-            let outcome = self.proto.handle_message(frame, &mut self.acc);
-            let captions = &mut self.captions;
-            apply_caption::<P>(outcome.caption, &mut self.acc, |acc, final_| {
-                captions.push(Emitted::of(acc, final_));
-            });
-            outcome
-        }
-
-        /// The runner's idle timer firing, as `close_turn` handles it.
-        pub fn finalize_idle(&mut self) {
-            self.proto.before_finalize(&mut self.acc);
-            if !self.acc.is_empty() {
-                self.captions.push(Emitted::of(&self.acc, true));
-                self.acc.next_turn();
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod unit_tests {
     use super::*;
@@ -943,19 +858,6 @@ mod unit_tests {
         assert_eq!(again, first);
     }
 
-    /// Every caption's turn, start and end, and whether it was final.
-    #[derive(Default)]
-    struct Cues(std::sync::Mutex<Vec<(u64, u64, u64, bool)>>);
-
-    impl Events for Cues {
-        fn caption(&self, c: Caption<'_>) {
-            let cue = (c.turn_id, c.start_ms, c.end_ms, c.final_);
-            self.0.lock().unwrap().push(cue);
-        }
-
-        fn status(&self, _: StatusUpdate) {}
-    }
-
     /// A long line closed between two sentences becomes two cues that meet: the first keeps its
     /// start and ends as the next sentence's first word arrives, which is where the second starts.
     #[test]
@@ -964,13 +866,16 @@ mod unit_tests {
         acc.started_ms = Some(48_000);
         acc.source = "und so ging es weiter und weiter. Dann".into();
         acc.text = format!("{}and on. Then", "and so we went on ".repeat(9));
-        let cues = Cues::default();
+        let (events, mut reports) = test_support::recorder();
         apply_caption::<crate::openai::OpenAiConfig>(
             CaptionUpdate::Interim,
             &mut acc,
-            |acc, final_| emit_caption(&cues, Origin::Microphone, acc, final_),
+            |acc, final_| emit_caption(&events, Origin::Microphone, acc, final_),
         );
-        let cues = cues.0.into_inner().unwrap();
+        let cues: Vec<_> = test_support::unread(&mut reports)
+            .iter()
+            .map(|cue| (cue.turn_id, cue.start_ms, cue.end_ms, cue.line().is_some()))
+            .collect();
         let [(0, 48_000, end, true), (1, start, _, false)] = cues[..] else {
             panic!("{cues:?}");
         };
