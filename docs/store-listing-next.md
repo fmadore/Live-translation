@@ -145,6 +145,7 @@ One sentence each, for What's new (1,500 characters, so choose) and for the rele
 - Two animations that kept the processor busy are gone.
 - *Get a key* and the other links open in the browser.
 - The overlay's move controls fit a small overlay.
+- With enlarged text, a question opens at its beginning instead of at its buttons.
 
 **Windows only:** the app says when the chosen output is unplugged. A small log of the app's own
 problems stays on the computer ([privacy](privacy.md#problem-log-windows)). **macOS only:** capturing one

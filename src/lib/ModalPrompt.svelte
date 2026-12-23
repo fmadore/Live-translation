@@ -14,7 +14,7 @@
 	// and a recovery spool found at launch — and the settings panel, which is not a decision at
 	// all but needs the same chrome and a wider box.
 
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import type { Snippet } from 'svelte';
 	import ToolButton from './ui/ToolButton.svelte';
 
@@ -52,6 +52,7 @@
 	const titleId = $props.id();
 
 	let prompt = $state<HTMLDivElement | null>(null);
+	let heading = $state<HTMLHeadingElement | null>(null);
 	const token = Symbol('dialog');
 
 	// Answering the dialog puts focus back where it was taken from. Captured before the callers
@@ -64,6 +65,14 @@
 			? chosen
 			: prompt?.querySelector<HTMLElement>('button, input, select')
 		)?.focus();
+		// With large text a prompt can be taller than the window, and the focus on its safe answer
+		// scrolled it past what it asks. It opens at its top then, with the focus on its title, as
+		// the ARIA Authoring Practices advise. After the callers' own focus, hence the tick.
+		void tick().then(() => {
+			if (!prompt?.scrollTop) return;
+			heading?.focus();
+			prompt.scrollTop = 0;
+		});
 		return () => {
 			openDialogs.splice(openDialogs.indexOf(token), 1);
 			opener?.focus?.();
@@ -100,7 +109,7 @@
 		if (!prompt?.contains(active)) {
 			event.preventDefault();
 			(event.shiftKey ? last : first).focus();
-		} else if (event.shiftKey && active === first) {
+		} else if (event.shiftKey && (active === first || active === heading)) {
 			event.preventDefault();
 			last.focus();
 		} else if (!event.shiftKey && active === last) {
@@ -123,7 +132,7 @@
 		aria-labelledby={titleId}
 	>
 		<div class="header">
-			<h2 id={titleId}>{title}</h2>
+			<h2 id={titleId} bind:this={heading} tabindex="-1">{title}</h2>
 			{#if onDismiss && dismissLabel}
 				<ToolButton class="icon dismiss" aria-label={dismissLabel} onclick={onDismiss}>
 					<svg
@@ -192,6 +201,7 @@
 		gap: var(--space-3);
 	}
 	h2 {
+		outline: none;
 		flex: 1;
 		margin: 0;
 		font-size: var(--type-title);
