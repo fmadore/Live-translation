@@ -347,7 +347,9 @@ device too (`Whisper model loaded device=…`).
 - **It ends with the app.** The helper ends when its input closes, so also whenever the app exits,
   however it exits, but not while it is stuck in a hung driver call. On Windows it is therefore
   put in a job object that ends it when the app's handle to the job closes, which Windows does
-  at exit, so a hung helper cannot be left holding the graphics processor.
+  at exit, so a hung helper cannot be left holding the graphics processor. The same call can
+  outlast the app's own kill, after a window timed out or its audio was discarded, so the app
+  waits five seconds for a killed helper and then goes on without it, and the log says so.
 - **Integrity.** The helper reads the model through Rust's filesystem API and checks its size
   and SHA-256 again before whisper.cpp sees it, as the app does.
 - **Speed is not measured yet.** GitHub's runners have no graphics processor. Before an event,
