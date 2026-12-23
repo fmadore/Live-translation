@@ -140,7 +140,7 @@ it('resumes the run, clock and record, when the replacement reports', async () =
 	applyStatus(quota);
 	vi.setSystemTime(FAILED + 10_000);
 	applyStatus({ state: 'running', origin: 'system' });
-	expect(get(run).endedAt).toBeNull();
+	expect(get(run)).toMatchObject({ endedAt: null, failed: false });
 	expect(get(isRunning)).toBe(true);
 	expect(get(sessionStartedAt)).toBe(STARTED);
 	expect((await record()).endedAt).toBeNull();

@@ -204,6 +204,7 @@ describe('session coordination', () => {
 			pauseSession: vi.fn()
 		});
 		expect(await controller.start(get(options))).toBe(false);
+		expect(get(run)).toMatchObject({ phase: 'over', failed: true });
 		expect(get(sessionStartedAt)).toBeNull();
 		expect(get(statusMessage)).toContain('missing credential');
 		expect(get(controller.busy)).toBe(false);
