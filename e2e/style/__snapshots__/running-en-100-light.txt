@@ -159,11 +159,11 @@ div.stage-panel.running[role=tabpanel] "Live" › section.monitor › p.sr-only[
 div.stage-panel.running[role=tabpanel] "Live" › section.monitor › p.warn.live-slot[role=status] { font-size: 12px; line-height: 1.5; text-wrap-style: pretty; color: #8a4a00; position: absolute; width: 1px; height: 1px; overflow: hidden; padding: 8px 12px; margin: 0px; border: 1px solid rgba(224, 138, 0, 0.4); border-radius: 4px; background-color: rgba(224, 138, 0, 0.08) }
 div.stage-panel.running[role=tabpanel] "Live" › section.monitor › div.log-frame { display: flex; position: relative; flex-direction: column }
 div.log-scroll[role=region] "Transcript" { overflow: auto }
-div.log-scroll[role=region] "Transcript" › ul.log { display: flex; flex-direction: column; gap: 8px; padding: 0px; margin: 0px }
-div.log-scroll[role=region] "Transcript" › ul.log › li.origin-system { display: grid; grid-template-columns: 68px 1fr; gap: 12px }
-div.log-scroll[role=region] "Transcript" › ul.log › li.origin-system › span.side { font-size: 11px; font-weight: 500; line-height: 1.5; letter-spacing: 1.32px; text-transform: uppercase; color: #555e6c; display: block; padding: 2px 0px 0px }
-div.log-scroll[role=region] "Transcript" › ul.log › li.origin-system › span.text { font-size: 13px; line-height: 1.5; text-wrap-style: pretty; color: #555e6c; display: block; max-width: 558.7px }
-div.log-scroll[role=region] "Transcript" › ul.log › li.origin-microphone { display: grid; grid-template-columns: 68px 1fr; gap: 12px }
-div.log-scroll[role=region] "Transcript" › ul.log › li.origin-microphone › span.side { font-size: 11px; font-weight: 500; line-height: 1.5; letter-spacing: 1.32px; text-transform: uppercase; color: #2356b8; display: block; padding: 2px 0px 0px }
-div.log-scroll[role=region] "Transcript" › ul.log › li.origin-microphone › span.text { font-size: 13px; line-height: 1.5; text-wrap-style: pretty; color: #555e6c; display: block; max-width: 558.7px }
+div.log-scroll[role=region] "Transcript" › ul.log.named { display: flex; flex-direction: column; gap: 8px; padding: 0px; margin: 0px }
+div.log-scroll[role=region] "Transcript" › ul.log.named › li:nth(1) { display: grid; grid-template-columns: 68px minmax(0px, 1fr); gap: 12px }
+div.log-scroll[role=region] "Transcript" › ul.log.named › li:nth(1) › span.side.system { font-size: 11px; font-weight: 500; line-height: 1.5; letter-spacing: 1.32px; text-transform: uppercase; color: #555e6c; display: block; padding: 2px 0px 0px }
+div.log-scroll[role=region] "Transcript" › ul.log.named › li:nth(1) › span.text { font-size: 13px; line-height: 1.5; text-wrap-style: pretty; overflow-wrap: anywhere; color: #555e6c; display: block; max-width: 558.7px }
+div.log-scroll[role=region] "Transcript" › ul.log.named › li:nth(2) { display: grid; grid-template-columns: 68px minmax(0px, 1fr); gap: 12px }
+div.log-scroll[role=region] "Transcript" › ul.log.named › li:nth(2) › span.side.microphone { font-size: 11px; font-weight: 500; line-height: 1.5; letter-spacing: 1.32px; text-transform: uppercase; color: #2356b8; display: block; padding: 2px 0px 0px }
+div.log-scroll[role=region] "Transcript" › ul.log.named › li:nth(2) › span.text { font-size: 13px; line-height: 1.5; text-wrap-style: pretty; overflow-wrap: anywhere; color: #555e6c; display: block; max-width: 558.7px }
 body › div › div { white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden }

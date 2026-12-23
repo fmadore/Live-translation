@@ -80,6 +80,8 @@ aside.rail › section.rail-section:nth(2) › div.meters › div.meter › span
 aside.rail › section.rail-section:nth(2) › div.meters › div.meter › div.track[role=meter] "Raummikrofon" { position: relative; height: 8px; overflow: hidden; border: 1px solid #1f242b; border-radius: 4px; background-color: #191d23 }
 aside.rail … div.track[role=meter] "Raummikrofon" › div.fill { position: absolute; background-image: linear-gradient(90deg, #5ad1a0, #5ad1a0 78%, #ffb454); transform: scale(0, 1) }
 aside.rail … div.track[role=meter] "Raummikrofon" › div.hatch { position: absolute; background-image: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 5px, #0e1013 5px, #0e1013 7px) }
+aside.rail › section.rail-section:nth(2) › button.ui-tool.ghost.sm.open-recording "Aufnahme transkribieren…" { font-size: 12px; font-weight: 500; line-height: 1; text-align: center; color: #c3c9d2; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0px; max-width: 100%; padding: 4px 12px; margin: 8px 0px 0px; border: 1px solid #262b33; border-radius: 4px; background-color: rgba(0, 0, 0, 0) }
+aside.rail … button.ui-tool.ghost.sm.open-recording "Aufnahme transkribieren…" › svg { display: block; width: 14px; height: 14px }
 aside.rail › div.divider:nth(2) { flex: 0 0 auto; max-width: 380px; height: 1px; background-color: #1f242b }
 aside.rail › section.rail-section:nth(3) { display: flex; flex-direction: column; flex: 0 0 auto; gap: 8px; max-width: 380px }
 aside.rail › section.rail-section:nth(3) › div.step-head { display: flex; align-items: center; gap: 8px }
