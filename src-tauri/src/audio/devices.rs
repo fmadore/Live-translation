@@ -287,17 +287,29 @@ fn enumerate_outputs() -> anyhow::Result<Vec<AudioDevice>> {
         .ok()
         .and_then(|d| d.get_id().ok());
     let collection = enumerator.get_device_collection(Direction::Render)?;
-    let mut devices = Vec::new();
-    for index in 0..collection.get_nbr_devices()? {
+    let output = |index| -> anyhow::Result<AudioDevice> {
         let device = collection.get_device_at_index(index)?;
         let id = device.get_id()?;
-        devices.push(AudioDevice {
+        Ok(AudioDevice {
             is_default: Some(&id) == default_id.as_ref(),
             id,
             name: device.get_friendlyname()?,
-        });
-    }
-    Ok(devices)
+        })
+    };
+    Ok(readable((0..collection.get_nbr_devices()?).map(output)))
+}
+
+/// The outputs that could be read. One that could not, just unplugged or half removed by its
+/// driver, is left out and logged: the others are still there to choose from.
+#[cfg(any(windows, test))]
+fn readable(outputs: impl Iterator<Item = anyhow::Result<AudioDevice>>) -> Vec<AudioDevice> {
+    outputs
+        .filter_map(|output| {
+            output
+                .inspect_err(|error| tracing::warn!("an audio output was left out: {error:#}"))
+                .ok()
+        })
+        .collect()
 }
 
 #[cfg(all(test, windows))]
@@ -617,6 +629,21 @@ mod presence_tests {
         lists.replace(Some(vec!["speakers", "headset"]));
         assert!(watched.poll());
         assert!(!watched.poll());
+    }
+
+    #[test]
+    fn an_output_that_cannot_be_read_does_not_hide_the_others() {
+        let output = |id: &str| {
+            Ok(AudioDevice {
+                id: id.into(),
+                name: id.into(),
+                is_default: false,
+            })
+        };
+        let unreadable = Err(anyhow::anyhow!("Element not found. (0x80070490)"));
+        let outputs = readable([output("speakers"), unreadable, output("headset")].into_iter());
+        let ids: Vec<_> = outputs.iter().map(|output| output.id.as_str()).collect();
+        assert_eq!(ids, ["speakers", "headset"]);
     }
 
     #[cfg(target_os = "linux")]

@@ -15,9 +15,8 @@ use crate::audio::devices::PresenceCheck;
 use crate::audio::supervisor::{Rebind, Supervisor};
 use crate::types::{AudioLevel, Origin};
 
-/// `wasapi`'s fallible calls return `Box<dyn Error>`, which is neither `Send` nor
-/// `Sync` and so cannot flow into `anyhow` through `?` or `.context()`. This bridges
-/// them by stringifying the error behind a static context message.
+/// Turns an error of `wasapi`'s into text behind a static context message. It can carry an object
+/// of the COM apartment it was made in, which the capture thread leaves before anything reads it.
 trait WasapiCtx<T> {
     fn ctx(self, msg: &'static str) -> Result<T>;
 }
@@ -73,16 +72,6 @@ impl Loopback {
     }
 }
 
-/// The failure to report when a lost stream could not be opened again. A default that changed
-/// (no interruption) is why it was reopened, not what went wrong; any other interruption is the
-/// cause, and may have a sentence of its own (a disconnected output).
-fn recovery_failure(
-    interruption: Option<anyhow::Error>,
-    reopening: anyhow::Error,
-) -> anyhow::Error {
-    interruption.unwrap_or(reopening)
-}
-
 fn open_loopback(device_id: Option<&str>, capture: &SystemCapture) -> Result<Loopback> {
     let mut source = match capture {
         SystemCapture::Output => Source::output(device_id.map(str::to_owned))?,
@@ -127,7 +116,7 @@ pub fn run(
             active.close();
             ended
         },
-        recovery_failure,
+        super::recovery_failure,
     )
 }
 
@@ -158,13 +147,21 @@ impl Source {
     fn output(device_id: Option<String>) -> Result<Self> {
         let enumerator = DeviceEnumerator::new().ctx("failed to create device enumerator")?;
         let device = match device_id {
-            // An id Windows no longer knows is an output that has gone: the operator
-            // gets the sentence for that, as when it goes mid-session, and the log keeps
-            // what Windows said.
-            Some(id) => enumerator.get_device(&id).map_err(|error| {
-                tracing::warn!(%error, "selected output device unavailable");
-                crate::audio::CaptureLost::OutputDisconnected
-            })?,
+            // An output that has gone: the operator gets the sentence for that, as when it goes
+            // mid-session, and the log keeps what Windows said. Windows also remembers the ids of
+            // outputs that are unplugged or switched off, and hands those out as if they were
+            // there; opening one then fails with a technical error.
+            Some(id) => {
+                let device = enumerator.get_device(&id).map_err(|error| {
+                    tracing::warn!(%error, "selected output device unavailable");
+                    crate::audio::CaptureLost::OutputDisconnected
+                })?;
+                anyhow::ensure!(
+                    is_active(&device),
+                    crate::audio::CaptureLost::OutputDisconnected
+                );
+                device
+            }
             None => enumerator
                 .get_default_device(Direction::Render)
                 .ctx("no default render device")?,
@@ -261,6 +258,11 @@ fn start(
     Ok((event, reader))
 }
 
+/// Whether an output is there to be captured: plugged in and switched on.
+fn is_active(output: &wasapi::Device) -> bool {
+    matches!(output.get_state(), Ok(wasapi::DeviceState::Active))
+}
+
 /// Fail once what is being captured has gone, or ask for a [`Rebind`] when
 /// capturing the system default (`follow_default`) and Windows switched the default render
 /// endpoint (for example when Bluetooth headphones connect mid-meeting). An explicitly
@@ -283,7 +285,7 @@ fn ensure_present(
             return Err(Rebind("default output device changed").into());
         }
         anyhow::ensure!(
-            device.is_none_or(|d| matches!(d.get_state(), Ok(wasapi::DeviceState::Active))),
+            device.is_none_or(is_active),
             crate::audio::CaptureLost::OutputDisconnected
         );
     }
@@ -436,18 +438,6 @@ mod tests {
 
     fn bytes<const N: usize>(samples: impl IntoIterator<Item = [u8; N]>) -> Vec<u8> {
         samples.into_iter().flatten().collect()
-    }
-
-    /// #372: after a default switch, the error to show is why the new output would not open;
-    /// a disconnected output keeps its own sentence.
-    #[test]
-    fn a_failed_recovery_reports_what_went_wrong() {
-        let reopening = || anyhow::anyhow!("failed to initialise loopback client");
-        let failure = recovery_failure(None, reopening());
-        assert_eq!(failure.to_string(), reopening().to_string());
-        let lost = anyhow::Error::new(crate::audio::CaptureLost::OutputDisconnected);
-        let failure = recovery_failure(Some(lost), reopening());
-        assert!(failure.is::<crate::audio::CaptureLost>());
     }
 
     #[test]
