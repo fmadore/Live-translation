@@ -1,5 +1,5 @@
 name: Feature request
-description: Propose a focused improvement to the operator, overlay, audio pipeline, or Windows integration.
+description: Propose a focused improvement to the operator window, the overlay, the audio or the way the app fits into Windows, macOS or Linux.
 title: "[Feature]: "
 labels:
   - enhancement
@@ -48,4 +48,4 @@ body:
     id: constraints
     attributes:
       label: Constraints and alternatives
-      description: Note hardware, Windows-version, offline, billing, privacy, or Store-policy constraints.
+      description: Note hardware, system-version, offline, billing, privacy, or Store-policy constraints.

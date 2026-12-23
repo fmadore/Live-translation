@@ -8,7 +8,8 @@ sessions locally** before starting a meeting (off by default). Switching it on m
 finalised lines from that point onward without saving earlier lines retroactively.
 
 Each Start begins a new session file under
-`%LOCALAPPDATA%\io.github.fmadore.live-translation\history\<session-id>.json` on Windows,
+`%LOCALAPPDATA%\io.github.fmadore.live-translation\history\<session-id>.json` on Windows (the
+Microsoft Store copy has [a folder of its own](privacy.md#windows)),
 `~/Library/Application Support/io.github.fmadore.live-translation/history/` on macOS, or
 `~/.local/share/io.github.fmadore.live-translation/history/` on Linux. The first
 line writes immediately; after that, new lines flush at most every 5 seconds. Stop, quit, retry

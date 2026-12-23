@@ -114,8 +114,9 @@ Recovery is **off by default**. If you turn on *Keep a local recovery copy while
 app periodically saves finalised caption lines from the current session to a single file in its
 local application-data folder:
 
-`%LOCALAPPDATA%\io.github.fmadore.live-translation\recovery\transcript.json` (on Windows; see
-[macOS](#macos) and [Linux](#linux) for the corresponding folders on those systems)
+`%LOCALAPPDATA%\io.github.fmadore.live-translation\recovery\transcript.json` (on Windows; the
+Microsoft Store copy [has a folder of its own](#windows), and so have [macOS](#macos) and
+[Linux](#linux))
 
 - It stores only finalised caption text and any transcript markers (text and timestamp), including
   markers added before the first caption. It never stores audio, API keys, provider identities or
@@ -136,8 +137,9 @@ You can delete the file manually at any time without affecting the app.
 History is **off by default**. Turning on *Automatically save sessions locally* progressively saves
 finalised raw caption lines from that point onward, one file per session, under:
 
-`%LOCALAPPDATA%\io.github.fmadore.live-translation\history\<session-id>.json` (on Windows; see
-[macOS](#macos) and [Linux](#linux) for the corresponding folders on those systems)
+`%LOCALAPPDATA%\io.github.fmadore.live-translation\history\<session-id>.json` (on Windows; the
+Microsoft Store copy [has a folder of its own](#windows), and so have [macOS](#macos) and
+[Linux](#linux))
 
 Each file stores its optional title, start time, duration through the last save, output mode,
 known language details, raw translated and source text with cue timing, and any transcript markers
@@ -161,7 +163,8 @@ When something goes wrong, the installed Windows app writes a line about it to a
 its local application-data folder, so that you have something to look at, or to attach to a bug
 report if you choose to:
 
-`%LOCALAPPDATA%\io.github.fmadore.live-translation\logs\live-translation.log`
+`%LOCALAPPDATA%\io.github.fmadore.live-translation\logs\live-translation.log` (the Microsoft Store
+copy [has a folder of its own](#windows))
 
 - It holds the app's own warnings and errors with their time: for example a lost connection and what
   the provider answered, a microphone that stopped, or where in its code the app crashed. A line can
@@ -305,6 +308,21 @@ third party, and hides the tip jar if the App Store is unreachable or payments a
 
 On every platform, supporting development is entirely optional, unlocks no extra features and
 changes nothing in the app. Cloud provider charges remain separate.
+
+## Windows
+
+Where this policy names the folder `%LOCALAPPDATA%\io.github.fmadore.live-translation`, that is the
+one of a copy installed from GitHub. Its installer's uninstaller offers to delete the folder; the
+MSI's leaves it, and you can delete it yourself.
+
+Windows gives the Microsoft Store copy a private folder instead, and deletes it when you uninstall
+the app:
+
+`%LOCALAPPDATA%\Packages\49346FMadore.LiveTranslationSubtitles_6yxybgjxsxtpc\LocalCache\Local\io.github.fmadore.live-translation`
+
+If a copy from GitHub was on the same PC before, the Store copy goes on using the files it left where
+they are, and puts new ones in its own folder. API keys are in Windows Credential Manager either
+way, and stay there after you uninstall the app: click **Remove** beside each saved key first.
 
 ## macOS
 
