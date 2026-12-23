@@ -1273,6 +1273,7 @@ export const fr: Messages = {
 		nothingHeard: 'Aucune parole détectée — rien n’a été copié dans le presse-papiers.',
 		copyFailed:
 			'Impossible de copier dans le presse-papiers — copiez le texte ci-dessous manuellement.',
+		earlierWaits: 'Un texte précédent attend encore d’être copié. Fermez celui-ci pour le voir.',
 		copyAgain: 'Copier à nouveau',
 		copiedAgain: 'Copié',
 		dismiss: 'Fermer',

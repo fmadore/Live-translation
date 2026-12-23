@@ -1336,6 +1336,8 @@ export const en = {
 		copied: 'Copied to clipboard — paste with Ctrl+V',
 		nothingHeard: 'Nothing was heard — nothing was copied to the clipboard.',
 		copyFailed: 'Could not copy to the clipboard — copy the text below manually.',
+		/** Beside a newer text, when the clipboard refused an older one. */
+		earlierWaits: 'An earlier text still waits to be copied. Dismiss this one to see it.',
 		copyAgain: 'Copy again',
 		copiedAgain: 'Copied',
 		dismiss: 'Dismiss',

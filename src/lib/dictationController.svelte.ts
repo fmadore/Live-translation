@@ -93,6 +93,12 @@ export class DictationController {
 		return this.#refused.length > 0 && !this.#quitHeld;
 	}
 
+	/** Whether the clipboard refused an earlier text than the one shown, which `dismiss` brings
+	 *  back. */
+	get earlierWaits(): boolean {
+		return this.#refused.some((result) => result.text !== this.lastResult?.text);
+	}
+
 	/** Start collecting a dictation run, clearing any previous result banner. `continued` keeps
 	 *  the text of the run whose microphone was lost, so the clipboard ends up with all of it. */
 	begin = (continued = false): void => {

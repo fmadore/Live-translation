@@ -1265,6 +1265,8 @@ export const de: Messages = {
 		nothingHeard: 'Nichts erkannt – nichts in die Zwischenablage kopiert.',
 		copyFailed:
 			'Kopieren in die Zwischenablage fehlgeschlagen – kopieren Sie den Text unten manuell.',
+		earlierWaits:
+			'Ein früherer Text wartet noch darauf, kopiert zu werden. Schließen Sie diesen, um ihn zu sehen.',
 		copyAgain: 'Erneut kopieren',
 		copiedAgain: 'Kopiert',
 		dismiss: 'Schließen',

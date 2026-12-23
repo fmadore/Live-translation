@@ -46,12 +46,13 @@ what you speak into another language when Translation mode is selected.
   While it is paused, **Resume** stands beside **Stop & copy**.
 - **If something interrupts it.** When the microphone fails, retrying from the message carries on
   the same dictation with the words you already said. Text the clipboard refuses stays in the window
-  until you copy or dismiss it: if you dictate again meanwhile, it comes back once you dismiss the
-  newer text. Quitting the app while you dictate copies the text first; if the clipboard refuses it,
-  the window stays open with the text on screen, and quitting again goes ahead. The same goes for
-  signing out, restarting or shutting down: with dictated text, a running session, or captions that
-  are neither saved nor in the [history](transcript-history.md), Windows says that Live Translation
-  is holding it up, and the app asks what to do.
+  until you copy or dismiss it: if you dictate again meanwhile, the panel says that it still waits,
+  and it comes back once you dismiss the newer text. Quitting the app while you dictate copies the
+  text first; if the clipboard refuses it, the window stays open with the text on screen, and
+  quitting again goes ahead. The same goes for signing out, restarting or shutting down: with
+  dictated text, a running session, or captions that are neither saved nor in the
+  [history](transcript-history.md), Windows says that Live Translation is holding it up, and the app
+  asks what to do.
 - **Store-safe by design.** Dictation writes only plain text to the system clipboard; it never
   simulates keystrokes, hooks the keyboard or requests macOS Accessibility permissions.
 
