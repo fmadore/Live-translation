@@ -302,7 +302,7 @@
 		{#snippet action()}
 			<!-- Placement is never final: re-entering move mode is the way to adjust position and
 			     caption size, so the row keeps a button in both states. -->
-			<OverlayMoveButton wording="place" size="sm" icon={false} idleVariant="ghost" />
+			<OverlayMoveButton size="sm" icon={false} idleVariant="ghost" />
 		{/snippet}
 	</ChecklistRow>
 

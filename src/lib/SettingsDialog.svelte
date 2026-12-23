@@ -121,7 +121,7 @@
 					<!-- Placement mode is the preview: the overlay stands a sample caption in, set in
 					     whatever is chosen above. Same button and same labels as the pre-flight
 					     check, because it is the same thing being done. -->
-					<OverlayMoveButton wording="place" wide disabled={browserMode} />
+					<OverlayMoveButton wide disabled={browserMode} />
 					<OverlayPresets disabled={browserMode} />
 				</div>
 			{:else if tab === 'reading'}

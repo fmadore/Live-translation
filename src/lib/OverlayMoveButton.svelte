@@ -1,7 +1,6 @@
 <script lang="ts">
 	import ToolButton from './ui/ToolButton.svelte';
 	import { t } from './i18n';
-	import { overlayPlaced } from './stores';
 	import { overlayContext } from './operatorContext';
 
 	/** The one button that puts the overlay into move mode and takes it out again, wherever it
@@ -10,17 +9,12 @@
 	 *  Its name changes with the state, so it is not also a pressed toggle (see
 	 *  `docs/accessibility.md`); while moving, "Done" is the primary action instead. */
 	let {
-		wording,
 		idleVariant = 'default',
 		size = 'md',
 		wide = false,
 		icon = true,
 		disabled = false
 	}: {
-		/** Whose words it uses: `move` is the running rail's (moving, then finishing moving),
-		 *  `place` the pre-flight row's and Settings' (placing or adjusting, then finishing
-		 *  placing), each from its own part of the catalog. */
-		wording: 'move' | 'place';
 		/** How the button is drawn while not moving. */
 		idleVariant?: 'default' | 'ghost' | 'warn';
 		size?: 'sm' | 'md';
@@ -30,29 +24,6 @@
 	} = $props();
 
 	const overlay = overlayContext();
-
-	const label = $derived(
-		wording === 'move'
-			? overlay.moveOverlay
-				? $t.overlayControls.moveDoneLabel
-				: $t.overlayControls.moveLabel
-			: overlay.moveOverlay
-				? $t.preflight.overlay.doneLabel
-				: $overlayPlaced
-					? $t.preflight.overlay.adjustLabel
-					: $t.preflight.overlay.placeLabel
-	);
-	const text = $derived(
-		wording === 'move'
-			? overlay.moveOverlay
-				? $t.overlayControls.done
-				: $t.overlayControls.move
-			: overlay.moveOverlay
-				? $t.preflight.overlay.done
-				: $overlayPlaced
-					? $t.preflight.overlay.adjust
-					: $t.preflight.overlay.place
-	);
 </script>
 
 <ToolButton
@@ -60,7 +31,7 @@
 	{size}
 	{disabled}
 	variant={overlay.moveOverlay ? 'primary' : idleVariant}
-	aria-label={label}
+	aria-label={overlay.moveOverlay ? $t.overlayControls.doneLabel : undefined}
 	onclick={overlay.toggleMoveOverlay}
 >
 	{#if icon}
@@ -80,5 +51,5 @@
 			/>
 		</svg>
 	{/if}
-	{text}
+	{overlay.moveOverlay ? $t.overlayControls.done : $t.overlayControls.move}
 </ToolButton>

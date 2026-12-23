@@ -15,7 +15,13 @@
 		reportedUsage
 	} from './stores';
 	import { ledgerCost, runTracks } from './billing';
-	import { engineName, formatUsd, providerDetectsLanguage, spokenLanguageFor } from './providers';
+	import {
+		PROVIDER_META,
+		engineName,
+		formatUsd,
+		providerDetectsLanguage,
+		spokenLanguageFor
+	} from './providers';
 	import { secondCaptionLanguageOf, streamCount } from './types';
 	import { overlayContext } from './operatorContext';
 	import type { SessionClock } from './sessionClock.svelte';
@@ -70,6 +76,7 @@
 	// Every source streams once per caption language, and each stream is billed; shared with
 	// the pre-flight checklist's cost row (`streamCount`).
 	const billing = $derived(streamCount(usesMic, usesSystem, billedOptions));
+	const free = $derived(PROVIDER_META[$options.provider].hourlyRate === null);
 </script>
 
 <div class="rail-head">
@@ -109,7 +116,14 @@
 		</span>
 	</div>
 	<div class="chip">
-		<span class="chip-label">{$t.rail.chip.roomReads}</span>
+		<!-- Nobody in the room reads a dictation. -->
+		<span class="chip-label">
+			{!dictating
+				? $t.rail.chip.roomReads
+				: providerDetectsLanguage($options.provider)
+					? $t.rail.step.spokenLanguage
+					: $t.usability.language}
+		</span>
 		<span class="chip-value">{roomReadsLabel}</span>
 	</div>
 	<div class="chip">
@@ -141,31 +155,34 @@
 	<LiveActivity now={clock.now} microphone={usesMic} system={usesSystem} />
 </div>
 
-<div class="cost-card">
-	<div class="cost-figures">
-		{#if $options.provider !== 'ondevice'}
+<!-- A dictation that costs nothing has nothing to say here. -->
+{#if !(free && dictating)}
+	<div class="cost-card">
+		<div class="cost-figures">
 			<div class="figure">
-				<span class="chip-label">{$t.cost.estimate}</span>
+				<span class="chip-label">{free ? $t.preflight.cost.title : $t.cost.estimate}</span>
 				<span class="figure-value mint">
-					{formatUsd(
-						ledgerCost(
-							runTracks(usesMic, usesSystem, billedOptions),
-							$options.provider,
-							$billingChanges,
-							clock.elapsedMs,
-							$reportedUsage
-						),
-						$localeTag
-					)}
+					{free
+						? $t.cost.free
+						: formatUsd(
+								ledgerCost(
+									runTracks(usesMic, usesSystem, billedOptions),
+									$options.provider,
+									$billingChanges,
+									clock.elapsedMs,
+									$reportedUsage
+								),
+								$localeTag
+							)}
 				</span>
 			</div>
-			{#each billing.tags as tag (tag)}
-				<span class="cost-tag">{$t.cost[tag]}</span>
-			{/each}
-		{/if}
+			{#if !free}{#each billing.tags as tag (tag)}
+					<span class="cost-tag">{$t.cost[tag]}</span>
+				{/each}{/if}
+		</div>
+		<p class="cost-note">{$t.provider.costNote[$options.provider]}</p>
 	</div>
-	<p class="cost-note">{$t.provider.costNote[$options.provider]}</p>
-</div>
+{/if}
 
 {#if !dictating}
 	<div class="divider"></div>
@@ -174,15 +191,9 @@
 		<CaptionAppearance heading={$t.overlayControls.heading} compact collapsibleStyle>
 			{#snippet primaryActions()}
 				<div class="overlay-actions">
-					<!-- Both labels are a single verb on screen, which is all the space allows and
-					     all a sighted operator needs beside the "Overlay" heading; the accessible name
-					     says what is being moved or hidden. -->
-					<OverlayMoveButton wording="move" />
+					<OverlayMoveButton />
 					<ToolButton
 						variant={overlay.overlayVisible ? 'default' : 'warn'}
-						aria-label={overlay.overlayVisible
-							? $t.overlayControls.hideLabel
-							: $t.overlayControls.showLabel}
 						onclick={overlay.toggleOverlayVisible}
 					>
 						<svg

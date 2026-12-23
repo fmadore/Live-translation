@@ -715,12 +715,9 @@ export const fr: Messages = {
 		resetLabel: 'Rétablir l’apparence par défaut de la surimpression',
 		move: 'Déplacer les sous-titres',
 		done: 'Terminé',
-		moveLabel: 'Déplacer les sous-titres',
-		moveDoneLabel: 'Terminer le déplacement de la surimpression',
+		doneLabel: 'Terminé : fin du déplacement des sous-titres',
 		show: 'Afficher les sous-titres',
 		hide: 'Masquer les sous-titres',
-		showLabel: 'Afficher la surimpression',
-		hideLabel: 'Masquer la surimpression',
 		fit: {
 			smaller: (size: number, rows: number) =>
 				rows === 1
@@ -980,13 +977,7 @@ export const fr: Messages = {
 		overlay: {
 			title: 'Placement de la surimpression',
 			placed: 'Placée — les sous-titres apparaîtront là où vous les avez verrouillés',
-			unplaced: 'Pas encore placée — les sous-titres se placeront en bas au centre de cet écran',
-			place: 'Déplacer les sous-titres',
-			adjust: 'Déplacer les sous-titres',
-			done: 'Terminé',
-			placeLabel: 'Déplacer les sous-titres',
-			adjustLabel: 'Déplacer les sous-titres',
-			doneLabel: 'Terminer le placement de la surimpression'
+			unplaced: 'Pas encore placée — les sous-titres se placeront en bas au centre de cet écran'
 		},
 
 		cost: {

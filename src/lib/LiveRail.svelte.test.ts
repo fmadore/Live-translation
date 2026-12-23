@@ -16,12 +16,13 @@ const clock = {
 	elapsed: '1:00:00'
 } as unknown as SessionClock;
 
-function rail(rehearsing: boolean) {
+function rail(rehearsing: boolean, dictating = false) {
 	return render(LiveRail, {
 		context: operatorContextMap({ overlay: createOverlayController() }),
 		props: {
 			clock,
 			rehearsing,
+			dictating,
 			// As the page derives them: a rehearsal is one System stream whatever source is saved.
 			usesMic: !rehearsing,
 			usesSystem: true
@@ -95,8 +96,34 @@ it('counts each caption language of a rehearsal as its own stream', () => {
 	view.unmount();
 });
 
+it('says a free engine is free, and nothing at all of it in a dictation', () => {
+	options.set({
+		...DEFAULT_START_OPTIONS,
+		mode: 'transcribe',
+		provider: 'whisper',
+		source: 'both'
+	});
+	const running = rail(false);
+	expect(running.getByText('Running cost').nextElementSibling).toHaveTextContent('Free');
+	expect(running.container).not.toHaveTextContent('$0.00');
+	expect(running.queryByText('×2 sources')).toBeNull();
+	running.unmount();
+
+	const dictating = rail(false, true);
+	expect(dictating.queryByText('Running cost')).toBeNull();
+	expect(dictating.queryByText('Room reads')).toBeNull();
+	expect(dictating.getByText('Spoken language').nextElementSibling).toHaveTextContent('Auto');
+	dictating.unmount();
+});
+
+it('names the overlay’s button by the words on it', () => {
+	const view = rail(false);
+	expect(view.getByRole('button', { name: 'Hide overlay' })).toHaveTextContent('Hide overlay');
+	view.unmount();
+});
+
 // Review D21: the name already flips between moving and finishing, so a pressed state on top of
-// it was read as "Finish moving the overlay, toggle button, pressed".
+// it was read as "Done moving the overlay, toggle button, pressed".
 it('names the move button by what a press does, without a pressed state', async () => {
 	const overlay = createOverlayController({
 		...api,
@@ -111,7 +138,7 @@ it('names the move button by what a press does, without a pressed state', async 
 	const move = view.getByRole('button', { name: 'Move overlay' });
 	expect(move).not.toHaveAttribute('aria-pressed');
 	await fireEvent.click(move);
-	const done = await waitFor(() => view.getByRole('button', { name: 'Finish moving the overlay' }));
+	const done = await waitFor(() => view.getByRole('button', { name: 'Done moving the overlay' }));
 	expect(done).not.toHaveAttribute('aria-pressed');
 	view.unmount();
 });

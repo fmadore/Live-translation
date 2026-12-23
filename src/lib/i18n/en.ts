@@ -738,12 +738,9 @@ export const en = {
 		resetLabel: 'Reset the overlay to how it looks by default',
 		move: 'Move overlay',
 		done: 'Done',
-		moveLabel: 'Move overlay',
-		moveDoneLabel: 'Finish moving the overlay',
+		doneLabel: 'Done moving the overlay',
 		show: 'Show overlay',
 		hide: 'Hide overlay',
-		showLabel: 'Show the overlay',
-		hideLabel: 'Hide the overlay',
 		// The overlay's report that its rows are drawn smaller than the size above, or not at
 		// all. The visible notice gives the size; the announcement does not, since a resize
 		// changes it without anything worth interrupting for.
@@ -1033,13 +1030,7 @@ export const en = {
 		overlay: {
 			title: 'Overlay placement',
 			placed: 'Placed — captions will appear where you locked them',
-			unplaced: 'Not placed yet — captions will sit bottom-centre on this display',
-			place: 'Move overlay',
-			adjust: 'Move overlay',
-			done: 'Done',
-			placeLabel: 'Move overlay',
-			adjustLabel: 'Move overlay',
-			doneLabel: 'Finish placing the overlay'
+			unplaced: 'Not placed yet — captions will sit bottom-centre on this display'
 		},
 
 		cost: {

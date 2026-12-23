@@ -1,11 +1,10 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import OverlayMoveButton from './OverlayMoveButton.svelte';
 import { createOverlayController } from './overlayController.svelte';
 import { operatorContextMap } from './operatorContext';
 import { api } from './tauri';
-import { setLocale } from './i18n';
-import { overlayPlaced } from './stores';
+import { LOCALES, setLocale } from './i18n';
 
 // S6: one button for the rail, the pre-flight row and Settings, so the three cannot drift apart.
 
@@ -20,38 +19,46 @@ function controller() {
 
 function mount(props: Record<string, unknown>) {
 	return render(OverlayMoveButton, {
-		props: { wording: 'place', ...props },
+		props,
 		context: operatorContextMap({ overlay: controller() })
 	});
 }
 
-beforeEach(() => {
-	setLocale('en');
-	overlayPlaced.set(false);
-});
-afterEach(() => overlayPlaced.set(false));
+beforeEach(() => setLocale('en'));
 
 it('enters move mode and names the way out, as a plain button rather than a pressed toggle', async () => {
-	const view = mount({ wording: 'move' });
+	const view = mount({});
 	const move = view.getByRole('button', { name: 'Move overlay' });
 	expect(move).not.toHaveAttribute('aria-pressed');
 	expect(move).not.toHaveClass('primary');
 	await fireEvent.click(move);
-	const done = await waitFor(() => view.getByRole('button', { name: 'Finish moving the overlay' }));
+	const done = await waitFor(() => view.getByRole('button', { name: 'Done moving the overlay' }));
 	expect(done).toHaveTextContent('Done');
 	expect(done).toHaveClass('primary');
 	expect(done).not.toHaveAttribute('aria-pressed');
 });
 
-it('words placing in the pre-flight and Settings terms, and draws itself as asked while idle', async () => {
+it('draws itself as asked while idle', async () => {
 	const view = mount({ idleVariant: 'warn', size: 'sm', icon: false });
-	const place = view.getByRole('button', { name: 'Move overlay' });
-	expect(place).toHaveClass('warn', 'sm');
-	expect(place.querySelector('svg')).toBeNull();
-	await fireEvent.click(place);
-	expect(
-		await waitFor(() => view.getByRole('button', { name: 'Finish placing the overlay' }))
-	).toHaveClass('primary');
+	const move = view.getByRole('button', { name: 'Move overlay' });
+	expect(move).toHaveClass('warn', 'sm');
+	expect(move.querySelector('svg')).toBeNull();
+	await fireEvent.click(move);
+	await waitFor(() => expect(move).toHaveClass('primary', 'sm'));
+	expect(move).not.toHaveClass('warn');
+});
+
+// Voice control finds a button by the words on it, so its name has to contain them.
+it.each(LOCALES)('has a name with its visible words in it (%s)', async (code) => {
+	setLocale(code);
+	const view = mount({});
+	const button = view.getByRole('button');
+	const name = () => button.getAttribute('aria-label') ?? button.textContent ?? '';
+	expect(name()).toContain(button.textContent?.trim());
+	const idle = button.textContent;
+	await fireEvent.click(button);
+	await waitFor(() => expect(button.textContent).not.toBe(idle));
+	expect(name()).toContain(button.textContent?.trim());
 });
 
 it('stays out of reach where there is no overlay to move', () => {
@@ -63,7 +70,5 @@ it('stays out of reach where there is no overlay to move', () => {
 });
 
 it('says what is missing when mounted without the page’s context', () => {
-	expect(() => render(OverlayMoveButton, { props: { wording: 'move' } })).toThrow(
-		'No overlay controller in context'
-	);
+	expect(() => render(OverlayMoveButton)).toThrow('No overlay controller in context');
 });

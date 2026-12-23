@@ -708,12 +708,9 @@ export const de: Messages = {
 		resetLabel: 'Overlay auf das Standardaussehen zurücksetzen',
 		move: 'Untertitel verschieben',
 		done: 'Fertig',
-		moveLabel: 'Untertitel verschieben',
-		moveDoneLabel: 'Verschieben des Overlays beenden',
+		doneLabel: 'Fertig mit dem Verschieben der Untertitel',
 		show: 'Untertitel einblenden',
 		hide: 'Untertitel ausblenden',
-		showLabel: 'Overlay einblenden',
-		hideLabel: 'Overlay ausblenden',
 		fit: {
 			smaller: (size: number, rows: number) =>
 				rows === 1
@@ -974,13 +971,7 @@ export const de: Messages = {
 		overlay: {
 			title: 'Overlay-Platzierung',
 			placed: 'Platziert – Untertitel erscheinen dort, wo Sie sie verankert haben',
-			unplaced: 'Noch nicht platziert – Untertitel sitzen unten mittig auf diesem Bildschirm',
-			place: 'Untertitel verschieben',
-			adjust: 'Untertitel verschieben',
-			done: 'Fertig',
-			placeLabel: 'Untertitel verschieben',
-			adjustLabel: 'Untertitel verschieben',
-			doneLabel: 'Platzieren des Overlays beenden'
+			unplaced: 'Noch nicht platziert – Untertitel sitzen unten mittig auf diesem Bildschirm'
 		},
 
 		cost: {
