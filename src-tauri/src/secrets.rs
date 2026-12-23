@@ -1,7 +1,7 @@
-//! API-key storage, per translation provider. Prefers the OS keychain (via the `keyring`
-//! crate); falls back to a `GEMINI_API_KEY` / `OPENAI_API_KEY` environment variable (or `.env`)
-//! for development. Keys are only ever read on the Rust side to open the WebSocket — they never
-//! reach the renderer.
+//! API-key storage, per translation provider: the OS keychain (via the `keyring` crate). For
+//! development, a debug build falls back to a `GEMINI_API_KEY` / `OPENAI_API_KEY` environment
+//! variable (or `.env`). Keys are only ever read on the Rust side to open the WebSocket — they
+//! never reach the renderer.
 
 use anyhow::{Context, Result};
 
@@ -22,7 +22,7 @@ const LEGACY_SERVICE: &str = "org.stias.live-translation";
 struct Credential {
     /// Credential-store account name (one entry per provider).
     account: &'static str,
-    /// Environment-variable fallback name.
+    /// Environment-variable fallback name, for debug builds.
     env_var: &'static str,
     /// The provider as messages name it.
     label: &'static str,
@@ -203,10 +203,10 @@ fn delete(entry: &keyring::Entry) -> Result<()> {
 }
 
 /// Which key to use, from the three places one can be: the keychain, then the entry under the
-/// legacy name, then the environment. Only a keychain that says it holds nothing is followed by
-/// the legacy entry. One that could not be read is not, or the migration could write an old key
-/// over the current one; the environment's key, if set, is used instead, and without it the
-/// keychain's failure is the answer.
+/// legacy name, then the environment (`environment_key`). Only a keychain that says it holds
+/// nothing is followed by the legacy entry. One that could not be read is not, or the migration
+/// could write an old key over the current one; the environment's key, if there is one, is used
+/// instead, and without it the keychain's failure is the answer.
 fn choose_key(
     current: Result<Option<String>>,
     legacy: impl FnOnce() -> Result<Option<String>>,
@@ -223,27 +223,29 @@ fn choose_key(
     }
 }
 
-/// The provider's key, or `None` when none is saved or set.
+/// A key set in the environment, which only a debug build uses. The operator set it for another
+/// tool: an installed app that took it would bill it, call it saved in the keychain, and go on
+/// using it after Remove.
+fn environment_key(debug_build: bool, value: Option<String>) -> Option<String> {
+    value.filter(|key| debug_build && !key.trim().is_empty())
+}
+
+/// The provider's key, or `None` when none is saved.
 fn find_api_key(provider: Provider, env_var: &str) -> Result<Option<String>> {
     choose_key(
         read_key(SERVICE, provider),
         || take_legacy_key(provider),
-        || {
-            std::env::var(env_var)
-                .ok()
-                .filter(|key| !key.trim().is_empty())
-        },
+        || environment_key(cfg!(debug_assertions), std::env::var(env_var).ok()),
     )
 }
 
-/// Resolve the provider's key for use: keychain first, then the environment/.env fallback.
+/// Resolve the provider's key for use, from the first place that has one (`choose_key`).
 pub fn resolve_api_key(provider: Provider) -> Result<String> {
     let Some(Credential { env_var, label, .. }) = credential(provider) else {
         return Err(needs_no_key(provider));
     };
-    find_api_key(provider, env_var)?.with_context(|| {
-        format!("No {label} API key found. Save one in the operator window or set {env_var}.")
-    })
+    find_api_key(provider, env_var)?
+        .with_context(|| format!("No {label} API key found. Save one in the operator window."))
 }
 
 /// True once this provider is ready to start a session. Backends that need no credential
@@ -541,6 +543,21 @@ mod tests {
             stored(LEGACY_SERVICE, Provider::Qwen).as_deref(),
             Some("legacy")
         );
+    }
+
+    /// A key set for another tool is not this app's: only a debug build uses one.
+    #[test]
+    fn a_released_build_never_uses_a_key_from_the_environment() {
+        let set = || Some("sk-for-another-tool".to_string());
+        assert_eq!(environment_key(false, set()), None);
+        assert_eq!(environment_key(true, set()), set());
+        assert_eq!(environment_key(true, Some("  ".into())), None);
+
+        // This build, through the lookup a session makes. `PATH` stands in for the key, as a
+        // variable that is always set. With no keychain here, the environment is still asked.
+        let _keychain = mock_keychain();
+        let found = find_api_key(Provider::Mistral, "PATH").ok().flatten();
+        assert_eq!(found.is_some(), cfg!(debug_assertions));
     }
 
     /// A blank legacy entry is no key: nothing is migrated and nothing written.

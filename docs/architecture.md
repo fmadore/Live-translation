@@ -820,9 +820,10 @@ against a fake registrar, so the tests reach no display server.
 ## Security and privacy
 
 Provider authentication happens in Rust. Each optional key has its own entry in Windows
-Credential Manager or the macOS Keychain, with an environment-variable fallback, and never enters the Svelte renderer,
-whose content-security policy blocks direct connections. Only debug builds load `.env` or
-honour the `*_WS_HOST` host overrides. Local Whisper sends no audio over the network and
+Credential Manager, the macOS Keychain or the Linux keyring, and never enters the Svelte renderer,
+whose content-security policy blocks direct connections. Only debug builds take a key from the
+environment, load `.env` or honour the `*_WS_HOST` host overrides.
+Local Whisper sends no audio over the network and
 deletes its temporary audio file on close; its pinned model downloads are integrity-checked and
 available only to the operator window. The built-in demo opens no audio device, uses no
 network and needs no credential. Caption text reaches Zoom only while the operator shares it

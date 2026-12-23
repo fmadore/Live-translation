@@ -21,7 +21,8 @@ rather than opening a public issue. Expect an acknowledgement within a week.
   traffic originates from Rust, not the frontend.
 - `.env` is git-ignored and intended for development only. `.env.example` contains variable
   names, never values. Only debug builds load `.env` or honour the `*_WS_HOST` host
-  overrides, so a stray `.env` cannot redirect a provider key in a release build.
+  overrides, so a stray `.env` cannot redirect a provider key in a release build. Nor does a
+  release build use a key set in the environment for another tool.
 
 ## What leaves the machine
 

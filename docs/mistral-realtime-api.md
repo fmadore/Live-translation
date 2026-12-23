@@ -39,8 +39,8 @@ a multiple of 80 from 80 to 1200, or 2400. Any other value gets an `error` event
 the trained values") that stops the source.
 
 Two earlier models speak the same protocol. Set `MISTRAL_TRANSCRIBE_MODEL` in the environment to
-compare them (model overrides work in any build; only `.env` loading and `*_WS_HOST` /
-`*_API_HOST` overrides are restricted to debug builds):
+compare them (model overrides work in any build; `.env` loading, keys from the environment and
+`*_WS_HOST` / `*_API_HOST` overrides are restricted to debug builds):
 
 - `voxtral-mini-transcribe-realtime-3-0`, released 20 October 2026: same price, not deprecated.
 - `voxtral-mini-transcribe-realtime-2602`: $0.006 per minute ($0.36 an hour), 13 languages, open
