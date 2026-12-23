@@ -83,6 +83,62 @@ it('pauses a cloud session nothing has been captioned in for the chosen minutes'
 	expect(guard.idlePaused).toBeNull();
 });
 
+/** The source reports that it is running, on the test's clock. */
+function running() {
+	applyStatus({ state: 'running', origin: 'system' });
+	runningSince.set({ system: clock.now });
+}
+
+it('does not take a new session for an idle one because the last ended a while ago', () => {
+	start();
+	activityTimes.set({ system: { caption: clock.now, audio: 0, silenced: 0 } });
+	applyStatus({ state: 'error', origin: 'system', message: { id: 'error.outputDisconnected' } });
+	advance(25 * MINUTE);
+	beginSession(get(options));
+	applyStatus({ state: 'connecting', origin: 'system' });
+	advance(CHECK_EVERY_MS);
+	expect(pause).not.toHaveBeenCalled();
+	running();
+	advance(9 * MINUTE);
+	expect(pause).not.toHaveBeenCalled();
+});
+
+it('does not count the time a source takes to reconnect', () => {
+	start();
+	activityTimes.set({ system: { caption: clock.now, audio: 0, silenced: 0 } });
+	applyStatus({
+		state: 'reconnecting',
+		origin: 'system',
+		message: { id: 'error.providerReconnecting' }
+	});
+	advance(45 * MINUTE);
+	expect(pause).not.toHaveBeenCalled();
+	running();
+	advance(9 * MINUTE);
+	expect(pause).not.toHaveBeenCalled();
+	advance(MINUTE + CHECK_EVERY_MS);
+	expect(pause).toHaveBeenCalledOnce();
+});
+
+it('does not pause again while a Resume is still connecting', () => {
+	start();
+	advance(10 * MINUTE + CHECK_EVERY_MS);
+	expect(pause).toHaveBeenCalledOnce();
+	applyStatus({ state: 'paused', origin: 'system' });
+	advance(20 * MINUTE);
+	pauseRequested.set(false);
+	advance(CHECK_EVERY_MS);
+	applyStatus({ state: 'connecting', origin: 'system' });
+	advance(CHECK_EVERY_MS);
+	expect(pause).toHaveBeenCalledOnce();
+	// The wait starts again from when the source is back.
+	running();
+	advance(9 * MINUTE);
+	expect(pause).toHaveBeenCalledOnce();
+	advance(MINUTE + CHECK_EVERY_MS);
+	expect(pause).toHaveBeenCalledTimes(2);
+});
+
 it('leaves local Whisper and the demo alone: they cost nothing', () => {
 	options.update((o) => ({ ...o, mode: 'transcribe', provider: 'whisper' }));
 	start();

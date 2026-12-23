@@ -343,6 +343,7 @@ export function beginSession(sessionOptions = get(options)) {
 	staleIdleDue ||= get(coreHoldsSession);
 	coreHoldsSession.set(true);
 	originStates.set({});
+	activityTimes.set({});
 	runningSince.set({});
 	heldSince.set(null);
 	billingChanges.set([]);

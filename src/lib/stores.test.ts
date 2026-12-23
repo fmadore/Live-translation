@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import {
+	activityTimes,
 	applyStatus,
 	beginSession,
 	isRunning,
 	micLevel,
+	noteActivity,
 	runningSince,
 	sessionStartedAt,
 	statusMessage,
@@ -168,6 +170,17 @@ describe('source failure lifecycle', () => {
 		beginSession();
 		applyStatus({ state: 'connecting', origin: 'microphone' });
 		expect(get(sessionState)).toBe('connecting');
+		applyStatus({ state: 'idle' });
+	});
+
+	it('starts a run with nothing heard from the one before', () => {
+		applyStatus({ state: 'idle' });
+		beginSession();
+		applyStatus({ state: 'running', origin: 'microphone' });
+		noteActivity('microphone', 'caption');
+		applyStatus({ state: 'error', origin: 'microphone' });
+		beginSession();
+		expect(get(activityTimes)).toEqual({});
 		applyStatus({ state: 'idle' });
 	});
 
