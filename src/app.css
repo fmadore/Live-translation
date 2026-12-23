@@ -662,7 +662,8 @@ input {
 	line-height: var(--leading-body);
 	color: var(--text-muted);
 }
-.inline-hint {
+/* A key, then what it does. */
+.key-hint {
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);

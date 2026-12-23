@@ -66,8 +66,9 @@
 				aria-valuetext={length ? $t.recording.reached(at, length) : at}
 			></progress>
 			<p class="reached">
-				{length ? $t.recording.reached(at, length) : at}{#if minutesLeft !== null}
-					· {$t.recording.left(minutesLeft)}{/if}
+				{length ? $t.recording.reached(at, length) : at}{minutesLeft === null
+					? ''
+					: ` · ${$t.recording.left(minutesLeft)}`}
 			</p>
 		{:else}
 			<p class="reached" aria-hidden="true">{outcome}</p>

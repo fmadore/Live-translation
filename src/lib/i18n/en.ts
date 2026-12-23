@@ -565,7 +565,8 @@ export const en = {
 		/** Step 04 with Gemini Transcribe, under its spoken-language picker. */
 		geminiLanguageHint:
 			'Gemini writes subtitles in the language being spoken. Choose it when you know it, to steady short sentences. Automatic detection follows a speaker who changes language.',
-		flipHint: 'Before starting, switch between your first two favourites with',
+		/** After the key itself. */
+		flipHint: 'Switch between your first two favourites, before starting',
 		demoLanguageHint:
 			'Choose the bundled demonstration language. This mode demonstrates the overlay and export; it does not listen to the room.',
 

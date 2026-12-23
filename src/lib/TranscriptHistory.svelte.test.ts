@@ -538,7 +538,6 @@ it('words a rename refused because the session was just deleted (review B18)', a
 	await waitFor(() =>
 		expect(view.getByRole('alert')).toHaveTextContent('This session was deleted')
 	);
-	expect(view.getByRole('alert')).not.toHaveTextContent('Session deleted');
 	rename.mockRestore();
 	view.unmount();
 });

@@ -108,9 +108,7 @@
 			<p class="hint">{$t.language.englishOnly}</p>
 			{@render spokenLanguage($t.whisper.translateLanguageHint)}
 		{:else}
-			<p class="hint inline-hint">
-				<span>{$t.rail.flipHint}</span><Kbd command="direction" />
-			</p>
+			<p class="hint key-hint"><Kbd command="direction" /> <span>{$t.rail.flipHint}</span></p>
 			<!-- Optional dual-language captions stay folded until opened, unless a second language
 			     is already active. -->
 			<Disclosure

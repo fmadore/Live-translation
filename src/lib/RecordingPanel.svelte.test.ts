@@ -58,7 +58,9 @@ it('shows how far it has got and, once it can tell, how long the rest takes', as
 			vi.advanceTimersByTime(5000);
 		}
 		await waitFor(() =>
-			expect(screen.getByText(/^06:00 of 45:10/)).toHaveTextContent('3 min left')
+			expect(screen.getByText(/^06:00 of 45:10/)).toHaveTextContent(
+				'06:00 of 45:10 · about 3 min left'
+			)
 		);
 		expect(bar).toHaveAttribute('value', '360000');
 		expect(bar).toHaveAttribute('aria-valuetext', '06:00 of 45:10');

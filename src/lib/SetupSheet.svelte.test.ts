@@ -6,6 +6,7 @@ import { createSetupActions, LAST_ENGINES_KEY } from './setupActions';
 import { options } from './stores';
 import { DEFAULT_START_OPTIONS } from './startOptions';
 import { setLocale } from './i18n';
+import { en } from './i18n/en';
 import type { PreflightController } from './preflightController.svelte';
 import { operatorContextMap } from './operatorContext';
 import { createRecordingController } from './recordingController.svelte';
@@ -157,7 +158,7 @@ describe('Whisper translation', () => {
 		).toBeInTheDocument();
 		expect(view.queryByRole('combobox', { name: 'Second caption language' })).toBeNull();
 		// Nothing to flip to, so no F2 hint either.
-		expect(view.queryByText(/Swap the first two favourites/)).toBeNull();
+		expect(view.queryByText(en.rail.flipHint)).toBeNull();
 		// It still listens for the spoken language, which it translates from…
 		expect(view.getByRole('combobox', { name: 'Spoken language' })).toBeEnabled();
 		expect(view.getByText(/The language Whisper translates from/)).toBeInTheDocument();

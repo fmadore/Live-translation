@@ -529,7 +529,7 @@ export const fr: Messages = {
 
 		geminiLanguageHint:
 			'Gemini écrit les sous-titres dans la langue parlée. Choisissez-la si vous la connaissez, pour fiabiliser les phrases courtes. La détection automatique suit un orateur qui change de langue.',
-		flipHint: 'Avant de démarrer, basculez entre vos deux premiers favoris avec',
+		flipHint: 'Basculer entre vos deux premiers favoris, avant de démarrer',
 		demoLanguageHint:
 			'Choisissez la langue de la démonstration intégrée. Ce mode illustre la surimpression et l’export ; il n’écoute pas la salle.',
 

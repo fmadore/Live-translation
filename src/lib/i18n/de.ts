@@ -525,7 +525,7 @@ export const de: Messages = {
 
 		geminiLanguageHint:
 			'Gemini schreibt Untertitel in der gesprochenen Sprache. Wählen Sie sie, wenn Sie sie kennen: Kurze Sätze werden dann sicherer erkannt. Die automatische Erkennung folgt Sprechenden, die die Sprache wechseln.',
-		flipHint: 'Vor dem Start zwischen Ihren ersten beiden Favoriten wechseln mit',
+		flipHint: 'Zwischen Ihren ersten beiden Favoriten wechseln, vor dem Start',
 		demoLanguageHint:
 			'Wählen Sie die Sprache der integrierten Demonstration. Dieser Modus führt Overlay und Export vor; er hört den Raum nicht ab.',
 
