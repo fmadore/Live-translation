@@ -5,8 +5,8 @@ install it, and check what CI cannot: microphone capture, WASAPI loopback, Crede
 the overlay and the export path, all running under package identity.
 
 [`microsoft-store.md`](microsoft-store.md) has the certification approach, the assigned identity
-values and the acceptance checklist; the [release handoffs](store-updates.md)
-have what each release still needs. The package carries `whisper-vulkan.exe` and `models/` since
+values and the acceptance checklist; [the release route](store-updates.md)
+has the steps of a submission. The package carries `whisper-vulkan.exe` and `models/` since
 1.13.0 and `transcribe-helper.exe` since 2.0.0.
 
 ## What is committed

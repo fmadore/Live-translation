@@ -73,13 +73,15 @@ function headingIds(source: string): Set<string> {
 }
 
 /** Whether a relative link in a Markdown `file` leads to a file that exists and, when it names a
- *  heading, to that heading. */
+ *  heading, to that heading. The archive is not kept up to date: where a page it names has changed
+ *  its headings since, the page is enough. */
 function leadsSomewhere(file: string, target: string): boolean {
 	const path = pathOf(target);
 	const page = path ? resolve(dirname(file), path) : file;
 	if (!existsSync(page)) return false;
 	const id = target.split('#')[1];
 	if (!id || !page.endsWith('.md')) return true;
+	if (file.startsWith(join(DOCS, 'archive')) && dirname(page) !== dirname(file)) return true;
 	return headingIds(readFileSync(page, 'utf8')).has(decodeURIComponent(id));
 }
 

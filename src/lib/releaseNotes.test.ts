@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // The text of a GitHub release is written by hand from the block in `docs/release-notes.md`, and
@@ -38,5 +38,35 @@ describe.each([
 				.map((name) => `${version}/${name}`)
 				.sort()
 		);
+	});
+});
+
+// The table of `docs/release-notes.md` is the one place that says which version each store has. A
+// version missing from it is found only by someone who wonders why the table stops.
+describe('the table of releases', () => {
+	const rows = read('docs/release-notes.md')
+		.split('\n')
+		.filter((line) => /^\| \[?\d/.test(line))
+		.map((line) => line.split(' | ').map((cell) => cell.replace(/^\| | \|$/g, '')));
+
+	it('has a row for every version with notes, the newest first, and none without its cells', () => {
+		const withNotes = rows
+			.map(([version]) => /\((release-.+\.md)\)/.exec(version)?.[1])
+			.filter(Boolean);
+		const written = readdirSync(new URL('../../docs', import.meta.url))
+			.filter((name) => /^release-\d.*\.md$/.test(name))
+			.sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+		expect(withNotes).toEqual(written);
+		expect(withNotes[0]).toBe(`release-${VERSION}.md`);
+		expect(rows.filter((cells) => cells.length !== 5)).toEqual([]);
+	});
+
+	it('gives each store a date, or says why there is none', () => {
+		const dates = rows.flatMap(([version, , microsoft, mac]) => [
+			`${version}: ${microsoft}`,
+			`${version}: ${mac}`
+		]);
+		const said = /: (?:\d{1,2} [A-Z][a-z]+ \d{4}|—|Not yet|Not recorded|Date not recorded)$/;
+		expect(dates.filter((date) => !said.test(date))).toEqual([]);
 	});
 });

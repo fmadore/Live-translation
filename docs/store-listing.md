@@ -1,11 +1,18 @@
 # Partner Center listing text — 2.6.0
 
-Written for **2.6.0 / MSIX 2.6.0.0**, prepared on 22 December 2026
-([handoff](store-updates.md#release-260-handoff)). The Store has **2.4.0.0** live (checked on its
-public page on 22 December 2026), so What's new and the certification notes say what changed since
-2.4.0; 2.5.0 changed little on Windows. All three listings, English, French and German, are live.
+The text to paste for **2.6.0 / MSIX 2.6.0.0**. When it was written, on 22 December 2026, the Store
+had **2.4.0.0**, so What's new and the certification notes say what changed since 2.4.0; 2.5.0 changed
+little on Windows. All three listings, English, French and German, are live.
 
-What to replace in Partner Center for 2.6.0, in each language:
+This page holds one version's text at a time, and each version writes over the last. An earlier text
+is in this file at its tag, as
+[2.4.0's](https://github.com/fmadore/Live-translation/blob/v2.4.0/docs/store-listing.md) is. What each
+version changed in the listing, up to 2.5.0, is at the top of
+[2.5.0's](https://github.com/fmadore/Live-translation/blob/v2.5.0/docs/store-listing.md).
+
+## What to replace
+
+In Partner Center, for 2.6.0, in each language:
 
 - **What's new** (1,125, 1,276 and 1,275 characters of 1,500 in English, French and German).
 - **Description:** the second paragraph adds the named overlay positions; the fourth, sixth and
@@ -13,111 +20,22 @@ What to replace in Partner Center for 2.6.0, in each language:
   x64 (it named Whisper alone). The German one gives the dictation button its real name, *Stoppen &
   kopieren*.
 - **Additional system requirements:** a line for Cohere Transcribe, and AVX2 for both.
-- **Screenshots:** nine of the ten ([below](#screenshots)); their captions stay.
+- **Screenshots:** nine of the ten ([below](#screenshots)); `2-overlay.png` and all captions stay.
+
+And once, for all of them:
+
 - **Notes for certification:** the first paragraph, and the Mistral model in *Optional cloud
   features*.
+- **Properties:** *Personal-information transmission*
+  ([walkthrough](partner-center-walkthrough.md#pricing-and-properties)) names Gemini translation among
+  the engines that receive names and terms, and Gemini and Mistral subtitles among those that receive
+  the spoken language: check that yours does.
 
 Feature lines, short descriptions and keywords stay as they are. The French and German sentences
-new in 2.6.0 need the maintainer's review.
+new in 2.6.0 need the maintainer's review. Rollout **gradual**, starting at 10%: 2.6.0 changes how
+lost microphones, outputs and connections recover, and moves Mistral subtitles to a new model.
 
-For 2.5.0 (tagged on GitHub, not known to be submitted to the Microsoft Store), What's new kept
-2.4.0's text and added the transcript toolbar's export-format menu. For 2.4.0, it covered quick
-dictation and the fixes of 2.3.2 and 2.3.1.
-
-For 2.3.2 (tagged on GitHub, rolled into 2.4.0 for the Store), What's new covered device-loss
-recovery banners, Zoom echo suppression, OpenAI subtitle metering, frozen history durations and
-2.3.1's audit fixes (1,042, 1,138 and 1,102 characters of 1,500 in English, French and German).
-
-For 2.3.1 (tagged on GitHub, rolled into 2.3.2 for the Store), What's new covered the audit fixes
-from 2.3.0 (731, 878 and 863 characters of 1,500 in English, French and German).
-
-For 2.3.0, prepared on 14 December 2026, What's new and the certification notes (first
-paragraph and *Optional cloud features*) changed: What's new covered mid-session Bluetooth and
-default-device recovery (fixing the Windows `RPC_E_CHANGED_MODE` microphone error), resumable
-local model downloads with free-space check, session keep-awake, the 180 s idle local model cache,
-Mistral spoken-language hints, real Gemini/Mistral usage metering, Gemini detected-language badges
-with automatic RTL layout, and server `Retry-After` backoff. Every French and German sentence new in 2.3.0 needs the maintainer's review.
-
-For 2.2.0, What's new, the certification notes (first paragraph and *Optional cloud
-features*) and the 10-screenshot set in all three languages changed: What's new covered the
-redesigned operator interface, one-click saved overlay positions, Names and terms and sentence-end
-finalisation on Gemini 4 Live Translate, local Silero pause detection on Gemini subtitles, and
-2.1.1's cloud/offline reliability fixes.
-
-For 2.1.1 (tagged on GitHub, rolled into 2.2.0 for the Store), What's new covered the cloud
-session fixes on quiet system audio and long meetings, local engines, the echo filter, Names and
-terms import and OpenAI subtitles' spoken language (674, 781 and 758 characters of 1,500 in
-English, French and German).
-
-For 2.1.0, What's new was replaced with one paragraph on the
-names and terms list (up to 1,000 entries, paste, import, export) and Gemini Transcribe Live 1, and
-one line on the Rehearse fix (633, 810 and 770 characters of 1,500 in English, French and German).
-The description's names-and-terms sentence and the fifth feature line (186, 185 and 176
-characters of 200) say the list holds up to 1,000 entries and can be imported; the certification
-notes' first paragraph said what changed since 2.0.0, and *Optional cloud features* how many
-entries each provider receives. The short descriptions, keywords and screenshots stayed as they were.
-
-For 2.0.0, What's new was replaced with one paragraph on
-Cohere Transcribe 2, the new offline engine beside Whisper (649, 719 and 782 characters of 1,500
-in English, French and German). The description's first and third paragraphs and the second
-feature line named Cohere Transcribe; the certification notes' first paragraph and test steps 1
-and 7 followed the engine's new name, *On this computer*, and their last paragraph named the bundled
-transcribe-helper.exe.
-
-For 1.18.2, only What's new and the certification notes' first paragraph changed: What's new kept
-1.18.1's paragraph and opened it with the window that now fits small screens (644, 769 and 740
-characters).
-
-For 1.18.1, What's new was replaced with one paragraph on the three fixes Windows users
-see (a rehearsal no longer ticks the audio check, the overlay starts along the bottom, saved
-transcripts say Room and Remote), then one line recalling Qwen from 1.18.0 (489, 561 and 539
-characters in English, French and German). The Mac-only fixes of 1.18.1 do not concern the Microsoft
-Store. The descriptions, features, short descriptions, keywords, requirements, screenshots and
-trademark line are as 1.18.0 left them. The French and German sentences new in 1.18.1 need the
-maintainer's review.
-
-For 1.18.0, as planned in
-[store-listing-next.md](store-listing-next.md#qwen-in-the-store-copy), each language names Qwen
-LiveTranslate (Alibaba Cloud) wherever the listing names the translation engines: the
-description's opening paragraph, its translation paragraph (60 languages, and the names-and-terms
-sentence) and the cloud translation feature line (157, 158 and 166 characters of 200). What's new
-was replaced with two paragraphs on Qwen alone, since 1.17.1 was what Store users had. The
-certification notes' first paragraph said what changed since 1.17.1, and *Optional cloud
-features* added Qwen: its key, the question asked before audio first goes to Alibaba Cloud and
-the names and terms it receives. Paste each block into its named
-field after the [release checks](store-updates.md). These descriptions lead with the actual
-captioning workflow; the scripted demo is a secondary setup aid.
-
-For 1.17.1, What's new covered 1.17.0 too (never submitted): Gemini 4 Live Translate and the
-confirmation before Remove, then 1.17.0's Text size and Loudspeakers? paragraphs and a summary of
-1.16. The certification notes' first paragraph said what changed since 1.16.1.
-
-For 1.17.0 (never submitted), What's new was replaced in all three languages with the Text size
-and Loudspeakers? paragraphs and a summary of 1.16, and each description's accessibility
-sentence and the accessibility feature line added the window's own text size.
-
-For 1.16.1, only What's new and the certification notes' first paragraph changed, and the
-screenshots were retaken from 1.16.1 on 24 November 2026.
-
-What 1.16.0 changed in the listing, kept for reference:
-
-For 1.16.0, What's new is replaced in all three languages: a paragraph on OpenAI subtitles and
-Continue with offline Whisper, one on the Gemini subtitles fix and the first words kept at Start
-or Resume, and a short list of fixes from the 20 November audit. As planned in
-[store-listing-next.md](store-listing-next.md#what-1160-adds), each description changes in its
-fourth paragraph (cloud translation and subtitles) only: Gemini, Mistral and OpenAI offer cloud
-subtitles, OpenAI on the same key as its translation; OpenAI joins the engines that take the
-names and terms; and one new sentence says the app offers to carry on with offline Whisper in
-the same session when a cloud engine stops. The German opening paragraph already names every
-provider and is unchanged. Two feature lines change in place, so the list stays at twenty: the
-first (offline Whisper) adds that it can carry on a session when a cloud engine stops, and the
-fifth (cloud subtitles) adds OpenAI. The certification notes change in their first paragraph
-(the version, and everything since 1.15.0) and in *Optional cloud features* (OpenAI subtitles,
-the consent answer both OpenAI engines share, and the names and terms sent to OpenAI). The short
-descriptions, the keywords, the additional system requirements, the screenshot captions and the
-trademark line are unchanged. The French and German sentences new in 1.16.0 need the
-maintainer's review, as each release's do. The listing is for Windows: it does not mention the
-Mac app.
+## The fields
 
 Every paragraph inside a block is one unwrapped line, because Partner Center keeps line
 breaks; blank lines separate paragraphs. Prettier ignores Markdown in this repository
@@ -165,102 +83,6 @@ Zoom is a trademark of Zoom Communications, Inc. Live Translation & Subtitles is
 A clearer window. When Start is greyed out, a short reason now sits beside it, such as Download a model to start, and only required checks are amber. Engines take one line each until you choose one. During a session, saving and clearing the transcript are in one Export menu, each audio source has a single row with its state and level, and captions come first in a narrow window. With two speakers and two caption languages, the overlay names each speaker once and keeps their two languages together.
 
 Steadier dictation and sessions. Dictation carries on when you retry after a lost microphone, copies your last words, and the app asks before quitting if dictated text would be lost. When a cloud connection drops, you see straight away that it is reconnecting, and why. Mistral subtitles now use Voxtral Realtime 3.1, OpenAI subtitles close each sentence while the speaker goes on, Gemini translation keeps the last words when you stop, and Qwen retries after a rate limit. Long transcripts and saved sessions respond faster, and if Windows cannot read a saved API key, the app says so instead of asking for the key again.
-```
-
-What's new in 2.5.0, kept for reference:
-
-```text
-New: quick dictation to clipboard and a polished transcript toolbar. Press Dictate (Ctrl+Shift+D) beside Rehearse to speak into your microphone with your chosen local engine (Whisper or Cohere Transcribe 2) or cloud engine — including live translation into another language — and copy clean plain text straight to the clipboard on Stop & copy. Dictation stays private in the main window and never appears on the overlay, in Zoom captions, or in your meeting transcript and history. The transcript export-format dropdown now matches the Copy-window dropdown and toolbar buttons.
-
-Also included from 2.3.2 and 2.3.1: when a captured app closes, an output disconnects or a microphone disappears, the recovery banner appears cleanly and the reconnecting status clears once every track recovers. Room-microphone echo is kept out of Zoom captions, OpenAI subtitles meter costs by billed audio and pause/stop cleanly when idle, saved history durations stop ticking after stop, and Latin semicolons no longer split Cohere sentences. Offline Whisper and Cohere keep the last words before pauses and align export times to speech, default microphones no longer reopen repeatedly, mid-session engine switches load the chosen model cleanly, the overlay stays click-through under rapid style changes, and Pashto and Yiddish read right to left.
-```
-
-What's new in 2.4.0, kept for reference:
-
-```text
-New: quick dictation to clipboard. Press Dictate (Ctrl+Shift+D) beside Rehearse to speak into your microphone with your chosen local engine (Whisper or Cohere Transcribe 2) or cloud engine — including live translation into another language — and copy clean plain text straight to the clipboard on Stop & copy. Dictation stays private in the main window and never appears on the overlay, in Zoom captions, or in your meeting transcript and history.
-
-Also included from 2.3.2 and 2.3.1: when a captured app closes, an output disconnects or a microphone disappears, the recovery banner appears cleanly and the reconnecting status clears once every track recovers. Room-microphone echo is kept out of Zoom captions, OpenAI subtitles meter costs by billed audio and pause/stop cleanly when idle, saved history durations stop ticking after stop, and Latin semicolons no longer split Cohere sentences. Offline Whisper and Cohere keep the last words before pauses and align export times to speech, default microphones no longer reopen repeatedly, mid-session engine switches load the chosen model cleanly, the overlay stays click-through under rapid style changes, and Pashto and Yiddish read right to left.
-```
-
-What's new in 2.3.2, kept for reference:
-
-```text
-Fixes for steadier sessions and clearer recovery. When a captured application closes, a playback output disconnects or a microphone disappears, the recovery banner appears so you can restart or fall back cleanly, and the reconnecting status clears as soon as every track recovers. When sharing captions to Zoom with both room and remote audio on loudspeakers, echo from the room microphone is now kept out of Zoom. OpenAI subtitles meter costs by the audio each completion bills, saved history durations stop ticking once a session ends, and Latin semicolons no longer split Cohere Transcribe sentences.
-
-Also included from 2.3.1: offline captions with Whisper and Cohere keep the last words before a pause and align exported subtitle times to speech, default microphones no longer reopen repeatedly on some PCs, mid-session engine switches load the chosen model without colliding with model removal, the overlay stays click-through under rapid changes, idle OpenAI subtitles pause and stop at once, and Pashto and Yiddish read right to left.
-```
-
-What's new in 2.3.1, kept for reference:
-
-```text
-Fixes for steadier sessions. Offline captions with Whisper and Cohere keep the last words before a pause, and exported subtitles follow the speech instead of stretching across silences. Your microphone no longer reopens every few seconds on some PCs, and if a playback device is lost you see the real reason. Switching engine during a session loads the model you chose, and removing a model can no longer collide with a session that is starting.
-
-The overlay stays click-through when you change several display settings quickly. OpenAI subtitles pause and stop without a wait when nobody is speaking. The running cost keeps its estimate for time the provider did not report. Pashto and Yiddish captions now read from right to left.
-```
-
-What's new in 2.3.0, kept for reference:
-
-```text
-More resilient meetings and offline downloads: connecting Bluetooth headphones or switching your default microphone or speakers mid-session now recovers cleanly in place without dropping the session, fixing the Windows microphone thread-mode error. Interrupted Whisper and Cohere model downloads now resume where they left off after checking for spare disk space, your PC stays awake during live sessions, and back-to-back local sessions restart instantly from a 3-minute model cache.
-
-Sharper cloud subtitles and cost tracking: Mistral subtitles (Voxtral Realtime 3) now accept an optional spoken-language hint across 98 languages, Gemini subtitles show the detected language on the live rail and switch automatically to right-to-left layout for Arabic, Hebrew, Persian and Urdu, Gemini and Mistral report actual provider usage to the live cost meter, and rate-limited connections honour the provider's Retry-After delay.
-```
-
-What's new in 2.2.0, kept for reference:
-
-```text
-New: a calmer, more intuitive setup and live rail. Save up to six named overlay positions (such as Projector bottom and Laptop top) and jump between displays in one click without entering move mode. Meeting profiles now load in one click and can be updated in place with your current setup, optional setup panels fold away cleanly until needed, and the Zoom caption link gains a Show link toggle.
-
-Better Google Gemini captions: Gemini 4 Live Translate now uses the first 100 entries of your Names and terms list to keep speaker names, institutions and acronyms right, and finalises continuous speech cleanly sentence by sentence. Gemini subtitles (Gemini Transcribe Live 1) now pair with the bundled local speech-detection model to cut at natural pauses for sharper captions without dropping words.
-
-Also included from 2.1.1: quieter system-audio keepalives and idle commits across every cloud engine, mid-session handover for long Mistral meetings, Cohere Transcribe multi-utterance reset, improved echo-filter matching and quoted CSV import for Names and terms.
-```
-
-What's new in 2.1.1, kept for reference:
-
-```text
-Fixes: cloud sessions across Gemini, OpenAI, Qwen, Mistral and DeepL now handle quiet system audio and long meetings cleanly. Silent calls stay open instead of timing out, trailing phrases finish on pause or silence, OpenAI subtitles apply microphone noise reduction and keep your chosen spoken language when you switch engines, and long Mistral sessions hand over to a fresh session when they reach the context limit.
-
-Offline and setup fixes: Cohere Transcribe resets between utterances, local model verification streams files instead of loading them whole into memory, the echo filter ignores commas, and CSV import for Names and terms handles quoted semicolons and tabs.
-```
-
-What's new in 2.1.0, kept for reference:
-
-```text
-New: your names and terms list now holds up to 1,000 entries. Paste a whole list at once, import one from a text or CSV file, export it for your next event or clear it in one go, and search a long list as you type. Gemini subtitles read every entry; Mistral, OpenAI and Qwen read the first 100, so put the most important at the top. Gemini subtitles now use Google's new Gemini Transcribe Live 1 model, which Google says follows noisy rooms and short replies better, for less: about $0.23 to $0.38 an hour in provider charges.
-
-Fix: for subtitles, Rehearse now plays its recording in the spoken language you chose, French or English.
-```
-
-What's new in 2.0.0, kept for reference:
-
-```text
-New: Cohere Transcribe 2 joins Whisper on your PC. Under On this computer, choose Cohere Nano (503 MiB) or Cohere 2B (1,340 MiB) for offline captions that are more accurate and much faster than Whisper's in 14 languages: English, French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese and Arabic. As with Whisper, there is no account, key or cost once the model is downloaded, and audio never leaves your PC. Cohere transcribes only: for translation into English, keep Whisper Small. If a cloud engine stops mid-session, the app now offers to continue with Cohere when it knows the spoken language.
-```
-
-What's new in 1.18.2, kept for reference:
-
-```text
-Fixes: the main window now fits small screens. On a laptop or projector too short for it, it opens smaller and centred, with its title bar and controls in reach. A rehearsal no longer ticks the pre-flight audio check, which now waits for real sound from the room mic or the computer. Until you place it, the caption overlay now opens as a strip along the bottom of the main display, where subtitles are read, rather than in the middle of the screen. Saved transcripts name their speakers Room and Remote, as the window and the overlay do.
-
-Since 1.18.0: Qwen LiveTranslate from Alibaba Cloud joins Gemini, OpenAI and DeepL for live translation.
-```
-
-What's new in 1.18.1, kept for reference:
-
-```text
-Fixes: a rehearsal no longer ticks the pre-flight audio check, which now waits for real sound from the room mic or the computer. Until you place it, the caption overlay now opens as a strip along the bottom of the main display, where subtitles are read, rather than in the middle of the screen. Saved transcripts name their speakers Room and Remote, as the window and the overlay do.
-
-Since 1.18.0: Qwen LiveTranslate from Alibaba Cloud joins Gemini, OpenAI and DeepL for live translation.
-```
-
-What's new in 1.18.0, kept for reference:
-
-```text
-New: Qwen LiveTranslate from Alibaba Cloud joins Gemini, OpenAI and DeepL for live translation. With your own Alibaba Cloud Model Studio key (Singapore region), it captions into 60 languages, including Chinese, Cantonese, Japanese, Korean, Thai, Vietnamese, Indonesian, Hindi and Urdu, detects the spoken language on its own and costs about $0.30 to $0.51 an hour in provider charges. Your names and terms list helps it keep speaker names and acronyms consistent, and the original speech can show under the translation.
-
-As with every cloud engine, the app asks before audio first goes to Alibaba Cloud, and if Qwen stops mid-session it offers to continue with offline Whisper.
 ```
 
 ### Features — one feature per line
@@ -340,102 +162,6 @@ Une fenêtre plus claire. Quand Démarrer est grisé, la raison s'affiche à cô
 Dictée et séances plus stables. La dictée continue quand vous réessayez après la perte du micro, copie vos derniers mots, et l'application demande confirmation avant de quitter si du texte dicté allait être perdu. Si une connexion cloud tombe, la reconnexion et sa raison s'affichent aussitôt. Les sous-titres Mistral utilisent Voxtral Realtime 3.1, ceux d'OpenAI terminent chaque phrase pendant que l'orateur continue, la traduction Gemini garde les derniers mots à l'arrêt et Qwen réessaie après une limite de débit. Les longues transcriptions et l'historique répondent plus vite, et si Windows ne peut pas lire une clé API enregistrée, l'application le dit au lieu de la redemander.
 ```
 
-Nouveautés de la 2.5.0, pour mémoire :
-
-```text
-Nouveau : dictée rapide vers le presse-papiers et barre d'outils de transcription harmonisée. Cliquez sur Dicter (Ctrl+Maj+D) à côté de Répéter pour parler au micro avec votre moteur local (Whisper ou Cohere Transcribe 2) ou cloud — y compris en traduction — et copier un texte brut propre avec Arrêter et copier. La dictée reste privée dans la fenêtre principale, hors surimpression, Zoom et historique. Le menu de format d'export s'aligne désormais sur les autres boutons de la barre d'outils.
-
-Inclut aussi les 2.3.2 et 2.3.1 : la bannière de récupération s'affiche proprement si une application se ferme ou qu'un périphérique disparaît, et l'état de reconnexion s'efface au retour. L'écho du micro n'est plus envoyé à Zoom, les sous-titres OpenAI comptent l'audio facturé et se mettent en pause sans attente, la durée dans l'historique se fige après l'arrêt et les points-virgules ne coupent plus les phrases Cohere. Whisper et Cohere gardent les derniers mots avant une pause et calent les temps exportés, le micro par défaut ne se rouvre plus en boucle, la surimpression reste traversable aux clics et le pachto comme le yiddish s'affichent de droite à gauche.
-```
-
-Nouveautés de la 2.4.0, pour mémoire :
-
-```text
-Nouveau : dictée rapide vers le presse-papiers. Cliquez sur Dicter (Ctrl+Maj+D) à côté de Répéter pour parler au micro avec votre moteur local (Whisper ou Cohere Transcribe 2) ou cloud — y compris en traduction vers une autre langue — et copier directement un texte brut propre avec Arrêter et copier. La dictée reste privée dans la fenêtre principale : rien n'apparaît sur la surimpression, dans Zoom ni dans votre transcription ou historique de réunion.
-
-Inclut aussi les 2.3.2 et 2.3.1 : la bannière de récupération s'affiche proprement si une application se ferme ou qu'un périphérique disparaît, et l'état de reconnexion s'efface au retour. L'écho du micro n'est plus envoyé à Zoom, les sous-titres OpenAI comptent l'audio facturé et se mettent en pause sans attente, la durée dans l'historique se fige après l'arrêt et les points-virgules ne coupent plus les phrases Cohere. Whisper et Cohere gardent les derniers mots avant une pause et calent les temps exportés, le micro par défaut ne se rouvre plus en boucle, la surimpression reste traversable aux clics et le pachto comme le yiddish s'affichent de droite à gauche.
-```
-
-Nouveautés de la 2.3.2, pour mémoire :
-
-```text
-Des correctifs pour des séances plus stables et une récupération plus claire. Lorsqu'une application capturée se ferme, qu'une sortie audio se déconnecte ou qu'un microphone disparaît, la bannière de récupération s'affiche pour relancer ou basculer proprement, et l'état de reconnexion disparaît dès que toutes les pistes sont rétablies. En partageant les sous-titres vers Zoom avec le micro de la salle et l'audio distant sur haut-parleurs, l'écho du micro n'est plus envoyé à Zoom. Les sous-titres OpenAI comptent désormais l'audio facturé par complétion, la durée d'une séance terminée reste figée dans l'historique et les points-virgules ne coupent plus les phrases avec Cohere Transcribe.
-
-Inclut aussi la 2.3.1 : les sous-titres hors ligne Whisper et Cohere gardent les derniers mots avant une pause et calent les temps exportés sur la parole, le micro par défaut ne se rouvre plus en boucle sur certains PC, un changement de moteur en séance charge le modèle choisi, la surimpression reste transparente aux clics, les sous-titres OpenAI se mettent en pause sans attente et le pachto comme le yiddish s'affichent de droite à gauche.
-```
-
-Nouveautés de la 2.3.1, pour mémoire :
-
-```text
-Des correctifs pour des séances plus stables. Les sous-titres hors ligne avec Whisper et Cohere conservent les derniers mots avant une pause, et les sous-titres exportés suivent la parole au lieu de s'étirer sur les silences. Sur certains PC, le microphone n'est plus rouvert toutes les quelques secondes et, si un périphérique de lecture est perdu, la vraie raison s'affiche. Changer de moteur pendant une séance charge le modèle choisi, et supprimer un modèle ne peut plus gêner une séance qui démarre.
-
-La surimpression continue de laisser passer les clics quand vous changez vite plusieurs réglages d'affichage. Les sous-titres OpenAI se mettent en pause et s'arrêtent sans attente quand personne ne parle. Le coût en cours garde son estimation pour le temps que le fournisseur n'a pas déclaré. Les sous-titres en pachto et en yiddish se lisent désormais de droite à gauche.
-```
-
-Nouveautés de la 2.3.0, pour mémoire :
-
-```text
-Des séances et téléchargements hors ligne plus fiables : brancher un casque Bluetooth ou changer de microphone ou de haut-parleurs par défaut en cours de réunion se rétablit désormais sur place sans couper la séance, corrigeant l'erreur Windows de mode thread du micro. Les téléchargements interrompus de modèles Whisper et Cohere reprennent là où ils s'étaient arrêtés après vérification de l'espace disque libre, le PC reste éveillé pendant une séance en direct et les séances locales consécutives redémarrent aussitôt grâce à un cache de 3 minutes.
-
-Sous-titres cloud et suivi des coûts plus précis : les sous-titres Mistral (Voxtral Realtime 3) acceptent désormais un indice de langue parlée parmi 98 langues, les sous-titres Gemini affichent la langue détectée et passent automatiquement de droite à gauche pour l'arabe, l'hébreu, le persan et l'ourdou, Gemini et Mistral remontent l'usage réel au compteur de coût, et les reconnexions respectent le délai Retry-After du fournisseur.
-```
-
-Nouveautés de la 2.2.0, pour mémoire :
-
-```text
-Nouveau : une fenêtre de configuration et un panneau en direct plus clairs et intuitifs. Enregistrez jusqu'à six positions nommées pour la surimpression (par exemple Projecteur bas et Portable haut) et passez d'un écran à l'autre en un clic. Les profils de réunion se chargent en un clic et se mettent à jour sur place, les réglages secondaires se replient tant qu'ils ne servent pas, et le lien Zoom dispose d'un bouton Afficher le lien.
-
-Sous-titres et traductions Google Gemini améliorés : Gemini 4 Live Translate lit désormais les 100 premières entrées de votre liste Noms et termes pour orthographier fidèlement intervenants, institutions et sigles, et finalise la parole continue phrase par phrase. Les sous-titres Gemini (Gemini Transcribe Live 1) s'appuient sur la détection locale de la parole pour découper aux vraies pauses sans perdre de mots.
-
-Inclut également les correctifs 2.1.1 : maintien des sessions cloud sur audio système calme, relais automatique pour les longues séances Mistral, réinitialisation de Cohere Transcribe, filtre d'écho amélioré et import CSV entre guillemets.
-```
-
-Nouveautés de la 2.1.1, pour mémoire :
-
-```text
-Corrections : les sessions cloud (Gemini, OpenAI, Qwen, Mistral et DeepL) gèrent désormais mieux les silences de l'audio système et les longues réunions. Les appels calmes restent ouverts au lieu d'expirer, les fins de phrase se terminent à la pause ou au silence, les sous-titres OpenAI réduisent le bruit du microphone et conservent la langue parlée choisie lorsque vous changez de moteur, et les longues séances Mistral passent le relais à une nouvelle session quand la fenêtre de contexte est pleine.
-
-Hors ligne et configuration : Cohere Transcribe se réinitialise entre chaque énoncé, la vérification des modèles locaux consomme moins de mémoire, le filtre d'écho ignore les virgules, et l'import CSV de Noms et termes lit les points-virgules et tabulations entre guillemets.
-```
-
-Nouveautés de la 2.1.0, pour mémoire :
-
-```text
-Nouveau : votre liste de noms et termes accueille désormais jusqu'à 1 000 entrées. Collez une liste entière d'un coup, importez-la depuis un fichier texte ou CSV, exportez-la pour votre prochain événement ou effacez-la en une fois, et cherchez dans une longue liste au fil de la frappe. Les sous-titres Gemini lisent toutes les entrées ; Mistral, OpenAI et Qwen les 100 premières, alors placez les plus importantes en tête. Les sous-titres Gemini utilisent désormais le nouveau modèle Gemini Transcribe Live 1 de Google, qui selon Google suit mieux les salles bruyantes et les réponses brèves, pour moins cher : environ 0,23 à 0,38 $ de l'heure en frais fournisseur.
-
-Correction : pour les sous-titres, Répéter joue désormais son enregistrement dans la langue parlée que vous avez choisie, français ou anglais.
-```
-
-Nouveautés de la 2.0.0, pour mémoire :
-
-```text
-Nouveau : Cohere Transcribe 2 rejoint Whisper sur votre PC. Sous Sur cet ordinateur, choisissez Cohere Nano (503 Mio) ou Cohere 2B (1 340 Mio) pour des sous-titres hors ligne plus précis et bien plus rapides que ceux de Whisper dans 14 langues : anglais, français, allemand, italien, espagnol, portugais, grec, néerlandais, polonais, chinois, japonais, coréen, vietnamien et arabe. Comme avec Whisper, ni compte, ni clé, ni frais une fois le modèle téléchargé, et l'audio ne quitte jamais votre PC. Cohere transcrit seulement : pour traduire vers l'anglais, gardez Whisper Small. Si un moteur cloud s'arrête en cours de séance, l'application propose désormais de continuer avec Cohere quand il connaît la langue parlée.
-```
-
-Nouveautés de la 1.18.2, pour mémoire :
-
-```text
-Corrections : la fenêtre principale s'adapte désormais aux petits écrans. Sur un portable ou un projecteur trop bas pour elle, elle s'ouvre plus petite et centrée, avec sa barre de titre et ses commandes à portée de main. Une répétition ne coche plus la vérification audio avant séance, qui attend désormais un vrai son du micro de la salle ou de l'ordinateur. Tant que vous ne l'avez pas placée, la fenêtre des sous-titres s'ouvre en bandeau au bas de l'écran principal, là où se lisent les sous-titres, et non plus au milieu de l'écran. Les transcriptions enregistrées nomment leurs intervenants Salle et Distant, comme la fenêtre et les sous-titres.
-
-Depuis la 1.18.0 : Qwen LiveTranslate d'Alibaba Cloud rejoint Gemini, OpenAI et DeepL pour la traduction en direct.
-```
-
-Nouveautés de la 1.18.1, pour mémoire :
-
-```text
-Corrections : une répétition ne coche plus la vérification audio avant séance, qui attend désormais un vrai son du micro de la salle ou de l'ordinateur. Tant que vous ne l'avez pas placée, la fenêtre des sous-titres s'ouvre en bandeau au bas de l'écran principal, là où se lisent les sous-titres, et non plus au milieu de l'écran. Les transcriptions enregistrées nomment leurs intervenants Salle et Distant, comme la fenêtre et les sous-titres.
-
-Depuis la 1.18.0 : Qwen LiveTranslate d'Alibaba Cloud rejoint Gemini, OpenAI et DeepL pour la traduction en direct.
-```
-
-Nouveautés de la 1.18.0, pour mémoire :
-
-```text
-Nouveau : Qwen LiveTranslate d'Alibaba Cloud rejoint Gemini, OpenAI et DeepL pour la traduction en direct. Avec votre propre clé Alibaba Cloud Model Studio (région Singapour), il sous-titre vers 60 langues, dont le chinois, le cantonais, le japonais, le coréen, le thaï, le vietnamien, l'indonésien, l'hindi et l'ourdou, détecte seul la langue parlée et coûte environ 0,30 à 0,51 $ de l'heure en frais fournisseur. Votre liste de noms et termes l'aide à garder cohérents les noms d'intervenants et les sigles, et le texte original peut s'afficher sous la traduction.
-
-Comme pour tout moteur cloud, l'application demande votre accord avant le premier envoi d'audio à Alibaba Cloud, et si Qwen s'arrête en cours de séance, elle propose de continuer avec Whisper hors ligne.
-```
-
 ### Fonctionnalités — une fonctionnalité par ligne
 
 ```text
@@ -511,102 +237,6 @@ Zoom ist eine Marke von Zoom Communications, Inc. Live Translation & Subtitles i
 Ein übersichtlicheres Fenster. Ist Starten ausgegraut, steht der Grund jetzt daneben, etwa „Zum Starten Modell herunterladen“, und nur erforderliche Prüfungen sind orange. Jede Engine belegt eine Zeile, bis Sie sie wählen. Während einer Sitzung liegen Speichern und Leeren des Transkripts in einem Menü Exportieren, jede Audioquelle hat eine einzige Zeile mit Status und Pegel, und in einem schmalen Fenster stehen die Untertitel zuerst. Bei zwei Sprechenden und zwei Sprachen nennt das Overlay jede Person einmal und hält ihre beiden Sprachen zusammen.
 
 Stabileres Diktat und stabilere Sitzungen. Das Diktat läuft weiter, wenn Sie es nach einem Mikrofonausfall erneut versuchen, kopiert Ihre letzten Wörter, und die App fragt vor dem Beenden, falls diktierter Text verloren ginge. Bricht eine Cloud-Verbindung ab, sehen Sie sofort, dass sie neu aufgebaut wird und warum. Mistral-Untertitel nutzen Voxtral Realtime 3.1, OpenAI-Untertitel schließen jeden Satz ab, während weitergesprochen wird, Gemini-Übersetzungen behalten beim Stoppen die letzten Wörter, und Qwen versucht es nach einem Ratenlimit erneut. Lange Transkripte und der Verlauf reagieren schneller, und kann Windows einen gespeicherten API-Schlüssel nicht lesen, sagt die App das, statt erneut danach zu fragen.
-```
-
-Neu in 2.5.0, zur Erinnerung:
-
-```text
-Neu: Schnelldiktat in die Zwischenablage und einheitliche Transkript-Symbolleiste. Klicken Sie neben Probelauf auf Diktieren (Strg+Umschalt+D), um mit Ihrer lokalen (Whisper oder Cohere Transcribe 2) oder Cloud-Engine – auch mit Live-Übersetzung – ins Mikrofon zu sprechen und reinen Text per Stopp & kopieren direkt in die Zwischenablage zu übernehmen. Das Diktat bleibt privat im Hauptfenster, außerhalb von Overlay, Zoom und Verlauf. Das Auswahlfeld für das Exportformat passt nun einheitlich zu den übrigen Schaltflächen.
-
-Ebenfalls aus 2.3.2 und 2.3.1 enthalten: Schließt sich eine aufgenommene App oder fällt ein Audiogerät aus, erscheint das Wiederherstellungsbanner und der Verbindungsstatus verschwindet nach der Rückkehr. Saalmikrofon-Echo bleibt aus Zoom heraus, OpenAI-Untertitel messen die abgerechnete Audiodauer und pausieren sofort, gespeicherte Sitzungsdauern laufen nicht mehr weiter und lateinische Semikolons trennen keine Cohere-Sätze. Whisper und Cohere behalten die letzten Wörter vor Pausen und richten Exportzeiten an der Sprache aus, Standardmikrofone öffnen sich nicht mehr wiederholt neu, das Overlay bleibt klickdurchlässig und Paschtu sowie Jiddisch laufen von rechts nach links.
-```
-
-Neu in 2.4.0, zur Erinnerung:
-
-```text
-Neu: Schnelldiktat in die Zwischenablage. Klicken Sie neben Probelauf auf Diktieren (Strg+Umschalt+D), um mit Ihrer gewählten lokalen Engine (Whisper oder Cohere Transcribe 2) oder Cloud-Engine – auch mit Live-Übersetzung in eine andere Sprache – ins Mikrofon zu sprechen und den reinen Text mit Stopp & kopieren direkt in die Zwischenablage zu übernehmen. Das Diktat bleibt privat im Hauptfenster und erscheint weder im Overlay noch in Zoom, im Sitzungstranskript oder im Verlauf.
-
-Ebenfalls aus 2.3.2 und 2.3.1 enthalten: Schließt sich eine aufgenommene App oder fällt ein Audiogerät aus, erscheint das Wiederherstellungsbanner und der Verbindungsstatus verschwindet nach der Rückkehr. Saalmikrofon-Echo bleibt aus Zoom heraus, OpenAI-Untertitel messen die abgerechnete Audiodauer und pausieren sofort, gespeicherte Sitzungsdauern laufen nicht mehr weiter und lateinische Semikolons trennen keine Cohere-Sätze. Whisper und Cohere behalten die letzten Wörter vor Pausen und richten Exportzeiten an der Sprache aus, Standardmikrofone öffnen sich nicht mehr wiederholt neu, das Overlay bleibt klickdurchlässig und Paschtu sowie Jiddisch laufen von rechts nach links.
-```
-
-Neu in 2.3.2, zur Erinnerung:
-
-```text
-Korrekturen für stabilere Sitzungen und klarere Wiederherstellung. Wenn sich eine aufgenommene Anwendung schließt, ein Wiedergabegerät getrennt wird oder ein Mikrofon verschwindet, erscheint das Wiederherstellungsbanner zum sauberen Neustart oder Wechsel, und der Verbindungsstatus verschwindet, sobald alle Spuren wieder laufen. Beim Teilen von Untertiteln in Zoom mit Saalmikrofon und Remote-Audio über Lautsprecher bleibt das Echo des Saalmikrofons aus Zoom heraus. OpenAI-Untertitel messen die tatsächlich abgerechnete Audiodauer, gespeicherte Sitzungsdauern im Verlauf laufen nach Sitzungsende nicht mehr weiter und lateinische Semikolons trennen bei Cohere Transcribe keine Sätze mehr.
-
-Ebenfalls aus 2.3.1 enthalten: Offline-Untertitel mit Whisper und Cohere behalten die letzten Wörter vor Pausen und richten Exportzeiten an der Sprache aus, Standardmikrofone öffnen sich auf manchen PCs nicht mehr wiederholt neu, Engine-Wechsel laden das gewählte Modell, das Overlay bleibt klickdurchlässig, inaktive OpenAI-Untertitel pausieren sofort und Paschtu sowie Jiddisch laufen von rechts nach links.
-```
-
-Neu in 2.3.1, zur Erinnerung:
-
-```text
-Korrekturen für stabilere Sitzungen. Offline-Untertitel mit Whisper und Cohere behalten die letzten Wörter vor einer Pause, und exportierte Untertitel folgen der Sprache, statt sich über Stille zu erstrecken. Auf manchen PCs wird das Mikrofon nicht mehr alle paar Sekunden neu geöffnet, und wenn ein Wiedergabegerät verloren geht, sehen Sie den wirklichen Grund. Ein Engine-Wechsel während der Sitzung lädt das gewählte Modell, und das Entfernen eines Modells kann eine startende Sitzung nicht mehr stören.
-
-Das Overlay bleibt für Klicks durchlässig, auch wenn Sie mehrere Anzeigeeinstellungen schnell ändern. OpenAI-Untertitel pausieren und stoppen ohne Wartezeit, wenn niemand spricht. Die laufenden Kosten behalten ihre Schätzung für Zeiten, die der Anbieter nicht gemeldet hat. Untertitel auf Paschtu und Jiddisch werden jetzt von rechts nach links angezeigt.
-```
-
-Neu in 2.3.0, zur Erinnerung:
-
-```text
-Zuverlässigere Sitzungen und Offline-Downloads: Beim Verbinden von Bluetooth-Kopfhörern oder beim Wechsel des Standard-Mikrofons bzw. -Ausgabegeräts mitten im Meeting stellt die App die Aufnahme jetzt ohne Sitzungsabbruch wieder her und behebt den Windows-Mikrofon-Threadfehler. Unterbrochene Whisper- und Cohere-Downloads setzen nach einer Speicherplatzprüfung an der letzten Stelle fort, der PC bleibt während laufender Sitzungen wach, und aufeinanderfolgende lokale Sitzungen starten dank 3-Minuten-Modellcache sofort.
-
-Genauere Cloud-Untertitel und Kostenerfassung: Mistral-Untertitel (Voxtral Realtime 3) unterstützen jetzt einen optionalen Hinweis auf die gesprochene Sprache (98 Sprachen), Gemini-Untertitel zeigen die erkannte Sprache an und wechseln bei Arabisch, Hebräisch, Persisch und Urdu automatisch auf Rechts-nach-links, Gemini und Mistral melden die tatsächliche Nutzung an die Kostenanzeige, und bei Ratenlimits gilt die Retry-After-Wartezeit des Anbieters.
-```
-
-Neu in 2.2.0, zur Erinnerung:
-
-```text
-Neu: eine ruhigere, klarere Einrichtung und Live-Steuerung. Speichern Sie bis zu sechs benannte Overlay-Positionen (etwa Beamer unten und Laptop oben) und wechseln Sie mit einem Klick zwischen Bildschirmen. Besprechungsprofile laden jetzt mit einem Klick und lassen sich direkt aktualisieren, optionale Bereiche klappen bei Bedarf auf, und der Zoom-Untertitellink erhält eine Schaltfläche zum Einblenden.
-
-Bessere Google-Gemini-Untertitel: Gemini 4 Live Translate nutzt nun die ersten 100 Einträge Ihrer Liste Namen und Begriffe für korrekte Namen, Institutionen und Abkürzungen und schließt fortlaufende Rede sauber Satz für Satz ab. Gemini-Untertitel (Gemini Transcribe Live 1) nutzen die integrierte lokale Spracherkennung für natürliche Pausen ohne Wortverlust.
-
-Ebenfalls enthalten aus 2.1.1: zuverlässigere Cloud-Sitzungen bei stillem Systemaudio, automatische Übergabe bei langen Mistral-Sitzungen, Cohere-Transcribe-Reset, verbesserter Echofilter und CSV-Import mit Anführungszeichen.
-```
-
-Neu in 2.1.1, zur Erinnerung:
-
-```text
-Korrekturen: Cloud-Sitzungen mit Gemini, OpenAI, Qwen, Mistral und DeepL kommen jetzt zuverlässiger mit stillem Systemaudio und langen Besprechungen zurecht. Ruhige Anrufe bleiben offen statt abzubrechen, Satzenden schließen bei Pause oder Stille ab, OpenAI-Untertitel nutzen die Rauschunterdrückung für Mikrofone und behalten beim Engine-Wechsel die gewählte gesprochene Sprache, und lange Mistral-Sitzungen wechseln bei vollem Kontextfenster auf eine neue Sitzung.
-
-Offline und Einrichtung: Cohere Transcribe setzt zwischen Abschnitten zurück, die lokale Modellprüfung liest Dateien schrittweise statt ganz im Arbeitsspeicher, der Echofilter ignoriert Kommas, und der CSV-Import für Namen und Begriffe liest Semikolons und Tabulatoren in Anführungszeichen.
-```
-
-Neu in 2.1.0, zur Erinnerung:
-
-```text
-Neu: Ihre Liste mit Namen und Begriffen fasst jetzt bis zu 1.000 Einträge. Fügen Sie eine ganze Liste auf einmal ein, importieren Sie sie aus einer Text- oder CSV-Datei, exportieren Sie sie für Ihre nächste Veranstaltung oder leeren Sie sie in einem Schritt, und durchsuchen Sie lange Listen beim Tippen. Gemini-Untertitel lesen alle Einträge, Mistral, OpenAI und Qwen die ersten 100: Stellen Sie die wichtigsten an den Anfang. Gemini-Untertitel nutzen jetzt Googles neues Modell Gemini Transcribe Live 1, das laut Google laute Räume und kurze Antworten besser erfasst und weniger kostet: etwa 0,23 bis 0,38 $ pro Stunde beim Anbieter.
-
-Korrektur: Bei Untertiteln spielt Probelauf seine Aufnahme jetzt in der gewählten gesprochenen Sprache ab, Französisch oder Englisch.
-```
-
-Neu in 2.0.0, zur Erinnerung:
-
-```text
-Neu: Cohere Transcribe 2 ergänzt Whisper auf Ihrem PC. Wählen Sie unter Auf diesem Computer Cohere Nano (503 MiB) oder Cohere 2B (1.340 MiB) für Offline-Untertitel, die in 14 Sprachen genauer und deutlich schneller sind als die von Whisper: Englisch, Französisch, Deutsch, Italienisch, Spanisch, Portugiesisch, Griechisch, Niederländisch, Polnisch, Chinesisch, Japanisch, Koreanisch, Vietnamesisch und Arabisch. Wie bei Whisper brauchen Sie nach dem Herunterladen weder Konto noch Schlüssel, es entstehen keine Kosten, und kein Audio verlässt Ihren PC. Cohere transkribiert nur: Für die Übersetzung ins Englische bleiben Sie bei Whisper Small. Stoppt eine Cloud-Engine mitten in einer Sitzung, bietet die App jetzt an, mit Cohere fortzusetzen, wenn es die gesprochene Sprache kennt.
-```
-
-Neu in 1.18.2, zur Erinnerung:
-
-```text
-Korrekturen: Das Hauptfenster passt jetzt auf kleine Bildschirme. Auf einem Laptop oder Projektor, der dafür zu niedrig ist, öffnet es sich kleiner und zentriert, mit Titelleiste und Bedienelementen in Reichweite. Eine Probe hakt die Audioprüfung vor der Sitzung nicht mehr ab; sie wartet jetzt auf echten Ton vom Raummikrofon oder vom Computer. Solange Sie es nicht platziert haben, öffnet sich das Untertitelfenster als Streifen am unteren Rand des Hauptbildschirms, wo Untertitel gelesen werden, statt in der Bildschirmmitte. Gespeicherte Transkripte benennen die Sprecher mit Raum und Remote, wie das Fenster und die Untertitel.
-
-Seit 1.18.0: Qwen LiveTranslate von Alibaba Cloud ergänzt Gemini, OpenAI und DeepL für Live-Übersetzungen.
-```
-
-Neu in 1.18.1, zur Erinnerung:
-
-```text
-Korrekturen: Eine Probe hakt die Audioprüfung vor der Sitzung nicht mehr ab; sie wartet jetzt auf echten Ton vom Raummikrofon oder vom Computer. Solange Sie es nicht platziert haben, öffnet sich das Untertitelfenster als Streifen am unteren Rand des Hauptbildschirms, wo Untertitel gelesen werden, statt in der Bildschirmmitte. Gespeicherte Transkripte benennen die Sprecher mit Raum und Remote, wie das Fenster und die Untertitel.
-
-Seit 1.18.0: Qwen LiveTranslate von Alibaba Cloud ergänzt Gemini, OpenAI und DeepL für Live-Übersetzungen.
-```
-
-Neu in 1.18.0, zur Erinnerung:
-
-```text
-Neu: Qwen LiveTranslate von Alibaba Cloud ergänzt Gemini, OpenAI und DeepL für Live-Übersetzungen. Mit Ihrem eigenen Schlüssel für Alibaba Cloud Model Studio (Region Singapur) untertitelt es in 60 Sprachen, darunter Chinesisch, Kantonesisch, Japanisch, Koreanisch, Thai, Vietnamesisch, Indonesisch, Hindi und Urdu, erkennt die gesprochene Sprache selbst und kostet beim Anbieter etwa 0,30 bis 0,51 $ pro Stunde. Ihre Liste mit Namen und Begriffen hilft, Namen von Vortragenden und Abkürzungen einheitlich zu halten, und der Originaltext kann unter der Übersetzung erscheinen.
-
-Wie bei jeder Cloud-Engine fragt die App, bevor zum ersten Mal Audio an Alibaba Cloud geht, und stoppt Qwen mitten in einer Sitzung, bietet sie an, mit Offline-Whisper fortzusetzen.
 ```
 
 ### Funktionen — eine Funktion pro Zeile

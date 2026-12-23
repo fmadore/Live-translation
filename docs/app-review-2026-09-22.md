@@ -20,7 +20,7 @@ which now uses `as_chunks::<8>()` (stable since the crate's 1.88 MSRV). Batch 3 
 [#87](https://github.com/fmadore/Live-translation/pull/87) as `fbaad4d`. Batch 4 is implemented
 on `review/2026-09-22-batch4` (tracker below). The live D1 check passed before tagging; the
 desktop checks for D5 and E2 are in the
-[1.5.1 Store handoff](store-updates.md#release-151-handoff).
+[1.5.1 Store handoff](archive/store-handoffs.md#release-151-handoff).
 
 ## Implementation tracker — batch 1
 

@@ -35,9 +35,8 @@ English, French and German interface · MIT licence**
   that says what Start waits for, dictation and reconnection that keep your words, and Mistral
   subtitles on Voxtral Realtime 3.1 ([release notes](docs/release-2.6.0.md),
   [earlier releases](docs/release-notes.md)).
-- **In both Stores:** **[2.4.0](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0)**
-  ([release notes](docs/release-2.4.0.md)), as of 22 December 2026. The Stores follow GitHub once
-  each version passes review.
+- **In the Stores:** each version follows once it has passed review
+  ([which one each Store has](docs/release-notes.md#published-releases)).
 
 ## What it does
 

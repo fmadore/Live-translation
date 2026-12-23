@@ -567,4 +567,4 @@ uninstall; a model download behind a proxy configured in Windows Settings; and a
 without AVX2, where Whisper must be listed as unavailable and the demo selected. CI audio
 fixtures do not establish microphone permissions, actual conference-call capture quality or
 battery performance. Package acceptance is tracked in the
-[release handoff](store-updates.md).
+[roadmap](https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md#open-verification).

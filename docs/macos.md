@@ -31,7 +31,7 @@ those runs, not a real meeting.
 | Quit and Dock | ⌘Q runs the tray's Quit (stop, finalise, ask); Dock icon reopens the window | tested |
 | Interface | macOS's words in EN/FR/DE (`i18n/mac.ts`); ⌘ shortcuts written ⇧⌘P | tested |
 | Packaging | `.app` and `.dmg`, ad hoc in CI; signed and notarised in each release | built locally; notarised 1.18.0 tested |
-| Mac App Store | free; sandboxed build, signing and upload workflow; optional StoreKit 2 tip jar (no external support link) | **2.4.0 live** ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)) since 22 December 2026; the tip jar checked on TestFlight build 33 (macOS 27.2); **2.6.0** prepared |
+| Mac App Store | free; sandboxed build, signing and upload workflow; optional StoreKit 2 tip jar (no external support link) | live since 21 December 2026 ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754), [which version](release-notes.md#published-releases)); the tip jar checked on TestFlight build 33 (macOS 27.2) |
 
 ## Decisions
 
@@ -544,5 +544,5 @@ ran, and completed a Sandbox purchase; the compact `ExportFormatSelect` dropdown
 1. **The rest of the first-run checklist** (above); then the decisions the issue leaves to
    evidence: the oldest macOS supported (14.6 if it runs there), and Whisper's speed on Metal,
    now on by default, measured against the CPU with the setup's graphics-processor switch.
-2. **Mac App Store 2.6.0**: upload it from tag `v2.6.0`, attach the three tip products, add the
+2. **Mac App Store 2.6.0**: attach the three tip products to the uploaded build, add the
    French and German listings and submit for App Review ([mac-app-store.md](mac-app-store.md)).

@@ -108,8 +108,8 @@ browser and native pass was for 1.2.4 (14 September 2026).
 
 The built-in demo provides a free first check. Use live speech for continuous long-turn,
 two-source and meeting tests; those use the operator's chosen provider and account.
-See [accessibility](accessibility-checks.md#release-checklist-manual-on-windows) and the
-[release handoff](store-updates.md) for the remaining release gates.
+See [accessibility](accessibility-checks.md#release-checklist-manual-on-windows) and
+[the release route](store-updates.md) for the remaining release gates.
 
 ## Caption languages
 

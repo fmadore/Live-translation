@@ -6,19 +6,20 @@ version. The port itself is described in [macos.md](macos.md); the Microsoft Sto
 [microsoft-store.md](microsoft-store.md). Kalamu went through the same steps first
 (`docs/mac-app-store.md` in that repository), with the same team.
 
-## Status (22 December 2026)
+## Status
 
-**2.4.0 (build 30) is live on the
-[Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)** since
-22 December 2026, replacing 1.16.0 (live from 21 December 2026). It brought every release from
-1.17.0 through 2.4.0 to Mac App Store users.
+Which version the Mac App Store has, and since when, is in
+[Releases](release-notes.md#published-releases). The first was 1.16.0, on 21 December 2026.
 
-**2.5.0** was tagged on 21 December 2026 and uploaded the same day
-([run 50827165647](https://github.com/fmadore/Live-translation/actions/runs/50827165647)); whether
-it was submitted for App Review is not recorded here. **2.6.0 is prepared**: its What's New and
-review notes below say what changed since 2.4.0, the optional tip jar of 2.5.0 included, so they
-serve whether or not 2.5.0 goes live first
-([#203](https://github.com/fmadore/Live-translation/issues/203)).
+**2.6.0** is uploaded (22 December 2026). The What's New and review notes below say what changed since
+2.4.0, the optional tip jar of 2.5.0 included, so they serve whether or not 2.5.0 goes live first
+([#203](https://github.com/fmadore/Live-translation/issues/203)). What is left to do for it:
+
+- Attach the three consumable tip products, with their Settings → App review screenshot, unless a
+  2.5.0 submission already carried them.
+- Add the French and German listings (below).
+- Replace the screenshots.
+- Submit for App Review.
 
 **The listing is in English only.** On 22 December 2026 the store's French and German pages showed
 the English text. The French and German listings below are ready to add: in App Store Connect, add
@@ -29,9 +30,8 @@ to 2.6.0; the next version declares the three.
 The listing's primary language is English (U.K.). The store build never checks for new versions;
 only the disk image can. The screenshots of 2.6.0 (ten images at 2560 × 1600 in English, French and
 German, Light theme, no alpha) are in
-[store-screenshots/mac](store-screenshots/README.md#mac-app-store). The 5 November 2026
-upload is a 1.12-era build: do not submit it. The Mac App Store version is **free**, with
-every feature unlocked. From **2.5.0** the store build has an optional StoreKit 2 **tip
+[store-screenshots/mac](store-screenshots/README.md#mac-app-store). The Mac App Store version is
+**free**, with every feature unlocked. From **2.5.0** the store build has an optional StoreKit 2 **tip
 jar** of three consumable in-app purchases; the Paid Applications Agreement, App Store Small
 Business Program enrolment and all three consumable products are set up in App Store Connect.
 
@@ -71,10 +71,8 @@ dictation's no-microphone path, full-screen overlay, Gemini bilingual translatio
 first-use consent dialog) and the 10 updated 1280 × 800 App Store screenshots — and **TestFlight
 build 33** (`run 50811677430`) verified the StoreKit 2 tip jar (`$1.99` / `$4.99` / `$9.99`,
 Sandbox purchase) and compact export dropdown live ([macos.md](macos.md#third-run-21-december-2026-240-sandboxed)).
-What remains for **2.6.0**: upload from tag `v2.6.0`, attach the three consumable tip products
-(with their Settings → App review screenshot) unless a 2.5.0 submission already carried them, add
-the French and German listings, replace the screenshots, and submit for App Review. The one question that was open,
-[system audio in the sandbox](#the-open-question-system-audio-in-the-sandbox), is answered.
+The one question that was open, [system audio in the
+sandbox](#the-open-question-system-audio-in-the-sandbox), is answered.
 
 ## The open question: system audio in the sandbox
 
@@ -460,8 +458,8 @@ Public AppKit overlay only (borderless transparent non-activating panel across e
    choose the uploaded build, attach the three consumable tip products on the version page (first
    time IAPs are reviewed), paste the updated promotional text, What's New, description and review
    notes above, and confirm the 10 screenshots and URLs.
-6. **Submit for review**, release once approved, and update the status in the README, roadmap and
-   this file.
+6. **Submit for review**, release once approved, and write the date in the version's row of
+   [Releases](release-notes.md#published-releases) once the store's page shows it.
 
 ## What App Review may question
 

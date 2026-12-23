@@ -211,7 +211,7 @@ their switch in Settings → App with `aria-keyshortcuts` on each key cap; a sta
 the page before anything is in it and empty otherwise, says which combination another
 application holds. Native screen-reader, contrast-theme, 225%
 Windows text scaling and mixed-DPI acceptance for the final package are tracked in the
-[current release checklist](store-updates.md).
+[roadmap](https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md#open-verification).
 
 ### Settings and date fields
 

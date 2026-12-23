@@ -1,17 +1,13 @@
 # Microsoft Store submission
 
-**Current Store release: 2.4.0 / MSIX 2.4.0.0**, read from the public Store page on 22 December
-2026; it was submitted on 21 December 2026 ([its handoff](store-updates.md#release-240-handoff)).
-The English, French and German listings are live. The page gives English as the only supported
-language, because the package's manifest declared `en-us` alone up to 2.6.0; the next version
-declares the three.
+What the Microsoft Store asks of the app, and how to check that a package meets it. Which version the
+Store has, and since when, is in [Releases](release-notes.md#published-releases). A submission follows
+[the release route](store-updates.md), with the [text to paste](store-listing.md) and the
+[screens of Partner Center](partner-center-walkthrough.md).
 
-**Next submission: 2.6.0 / MSIX 2.6.0.0**, prepared on 22 December 2026
-([handoff](store-updates.md#release-260-handoff), [listing copy](store-listing.md),
-[Partner Center walkthrough](partner-center-walkthrough.md)). 2.5.0, tagged on 21 December 2026,
-changed little on Windows and is not known to have been submitted. What each earlier version was and
-when it went live is in the [release history](store-updates.md#release-history) and the handoffs
-above it.
+The English, French and German listings are live. The Store's page gives English as the only supported
+language, because the package's manifest declared `en-us` alone up to 2.6.0; the next version declares
+the three.
 
 Two choices made for earlier versions still shape every submission:
 
@@ -71,9 +67,9 @@ before submission; a passing local check does not imply certification.
 
 ## Acceptance checklist
 
-- [ ] Manifests and lockfiles agree on 2.6.0; both MSIX manifests and the combined bundle
-  report 2.6.0.0 and the assigned identity, and both packages carry the wave-to-words icon
-  assets introduced in 1.6.1.
+- [ ] Manifests and lockfiles agree on the version; both MSIX manifests and the combined bundle
+  report it, with a last segment of 0, and the assigned identity, and both packages carry the
+  wave-to-words icon assets introduced in 1.6.1.
 - [ ] The taskbar, Start and Alt+Tab show the installed app's icon without a plate, with the
   taskbar in the dark and the light theme; each package carries `resources.pri` and the
   [icon variants](packaging-msix.md#icon-variants-and-resourcespri).
@@ -147,7 +143,8 @@ before submission; a passing local check does not imply certification.
 - [ ] Windows App Certification Kit passes on the final packages.
 - [ ] EN/FR/DE copy, final-package screenshots and the public privacy policy match this version.
 
-Record evidence and exceptions in the [release handoff](store-updates.md#release-260-handoff).
+What could not be tried goes in the roadmap's
+[open verification](https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md#open-verification).
 Previous release checks are historical evidence, not sign-off for new binaries.
 
 ## Package identity and signing
