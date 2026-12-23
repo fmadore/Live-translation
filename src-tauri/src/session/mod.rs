@@ -2,7 +2,7 @@
 //!
 //! This module owns the lifecycle — start, pause, stop — and what a running session holds.
 //! `options` validates a start and decides its sources and caption languages, `settings`
-//! resolves the provider and spawns its clients, `builder` wires each source's producer to
+//! configures and spawns their clients, `builder` wires each source's producer to
 //! them, `run` numbers what they send the windows, `capture` covers the devices, and `preflight`
 //! is the level-only test that shares the lifecycle lock.
 
@@ -44,7 +44,6 @@ use options::{caption_languages, is_live, session_origins, validate_start};
 use preflight::ActiveTest;
 pub use run::RunEvents;
 use run::{Reports, Run, Runs};
-use settings::ProviderSettings;
 pub use settings::deepl_api_base;
 
 const CLIENT_DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
@@ -333,10 +332,6 @@ impl SessionManager {
         } else {
             None
         };
-        let settings = ProviderSettings::resolve(provider)?
-            .with_glossary(&options.glossary)
-            .with_deepl_vocabulary(&options)
-            .with_spoken_language(options.spoken_language.as_deref());
         // Made before the model loads, so discarding (and quitting) also ends a load that hangs.
         let abort = CancellationToken::new();
         let mut local_abort = None;
@@ -373,12 +368,7 @@ impl SessionManager {
                 .await
                 .ok(),
         };
-        let builder = SessionBuilder {
-            app,
-            settings,
-            api_key,
-            vad,
-        };
+        let builder = SessionBuilder { app, api_key, vad };
         let number = session.run.number();
         for origin in origins {
             let mut slot = SourceSlot::new(origin, provider, session.cancel.child_token());
@@ -495,7 +485,6 @@ impl SessionManager {
             |session, slot| {
                 SessionBuilder {
                     app,
-                    settings: ProviderSettings::Whisper,
                     api_key: String::new(),
                     vad: None,
                 }

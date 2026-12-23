@@ -87,7 +87,7 @@ what it addresses) and leaves through its run's `Events::status` (`RunEvents`,
 `SessionManager::start` (`session/mod.rs`) builds each source through `SessionBuilder`
 (`session/builder.rs`) into a `SourceSlot` of its own: a producer (the demo's own timeline, the
 rehearsal fixture or a `CaptureTarget` thread, `session/capture.rs`) and one client, spawned by
-`ProviderSettings::spawn_client` (`session/settings.rs`). The slot records its source's engine
+`spawn_client` (`session/settings.rs`). The slot records its source's engine
 and token, so Pause and Stop treat each source by its own engine; the session keeps the start
 options, its run and the loaded Whisper model the slots are built from. Validation and the
 choice of sources are in `session/options.rs`; the preflight test (`session/preflight.rs`) opens
