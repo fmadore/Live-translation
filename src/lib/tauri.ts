@@ -20,6 +20,7 @@ import type {
 	OverlayStateMsg,
 	OnDeviceReadiness,
 	Provider,
+	Recording,
 	StartOptions,
 	SourceSwitch,
 	StoredRecovery,
@@ -151,6 +152,10 @@ export const api = {
 	/** Put the overlay back at `entry`, unless that is on a display that has gone; whether it
 	 *  was moved. Escape in move mode. */
 	undoOverlayMove: (entry: Placement) => invoke<boolean>('undo_overlay_move', { entry }),
+
+	/** Ask for a recording to caption, which `startSession` takes as `recording`; null when the
+	 *  dialog is cancelled. `kind` says what the dialog lists. */
+	chooseRecording: (kind: string) => invoke<Recording | null>('choose_recording', { kind }),
 
 	/** Write the transcript to disk; returns the saved file path. */
 	saveTranscript: (content: string, filename: string) =>

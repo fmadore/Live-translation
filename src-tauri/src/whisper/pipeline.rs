@@ -16,7 +16,7 @@ use super::engine;
 use super::language::Languages;
 use super::prompt::Prompt;
 use super::reconcile::Reconciler;
-use super::segment::{Segmenter, Window};
+use super::segment::{AtPauses, Segmenter, Window};
 use super::spool::{Next, Spool, TimedChunk};
 use super::validate_language;
 use crate::errors::{AppError, id};
@@ -51,6 +51,8 @@ pub(super) fn inference_threads(logical: usize) -> i32 {
 pub(super) struct Progress {
     pub(super) origin: Origin,
     pub(super) pending_ms: u64,
+    /// How far into its audio the captions have got. For a recording, the place in the file.
+    pub(super) reached_ms: u64,
     /// Working through what is left, its input at an end. Taken back by the last report.
     pub(super) finalizing: bool,
 }
@@ -59,6 +61,7 @@ fn progress(events: &impl LocalEvents, origin: Origin, spool: &Spool) {
     events.progress(Progress {
         origin,
         pending_ms: spool.pending_ms(),
+        reached_ms: spool.reached_ms(),
         finalizing: spool.finalizing.load(Ordering::Relaxed),
     });
 }
@@ -83,6 +86,8 @@ pub struct LocalSession {
     pub translate: bool,
     /// The session's names and terms, given to every window as its prompt.
     pub glossary: Vec<String>,
+    /// The input is a recording, read as fast as it is transcribed.
+    pub recording: bool,
     pub origin: Origin,
     pub input: Receiver<TimedChunk>,
     pub spool: Arc<Spool>,
@@ -105,6 +110,7 @@ pub async fn run(config: LocalSession) {
         language,
         translate,
         glossary,
+        recording,
         origin,
         input,
         spool,
@@ -140,6 +146,7 @@ pub async fn run(config: LocalSession) {
                 language: language.as_deref(),
                 translate,
                 glossary: &glossary,
+                recording,
                 turns,
             },
             spool,
@@ -345,6 +352,7 @@ pub(super) async fn drive<E: LocalEvents>(
     app.progress(Progress {
         origin,
         pending_ms: 0,
+        reached_ms: spool.reached_ms(),
         finalizing: false,
     });
 }
@@ -356,8 +364,21 @@ pub(super) struct Task<'a> {
     pub(super) language: Option<&'a str>,
     pub(super) translate: bool,
     pub(super) glossary: &'a [String],
+    /// The audio is a recording's, not spoken as it comes.
+    pub(super) recording: bool,
     /// Where the lines' turn ids come from.
     pub(super) turns: TurnCounter,
+}
+
+/// How a source's audio comes, and so how it is cut into windows.
+#[derive(Clone, Copy)]
+pub(super) enum Pace<'a> {
+    /// As it is spoken. Captions should follow soon, and what is held is let go once nothing has
+    /// arrived for `idle`.
+    Live { idle: Duration },
+    /// From a recording, as fast as it is transcribed: in long windows that end where nobody
+    /// speaks. Nothing that holds the reading up, the operator's Pause or a slow disk, ends one.
+    Recording(AtPauses<'a>),
 }
 
 pub(super) fn transcribe(
@@ -414,11 +435,23 @@ pub(super) fn transcribe(
                 .filter(|&code| validate_language(Some(code)).is_ok());
             languages.observe(duration_ms, spoken, captioned, detected);
         }
-        spool.complete(window.consumed);
+        spool.complete(window.consumed, window.consumed_ms);
         report();
         Ok(())
     };
-    pump(spool, abort, IDLE, process)
+    let find = |samples: &[f32]| {
+        let speech = model.speech(samples);
+        speech.map_or_else(Vec::new, |speech| speech.pauses(samples.len()))
+    };
+    let pace = if task.recording {
+        Pace::Recording(AtPauses {
+            find: &find,
+            detecting: task.language.is_none(),
+        })
+    } else {
+        Pace::Live { idle: IDLE }
+    };
+    pump(spool, abort, pace, process)
 }
 
 /// The session's names and terms as tokens for every window's prompt: as many as fit, from the
@@ -445,10 +478,13 @@ pub(super) fn glossary_prompt(model: &LoadedModel, glossary: &[String]) -> Promp
 pub(super) fn pump(
     spool: &Spool,
     abort: &CancellationToken,
-    idle: Duration,
+    pace: Pace<'_>,
     mut process: impl FnMut(Window) -> Result<()>,
 ) -> Result<()> {
-    let mut segmenter = Segmenter::default();
+    let (mut segmenter, idle, recording) = match pace {
+        Pace::Live { idle } => (Segmenter::default(), idle, false),
+        Pace::Recording(pauses) => (Segmenter::at_pauses(pauses), IDLE, true),
+    };
     while !abort.is_cancelled() {
         segmenter.set_long_windows(spool.pending_ms() > LONG_WINDOW_BACKLOG_MS);
         match spool.next_timeout(idle)? {
@@ -457,6 +493,7 @@ pub(super) fn pump(
                     process(window)?;
                 }
             }
+            Next::Idle if recording => {}
             Next::Idle => {
                 if let Some(window) = segmenter.finish() {
                     process(window)?;
@@ -465,10 +502,10 @@ pub(super) fn pump(
             Next::End => break,
         }
     }
-    if !abort.is_cancelled()
-        && let Some(window) = segmenter.finish()
-    {
-        process(window)?;
+    if !abort.is_cancelled() {
+        for window in segmenter.end() {
+            process(window)?;
+        }
     }
     Ok(())
 }

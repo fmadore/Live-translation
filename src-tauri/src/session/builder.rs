@@ -191,6 +191,7 @@ impl SessionBuilder<'_> {
                 // The only difference between the two Whisper providers.
                 translate: slot.engine.can_translate(),
                 glossary: session.options.glossary.clone(),
+                recording: session.options.recording.is_some(),
                 origin: slot.origin,
                 input,
                 spool,

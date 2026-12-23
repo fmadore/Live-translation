@@ -92,11 +92,11 @@ it('requires a separate confirmation to discard pending audio and clears progres
 	options.update((setup) => ({ ...setup, source: 'system' }));
 	applyStatus({ state: 'running', origin: 'system' });
 	const view = render(WhisperActivity);
-	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: true });
+	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: true, reachedMs: 0 });
 	await waitFor(() => expect(view.getByText(/Finishing the transcript.*30 s/)).toBeInTheDocument());
 	// Shared with the quit prompt, which says how much closing would discard. The longer
 	// source is what finishing waits for.
-	noteWhisperProgress({ origin: 'microphone', pendingMs: 41500, finalizing: true });
+	noteWhisperProgress({ origin: 'microphone', pendingMs: 41500, finalizing: true, reachedMs: 0 });
 	expect(get(whisperPendingSeconds)).toBe(42);
 	await fireEvent.click(view.getByRole('button', { name: 'Discard remaining audio' }));
 	expect(mocks.discard).not.toHaveBeenCalled();
@@ -119,13 +119,13 @@ it('offers no Discard while another source runs on, and says what is finishing h
 	applyStatus({ state: 'running', origin: 'system' });
 	const view = render(WhisperActivity);
 	const discard = () => view.queryByRole('button', { name: 'Discard remaining audio' });
-	noteWhisperProgress({ origin: 'microphone', pendingMs: 8000, finalizing: true });
-	noteWhisperProgress({ origin: 'system', pendingMs: 12000, finalizing: false });
+	noteWhisperProgress({ origin: 'microphone', pendingMs: 8000, finalizing: true, reachedMs: 0 });
+	noteWhisperProgress({ origin: 'system', pendingMs: 12000, finalizing: false, reachedMs: 0 });
 	await waitFor(() => expect(view.getByText(/Finishing the transcript.* 8 s/)).toBeInTheDocument());
 	expect(discard()).not.toBeInTheDocument();
 
 	// Stop: the other source finishes as well.
-	noteWhisperProgress({ origin: 'system', pendingMs: 12000, finalizing: true });
+	noteWhisperProgress({ origin: 'system', pendingMs: 12000, finalizing: true, reachedMs: 0 });
 	await waitFor(() => expect(discard()).toBeInTheDocument());
 	expect(view.getByText(/Finishing the transcript.* 12 s/)).toBeInTheDocument();
 	// The one that finishes first leaves the question about the other standing.
@@ -133,7 +133,7 @@ it('offers no Discard while another source runs on, and says what is finishing h
 	applyStatus({ state: 'idle', origin: 'microphone' });
 	await tick();
 	expect(view.getByRole('alert')).toBeInTheDocument();
-	noteWhisperProgress({ origin: 'microphone', pendingMs: 0, finalizing: false });
+	noteWhisperProgress({ origin: 'microphone', pendingMs: 0, finalizing: false, reachedMs: 0 });
 	await tick();
 	expect(view.getByRole('alert')).toBeInTheDocument();
 	view.unmount();
@@ -143,10 +143,10 @@ it('takes the finishing strip away once the source that ended has been transcrib
 	applyStatus({ state: 'running', origin: 'microphone' });
 	applyStatus({ state: 'running', origin: 'system' });
 	const view = render(WhisperActivity);
-	noteWhisperProgress({ origin: 'system', pendingMs: 12000, finalizing: false });
-	noteWhisperProgress({ origin: 'microphone', pendingMs: 8000, finalizing: true });
+	noteWhisperProgress({ origin: 'system', pendingMs: 12000, finalizing: false, reachedMs: 0 });
+	noteWhisperProgress({ origin: 'microphone', pendingMs: 8000, finalizing: true, reachedMs: 0 });
 	await waitFor(() => expect(view.getByText(/Finishing the transcript.* 8 s/)).toBeInTheDocument());
-	noteWhisperProgress({ origin: 'microphone', pendingMs: 0, finalizing: false });
+	noteWhisperProgress({ origin: 'microphone', pendingMs: 0, finalizing: false, reachedMs: 0 });
 	applyStatus({ state: 'error', origin: 'microphone' });
 	await waitFor(() => expect(view.queryByText(/Finishing the transcript/)).not.toBeInTheDocument());
 	expect(view.queryByRole('button')).not.toBeInTheDocument();
@@ -157,7 +157,7 @@ it('waits for a cloud source before it offers Discard, and takes the question ba
 	applyStatus({ state: 'running', origin: 'microphone' });
 	applyStatus({ state: 'running', origin: 'system' });
 	const view = render(WhisperActivity);
-	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: true });
+	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: true, reachedMs: 0 });
 	await waitFor(() => expect(view.getByText(/Finishing the transcript.*30 s/)).toBeInTheDocument());
 	expect(view.queryByRole('button')).not.toBeInTheDocument();
 	applyStatus({ state: 'idle', origin: 'microphone' });
@@ -211,15 +211,15 @@ it('shows the backlog only once Whisper falls behind, without announcing the cou
 	const changes = watchLiveRegion(status);
 
 	// A window filling while the one before it is transcribed: a session keeping up.
-	noteWhisperProgress({ origin: 'system', pendingMs: 20000, finalizing: false });
+	noteWhisperProgress({ origin: 'system', pendingMs: 20000, finalizing: false, reachedMs: 0 });
 	await waitFor(() => expect(get(whisperPendingSeconds)).toBe(20));
 	expect(view.queryByText(/Audio waiting to be processed/)).not.toBeInTheDocument();
 
-	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: false });
+	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: false, reachedMs: 0 });
 	await waitFor(() =>
 		expect(view.getByText('Audio waiting to be processed · 30 s')).toBeInTheDocument()
 	);
-	noteWhisperProgress({ origin: 'system', pendingMs: 31000, finalizing: false });
+	noteWhisperProgress({ origin: 'system', pendingMs: 31000, finalizing: false, reachedMs: 0 });
 	await waitFor(() =>
 		expect(view.getByText('Audio waiting to be processed · 31 s')).toBeInTheDocument()
 	);
@@ -229,11 +229,11 @@ it('shows the backlog only once Whisper falls behind, without announcing the cou
 
 	// Once shown it holds until the backlog is down to one window, rather than showing and
 	// hiding, and moving the stage, as it hovers around the threshold.
-	noteWhisperProgress({ origin: 'system', pendingMs: 20000, finalizing: false });
+	noteWhisperProgress({ origin: 'system', pendingMs: 20000, finalizing: false, reachedMs: 0 });
 	await waitFor(() =>
 		expect(view.getByText('Audio waiting to be processed · 20 s')).toBeInTheDocument()
 	);
-	noteWhisperProgress({ origin: 'system', pendingMs: 11000, finalizing: false });
+	noteWhisperProgress({ origin: 'system', pendingMs: 11000, finalizing: false, reachedMs: 0 });
 	await waitFor(() =>
 		expect(view.queryByText(/Audio waiting to be processed/)).not.toBeInTheDocument()
 	);
@@ -247,12 +247,12 @@ it('announces finishing once and a confirmed discard once, not the seconds count
 	const status = view.getByRole('status');
 
 	// Finishing is shown whatever the backlog, because Stop is waiting on it.
-	noteWhisperProgress({ origin: 'system', pendingMs: 8000, finalizing: true });
+	noteWhisperProgress({ origin: 'system', pendingMs: 8000, finalizing: true, reachedMs: 0 });
 	await waitFor(() => expect(status).toHaveTextContent('Finishing the transcript…'));
 	expect(view.getByText('Finishing the transcript… · 8 s')).toBeInTheDocument();
 	const changes = watchLiveRegion(status);
 	for (const pendingMs of [7000, 6000, 5000]) {
-		noteWhisperProgress({ origin: 'system', pendingMs, finalizing: true });
+		noteWhisperProgress({ origin: 'system', pendingMs, finalizing: true, reachedMs: 0 });
 		await waitFor(() =>
 			expect(view.getByText(`Finishing the transcript… · ${pendingMs / 1000} s`)).toBeTruthy()
 		);

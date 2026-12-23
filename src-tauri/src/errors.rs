@@ -137,6 +137,14 @@ pub mod id {
     pub const APPLICATION_CLOSED: &str = "error.applicationClosed";
     /// The output whose sound was being captured was unplugged, disabled or removed.
     pub const OUTPUT_DISCONNECTED: &str = "error.outputDisconnected";
+    /// The recording to caption could not be opened.
+    pub const RECORDING_OPEN: &str = "error.recordingOpen";
+    /// Nothing in the app reads what the recording holds.
+    pub const RECORDING_FORMAT: &str = "error.recordingFormat";
+    /// The recording has no sound.
+    pub const RECORDING_SILENT: &str = "error.recordingSilent";
+    /// The recording could not be read to its end.
+    pub const RECORDING_READ: &str = "error.recordingRead";
     /// The provider refused the connection outright — wrong key, or no access to the model.
     pub const PROVIDER_REJECTED: &str = "error.providerRejected";
     /// The provider ended the session and said why.

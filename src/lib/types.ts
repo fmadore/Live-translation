@@ -91,6 +91,8 @@ export interface WhisperModelInfo {
 export interface WhisperProgress {
 	origin: Origin;
 	pendingMs: number;
+	/** How far into its audio the captions have got. For a recording, the place in the file. */
+	reachedMs: number;
 	finalizing: boolean;
 }
 /** Where a local Whisper session decodes (`whisper::Engine`), reported as each source starts
@@ -286,11 +288,23 @@ export interface StartOptions {
 	 *  chosen by name (`DeepLVocabulary.svelte`). Kept whatever the engine, like `glossary`. */
 	deeplGlossary?: DeepLGlossary | null;
 	deeplSpokenTerms?: DeepLSpokenTerms | null;
+	/** Caption this recording, the one the operator chose last (`choose_recording`), instead of
+	 *  anything heard: a local engine reads it as fast as it can transcribe, for this window alone.
+	 *  `source` and the devices are ignored while it is set. Per-launch only: never persisted into
+	 *  the options store. Keep in sync with `StartOptions` in `src-tauri/src/types.rs`. */
+	recording?: Recording;
 	/** Quick dictation to clipboard: captures the microphone alone, skips the caption overlay
 	 *  and Zoom sharing, and leaves the meeting transcript untouched. Per-launch only: never
 	 *  persisted into the options store. Keep in sync with `StartOptions` in
 	 *  `src-tauri/src/types.rs`. */
 	dictate?: boolean;
+}
+
+/** A recording the operator chose, as the core describes it: never where it is. */
+export interface Recording {
+	name: string;
+	/** Null when the file does not say and would take too long to count. */
+	durationMs: number | null;
 }
 
 /** A glossary in the operator's DeepL account. */

@@ -11,6 +11,7 @@
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::audio::list_input_devices;
+use crate::audio::recording::{self, ChosenRecording};
 use crate::blocking;
 use crate::deepl;
 use crate::errors::{AppError, id};
@@ -20,7 +21,8 @@ use crate::secrets;
 use crate::session::{SessionManager, capture_lost, deepl_api_base};
 use crate::textscale;
 use crate::types::{
-    AudioDevice, AudioSource, DeepLVocabulary, Provider, SourceSwitch, StartOptions, events,
+    AudioDevice, AudioSource, DeepLVocabulary, Provider, Recording, SourceSwitch, StartOptions,
+    events,
 };
 
 #[tauri::command]
@@ -87,6 +89,19 @@ pub async fn clear_api_key(provider: Provider) -> Result<(), AppError> {
 #[tauri::command]
 pub async fn ondevice_readiness(app: AppHandle) -> Result<OnDeviceReadiness, AppError> {
     blocking::run_or(id::DEMO_UNAVAILABLE, move || ondevice::readiness(&app)).await
+}
+
+/// Ask for a recording to caption, and look into it. The window learns its name and its length,
+/// and gives them back to `start_session`; where the file is stays here. `None` when the dialog is
+/// cancelled. `kind` says what the dialog lists.
+#[tauri::command]
+pub async fn choose_recording(
+    window: tauri::WebviewWindow,
+    chosen: State<'_, ChosenRecording>,
+    kind: String,
+) -> Result<Option<Recording>, AppError> {
+    let file = blocking::run(move || recording::choose(window, kind)).await??;
+    Ok(file.map(|file| chosen.set(file)))
 }
 
 #[tauri::command]

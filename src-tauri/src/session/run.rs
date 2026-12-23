@@ -1,5 +1,5 @@
-//! One run of the app, whatever its kind: a session, a rehearsal, a dictation or the
-//! demonstration, from the moment its sources are built to the Idle that ends it.
+//! One run of the app, whatever its kind: a session, a rehearsal, a dictation, a recording or
+//! the demonstration, from the moment its sources are built to the Idle that ends it.
 //!
 //! Every run has a number, and its captions, statuses and usage carry it. A window learns of a
 //! run in two ways that keep no order between them: these events, and the answers to its own
@@ -18,6 +18,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::echo::EchoGuard;
 use crate::lifecycle::OPERATOR_LABEL;
 use crate::realtime::Events;
+use crate::session::options::is_private;
 use crate::timing::SessionClock;
 use crate::types::{Caption, OfRun, SessionState, StartOptions, StatusUpdate, UsageUpdate, events};
 use crate::zoom::ZoomCaptions;
@@ -33,7 +34,7 @@ impl Runs {
         Run {
             number: self.0.fetch_add(1, Ordering::Relaxed) + 1,
             clock: SessionClock::start(),
-            dictation: options.dictate,
+            private: is_private(options),
         }
     }
 }
@@ -45,8 +46,8 @@ pub struct Run {
     /// One clock for the run, copied into every source, so the microphone and system timelines
     /// agree in a transcript that interleaves them. See `timing::SessionClock`.
     clock: SessionClock,
-    /// A quick dictation, which only the operator window hears.
-    dictation: bool,
+    /// Only the operator window hears it.
+    private: bool,
 }
 
 impl Run {
@@ -132,11 +133,11 @@ impl Events for RunEvents {
 
 impl RunEvents {
     /// A caption to the windows, and to a Zoom share. The Zoom tap only queues, so the windows
-    /// never wait on Zoom; see `zoom::ZoomCaptions::offer`. A dictation is private: its captions
-    /// go to the operator window alone, never to the presentation overlay or a Zoom meeting.
+    /// never wait on Zoom; see `zoom::ZoomCaptions::offer`. A private run's captions go to the
+    /// operator window alone, never to the presentation overlay or a Zoom meeting.
     pub fn deliver(&self, caption: &Caption<'_>) {
         let marked = self.run.mark(caption);
-        if self.run.dictation {
+        if self.run.private {
             let _ = self.app.emit_to(OPERATOR_LABEL, events::CAPTION, marked);
             return;
         }
@@ -174,7 +175,7 @@ mod tests {
         let run = Run {
             number: 7,
             clock: SessionClock::at(12_000),
-            dictation: false,
+            private: false,
         };
         let caption = Caption {
             turn_id: 3,
@@ -226,7 +227,7 @@ mod tests {
         let run = Run {
             number: 2,
             clock: SessionClock::at(61_000),
-            dictation: false,
+            private: false,
         };
         let failure = AppError::complete(id::OUTPUT_DISCONNECTED);
         let mut status = sent(run.mark_status(StatusUpdate::source(

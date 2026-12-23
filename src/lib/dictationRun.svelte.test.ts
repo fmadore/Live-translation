@@ -109,7 +109,7 @@ describe('Stop & copy', () => {
 describe('Cancel', () => {
 	const backlog = () =>
 		whisperProgress.set({
-			microphone: { origin: 'microphone', pendingMs: 60_000, finalizing: false }
+			microphone: { origin: 'microphone', pendingMs: 60_000, finalizing: false, reachedMs: 0 }
 		});
 	const discarded = {
 		id: 'error.whisperSession',

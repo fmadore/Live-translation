@@ -352,6 +352,20 @@ pub struct StartOptions {
     /// and Zoom sharing, and never alters the meeting transcript or history. Per-launch only.
     #[serde(default)]
     pub dictate: bool,
+    /// Caption this recording, the one the operator chose last (`audio::recording`), instead of
+    /// anything heard. On this computer only, for the operator window alone. `source` and the
+    /// devices are ignored while it is set. Per-launch only.
+    #[serde(default)]
+    pub recording: Option<Recording>,
+}
+
+/// What the interface knows of a recording the operator chose: never where it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Recording {
+    pub name: String,
+    /// `None` when the file does not say and takes too long to count.
+    pub duration_ms: Option<u64>,
 }
 
 fn graphics_by_default() -> bool {

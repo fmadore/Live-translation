@@ -1319,6 +1319,11 @@ export const fr: Messages = {
 			'Zoom a refusé le lien de sous-titrage : il a peut-être expiré, été révoqué ou été copié de façon incomplète. Copiez un nouveau jeton d’API',
 		zoomNotSharing: 'Les sous-titres ne sont pas partagés avec Zoom',
 		clipboardWrite: 'Le texte n’a pas pu être copié dans le presse-papiers',
+		recordingOpen: 'L’enregistrement n’a pas pu être ouvert',
+		recordingFormat:
+			'Ce fichier ne peut pas être lu : il est endommagé, ou dans un format que cette application ne connaît pas. Les fichiers MP3, M4A, WAV, FLAC, Ogg, Opus, MP4, MOV, MKV et WebM conviennent en général',
+		recordingSilent: 'Ce fichier n’a pas de son',
+		recordingRead: 'L’enregistrement n’a pas pu être lu jusqu’à la fin',
 		tipPurchase: 'L’App Store n’a pas pu finaliser le pourboire'
 	}
 };

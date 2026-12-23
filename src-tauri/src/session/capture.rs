@@ -13,6 +13,7 @@ use crate::audio::CaptureLost;
 use crate::audio::applications::SystemCapture;
 use crate::audio::capture::{MicrophoneRuntimeError, run_microphone};
 use crate::audio::loopback::run_system_loopback;
+use crate::audio::recording::{RecordingError, RecordingFile};
 use crate::audio::sink::AudioSink;
 use crate::errors::{AppError, id};
 use crate::realtime::Events;
@@ -50,6 +51,9 @@ pub(super) fn source_failure(origin: Origin, error: &anyhow::Error) -> AppError 
     if let Some(lost) = capture_lost(error) {
         return lost;
     }
+    if let Some(recording) = error.downcast_ref::<RecordingError>() {
+        return recording.into();
+    }
     let detail = format!("{error:#}");
     match origin {
         Origin::Microphone if error.chain().any(|e| e.is::<MicrophoneRuntimeError>()) => {
@@ -85,11 +89,14 @@ pub(super) struct CaptureTarget {
     pub(super) mic_name: Option<String>,
     pub(super) system_id: Option<String>,
     pub(super) system_capture: SystemCapture,
+    /// A file to read instead of the computer's sound.
+    pub(super) recording: Option<RecordingFile>,
 }
 
 impl CaptureTarget {
-    pub(super) fn for_session(options: &StartOptions) -> Self {
+    pub(super) fn for_session(options: &StartOptions, recording: Option<RecordingFile>) -> Self {
         Self {
+            recording,
             mic_name: options
                 .mic_device_id
                 .clone()
@@ -108,6 +115,9 @@ impl CaptureTarget {
         audio_tx: AudioSink,
         cancel: &CancellationToken,
     ) -> Result<()> {
+        if let Some(recording) = self.recording {
+            return recording.play(&audio_tx, cancel);
+        }
         match origin {
             Origin::Microphone => run_microphone(
                 self.mic_name.as_deref(),
@@ -249,12 +259,12 @@ mod tests {
         let mut start = options("microphone", None);
         start.mic_device_name = Some("Room mic".into());
         assert_eq!(
-            CaptureTarget::for_session(&start).mic_name.as_deref(),
+            CaptureTarget::for_session(&start, None).mic_name.as_deref(),
             Some("Room mic")
         );
         start.mic_device_id = Some("{0.0.1.00000000}".into());
         assert_eq!(
-            CaptureTarget::for_session(&start).mic_name.as_deref(),
+            CaptureTarget::for_session(&start, None).mic_name.as_deref(),
             Some("{0.0.1.00000000}")
         );
     }

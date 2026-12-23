@@ -2,6 +2,8 @@
 //! overflowing it stops capture visibly instead of silently omitting speech.
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::time::Duration;
+
 use tokio::sync::mpsc::{Sender, error::TrySendError};
 use tokio_util::sync::CancellationToken;
 
@@ -10,6 +12,12 @@ use crate::realtime::PauseRx;
 use crate::sync::lock;
 use crate::timing::SessionClock;
 use crate::whisper::spool::{Spool, TimedChunk};
+
+/// How far ahead of the transcriber a recording is read: the longest window it cuts
+/// (`whisper::segment`), and a little more. Stop finishes what has been read.
+const AHEAD_MS: u64 = 30_000;
+/// How often a recording that is far enough ahead looks again.
+const FEED_POLL: Duration = Duration::from_millis(20);
 
 #[derive(Clone)]
 pub enum AudioSink {
@@ -78,6 +86,26 @@ impl AudioSink {
             Self::Realtime(sender) => sender.is_closed(),
             Self::Local { sender, .. } => sender.is_closed(),
         }
+    }
+
+    /// Hand over a piece of a recording, which has its own place in time and, unlike a
+    /// microphone, can wait: while the session is paused, and while it is far enough ahead of the
+    /// transcriber. False once the session takes no more.
+    pub fn feed(&self, piece: TimedChunk) -> bool {
+        let Self::Local {
+            sender,
+            spool,
+            pause,
+            cancel,
+            ..
+        } = self
+        else {
+            return false;
+        };
+        while !cancel.is_cancelled() && (*pause.borrow() || spool.pending_ms() >= AHEAD_MS) {
+            std::thread::sleep(FEED_POLL);
+        }
+        !cancel.is_cancelled() && sender.blocking_send(piece).is_ok()
     }
 
     pub fn try_send(&self, chunk: AudioChunk) -> Result<(), TrySendError<AudioChunk>> {

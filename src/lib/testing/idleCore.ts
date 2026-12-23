@@ -14,6 +14,7 @@ import type {
 	DeepLVocabulary,
 	GlobalShortcutStatus,
 	OnDeviceReadiness,
+	Recording,
 	StoredRecovery,
 	TipCatalog,
 	TipPurchaseOutcome,
@@ -95,6 +96,8 @@ export const IDLE_CORE: Readonly<Record<string, CommandHandler>> = {
 		state: 'ready',
 		canPrepare: false
 	}),
+	// The dialog cancelled.
+	choose_recording: (): Recording | null => null,
 	// The number of the run each began or ended: see `numberRuns`.
 	start_session: () => null,
 	stop_session: () => null,

@@ -27,6 +27,7 @@ use tokio::sync::mpsc::Sender;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
+use crate::audio::recording::ChosenRecording;
 use crate::errors::AppError;
 use crate::realtime::TurnCounter;
 use crate::secrets;
@@ -284,6 +285,13 @@ impl SessionManager {
         // A preflight test is holding the very devices this session is about to open.
         self.stop_test_active(app).await;
         validate_start(&options)?;
+        let recording = match &options.recording {
+            Some(recording) => {
+                let chosen = app.state::<ChosenRecording>().get(recording);
+                Some(chosen.context("This recording is not the one chosen last")?)
+            }
+            None => None,
+        };
         let origins = session_origins(&options);
         // Only a live session hearing both the room and the computer can caption one voice
         // twice, and only the operator decides to drop the copy; the demonstration scripts its
@@ -356,7 +364,7 @@ impl SessionManager {
             abort,
             pause: watch::Sender::new(false),
             slots: Vec::with_capacity(origins.len()),
-            capture: CaptureTarget::for_session(&options),
+            capture: CaptureTarget::for_session(&options, recording),
             run: self.runs.start(&options),
             options,
             level_tx: spawn_level_forwarder(app),
@@ -849,7 +857,7 @@ mod tests {
             pause: watch::Sender::new(false),
             slots,
             cancel,
-            capture: CaptureTarget::for_session(&options),
+            capture: CaptureTarget::for_session(&options, None),
             run: Runs::default().start(&options),
             options,
             level_tx: tokio::sync::mpsc::channel(1).0,

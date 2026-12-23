@@ -1376,6 +1376,11 @@ export const en = {
 			'Zoom refused the caption link: it may have expired, been revoked or been copied incompletely. Copy a new API token',
 		zoomNotSharing: 'Captions are not being shared with Zoom',
 		clipboardWrite: 'The text could not be copied to the clipboard',
+		recordingOpen: 'The recording could not be opened',
+		recordingFormat:
+			'This file cannot be read: it is damaged, or in a format this app does not know. MP3, M4A, WAV, FLAC, Ogg, Opus, MP4, MOV, MKV and WebM usually work',
+		recordingSilent: 'This file has no sound',
+		recordingRead: 'The recording could not be read to its end',
 		tipPurchase: 'The App Store could not complete the tip'
 	}
 };

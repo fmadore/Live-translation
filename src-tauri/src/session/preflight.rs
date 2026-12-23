@@ -95,6 +95,7 @@ impl SessionManager {
             mic_name: mic_device,
             system_id: system_device_id,
             system_capture,
+            recording: None,
         };
         let mut capture_threads = Vec::new();
         let mut starters = Vec::new();

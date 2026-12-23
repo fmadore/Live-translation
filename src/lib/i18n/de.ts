@@ -1310,6 +1310,11 @@ export const de: Messages = {
 			'Zoom hat den Untertitel-Link abgelehnt: Er ist möglicherweise abgelaufen, wurde widerrufen oder unvollständig kopiert. Kopieren Sie ein neues API-Token',
 		zoomNotSharing: 'Es werden keine Untertitel mit Zoom geteilt',
 		clipboardWrite: 'Der Text konnte nicht in die Zwischenablage kopiert werden',
+		recordingOpen: 'Die Aufnahme konnte nicht geöffnet werden',
+		recordingFormat:
+			'Diese Datei lässt sich nicht lesen: Sie ist beschädigt oder in einem Format, das diese App nicht kennt. MP3, M4A, WAV, FLAC, Ogg, Opus, MP4, MOV, MKV und WebM funktionieren in der Regel',
+		recordingSilent: 'Diese Datei hat keinen Ton',
+		recordingRead: 'Die Aufnahme konnte nicht bis zum Ende gelesen werden',
 		tipPurchase: 'Der App Store konnte das Trinkgeld nicht abschließen'
 	}
 };

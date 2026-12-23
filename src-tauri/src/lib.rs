@@ -221,6 +221,7 @@ pub fn run() {
         .manage(SessionManager::new(model_cache.clone()))
         .manage(model_cache)
         .manage(whisper::models::ModelManager::default())
+        .manage(audio::recording::ChosenRecording::default())
         .manage(CloseGuard::default())
         .manage(TrayMenu::default())
         .manage(zoom::ZoomCaptions::default())
@@ -244,6 +245,7 @@ pub fn run() {
             commands::cancel_whisper_download,
             commands::remove_whisper_model,
             commands::discard_whisper_pending,
+            commands::choose_recording,
             commands::start_session,
             commands::stop_session,
             commands::pause_session,

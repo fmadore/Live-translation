@@ -1,4 +1,6 @@
 //! Cuts the spooled audio into the windows Whisper transcribes.
+use std::ops::Range;
+
 use super::spool::TimedChunk;
 
 const RATE: usize = 16_000;
@@ -8,23 +10,76 @@ const WINDOW: usize = 10 * RATE;
 /// Whisper encodes a 30-second frame whatever it is given, so a 10-second window pays for three
 /// times the audio it carries. Once a backlog has built up, latency no longer matters and the
 /// longest window that still fits in one frame clears it fastest: 28 seconds, plus at most one
-/// chunk (a second) of overshoot.
+/// chunk (a second) of overshoot. The same goes for a recording, which nobody waits to read.
 const LONG_WINDOW: usize = 28 * RATE;
 const OVERLAP: usize = RATE;
 const SILENCE: usize = RATE * 8 / 10;
 /// A chunk starting further than this beyond the end of what is held follows a pause or a
 /// device gap, not capture jitter.
 const GAP_MS: u64 = 250;
+/// A recording's window is at least this full when it ends at a pause: a shorter one takes nearly
+/// as long to decode.
+const FULL: usize = 18 * RATE;
+/// Someone else may begin to speak after a pause this long, in another language. A second, less
+/// what speech detection adds to the speech on either side of it (`vad::MARGIN`).
+const TURN: usize = RATE * 6 / 10;
+/// Less speech than this is too little to tell its language by.
+const TOLD: usize = 5 * RATE;
 
 pub struct Window {
     pub samples: Vec<f32>,
     pub start_ms: u64,
+    /// How many of `samples` no later window has again, and the time they end at.
     pub consumed: usize,
+    pub consumed_ms: u64,
     pub speech: bool,
 }
 
+/// How the windows of a recording are ended: where nobody speaks. Live, that is only looked for
+/// where nothing at all is heard, which is free, but which no recording made in a room has.
+#[derive(Clone, Copy)]
+pub struct AtPauses<'a> {
+    /// Where nobody speaks in some samples, in order (`vad::Speech::pauses`).
+    pub find: &'a dyn Fn(&[f32]) -> Vec<Range<usize>>,
+    /// The language of each window is detected, so two are best not in one: Whisper takes the
+    /// whole window for one of them, and writes nonsense for what was said in the other.
+    pub detecting: bool,
+}
+
+impl AtPauses<'_> {
+    /// Where to end a window of `samples`: before what may be in another language, or else as
+    /// late as it can be without cutting a word.
+    fn cut(&self, samples: &[f32]) -> Option<usize> {
+        let pauses = (self.find)(samples);
+        self.turn(&pauses, samples.len())
+            .or_else(|| middle_of_longest(pauses.iter().filter(|pause| pause.start >= FULL)))
+    }
+
+    /// Where someone else may begin to speak in what the end of the recording leaves.
+    fn last_turn(&self, samples: &[f32]) -> Option<usize> {
+        self.detecting
+            .then(|| self.turn(&(self.find)(samples), samples.len()))
+            .flatten()
+    }
+
+    fn turn(&self, pauses: &[Range<usize>], samples: usize) -> Option<usize> {
+        let mut silence = 0;
+        middle_of_longest(pauses.iter().filter(|pause| {
+            let spoken = pause.start - silence;
+            silence += pause.len();
+            self.detecting && spoken >= TOLD && pause.len() >= TURN && pause.end < samples
+        }))
+    }
+}
+
+fn middle_of_longest<'a>(pauses: impl Iterator<Item = &'a Range<usize>>) -> Option<usize> {
+    pauses
+        .max_by_key(|pause| pause.len())
+        .map(|pause| pause.start.midpoint(pause.end))
+}
+
 #[derive(Default)]
-pub struct Segmenter {
+pub struct Segmenter<'a> {
     samples: Vec<f32>,
     start_ms: u64,
     /// Where each held chunk begins in `samples`, with its capture timestamp. Window times are
@@ -37,6 +92,7 @@ pub struct Segmenter {
     silent: usize,
     speech: bool,
     long: bool,
+    pauses: Option<AtPauses<'a>>,
 }
 
 fn is_active(sample: f32) -> bool {
@@ -45,7 +101,15 @@ fn is_active(sample: f32) -> bool {
     sample.abs() > 0.0001
 }
 
-impl Segmenter {
+impl<'a> Segmenter<'a> {
+    /// For a recording, whose windows are always long.
+    pub fn at_pauses(pauses: AtPauses<'a>) -> Self {
+        Self {
+            pauses: Some(pauses),
+            ..Self::default()
+        }
+    }
+
     /// Cut long windows while inference is behind; see `LONG_WINDOW`.
     pub fn set_long_windows(&mut self, long: bool) {
         self.long = long;
@@ -95,24 +159,42 @@ impl Segmenter {
         self.anchors.push((self.samples.len(), chunk.start_ms));
         self.fresh += samples.len();
         self.samples.extend(samples);
-        let window = if self.long { LONG_WINDOW } else { WINDOW };
-        if self.silent >= SILENCE && self.samples.len() >= RATE {
+        if let Some(pauses) = self.pauses {
+            if self.samples.len() >= LONG_WINDOW {
+                ready.push(match pauses.cut(&self.samples) {
+                    Some(end) => self.take(end, 0),
+                    None => self.take(self.samples.len(), OVERLAP),
+                });
+            }
+            return ready;
+        }
+        // A pause is the best place to cut, and brings its caption sooner. With long windows it is
+        // their number that counts, so there a pause only ends one that is half full.
+        let (window, least) = if self.long {
+            (LONG_WINDOW, LONG_WINDOW / 2)
+        } else {
+            (WINDOW, RATE)
+        };
+        if self.silent >= SILENCE && self.samples.len() >= least {
             if let Some(window) = self.finish() {
                 ready.push(window);
             }
         } else if self.samples.len() >= window {
-            ready.push(self.take(OVERLAP));
+            ready.push(self.take(self.samples.len(), OVERLAP));
         }
         ready
     }
 
-    fn take(&mut self, keep: usize) -> Window {
-        let consumed = self.samples.len() - keep;
+    /// The first `heard` samples, as a window. The next one hears the last `again` of them as well,
+    /// for a word that may have been cut.
+    fn take(&mut self, heard: usize, again: usize) -> Window {
+        let consumed = heard - again;
         // Re-anchor on the timestamp of the chunk the cut falls in, but never move backwards:
         // captions stay in order even when capture timestamps jitter.
         let next_start = self.time_at(consumed).max(self.start_ms);
-        let samples = std::mem::take(&mut self.samples);
+        let mut samples = std::mem::take(&mut self.samples);
         self.samples = samples[consumed..].to_vec();
+        samples.truncate(heard);
         let start_ms = self.start_ms;
         self.start_ms = next_start;
         self.anchors = std::iter::once((0, next_start))
@@ -125,25 +207,39 @@ impl Segmenter {
             .collect();
         let speech = self.speech && self.fresh > 0;
         self.speech = self.samples.iter().copied().any(is_active);
-        self.fresh = 0;
-        self.silent = 0;
+        self.fresh = self.samples.len() - again;
+        self.silent = self.silent.min(self.fresh);
         Window {
             samples,
             start_ms,
             consumed,
+            consumed_ms: next_start,
             speech,
         }
     }
 
-    /// Everything held, as a final window: at end of input, after a gap, or when input has gone
-    /// quiet (Pause, or system audio with nothing playing) so the last words are not left
-    /// waiting for more audio that may not come.
+    /// Everything held, as one window: after a gap, or when input has gone quiet (Pause, or
+    /// system audio with nothing playing) so the last words are not left waiting for more audio
+    /// that may not come.
     pub fn finish(&mut self) -> Option<Window> {
         if self.samples.is_empty() {
             None
         } else {
-            Some(self.take(0))
+            Some(self.take(self.samples.len(), 0))
         }
+    }
+
+    /// What is held at the end of input, which for a recording can be nearly a whole window.
+    pub fn end(&mut self) -> Vec<Window> {
+        let mut windows = Vec::new();
+        while let Some(end) = self
+            .pauses
+            .and_then(|pauses| pauses.last_turn(&self.samples))
+        {
+            windows.push(self.take(end, 0));
+        }
+        windows.extend(self.finish());
+        windows
     }
 }
 
@@ -171,6 +267,100 @@ mod tests {
         assert_eq!(consumed, 205 * 1600);
         assert_eq!(starts, vec![0, 9000]);
     }
+
+    /// Cut a recording of `length` tenths of a second in which nobody speaks from the first to
+    /// the second of each of `pauses`, in tenths as well: where each window starts and ends.
+    fn recording(length: u64, pauses: &[(u64, u64)], detecting: bool) -> Vec<(u64, u64)> {
+        // The room's own noise, which is never the silence a live source is cut at.
+        let find = |samples: &[f32]| {
+            let mut found: Vec<Range<usize>> = Vec::new();
+            for (at, _) in samples.iter().enumerate().filter(|(_, s)| **s < 0.001) {
+                match found.last_mut() {
+                    Some(last) if last.end == at => last.end += 1,
+                    _ => found.push(at..at + 1),
+                }
+            }
+            found
+        };
+        let mut segmenter = Segmenter::at_pauses(AtPauses {
+            find: &find,
+            detecting,
+        });
+        let mut windows = Vec::new();
+        for i in 0..length {
+            let quiet = pauses.iter().any(|&(from, to)| (from..to).contains(&i));
+            windows.extend(segmenter.push(&frame(i * 100, if quiet { 10 } else { 100 })));
+        }
+        windows.extend(segmenter.end());
+        let mut read = 0;
+        for window in &windows {
+            assert_eq!(window.start_ms * SAMPLES_PER_MS, read);
+            read += window.consumed as u64;
+        }
+        assert_eq!(read, length * 1600, "a sample was lost");
+        windows
+            .iter()
+            .map(|window| {
+                let length = window.samples.len() as u64 / SAMPLES_PER_MS;
+                (window.start_ms, window.start_ms + length)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_recording_is_cut_where_nobody_speaks_late_in_each_window() {
+        // Of the two that are late enough, the longer; the longest of all is too soon.
+        assert_eq!(
+            recording(500, &[(90, 100), (200, 204), (240, 246)], false),
+            [(0, 24_300), (24_300, 50_000)]
+        );
+        // The window can end in a pause.
+        assert_eq!(
+            recording(400, &[(270, 300)], false),
+            [(0, 27_500), (27_500, 40_000)]
+        );
+    }
+
+    #[test]
+    fn where_somebody_always_speaks_a_second_is_heard_twice() {
+        assert_eq!(recording(500, &[], true), [(0, 28_000), (27_000, 50_000)]);
+    }
+
+    #[test]
+    fn a_window_ends_before_what_may_be_in_another_language() {
+        // One speaks for nine seconds, another for twenty, and then nobody for nine.
+        let pauses = [(0, 10), (100, 107), (307, 400)];
+        assert_eq!(
+            recording(500, &pauses, true),
+            [(0, 10_350), (10_350, 34_550), (34_550, 50_000)]
+        );
+        // With the language chosen, there is no other to make room for.
+        assert_eq!(
+            recording(500, &pauses, false),
+            [(0, 28_000), (27_000, 50_000)]
+        );
+    }
+
+    #[test]
+    fn a_short_pause_or_a_few_words_do_not_end_a_window() {
+        let whole = [(0, 28_000), (27_000, 40_000)];
+        assert_eq!(recording(400, &[(60, 65)], true), whole);
+        // Long enough, but after three seconds of speech.
+        assert_eq!(recording(400, &[(0, 40), (70, 90)], true), whole);
+    }
+
+    #[test]
+    fn the_end_of_a_recording_is_cut_only_for_another_language() {
+        let pauses = [(60, 70), (130, 150), (240, 260)];
+        assert_eq!(recording(260, &pauses, false), [(0, 26_000)]);
+        // At the longest, but not where nothing follows; then at none of those that are left,
+        // each after too little speech or before none.
+        assert_eq!(
+            recording(260, &pauses, true),
+            [(0, 14_000), (14_000, 26_000)]
+        );
+    }
+
     #[test]
     fn pause_gap_keeps_elapsed_timestamps_and_silence_does_not_infer() {
         let mut segmenter = Segmenter::default();

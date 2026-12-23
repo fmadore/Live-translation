@@ -21,6 +21,7 @@
     "allow-cancel-whisper-download",
     "allow-remove-whisper-model",
     "allow-discard-whisper-pending",
+    "allow-choose-recording",
     "allow-start-session",
     "allow-stop-session",
     "allow-pause-session",
