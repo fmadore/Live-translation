@@ -9,7 +9,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::audio::applications::{ProcessGuard, SystemCapture, audio_processes};
 use crate::audio::capture::CaptureState;
-use crate::audio::devices::{output_uids, park_while_present, pick_output};
+use crate::audio::devices::{Inconclusive, output_uids, park_while_present, pick_output};
 use crate::audio::supervisor::{Rebind, Supervisor};
 use crate::audio::tap::{Tap, Target, playing};
 use crate::types::{AudioLevel, Origin};
@@ -112,9 +112,11 @@ pub fn run(
                         );
                         ensure_same_format(&tap, &mut format_changes)?;
                         // A helper that starts playing later (a browser's audio service) joins.
-                        let now = audio_processes(identity.pid)?;
+                        // The list can grow while it is read, or name a process that has gone by
+                        // the time it is tapped.
+                        let now = audio_processes(identity.pid).map_err(Inconclusive)?;
                         if now != objects {
-                            tap.set_processes(&now)?;
+                            tap.set_processes(&now).map_err(Inconclusive)?;
                             tracing::info!(
                                 processes = now.len(),
                                 "captured application's processes changed"
@@ -136,8 +138,9 @@ pub fn run(
 }
 
 fn ensure_present(uid: &str) -> Result<()> {
+    let present = output_uids().map_err(Inconclusive)?;
     anyhow::ensure!(
-        output_uids()?.iter().any(|present| present == uid),
+        present.iter().any(|present| present == uid),
         crate::audio::CaptureLost::OutputDisconnected
     );
     Ok(())

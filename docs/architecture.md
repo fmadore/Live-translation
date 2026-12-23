@@ -407,7 +407,9 @@ recovery after a failure drops what queued meanwhile, and starts from live audio
 **Device presence.** Capture threads check that their endpoint still exists through
 `audio::devices::PresenceCheck`: at once when the device watcher reports a change, and
 otherwise on a fallback interval (5 s for the microphone's enumeration, 1 s for loopback's
-endpoint state), rather than polling on every wake.
+endpoint state), rather than polling on every wake. A check that could not be made says nothing
+of the device: macOS's list of the programs using audio can grow while it is read, and a Linux
+sound server can be slow to answer. Three of those in a row count as a loss.
 
 Terminal provider exits cancel their source, finalize the pending turn, and then publish
 their terminal status. Cancellation stays local to that source, preserving the other half

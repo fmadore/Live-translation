@@ -46,19 +46,47 @@ impl PresenceCheck {
 /// How often a parked capture thread wakes to look at its cancellation token.
 pub(super) const PARK_STEP: Duration = Duration::from_millis(100);
 
+/// How a presence check failed that says nothing of what is being captured: the system did not
+/// answer it, or gave an answer that could not be read. Shown as the error it holds.
+#[derive(Debug)]
+pub(super) struct Inconclusive(pub(super) anyhow::Error);
+
+impl std::fmt::Display for Inconclusive {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:#}", self.0)
+    }
+}
+
+impl std::error::Error for Inconclusive {}
+
+/// How many checks in a row may be [`Inconclusive`] before the capture is taken for lost.
+const INCONCLUSIVE_CHECKS: u32 = 3;
+
 /// Park a capture thread while its stream runs, until `cancel` fires. `check` runs straight
 /// after a device change and otherwise every `fallback` (see [`PresenceCheck`]); the error it
-/// returns, when what is being captured has gone, ends the wait.
+/// returns, when what is being captured has gone, ends the wait. An [`Inconclusive`] one does
+/// only once it has been the answer [`INCONCLUSIVE_CHECKS`] times in a row.
 pub fn park_while_present(
     cancel: &tokio_util::sync::CancellationToken,
     fallback: Duration,
     mut check: impl FnMut() -> anyhow::Result<()>,
 ) -> anyhow::Result<()> {
     let mut presence = PresenceCheck::new(fallback);
+    let mut inconclusive = 0;
     while !cancel.is_cancelled() {
         std::thread::sleep(PARK_STEP);
-        if presence.due() {
-            check()?;
+        if !presence.due() {
+            continue;
+        }
+        match check() {
+            Err(error) if error.is::<Inconclusive>() && inconclusive + 1 < INCONCLUSIVE_CHECKS => {
+                inconclusive += 1;
+                tracing::warn!("could not check what is being captured: {error}");
+            }
+            checked => {
+                checked?;
+                inconclusive = 0;
+            }
         }
     }
     Ok(())
@@ -593,6 +621,30 @@ mod presence_tests {
             error.to_string(),
             "selected microphone disconnected or disabled"
         );
+    }
+
+    /// macOS sizes the list of the programs using audio before it reads it, and one that starts
+    /// in between fails the read. That ended the capture of an application that was still there.
+    #[test]
+    fn a_check_that_is_inconclusive_ends_a_capture_only_when_it_stays_so() {
+        let _serial = serial();
+        // One letter for each check: a good one, or one that is inconclusive. The session stops
+        // after the last.
+        let park = |checks: &str| {
+            let cancel = tokio_util::sync::CancellationToken::new();
+            let mut left = checks.chars();
+            let ended = park_while_present(&cancel, Duration::ZERO, || match left.next() {
+                Some('?') => Err(Inconclusive(anyhow::anyhow!("could not be read")).into()),
+                Some(_) => Ok(()),
+                None => {
+                    cancel.cancel();
+                    Ok(())
+                }
+            });
+            (ended.map_err(|error| error.to_string()), left.count())
+        };
+        assert_eq!(park("??.??."), (Ok(()), 0));
+        assert_eq!(park(".???.."), (Err("could not be read".into()), 2));
     }
 
     #[test]

@@ -25,8 +25,10 @@ mod linux_impl {
     use std::sync::{OnceLock, mpsc};
     use std::time::Duration;
 
-    use anyhow::{Context, Result};
+    use anyhow::{Error, Result};
     use cpal::traits::HostTrait;
+
+    use crate::audio::devices::Inconclusive;
 
     /// How long an answer is waited for. Between the two seconds after which cpal gives up
     /// connecting and the three a stop waits for a capture's thread (`session::capture`).
@@ -80,9 +82,9 @@ mod linux_impl {
         let _ = questions.send(Box::new(move |host: &Host| {
             let _ = answer.send(question(host));
         }));
-        answered
-            .recv_timeout(within)
-            .context("the sound server did not answer")?
+        answered.recv_timeout(within).map_err(|error| {
+            Inconclusive(Error::new(error).context("the sound server did not answer"))
+        })?
     }
 
     /// Put `questions` one after the other to one host: the first that `connect` makes, for as
@@ -198,7 +200,7 @@ mod linux_impl {
                 let error =
                     ask_through(&questions, Duration::from_millis(50), |&run| Ok(run)).unwrap_err();
                 assert!(
-                    error.to_string().contains("did not answer"),
+                    error.is::<Inconclusive>() && error.to_string().contains("did not answer"),
                     "unexpected: {error:#}"
                 );
                 assert!(asked.elapsed() < PATIENT);

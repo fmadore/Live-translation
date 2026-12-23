@@ -64,7 +64,8 @@ those runs, not a real meeting.
   - **The application mode** taps a stereo mix of the selected application's own process and
     its helpers, the processes whose bundle identifier extends the application's
     (`com.google.Chrome.helper` for `com.google.Chrome`), which is where browsers and Electron
-    apps play. The list is checked every second, so a helper that starts playing later joins.
+    apps play. The list is checked every second, so a helper that starts playing later joins;
+    a check that fails is made again, and only the third in a row ends the source.
     The application is identified by PID and start time (`proc_pidinfo`), so a recycled PID
     never stands in for it, and its exit ends the source with an error: it never widens to the
     whole output. Safari plays through a WebKit process macOS shares with other apps, so it is
