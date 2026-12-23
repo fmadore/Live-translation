@@ -210,6 +210,15 @@ apply, each opt-in through `RealtimeProtocol`:
 See [Mistral's API notes](mistral-realtime-api.md#how-a-subtitle-line-closes) and
 [DeepL's](deepl-voice-api.md#how-a-caption-line-closes).
 
+A translator's original speech comes before its translation and waits for it in the open line. OpenAI
+does not translate speech that is already in the caption language, and no event says so, so that
+speech would wait until the next sentence that is translated, and be taken for its original and its
+start. `untranslated.rs` lets go of a sentence that has waited five seconds after its end, and what
+was said after it goes on as a turn of its own, which starts when it was heard. A translation that
+begins after such speech keeps only the sentences of the last second and a half. The speech is not
+captioned: the app knows that no translation came, not why, and an original shown as a translation
+would mislead. The rule is the same for every engine whose text is never revised.
+
 A drain ends on the provider's own signal (`RealtimeProtocol::drain_complete`, or
 `MessageControl::Closed`), on its close or error, once its caption text has stopped
 (`drain_quiet_after`, for Gemini Live Translate, which sends no signal), or after four seconds.

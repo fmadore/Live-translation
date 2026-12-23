@@ -91,6 +91,19 @@ finalize a caption before its translation arrives. For a speaker whose sentences
 faster than that, the runner closes a long line where one sentence has ended and the next has
 begun ([architecture](architecture.md#provider-contracts)).
 
+## Speech already in the caption language
+
+OpenAI's [translation cookbook](https://developers.openai.com/cookbook/examples/voice_solutions/realtime_translation_guide)
+(read 23 December 2026) says that the model "tries not to translate speech that is already in the
+selected output language". No event says so: the source transcript goes on, without naming a
+language, and no output follows. So an English speaker has no English captions, only the original
+speech on the operator's monitor.
+
+The runner lets go of that original after five seconds
+([architecture](architecture.md#provider-contracts)). Through 2.6.0 it stayed in the open line: the
+next translated sentence had minutes of it as its original speech and began, in SRT and VTT too, when
+the first of it was spoken.
+
 ## Graceful stop
 
 The client sends `{"type":"session.close"}`, stops appending audio, and keeps reading until

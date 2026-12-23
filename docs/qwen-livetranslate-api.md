@@ -47,7 +47,7 @@ and [Server events](https://www.alibabacloud.com/help/en/model-studio/live-trans
    and `response.text.delta` into `acc.text`. Because continuous speech keeps one response open
    until 2.5 s of silence or `session.finish`, the client closes a caption line on
    `response.inference_unit_finished` whenever `ends_sentence(&acc.text)` holds, with
-   `response.text.done` and a 1.2 s idle timer as fallbacks.
+   `response.text.done`, a 1.2 s idle timer and the runner's rule for a long line as fallbacks.
    `response.text.done` carries the **whole** response's text, not what is left of it. A
    response that streamed deltas has usually had its lines closed already (the idle timer fires
    before the server's 2.5 s silence), so `QwenClient` remembers whether the open response
@@ -60,6 +60,12 @@ and [Server events](https://www.alibabacloud.com/help/en/model-studio/live-trans
    the whole passage; `live_session_shows_each_sentence_once_after_a_pause` in `live_probe.rs`
    checks both against the live service.
 6. On Pause or Stop, send `{"type":"session.finish"}` and drain until `session.finished`.
+
+Alibaba does not say what this model does with speech that is already in the caption language. The
+older `qwen3.5` model has `same_language_skip_options` to leave its text out, for Chinese and English
+alone, so it is probably written out unless that is asked for; `qwen3.8` does not take the option.
+Not seen live yet. If nothing comes for such speech, the runner lets go of the original as it does
+for [OpenAI](openai-realtime-api.md#speech-already-in-the-caption-language).
 
 ## Live probe measurements (3 December 2026)
 

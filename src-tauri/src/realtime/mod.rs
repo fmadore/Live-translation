@@ -5,7 +5,8 @@
 //! `run_session` is the loop; `policy` decides what follows each connection (pure, so pause,
 //! handover and backoff are unit-tested), and `socket` opens, pumps and closes one connection.
 //! `turn_timer` decides when it finalizes a turn, `long_line` where it does so for a speaker who
-//! does not pause, and `send_timer` what it sends while no audio arrives (all pure too).
+//! does not pause, `untranslated` which original speech has no translation to wait for, and
+//! `send_timer` what it sends while no audio arrives (all pure too).
 //! `wire` is for the providers: the pieces of a protocol more than one of them speaks.
 
 mod long_line;
@@ -15,6 +16,7 @@ mod socket;
 #[cfg(test)]
 mod tests;
 mod turn_timer;
+mod untranslated;
 mod wire;
 
 use std::future::Future;
@@ -39,6 +41,7 @@ use socket::{Backlog, SocketIo};
 /// For the providers' own tests of when the runner closes a held turn.
 #[cfg(test)]
 pub(crate) use turn_timer::MAX_HOLD;
+use untranslated::Untranslated;
 pub use wire::{
     AUDIO_IDLE_AFTER, SILENCE_AFTER_AUDIO, Verdict, bearer_request, classify, ends_sentence,
     idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log, provider_error, ws_url,
@@ -167,6 +170,8 @@ pub struct TurnAccumulator {
     /// When this turn first had any text, in ms since the session started. `None` until the
     /// first caption is emitted for it — see `emit_caption`.
     started_ms: Option<u64>,
+    /// How long `source` has waited for a translation, while `text` is empty.
+    untranslated: Untranslated,
 }
 
 impl TurnAccumulator {
@@ -180,6 +185,7 @@ impl TurnAccumulator {
             detected_language: None,
             clock,
             started_ms: None,
+            untranslated: Untranslated::default(),
         }
     }
 
@@ -190,6 +196,19 @@ impl TurnAccumulator {
         self.text.clear();
         self.detected_language = None;
         self.started_ms = None;
+        self.untranslated = Untranslated::default();
+    }
+
+    /// Original speech that gets no translation leaves the line (`untranslated`), and what was
+    /// said after it is a turn of its own, from when it was said. The turn it leaves has no
+    /// caption to finalize: the windows drop it when they see the next one's.
+    fn let_go_of_untranslated(&mut self) {
+        let (captioned, now) = (!self.text.is_empty(), self.clock.elapsed_ms());
+        if let Some((at, heard)) = self.untranslated.changed(&self.source, captioned, now) {
+            self.id = self.turns.next();
+            self.source.drain(..at);
+            self.started_ms = Some(heard);
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -348,10 +367,11 @@ pub trait RealtimeProtocol {
     const NAME: &'static str;
     /// The JSON before and after the base64 of an audio frame.
     const AUDIO_FRAME: (&'static str, &'static str);
-    /// Whether an open line's text only grows, what is shown of it never revised. The runner then
-    /// closes a long one between two sentences, for a speaker who does not pause (`long_line`).
-    /// False unless the provider says so: a line closed on text that can still change is wrong
-    /// for good.
+    /// Whether an open line's text only grows, what is shown of it never revised, and its original
+    /// speech too. The runner then closes a long one between two sentences, for a speaker who does
+    /// not pause (`long_line`), and divides original speech that gets no translation from what
+    /// follows it (`untranslated`). False unless the provider says so: a line divided on text that
+    /// can still change is wrong for good.
     const APPENDS: bool = false;
 
     fn origin(&self) -> Origin;
@@ -729,6 +749,9 @@ fn apply_caption<P: RealtimeProtocol>(
     acc: &mut TurnAccumulator,
     mut emit: impl FnMut(&mut TurnAccumulator, bool),
 ) {
+    if P::APPENDS && update != CaptionUpdate::None {
+        acc.let_go_of_untranslated();
+    }
     match update {
         CaptionUpdate::None => {}
         CaptionUpdate::Interim => {

@@ -39,6 +39,13 @@ for all other targets. In subtitles, it plays French when the spoken language is
 English otherwise, automatic detection included. Demo scripts and rehearsal audio are English and
 French only.
 
+## Speech already in the caption language
+
+In a bilingual room, part of what is said needs no translation. Gemini Live Translate captions it as
+it was said. OpenAI leaves it out: its guide says that the model tries not to translate speech that
+is already in the output language, so there are no captions while someone speaks it. For such a room
+choose Gemini. DeepL and Qwen do not document what they do with it.
+
 ## Catalogue
 
 `src/lib/languages.json` is the single source of truth for English fallback names, endonyms,
