@@ -35,7 +35,7 @@ and operator text scaling (see [Windows text scaling](#windows-text-scaling)).
 | Modal prompts | `role="dialog"`, `aria-modal`, a Tab trap, focus on the safe answer, Escape where a safe dismissal exists, and focus returned to the opener on close. A panel whose first control is the corner × names what it opens on instead (`initialFocus`): Settings its selected tab, Captions in Zoom its link field. Escape on the first explanation of hiding to the tray closes it and leaves the window open; it used to quit. Written once in `src/lib/ModalPrompt.svelte` and shared by the decisions (among them the question before Remove deletes a stored API key, which focuses Keep key), the settings panel and Captions in Zoom, so the chrome an accessible dialog is judged on cannot drift between them. When dialogs stack — a quit prompt over Settings — only the topmost handles Escape and Tab, and the one beneath gets the keyboard back when it closes. |
 | Shortcuts | One table in `src/lib/shortcuts.ts`: the listener matches it, `aria-keyshortcuts` on Start and Stop, Pause, Add marker, Find and the find field announces it, and the key caps print it in the interface language's key names (`Strg+Umschalt+Leertaste`). The printed copy inside a button is `aria-hidden`, so it never becomes part of the button's name. |
 | Targets and names | Every button is at least 32px tall at 100%. The colour swatches are named (Mint, Navy), not read out as hex, and a chosen swatch has its own inset ring rather than the focus ring's outline. The profile picker is named by its visible label (WCAG 2.5.3). Icons are sized in `rem`, as the type is, so at 225% an icon still matches the label beside it rather than staying 14px. |
-| Motion | `prefers-reduced-motion` stops the sweep, the breathing status dot, the caret and the meter easing; a global safety net catches anything added later. |
+| Motion | Nothing moves while a session runs but the clock, the meters and the caret of a caption still being spoken; `prefers-reduced-motion` stops the caret and the meter easing; a global safety net catches anything added later. |
 | Contrast themes | `forced-colors: active` blocks next to the styles they correct — selection outlines, dropped gradients, the meter fill, the status dot. |
 
 ## What is checked automatically
@@ -125,7 +125,7 @@ treats the window.
 6. **Display scaling.** 150% and 200%, and a mixed-DPI two-monitor setup with the overlay on
    the second display.
 7. **Reduced motion.** Settings → Accessibility → Visual effects → Animation effects off. No
-   sweep, no breathing dot, no blinking caret.
+   blinking caret, and the meters jump rather than glide.
 8. **Accessibility Insights for Windows** on the operator window, and **Accessibility Insights
    for Web** (or `axe` DevTools) against `npm run dev` for the DOM-level rules.
 9. **Minimum window size.** Resize to 980 × 660. Nothing overlaps and nothing is clipped; both

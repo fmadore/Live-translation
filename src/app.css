@@ -335,29 +335,8 @@ input[type='checkbox']:focus-visible {
 	}
 }
 
-/* Indeterminate progress sweeping across a track. */
-@keyframes sweep {
-	from {
-		transform: translateX(-100%);
-	}
-	to {
-		transform: translateX(100%);
-	}
-}
-
-/* Slow pulse for a live/connecting indicator. */
-@keyframes breathe {
-	0%,
-	100% {
-		opacity: 1;
-	}
-	50% {
-		opacity: 0.45;
-	}
-}
-
-/* Safety net for reduced motion: the two windows already disable their own sweep, breathe,
-   blink and meter transitions, and this catches anything added later that forgets to.
+/* Safety net for reduced motion: the two windows already disable their own blink and meter
+   transitions, and this catches anything added later that forgets to.
    Transitions get no time at all, not a token 0.01 ms: any duration still starts one, for every
    property, and the overlay, which measures its captions as soon as their size changes, would
    read the size they had (#241). Nothing waits for a `transitionend`. */

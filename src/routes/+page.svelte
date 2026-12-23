@@ -473,10 +473,6 @@
 		{/snippet}
 	</OperatorToolbar>
 
-	<div class="rule" class:live={$isRunning} class:failed={$isRunning && $sessionState === 'error'}>
-		{#if $isRunning && $sessionState !== 'error'}<span class="sweep"></span>{/if}
-	</div>
-
 	<!-- The two regions that speak for the session. Neither holds anything that changes on a
 	     timer, so they announce on real changes only, and both are in the DOM from the first
 	     render — a live region inserted at the same moment as its text is often missed. The
@@ -701,7 +697,7 @@
 		display: grid;
 		/* The bar sizes to its own content rather than to a slot: at 225% its buttons are twice
 		   as tall, and a narrow window wraps it onto a second line. */
-		grid-template-rows: auto 2px minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr);
 		background: var(--surface-0);
 		/* The query container for the column rule below. Its `em` is the scaled root, which
 		   is what lets a text-size change move the breakpoint. */
@@ -709,30 +705,10 @@
 	}
 	.app.device-error,
 	.app.fallback {
-		grid-template-rows: auto 2px auto minmax(0, 1fr);
+		grid-template-rows: auto auto minmax(0, 1fr);
 	}
 	.app.device-error.fallback {
-		grid-template-rows: auto 2px auto auto minmax(0, 1fr);
-	}
-
-	/* ---- Header ------------------------------------------------------------- */
-
-	.rule {
-		background: var(--line);
-	}
-	.rule.live {
-		background: var(--accent-chip);
-		position: relative;
-		overflow: hidden;
-	}
-	.rule.failed {
-		background: var(--danger);
-	}
-	.sweep {
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(90deg, transparent, var(--accent), transparent);
-		animation: sweep 2.6s linear infinite;
+		grid-template-rows: auto auto auto minmax(0, 1fr);
 	}
 
 	/* ---- Layout ------------------------------------------------------------- */
@@ -865,12 +841,6 @@
 		.stage {
 			padding-top: var(--space-5);
 			padding-bottom: var(--space-5);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.sweep {
-			animation: none;
 		}
 	}
 

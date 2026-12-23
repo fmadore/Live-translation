@@ -166,6 +166,18 @@
 		gap: var(--space-3);
 		padding: var(--space-2) var(--space-5);
 		background: var(--surface-1);
+		/* The pill's state again, across the window. Still, like the pill's dot: the clock and the
+		   meters show that time passes, and an endless animation kept a processor busy. */
+		border-bottom: 2px solid var(--line);
+	}
+	.toolbar:has(.pill.live) {
+		border-color: var(--accent);
+	}
+	.toolbar:has(.pill.warn) {
+		border-color: var(--warn);
+	}
+	.toolbar:has(.pill.bad) {
+		border-color: var(--danger);
 	}
 	/* The app icon in miniature, in its own colours whatever the theme, so it rounds by the
 	   icon's own proportion (224 of 1024) rather than by a step of the radius scale, and the
@@ -275,7 +287,6 @@
 	.pill.live .pill-dot {
 		background: var(--accent);
 		box-shadow: var(--accent-glow);
-		animation: breathe 2.4s ease-in-out infinite;
 	}
 	.pill.live .pill-label,
 	.pill.live .pill-time {
@@ -290,7 +301,6 @@
 	}
 	.pill.warn .pill-dot {
 		background: var(--warn);
-		animation: breathe 2.4s ease-in-out infinite;
 	}
 	.pill.warn .pill-label {
 		color: var(--warn-soft);
