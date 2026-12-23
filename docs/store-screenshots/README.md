@@ -117,5 +117,9 @@ The home page shows that one twice, at its top and in its tour, in each of its t
 `npm run screenshots:store -- --project windows -g "2-overlay"` writes its copies of the files you
 took.
 
-The guides have pictures of their own, in `docs/assets/guides/`. No store asks for them, so they
-are kept as WebP alone, at the same quality.
+The guides have pictures of their own, in `docs/assets/guides/`, which
+`npm run screenshots:guides` takes in the same way: the window of Windows in English, in the Dark
+theme, each picture cut to what its guide speaks of. No store asks for them, so they are kept as
+WebP alone, at the same quality. Each is one test in `e2e/store/guides.spec.ts`, named as its file.
+A guide describes its pictures for those who do not see them: read that sentence again when a
+picture changes.

@@ -548,9 +548,10 @@ minimum window size, apart from two overflows listed as intended. `e2e/native`
 history, models and WebView2 profile never touch a developer's own, and drives both real
 windows over WebView2's DevTools port. Each test starts on a first-launch profile and can quit
 and relaunch the app on it, as the placement spec does to check that the overlay reopens where
-it was placed. Both suites test the last `npm run build`. `npm run screenshots:store` reuses the
-first one's stand-in core to take both Stores' screenshots
-([how](store-screenshots/README.md#recapturing)); it checks nothing and CI does not run it.
+it was placed. Both suites test the last `npm run build`. `npm run screenshots:store` and
+`npm run screenshots:guides` reuse the first one's stand-in core to take both Stores' screenshots and
+the guides' pictures ([how](store-screenshots/README.md#recapturing)); they check nothing and CI does
+not run them.
 
 ESLint (`eslint.config.js`) holds only typed checks that svelte-check cannot make: promises
 nobody handles, and Svelte's reactivity mistakes. Its promise rules cannot see an async

@@ -55,7 +55,7 @@ choose Gemini. DeepL and Qwen do not document what they do with it.
 
 ## Finding and pinning a language
 
-![The caption language combobox with eng typed: matching rows including EN · English with its pin button, above the collapsed Second caption language and Names and terms controls.](assets/guides/language-picker.webp)
+![The caption language field with eng typed: the languages that match, EN · English first with its star lit, and British English greyed out because Gemini does not support it, above the F2 hint and the closed Second caption language and Names and terms.](assets/guides/language-picker.webp)
 
 - Focus/click opens the combobox and selects its displayed text for replacement.
 - Type to filter; Up/Down navigate, Home/End jump, Enter selects a supported row.

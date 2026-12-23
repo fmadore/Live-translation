@@ -83,7 +83,7 @@ decodes only new or grown files (plus any renamed older-format files).
 Saved sessions can be renamed (up to 120 characters; clearing the title restores the date label),
 even while a session is still live. Renaming never modifies caption text.
 
-![Settings, Transcript history tab: three saved sessions with search, date and language filters, Community gardens — Annual seminar selected with its title field, Copy transcript, export format, Save as, Delete and transcript preview.](assets/guides/transcript-history.webp)
+![Settings, Transcript history tab: three saved sessions with search, date and language filters, Community gardens — Annual seminar selected with its title field, Copy transcript, export format, Save as, Delete, and its text with the time each paragraph began.](assets/guides/transcript-history.webp)
 
 Search matches session titles, caption text, markers and available source text. The language
 filter checks the translation target (either target in a two-language session) or known subtitle

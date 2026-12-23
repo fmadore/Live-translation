@@ -109,7 +109,7 @@ the exact session timestamp at which you added them. Because they sit beside the
 rather than inside them, timed exports, the overlay and Zoom sharing never mistake a marker for
 speech, and each marker cleanly ends the paragraph before it.
 
-![The Transcript tab during a session: Add marker, Find, the time range, Copy and Export, whose row holds Include original speech, the export format, Save as and Clear, then two caption lines, a marker, Q&A — Questions from the room, at 0:01:54, and a line still being spoken.](assets/guides/transcript-marker.webp)
+![The Transcript tab during a session: Add marker, Find, the time range, Copy and Export, whose row holds Include original speech, Include times, the export format, Save as and Clear, then a paragraph with the time it began, a marker, Q&A — Questions from the room, at 0:01:54, a question, and an answer still being spoken.](assets/guides/transcript-marker.webp)
 
 - **Word:** a heading, listed in Word's navigation pane. A table ends before it and starts again
   after it.

@@ -73,7 +73,7 @@ share the window. Resizing, changing fonts, adding a second source, or provider 
 reflow text.
 The backing is even across the reading area, so top-aligned text is readable over light content.
 
-![Stable reading on the overlay over a light slide: three left-aligned lines of English captions on an even dark backing.](assets/guides/stable-reading-overlay.webp)
+![Stable reading on the overlay over a light slide: three lines of English captions, aligned on the left, on an even dark backing.](assets/guides/stable-reading-overlay.webp)
 
 ## Hide filler words
 
@@ -100,7 +100,7 @@ While the option is on, **Settings → Reading** shows the active list under it
 word, including the built-in ones, add words one at a time, and use **Reset to defaults**. Each
 change reaches the overlay at once, without restarting the session.
 
-![Settings, Reading tab: Caption layout set to Stable reading, Hide filler words on with its word list (um, uh, erm, hmm, euh, heu), an Add a word field and Reset to defaults.](assets/guides/reading-settings.webp)
+![Settings, Reading tab: the three caption layouts, each with a drawing and a sentence, Stable reading chosen, then Hide filler words on, with its word list (um, uh, erm, hmm, euh, heu) and an Add a word field.](assets/guides/reading-settings.webp)
 
 - **Whole words only.** A listed word matches only between spaces or punctuation, in any
   script and without regard to case; `eh` never matches inside `ehé`. It is removed wherever it
