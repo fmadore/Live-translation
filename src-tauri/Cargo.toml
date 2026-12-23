@@ -49,8 +49,9 @@ futures-util = "0.3"
 # Audio capture.
 cpal = "0.18"
 # Recordings (`src/audio/recording.rs`): what unpacks and decodes an audio or video file the
-# operator chose. Rust throughout, since the file may come from anyone. MPL-2.0: its source is
-# linked from the README. Symphonia unpacks Opus but does not decode it; ropus does, as libopus
+# operator chose. Rust throughout, since the file may come from anyone. Symphonia is under the
+# MPL-2.0, so `resources/licenses/symphonia.txt`, which ships with the app, says where its source
+# is: change the version there too. It unpacks Opus but does not decode it; ropus does, as libopus
 # would, and has no `unsafe` in its decoder.
 symphonia = { version = "0.6.1", default-features = false, features = [
   "aac",
