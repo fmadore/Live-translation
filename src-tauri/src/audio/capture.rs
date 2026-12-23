@@ -346,7 +346,7 @@ fn open_stream(
 }
 
 /// The configuration to open `device` with: its default, except on Linux's PulseAudio host,
-/// which is asked for 20 ms fragments (`pulse_fragment`).
+/// which is asked for 30 ms fragments (`pulse_fragment`).
 fn buffered(device: &cpal::Device, config: cpal::StreamConfig) -> cpal::StreamConfig {
     #[cfg(target_os = "linux")]
     if device
@@ -363,12 +363,20 @@ fn buffered(device: &cpal::Device, config: cpal::StreamConfig) -> cpal::StreamCo
     config
 }
 
-/// Linux: the frames PulseAudio is asked to deliver at a time, 20 ms of them. Left to its
+/// Linux: the frames PulseAudio is asked to deliver at a time, 30 ms of them. Left to its
 /// default, a record stream's fragment is the server's whole buffer, about two seconds, so
 /// speech reached the provider seconds late and in bursts.
+///
+/// cpal 0.18.2 makes the fragment the most the server may hold for the stream as well, and
+/// PulseAudio drops, without a word, a piece of sound that does not fit. A sound card without
+/// timer scheduling, which is every one in a virtual machine, hands over 25 ms at a time: asked
+/// for 20 ms, it gave nothing at all. A longer fragment is no cure for the rest, because the
+/// server lengthens its pieces with it: a virtual output still loses part of what a player with
+/// long blocks plays. cpal 0.18.3 leaves the limit to the server, which ends both. PipeWire
+/// makes room by itself.
 #[cfg(target_os = "linux")]
 fn pulse_fragment(rate: u32) -> u32 {
-    (rate / 50).max(1)
+    (rate * 3 / 100).max(1)
 }
 
 /// Whether the system now names another default than the one a stream was opened with. Compared
@@ -799,12 +807,14 @@ mod tests {
         spans(-1.0_f64, 1.0_f64);
     }
 
+    /// The 25 ms a sound card without timer scheduling hands over at once are PulseAudio's
+    /// `default-fragment-size-msec`, rounded to a length the card can do.
     #[cfg(target_os = "linux")]
     #[test]
-    fn pulseaudio_delivers_20_ms_at_a_time() {
-        assert_eq!(pulse_fragment(48_000), 960);
-        assert_eq!(pulse_fragment(44_100), 882);
-        assert_eq!(pulse_fragment(16_000), 320);
+    fn a_pulseaudio_fragment_has_room_for_one_piece_from_a_sound_card() {
+        for rate in [16_000, 44_100, 48_000] {
+            assert!(pulse_fragment(rate) > rate * 27 / 1000, "{rate} Hz");
+        }
         assert_eq!(pulse_fragment(1), 1);
     }
 

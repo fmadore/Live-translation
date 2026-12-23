@@ -47,11 +47,18 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   sound server that restarts is recovered from, on the same output; an output that stays away
   for about six seconds ends the source with the error that names a disconnected output.
   Monitors are left out of the microphone list (`audio::hidden_input`).
-- **20 ms fragments.** Left to its default, a PulseAudio record stream delivers the server's
+- **30 ms fragments.** Left to its default, a PulseAudio record stream delivers the server's
   whole buffer at a time, about two seconds, so speech reached the provider late and in bursts.
-  Capture asks for 20 ms fragments on that host (`capture::pulse_fragment`), for the microphone
+  Capture asks for 30 ms fragments on that host (`capture::pulse_fragment`), for the microphone
   too. The stream can still take up to a second or two to start, while cpal waits for the server
   to report it started; that was seen with null sinks and is to be measured on hardware.
+- **PulseAudio itself can lose sound until cpal 0.18.3.** cpal 0.18.2 makes the fragment the most
+  the server may hold for the stream, and PulseAudio drops a piece that does not fit. Up to 2.6.0
+  the app asked for 20 ms, and a sound card without timer scheduling, as every one in a virtual
+  machine, hands over 25 ms at a time: nothing arrived. 30 ms has room for those. An output
+  that is not a sound card (a null sink) still loses part of what a player with long blocks
+  plays, 5 to 21 % in a test. PipeWire makes room by itself and loses nothing. cpal's fix is on
+  its `stable-0.18` branch; with it, everything arrived in the same test.
 - **No application capture yet.** PipeWire can record one application's stream node, but cpal
   does not reach it and the PulseAudio protocol has no equivalent of a monitor per client.
   It needs a native PipeWire client
