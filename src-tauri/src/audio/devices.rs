@@ -79,77 +79,82 @@ pub fn list_outputs() -> anyhow::Result<Vec<AudioDevice>> {
     Ok(Vec::new())
 }
 
-/// Linux: the outputs whose monitor the system-audio source records, as cpal's PulseAudio host
-/// lists them (`pulseaudio:<sink name>`), which `pick_monitor` takes back. Empty when there is
-/// no PulseAudio or PipeWire server and cpal fell back to ALSA, which has no monitors.
 #[cfg(target_os = "linux")]
-pub fn list_outputs() -> anyhow::Result<Vec<AudioDevice>> {
-    use anyhow::Context;
-    use cpal::traits::{DeviceTrait, HostTrait};
-    let Some(host) = linux_impl::pulse_host() else {
-        return Ok(Vec::new());
-    };
-    let default_id = host
-        .default_output_device()
-        .and_then(|device| device.id().ok());
-    let mut out = Vec::new();
-    for device in host
-        .output_devices()
-        .context("failed to enumerate output devices")?
-    {
-        if let Ok(id) = device.id() {
-            out.push(AudioDevice {
-                is_default: Some(&id) == default_id.as_ref(),
-                id: id.to_string(),
-                name: device.to_string(),
-            });
-        }
-    }
-    Ok(out)
-}
-
-#[cfg(target_os = "linux")]
-pub use linux_impl::{output_present, pick_monitor};
+pub use linux_impl::{list_outputs, output_present, pick_monitor};
 
 #[cfg(target_os = "linux")]
 mod linux_impl {
     use anyhow::{Context, Result};
     use cpal::traits::{DeviceTrait, HostTrait};
 
-    /// cpal's default host when it is the PulseAudio one, which a PulseAudio or PipeWire
-    /// server gives; `None` on a system with ALSA alone.
-    pub(super) fn pulse_host() -> Option<cpal::Host> {
-        let host = cpal::default_host();
+    use super::AudioDevice;
+    use crate::audio::host;
+
+    /// The host when it is the PulseAudio one, which a PulseAudio or PipeWire server gives;
+    /// `None` on a system with ALSA alone.
+    fn pulse(host: &cpal::Host) -> Option<&cpal::Host> {
         (host.id() == cpal::HostId::PulseAudio).then_some(host)
+    }
+
+    /// The outputs whose monitor the system-audio source records, as cpal's PulseAudio host
+    /// lists them (`pulseaudio:<sink name>`), which `pick_monitor` takes back. Empty when there
+    /// is no PulseAudio or PipeWire server and cpal fell back to ALSA, which has no monitors.
+    pub fn list_outputs() -> Result<Vec<AudioDevice>> {
+        host::ask(|host| {
+            let Some(host) = pulse(host) else {
+                return Ok(Vec::new());
+            };
+            let default_id = host
+                .default_output_device()
+                .and_then(|device| device.id().ok());
+            let mut out = Vec::new();
+            for device in host
+                .output_devices()
+                .context("failed to enumerate output devices")?
+            {
+                if let Ok(id) = device.id() {
+                    out.push(AudioDevice {
+                        is_default: Some(&id) == default_id.as_ref(),
+                        id: id.to_string(),
+                        name: device.to_string(),
+                    });
+                }
+            }
+            Ok(out)
+        })
     }
 
     /// The monitor source of the output with this id, or of the default output as it is now,
     /// and that output's id for the presence check. The capture stays on that output; it never
     /// follows a later default.
     pub fn pick_monitor(id: Option<&str>) -> Result<(cpal::DeviceId, cpal::Device)> {
-        let host = pulse_host().context(
-            "system audio capture needs a PulseAudio or PipeWire sound server; only ALSA was found",
-        )?;
-        let output = match id {
-            Some(wanted) => host
-                .output_devices()
-                .context("failed to enumerate output devices")?
-                .find(|device| device.id().is_ok_and(|id| id.to_string() == wanted))
-                .ok_or(crate::audio::CaptureLost::OutputDisconnected)?,
-            None => host
-                .default_output_device()
-                .context("no default output device")?,
-        };
-        let output_id = output
-            .id()
-            .context("failed to identify the output device")?;
-        let monitor = monitor_name(output_id.id());
-        let source = host
-            .input_devices()
-            .context("failed to enumerate input devices")?
-            .find(|device| device.id().is_ok_and(|id| id.id() == monitor))
-            .with_context(|| format!("the output has no monitor source ({monitor})"))?;
-        Ok((output_id, source))
+        let wanted = id.map(str::to_owned);
+        host::ask(move |host| {
+            let host = pulse(host).context(
+                "system audio capture needs a PulseAudio or PipeWire sound server; only ALSA was \
+                 found",
+            )?;
+            let output = match wanted {
+                Some(wanted) => host
+                    .output_devices()
+                    .context("failed to enumerate output devices")?
+                    .find(|device| device.id().is_ok_and(|id| id.to_string() == wanted))
+                    .ok_or(crate::audio::CaptureLost::OutputDisconnected)?,
+                None => host
+                    .default_output_device()
+                    .context("no default output device")?,
+            };
+            let output_id = output
+                .id()
+                .context("failed to identify the output device")?;
+            let monitor = monitor_name(output_id.id());
+            let source = host
+                .input_devices()
+                .context("failed to enumerate input devices")?
+                .find(|device| device.id().is_ok_and(|id| id.id() == monitor))
+                .with_context(|| format!("the output has no monitor source ({monitor})"))?;
+            Ok((output_id, source))
+        })
     }
 
     /// The name PulseAudio and pipewire-pulse give an output's monitor source.
@@ -159,34 +164,40 @@ mod linux_impl {
 
     /// Whether the output with this id is still there, for the capture's presence check.
     pub fn output_present(id: &cpal::DeviceId) -> Result<bool> {
-        let host = pulse_host().context("the PulseAudio or PipeWire server has gone")?;
-        Ok(host
-            .output_devices()
-            .context("failed to check output availability")?
-            .any(|device| device.id().is_ok_and(|found| &found == id)))
+        let id = id.clone();
+        host::ask(move |host| {
+            Ok(pulse(host)
+                .context("the PulseAudio or PipeWire server has gone")?
+                .output_devices()
+                .context("failed to check output availability")?
+                .any(|device| device.id().is_ok_and(|found| found == id)))
+        })
     }
 
     /// What the device lists show, for the watcher to compare: every device's id and name,
-    /// and which input and output are the defaults.
-    pub(super) fn snapshot(host: &cpal::Host) -> Option<Vec<String>> {
-        let mut seen: Vec<String> = host
-            .devices()
-            .ok()?
-            .map(|device| {
-                let id = device.id().map(|id| id.to_string()).unwrap_or_default();
-                format!("{id}\t{device}")
-            })
-            .collect();
-        seen.sort();
-        for default in [host.default_input_device(), host.default_output_device()] {
-            seen.push(
-                default
-                    .and_then(|device| device.id().ok())
-                    .map(|id| format!("default\t{id}"))
-                    .unwrap_or_default(),
-            );
-        }
-        Some(seen)
+    /// and which input and output are the defaults. `None` while no server answers.
+    pub(super) fn snapshot() -> Option<Vec<String>> {
+        host::ask(|host| {
+            let host = pulse(host).context("no PulseAudio or PipeWire server")?;
+            let mut seen: Vec<String> = host
+                .devices()?
+                .map(|device| {
+                    let id = device.id().map(|id| id.to_string()).unwrap_or_default();
+                    format!("{id}\t{device}")
+                })
+                .collect();
+            seen.sort();
+            for default in [host.default_input_device(), host.default_output_device()] {
+                seen.push(
+                    default
+                        .and_then(|device| device.id().ok())
+                        .map(|id| format!("default\t{id}"))
+                        .unwrap_or_default(),
+                );
+            }
+            Ok(seen)
+        })
+        .ok()
     }
 }
 
@@ -196,26 +207,27 @@ mod linux_impl {
 pub fn list_outputs() -> anyhow::Result<Vec<AudioDevice>> {
     use anyhow::Context;
     use cpal::traits::{DeviceTrait, HostTrait};
-    let host = cpal::default_host();
-    let default_id = host
-        .default_output_device()
-        .and_then(|device| device.id().ok());
-    let mut out = Vec::new();
-    for device in host
-        .output_devices()
-        .context("failed to enumerate output devices")?
-    {
-        if let Ok(id) = device.id()
-            && !super::is_own_device(&id.to_string())
+    super::host::ask(|host| {
+        let default_id = host
+            .default_output_device()
+            .and_then(|device| device.id().ok());
+        let mut out = Vec::new();
+        for device in host
+            .output_devices()
+            .context("failed to enumerate output devices")?
         {
-            out.push(AudioDevice {
-                is_default: Some(&id) == default_id.as_ref(),
-                id: id.to_string(),
-                name: device.to_string(),
-            });
+            if let Ok(id) = device.id()
+                && !super::is_own_device(&id.to_string())
+            {
+                out.push(AudioDevice {
+                    is_default: Some(&id) == default_id.as_ref(),
+                    id: id.to_string(),
+                    name: device.to_string(),
+                });
+            }
         }
-    }
-    Ok(out)
+        Ok(out)
+    })
 }
 
 /// The Core Audio UID of the output to tap: the one with this id, or the default output as it
@@ -224,22 +236,23 @@ pub fn list_outputs() -> anyhow::Result<Vec<AudioDevice>> {
 pub fn pick_output(id: Option<&str>) -> anyhow::Result<String> {
     use anyhow::Context;
     use cpal::traits::{DeviceTrait, HostTrait};
-    let host = cpal::default_host();
-    let device = match id {
-        Some(wanted) => host
-            .output_devices()
-            .context("failed to enumerate output devices")?
-            .find(|device| device.id().is_ok_and(|id| id.to_string() == wanted))
-            .ok_or(crate::audio::CaptureLost::OutputDisconnected)?,
-        None => host
-            .default_output_device()
-            .ok_or_else(|| anyhow::anyhow!("no default output device"))?,
-    };
-    Ok(device
-        .id()
-        .context("failed to identify the output device")?
-        .id()
-        .to_owned())
+    super::host::ask(|host| {
+        let device = match id {
+            Some(wanted) => host
+                .output_devices()
+                .context("failed to enumerate output devices")?
+                .find(|device| device.id().is_ok_and(|id| id.to_string() == wanted))
+                .ok_or(crate::audio::CaptureLost::OutputDisconnected)?,
+            None => host
+                .default_output_device()
+                .ok_or_else(|| anyhow::anyhow!("no default output device"))?,
+        };
+        Ok(device
+            .id()
+            .context("failed to identify the output device")?
+            .id()
+            .to_owned())
+    })
 }
 
 /// The Core Audio UIDs of the outputs present now, for the tap's presence check.
@@ -247,12 +260,14 @@ pub fn pick_output(id: Option<&str>) -> anyhow::Result<String> {
 pub fn output_uids() -> anyhow::Result<Vec<String>> {
     use anyhow::Context;
     use cpal::traits::{DeviceTrait, HostTrait};
-    Ok(cpal::default_host()
-        .output_devices()
-        .context("failed to check output availability")?
-        .filter_map(|device| device.id().ok().map(|id| id.id().to_owned()))
-        .filter(|uid| !super::is_own_device(uid))
-        .collect())
+    super::host::ask(|host| {
+        Ok(host
+            .output_devices()
+            .context("failed to check output availability")?
+            .filter_map(|device| device.id().ok().map(|id| id.id().to_owned()))
+            .filter(|uid| !super::is_own_device(uid))
+            .collect())
+    })
 }
 
 #[cfg(windows)]
@@ -328,10 +343,9 @@ mod tests {
 pub fn watch(_app: tauri::AppHandle) {}
 
 /// Linux: cpal's PulseAudio host does not pass the server's change events on, so a worker
-/// lists the devices every couple of seconds over one connection and, when what the lists show
-/// has changed (a device, a name, a default), tells the capture threads and the interface as
-/// the other systems' watchers do. The connection ends with the server: one that restarts, or
-/// that starts after the app, is connected to again. Nothing runs on an audio callback.
+/// lists the devices every couple of seconds and, when what the lists show has changed (a
+/// device, a name, a default), tells the capture threads and the interface as the other
+/// systems' watchers do. Nothing runs on an audio callback.
 #[cfg(target_os = "linux")]
 pub fn watch(app: tauri::AppHandle) {
     use tauri::Emitter;
@@ -341,7 +355,7 @@ pub fn watch(app: tauri::AppHandle) {
     let result = std::thread::Builder::new()
         .name("audio-device-events".into())
         .spawn(move || {
-            let mut watched = Watched::new(linux_impl::pulse_host, linux_impl::snapshot);
+            let mut watched = Watched::new(linux_impl::snapshot);
             if !watched.connected() {
                 tracing::info!("no PulseAudio or PipeWire server yet: audio devices not watched");
             }
@@ -362,53 +376,29 @@ pub fn watch(app: tauri::AppHandle) {
     }
 }
 
-/// What the Linux watcher compares between two polls, over a connection it opens again once
-/// lost: a PulseAudio client never reconnects by itself, so one kept for the life of the app
-/// stopped the watch for good when the server restarted.
+/// What the Linux watcher compares between two polls.
 #[cfg(target_os = "linux")]
-struct Watched<Host, Seen, Connect, Read> {
-    connect: Connect,
+struct Watched<Seen, Read> {
     read: Read,
-    host: Option<Host>,
     /// What the last poll saw; `None` while there is no server.
     last: Option<Seen>,
 }
 
 #[cfg(target_os = "linux")]
-impl<Host, Seen, Connect, Read> Watched<Host, Seen, Connect, Read>
-where
-    Seen: PartialEq,
-    Connect: Fn() -> Option<Host>,
-    Read: Fn(&Host) -> Option<Seen>,
-{
-    fn new(connect: Connect, read: Read) -> Self {
-        let mut watched = Self {
-            connect,
-            read,
-            host: None,
-            last: None,
-        };
-        watched.poll();
-        watched
+impl<Seen: PartialEq, Read: Fn() -> Option<Seen>> Watched<Seen, Read> {
+    fn new(read: Read) -> Self {
+        let last = read();
+        Self { read, last }
     }
 
     fn connected(&self) -> bool {
-        self.host.is_some()
+        self.last.is_some()
     }
 
-    /// Look again, reconnecting if the connection has gone. Whether the lists need reading
-    /// again: something changed, or a server answers where none did.
+    /// Look again. Whether the lists need reading again: something changed, or a server
+    /// answers where none did.
     fn poll(&mut self) -> bool {
-        let mut now = self.host.as_ref().and_then(&self.read);
-        if now.is_none() {
-            // The old connection is closed before another is opened.
-            self.host = None;
-            self.host = (self.connect)();
-            now = self.host.as_ref().and_then(&self.read);
-            if now.is_none() {
-                self.host = None;
-            }
-        }
+        let now = (self.read)();
         let changed = now.is_some() && now != self.last;
         self.last = now;
         changed
@@ -622,41 +612,29 @@ mod presence_tests {
         assert!(!is_name(0x104e_a319_6ee2_4701_bd47_8ddb_f425_bbe5, 2));
     }
 
-    /// The server restarts: the first connection answers nothing from then on, as a PulseAudio
-    /// client does, and only a new one sees the devices again.
+    /// What the watcher reads while a sound server starts late, restarts and gains a device.
     #[cfg(target_os = "linux")]
     #[test]
-    fn the_watch_reconnects_to_a_server_that_restarted_or_started_late() {
-        use std::cell::{Cell, RefCell};
+    fn the_watch_announces_a_server_that_starts_and_every_change_of_its_lists_once() {
+        use std::cell::RefCell;
 
-        // Which run of the server answers, if any, and the devices it lists.
-        let server = Cell::new(None::<u32>);
-        let devices = RefCell::new(vec!["speakers"]);
-        let mut watched = Watched::new(
-            || server.get(),
-            |&connected| (server.get() == Some(connected)).then(|| devices.borrow().clone()),
-        );
+        let lists = RefCell::new(None);
+        let mut watched = Watched::new(|| lists.borrow().clone());
         assert!(!watched.connected() && !watched.poll());
 
-        server.set(Some(1));
+        lists.replace(Some(vec!["speakers"]));
         assert!(watched.poll(), "a server that started late is announced");
-        assert!(!watched.poll());
+        assert!(!watched.poll() && watched.connected());
 
-        server.set(None);
+        lists.replace(None);
         assert!(!watched.poll() && !watched.connected());
         assert!(!watched.poll());
 
-        server.set(Some(2));
+        lists.replace(Some(vec!["speakers"]));
         assert!(watched.poll(), "the lists are read again after a restart");
-        devices.borrow_mut().push("headset");
-        assert!(watched.poll(), "changes are seen over the new connection");
-        assert!(!watched.poll());
-
-        // A restart between two polls: the devices are the same, and nothing needs saying.
-        server.set(Some(3));
-        assert!(!watched.poll() && watched.connected());
-        devices.borrow_mut().pop();
+        lists.replace(Some(vec!["speakers", "headset"]));
         assert!(watched.poll());
+        assert!(!watched.poll());
     }
 
     #[cfg(target_os = "linux")]

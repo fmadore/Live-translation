@@ -173,8 +173,8 @@ jobs:
             || { echo "::error::The Cohere helper does not start."; exit 1; }
 
       # A real start: the windows open, the webview loads, the tray icon is made, and the audio
-      # lists come from a PulseAudio server with one virtual output. It runs for 25 seconds,
-      # then is stopped; an exit before that fails the job.
+      # lists come from a PulseAudio server with one virtual output. It runs for 25 seconds; an
+      # exit before that fails the job. Then its connections to the sound server are counted.
       - name: Start the app
         env:
           EXE: ${{ steps.bundle.outputs.exe }}
@@ -190,6 +190,23 @@ jobs:
           sleep 25
           if ! kill -0 "$pid" 2>/dev/null; then
             echo "::error::The app exited during startup."
+            cat "$log"
+            exit 1
+          fi
+          # Every device list and every check of a capture shares one connection to the sound
+          # server, which accepts 64 (`src-tauri/src/audio/host.rs`). One of its own for each,
+          # left open, ended a capture after three minutes, and only an optimised build leaves
+          # them open. Each of these ten changes makes the app read its lists again.
+          for _ in 1 2 3 4 5; do
+            output=$(pactl load-module module-null-sink sink_name=plugged)
+            sleep 3
+            pactl unload-module "$output"
+            sleep 3
+          done
+          connections=$(pactl list clients | grep -c '"cpal-pulseaudio-' || true)
+          echo "Connections to the sound server after ten device changes: $connections"
+          if [ "$connections" -ne 1 ]; then
+            echo "::error::The app holds $connections connections to the sound server instead of one."
             cat "$log"
             exit 1
           fi

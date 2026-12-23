@@ -13,6 +13,7 @@ use tokio::sync::mpsc::{Sender, error::TrySendError};
 use tokio_util::sync::CancellationToken;
 
 use super::devices::park_while_present;
+use super::host;
 use super::resample::{Resampler, downmix_to_mono, f32_to_pcm16_le, f64_to_f32};
 use super::supervisor::{Rebind, Supervisor};
 use super::{AudioChunk, chunk_samples};
@@ -58,7 +59,10 @@ fn handle_stream_error(
 
 /// Enumerate available input devices for the operator UI.
 pub fn list_input_devices() -> Result<Vec<AudioDevice>> {
-    let host = cpal::default_host();
+    host::ask(input_devices)
+}
+
+fn input_devices(host: &cpal::Host) -> Result<Vec<AudioDevice>> {
     let default_id = host
         .default_input_device()
         .and_then(|device| device.id().ok());
@@ -89,8 +93,10 @@ pub fn list_input_devices() -> Result<Vec<AudioDevice>> {
 /// its id as the host gave it, to tell later whether it has changed. That can differ from the
 /// device opened: a default the host names but does not list (ALSA's virtual `default`) is
 /// replaced by the first microphone it does.
-fn pick_device(name: Option<&str>) -> Result<(cpal::Device, Option<cpal::DeviceId>)> {
-    let host = cpal::default_host();
+fn pick_device(
+    host: &cpal::Host,
+    name: Option<&str>,
+) -> Result<(cpal::Device, Option<cpal::DeviceId>)> {
     // With no input at all, macOS still names a default input device, one that cannot be
     // opened ('!obj'); its error would send the operator to the privacy settings. Say what is
     // actually wrong instead.
@@ -116,7 +122,7 @@ fn pick_device(name: Option<&str>) -> Result<(cpal::Device, Option<cpal::DeviceI
             // backed by `ActivateAudioInterfaceAsync`, which clashes with cpal's STA COM
             // apartment (`RPC_E_CHANGED_MODE` / -2147417850) — especially when Bluetooth
             // headphones connect mid-meeting. A concrete device activates `IMMDevice` directly.
-            let default_id = current_default_input_id(&host);
+            let default_id = current_default_input_id(host);
             let index = default_id
                 .as_ref()
                 .and_then(|id| {
@@ -202,7 +208,8 @@ fn open_microphone(
     chunk_tx: super::sink::AudioSink,
     cancel: &CancellationToken,
 ) -> Result<OpenedMicrophone> {
-    let (device, default_id) = pick_device(device_name)?;
+    let wanted = device_name.map(str::to_owned);
+    let (device, default_id) = host::ask(move |host| pick_device(host, wanted.as_deref()))?;
     let config = device
         .default_input_config()
         .context("failed to read default input config")?;
@@ -383,17 +390,20 @@ fn wait_while_present(
         .id()
         .context("failed to identify active microphone")?;
     park_while_present(cancel, MIC_PRESENCE_FALLBACK, || {
-        let host = cpal::default_host();
+        let pinned_id = pinned_id.clone();
+        let (default_id, available) = host::ask(move |host| {
+            let available = host
+                .input_devices()
+                .context("failed to check microphone availability")
+                .map(|mut devices| devices.any(|d| d.id().is_ok_and(|id| id == pinned_id)));
+            Ok((current_default_input_id(host), available))
+        })?;
         if let Some(opened_with) = followed
-            && default_changed(opened_with, current_default_input_id(&host).as_ref())
+            && default_changed(opened_with, default_id.as_ref())
         {
             return Err(Rebind("default microphone changed").into());
         }
-        let available = host
-            .input_devices()
-            .context("failed to check microphone availability")?
-            .any(|device| device.id().is_ok_and(|id| id == pinned_id));
-        if available {
+        if available? {
             Ok(())
         } else {
             Err(microphone_vanished())
@@ -812,7 +822,7 @@ mod tests {
     fn default_microphone_config_never_fails_with_rpc_e_changed_mode_on_sta_thread() {
         std::thread::spawn(|| {
             let _ = wasapi::initialize_sta();
-            match pick_device(None) {
+            match host::ask(|host| pick_device(host, None)) {
                 Ok((device, _)) => {
                     if let Err(err) = device.default_input_config() {
                         let msg = err.to_string();

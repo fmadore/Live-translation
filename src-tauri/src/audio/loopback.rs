@@ -284,6 +284,28 @@ mod live_sound_server {
         assert!(peak > 0.05, "nothing heard (peak {peak})");
     }
 
+    /// Every check and list once left a connection open, and its thread with it, until the
+    /// server had no more to give. Only an optimised build did (`audio/host.rs`), so to see it
+    /// fail this needs `--release`.
+    #[test]
+    #[ignore = "needs a PulseAudio or PipeWire server"]
+    fn a_hundred_checks_and_lists_leave_no_connection_behind() {
+        let threads = || std::fs::read_dir("/proc/self/task").unwrap().count();
+        let (output, _) = crate::audio::devices::pick_monitor(None).unwrap();
+        let before = threads();
+        for _ in 0..100 {
+            assert!(crate::audio::devices::output_present(&output).unwrap());
+            crate::audio::devices::list_outputs().unwrap();
+            crate::audio::list_input_devices().unwrap();
+        }
+        // The tests beside this one have a few threads of their own.
+        assert!(
+            threads() < before + 20,
+            "{before} threads, then {}",
+            threads()
+        );
+    }
+
     #[test]
     #[ignore = "needs a PulseAudio or PipeWire server"]
     fn an_output_that_is_not_there_is_reported_as_disconnected() {

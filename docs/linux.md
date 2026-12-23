@@ -58,10 +58,20 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   ([#392](https://github.com/fmadore/Live-translation/issues/392)). Until then the interface says it is not available, and
   `applications::validate` refuses it before a session starts.
 - **Devices are polled, not watched.** cpal's PulseAudio host does not pass the server's
-  subscription events on, so a worker lists the devices every two seconds over one connection
-  and, when an id, a name or a default has changed, does what the Windows and macOS watchers do:
-  it bumps the presence counter and tells the interface. The connection dies with the server, so
-  the worker opens another when the server restarts, or starts after the app.
+  subscription events on, so a worker lists the devices every two seconds and, when an id, a
+  name or a default has changed, does what the Windows and macOS watchers do: it bumps the
+  presence counter and tells the interface.
+- **One connection to the sound server.** Every device list, every check that a captured device
+  is still there and every capture goes through `audio/host.rs`, which keeps one connection and
+  makes another when the server has gone and come back, or started after the app. Up to 2.6.0
+  each list and check opened its own and left it open: a PulseAudio or PipeWire server accepts
+  64 from all programs together, so system audio stopped by itself after about three minutes, a
+  microphone later, and then no program could play or record. The client library closes a
+  connection only when it hears from the server again, which an idle one never does; an
+  unoptimised build is slow enough to escape that, so only the packages had the fault. Clippy
+  now refuses a connection made anywhere else, and the Linux build counts them in the app it
+  has just built. One thread asks every question, and a caller waits 2.5 seconds for an answer,
+  so a server that hangs holds up neither the interface nor a stop.
 - **Dialogs through the desktop portal.** rfd's default Linux backend asks the XDG desktop
   portal over D-Bus, which works from any thread and leaves GTK's main loop, which Tauri runs,
   alone. GNOME, KDE Plasma and most other desktops ship a portal; a bare window manager may
@@ -99,11 +109,6 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   in a hung driver call, so the helper also asks for `PR_SET_PDEATHSIG`. That signal fires when
   the thread that started the helper ends, not the app, so every helper is started by one thread
   that lives as long as the app (`linux_spawner` in `whisper/helper.rs`).
-- **PulseAudio's disconnect line is not logged.** The PulseAudio client logs every connection
-  it closes as an error, and cpal opens one for each device list, so the presence checks would
-  print it every few seconds of a session. The default log filter leaves that target out; a
-  server that really goes away is reported by the capture.
-
 - **WebKit's accelerated compositing is off.** With it on, the overlay drew its captions in
   colour but with an alpha of zero on every pixel, so the transparent window showed nothing
   during a session; move mode, drawn without a composited layer, was visible. Seen with
@@ -171,9 +176,10 @@ CMake and a C++ compiler, and the packages install it in `/usr/bin` beside the a
 The
 [Linux test build workflow](https://github.com/fmadore/Live-translation/blob/main/.github/workflows/linux.yml)
 builds them on Ubuntu 22.04, so the AppImage runs on that release's glibc and later ones, starts
-the app under a virtual X server, and uploads the packages as a workflow artifact.
+the app under a virtual X server, counts its connections to the sound server while an output is
+added and removed, and uploads the packages as a workflow artifact.
 
-The system-audio path has two tests that need a sound server and are ignored by default. With
+The system-audio path has three tests that need a sound server and are ignored by default. With
 something playing to the default output:
 
 ```sh

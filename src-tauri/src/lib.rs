@@ -104,11 +104,8 @@ fn assert_webview_runtime() {
 }
 
 /// What is logged when `RUST_LOG` is not set: the app's own information, and warnings from the
-/// rest. Linux's PulseAudio client reports every connection it closes as an error ("Reactor
-/// error: Client disconnected"), and cpal opens one for each device list, which the presence
-/// checks make every few seconds of a session. A server that really goes away is reported by
-/// the capture itself, so that line is left out.
-const DEFAULT_LOG_FILTER: &str = "live_translation_lib=info,warn,pulseaudio::client::reactor=off";
+/// rest.
+const DEFAULT_LOG_FILTER: &str = "live_translation_lib=info,warn";
 
 /// Crates that, at debug and trace, log the WebSocket handshake whole — OpenAI's and Mistral's
 /// `Authorization: Bearer` key included.
@@ -419,12 +416,11 @@ mod tests {
     use super::may_log;
 
     #[test]
-    fn the_default_log_filter_parses_and_leaves_out_pulseaudio_disconnects() {
-        let filter: tracing_subscriber::EnvFilter = super::DEFAULT_LOG_FILTER.parse().unwrap();
+    fn the_default_log_filter_parses() {
         assert!(
-            filter
-                .to_string()
-                .contains("pulseaudio::client::reactor=off")
+            super::DEFAULT_LOG_FILTER
+                .parse::<tracing_subscriber::EnvFilter>()
+                .is_ok()
         );
     }
 

@@ -12,6 +12,7 @@ pub mod capture;
 #[cfg(windows)]
 mod com;
 pub mod fixture;
+mod host;
 pub mod loopback;
 pub mod resample;
 mod supervisor;
