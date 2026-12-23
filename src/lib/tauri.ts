@@ -8,6 +8,7 @@ import type {
 	WhisperModelInfo,
 	WhisperProgress,
 	WhisperEngine,
+	AppPage,
 	ApplicationList,
 	AudioDevice,
 	AudioSource,
@@ -200,8 +201,8 @@ export const api = {
 	 *  cannot answer from the tray. */
 	showOperator: () => invoke<void>('show_operator'),
 
-	/** Open the Buy Me a Coffee page in the default browser; see `support.ts`. */
-	openSupportPage: () => invoke<void>('open_support_page'),
+	/** Open one of the app's own pages in the default browser; see `pages.svelte.ts`. */
+	openPage: (page: AppPage) => invoke<void>('open_page', { page }),
 
 	/** Whether the support link may be shown: false only in the Mac App Store build. */
 	supportLinkAllowed: () => invoke<boolean>('support_link_allowed'),
@@ -224,8 +225,6 @@ export const api = {
 	sendZoomTestCaption: (text: string) => invoke<void>('send_zoom_test_caption', { text }),
 	/** Where sharing stands, for a window that has just loaded or reloaded. */
 	zoomCaptionsStatus: () => invoke<ZoomStatus>('zoom_captions_status'),
-	/** Open the setup guide (`ZOOM_GUIDE_URL`) in the default browser. */
-	openZoomGuide: () => invoke<void>('open_zoom_guide'),
 
 	// The new-version notice for copies installed from GitHub (`update.rs`, issue #217). The
 	// core decides whether a request goes out; none of these can make one on a store build.

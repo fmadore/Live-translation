@@ -78,10 +78,10 @@ jobs:
               echo "Only prose changed: rust, styles and e2e are skipped."
             fi
             # What the Rust lanes read: the crates, the toolchain and compiler settings, this
-            # workflow and its actions, and the interface's files that Rust includes or checks
-            # itself against (the language lists, support.ts, zoomCaptions.svelte.ts).
+            # workflow and its actions, and the interface's language lists, which Rust includes
+            # or checks itself against.
             if ! printf '%s\n' "$files" | grep -Ev '\.md$' | grep -E \
-              '^(src-tauri/|\.cargo/|rust-toolchain\.toml$|\.github/(workflows/ci\.yml$|actions/)|src/lib/([^/]+\.json|support\.ts|zoomCaptions\.svelte\.ts)$)' > /dev/null; then
+              '^(src-tauri/|\.cargo/|rust-toolchain\.toml$|\.github/(workflows/ci\.yml$|actions/)|src/lib/[^/]+\.json$)' > /dev/null; then
               rust=false
               echo "Nothing the Rust lanes read changed: rust is skipped."
             fi

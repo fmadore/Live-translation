@@ -623,6 +623,18 @@ export interface ZoomStatus {
 	httpStatus?: number;
 }
 
+/** A page outside the app that the core opens, in the default browser or in the system's settings
+ *  (`links.rs`), by name: it has the address. */
+export type AppPage =
+	| 'support'
+	| 'zoomGuide'
+	| 'privacyPolicy'
+	| { apiKeys: Provider }
+	| { systemSettings: SettingsPage };
+
+/** A page of the system's own settings (`SettingsPage` in `links.rs`). */
+export type SettingsPage = 'sound' | 'microphone' | 'systemAudio';
+
 /** The three Mac App Store consumable tip tiers, in display order (`tips.rs`, issue #203). */
 export const TIP_TIERS = ['small', 'medium', 'large'] as const;
 export type TipTier = (typeof TIP_TIERS)[number];

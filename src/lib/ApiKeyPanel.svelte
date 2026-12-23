@@ -23,6 +23,7 @@
 	import ChecklistRow from './ui/ChecklistRow.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
 	import ModalPrompt from './ModalPrompt.svelte';
+	import PageLink from './PageLink.svelte';
 
 	interface Props {
 		provider: Provider;
@@ -249,9 +250,7 @@
 			<code>{meta.modelId}</code>{$t.key.desc.after}
 			{#if provider === 'deepl'}{$t.key.deeplPlan}{/if}
 			{#if meta.keyUrl}
-				<a href={meta.keyUrl} target="_blank" rel="noopener noreferrer">
-					{$t.key.getKey}<span class="sr-only">{$t.key.opensInBrowser}</span>
-				</a>
+				<PageLink page={{ apiKeys: provider }}>{$t.key.getKey}</PageLink>
 			{/if}
 		{/snippet}
 		{#snippet action()}
@@ -294,13 +293,6 @@
 		font-family: var(--font-mono);
 		font-size: var(--type-caption);
 		color: var(--text-secondary);
-	}
-	a {
-		color: var(--accent-soft);
-		text-decoration: none;
-	}
-	a:hover {
-		text-decoration: underline;
 	}
 	.actions {
 		display: flex;

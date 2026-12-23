@@ -9,7 +9,8 @@ const mocks = vi.hoisted(() => ({
 	tauriPresent: true,
 	hasApiKey: vi.fn(),
 	setApiKey: vi.fn(),
-	clearApiKey: vi.fn()
+	clearApiKey: vi.fn(),
+	openPage: vi.fn()
 }));
 
 vi.mock('./tauri', () => ({
@@ -17,7 +18,8 @@ vi.mock('./tauri', () => ({
 	api: {
 		hasApiKey: mocks.hasApiKey,
 		setApiKey: mocks.setApiKey,
-		clearApiKey: mocks.clearApiKey
+		clearApiKey: mocks.clearApiKey,
+		openPage: mocks.openPage
 	}
 }));
 
@@ -47,6 +49,16 @@ describe('ApiKeyPanel', () => {
 		const field = getByLabelText('Gemini key');
 		expect(field).toHaveAttribute('type', 'password');
 		expect(field).toHaveAccessibleDescription(/Windows Credential Manager/);
+	});
+
+	// The one step a new user cannot skip, and nothing else in the app says where a key comes from.
+	it('opens the page where the engine’s key is made', async () => {
+		mocks.tauriPresent = true;
+		mocks.hasApiKey.mockResolvedValue(false);
+		const link = mount('deepl').getByRole('link', { name: /^Get a key/ });
+		expect(link).toHaveAttribute('href', 'https://www.deepl.com/your-account/keys');
+		await fireEvent.click(link);
+		await waitFor(() => expect(mocks.openPage).toHaveBeenCalledWith({ apiKeys: 'deepl' }));
 	});
 
 	// DeepL Voice is not on DeepL's free API: the row says so before a free key is pasted.

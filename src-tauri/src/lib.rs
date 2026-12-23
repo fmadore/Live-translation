@@ -25,6 +25,7 @@ mod glossary;
 mod history;
 mod hotkeys;
 mod lifecycle;
+mod links;
 mod log_file;
 mod mistral;
 mod ondevice;
@@ -284,7 +285,7 @@ pub fn run() {
             lifecycle::confirm_close,
             tray::set_tray_state,
             app_menu::set_app_menu_labels,
-            support::open_support_page,
+            links::open_page,
             support::support_link_allowed,
             tips::list_tips,
             tips::purchase_tip,
@@ -292,7 +293,6 @@ pub fn run() {
             zoom::stop_zoom_captions,
             zoom::send_zoom_test_caption,
             zoom::zoom_captions_status,
-            zoom::open_zoom_guide,
             update::update_status,
             update::check_for_update,
             update::set_update_checks,

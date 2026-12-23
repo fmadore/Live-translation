@@ -118,7 +118,7 @@ export const macEn: MacMessages = {
 	error: {
 		deviceEnumeration: 'macOS could not list the audio devices',
 		keychain: 'The macOS Keychain refused the request',
-		openLink: 'macOS could not open the page in your browser',
+		openLink: 'macOS could not open the page',
 		micStream:
 			'The microphone stopped sending audio. Check the connection in System Settings > Sound, then retry',
 		micCapture:
@@ -223,7 +223,7 @@ export const macFr: MacMessages = {
 	error: {
 		deviceEnumeration: 'macOS n’a pas pu énumérer les appareils audio',
 		keychain: 'Le trousseau macOS a refusé la demande',
-		openLink: 'macOS n’a pas pu ouvrir la page dans votre navigateur',
+		openLink: 'macOS n’a pas pu ouvrir la page',
 		micStream:
 			'Le microphone a cessé d’envoyer de l’audio. Vérifiez la connexion dans Réglages Système > Son, puis réessayez',
 		micCapture:
@@ -324,7 +324,7 @@ export const macDe: MacMessages = {
 	error: {
 		deviceEnumeration: 'macOS konnte die Audiogeräte nicht auflisten',
 		keychain: 'Der macOS-Schlüsselbund hat die Anfrage abgelehnt',
-		openLink: 'macOS konnte die Seite nicht im Browser öffnen',
+		openLink: 'macOS konnte die Seite nicht öffnen',
 		micStream:
 			'Das Mikrofon sendet kein Audio mehr. Prüfen Sie die Verbindung unter Systemeinstellungen > Ton und versuchen Sie es erneut',
 		micCapture:

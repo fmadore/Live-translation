@@ -1,11 +1,9 @@
 <script lang="ts">
 	import { describeError } from './errors';
 	import { t } from './i18n';
-	import { openSupportPage, SUPPORT_URL } from './support';
+	import { createPageLink } from './pages.svelte';
 
-	/** The Buy Me a Coffee link (issue #180). A real link, so it reads as one to a screen
-	 *  reader and shows its address on hover, but the click goes to the core, which opens the
-	 *  page in the default browser rather than in a WebView2 popup. */
+	/** The Buy Me a Coffee link (issue #180): a `PageLink` in its own shape. */
 	let {
 		variant = 'button'
 	}: {
@@ -13,23 +11,13 @@
 		variant?: 'button' | 'inline';
 	} = $props();
 
-	let error = $state<string | null>(null);
-
-	async function open(event: MouseEvent) {
-		event.preventDefault();
-		error = null;
-		try {
-			await openSupportPage();
-		} catch (e) {
-			error = describeError(e, $t);
-		}
-	}
+	const link = createPageLink(() => 'support');
 </script>
 
 <a
 	class={['support', variant === 'button' ? 'ui-tool' : 'inline']}
-	href={SUPPORT_URL}
-	onclick={open}
+	href={link.href}
+	onclick={link.open}
 >
 	<!-- The Buy Me a Coffee cup (Simple Icons, CC0) on the brand's yellow, the way the
 	     service's own buttons draw it. -->
@@ -42,7 +30,7 @@
 	</span>
 	{$t.support.link}<span class="sr-only">{$t.support.opensInBrowser}</span>
 </a>
-{#if error}<span class="failed" role="alert">{error}</span>{/if}
+{#if link.error}<span class="failed" role="alert">{describeError(link.error, $t)}</span>{/if}
 
 <style>
 	.support {

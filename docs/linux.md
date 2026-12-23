@@ -199,7 +199,7 @@ one KDE Plasma system:
    under Wayland with `GDK_BACKEND=x11`.
 7. Export a transcript and save several from History: the portal's dialogs open, and the files
    are written.
-8. The support link and the Zoom guide open in the default browser, from the `.deb` and from
+8. *Get a key*, the support link and the Zoom guide open in the default browser, from the `.deb` and from
    the AppImage (whose environment can leak into the browser it starts).
 9. Local Whisper: download Base and caption a minute of speech. The setup names the graphics
    processor the latest session used; switch it off and the same minute runs on the processor.

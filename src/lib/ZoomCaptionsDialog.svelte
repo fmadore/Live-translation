@@ -6,16 +6,17 @@
 
 	import { tick } from 'svelte';
 	import ModalPrompt from './ModalPrompt.svelte';
+	import PageLink from './PageLink.svelte';
 	import Field from './ui/Field.svelte';
 	import Preference from './ui/Preference.svelte';
 	import Select from './ui/Select.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
-	import { asStatus, describeError, type AppError } from './errors';
+	import { describeError } from './errors';
 	import { locale, t } from './i18n';
 	import { languageName } from './languages';
 	import { options } from './stores';
 	import { LANES, ORIGINS, laneCount, laneLanguage, type Lane } from './types';
-	import { openZoomGuide, ZOOM_GUIDE_URL, type ZoomCaptions } from './zoomCaptions.svelte';
+	import type { ZoomCaptions } from './zoomCaptions.svelte';
 
 	let {
 		zoom,
@@ -29,21 +30,6 @@
 		showOnScreen: boolean;
 		onShowOnScreen: (show: boolean) => void;
 	} = $props();
-
-	// Kept as caught and worded where it is shown, so it follows a change of interface language.
-	let guideError = $state.raw<string | AppError | null>(null);
-
-	// A real link, so it reads as one and shows its address on hover, but the click goes to the
-	// core, which opens the guide in the default browser rather than in a WebView2 popup.
-	async function openGuide(event: MouseEvent) {
-		event.preventDefault();
-		guideError = null;
-		try {
-			await openZoomGuide();
-		} catch (e) {
-			guideError = asStatus(e);
-		}
-	}
 
 	const uid = $props.id();
 	const hintId = `${uid}-hint`;
@@ -134,10 +120,7 @@
 	<!-- The host's part is several menus deep in Zoom's web portal, outside this app: the guide
 	     walks through it. -->
 	<p class="guide">
-		<a href={ZOOM_GUIDE_URL} onclick={openGuide}>
-			{$t.zoom.guide}<span class="sr-only">{$t.support.opensInBrowser}</span>
-		</a>
-		{#if guideError}<span class="failed" role="alert">{describeError(guideError, $t)}</span>{/if}
+		<PageLink page="zoomGuide">{$t.zoom.guide}</PageLink>
 	</p>
 
 	<form
@@ -268,24 +251,10 @@
 		line-height: var(--leading-body);
 		color: var(--text-secondary);
 	}
-	/* Underlined, not only coloured, so it reads as a link without relying on colour. */
 	.guide {
 		margin: 0;
 		font-size: var(--type-body);
 		line-height: var(--leading-body);
-	}
-	.guide a {
-		color: var(--accent-soft);
-		text-decoration: underline;
-		text-underline-offset: 0.15em;
-	}
-	.guide a:hover {
-		color: var(--text-bright);
-	}
-	.failed {
-		display: block;
-		font-size: var(--type-small);
-		color: var(--warn);
 	}
 	.share {
 		display: grid;

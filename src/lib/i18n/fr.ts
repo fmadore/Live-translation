@@ -1019,7 +1019,6 @@ export const fr: Messages = {
 		deeplPlan:
 			'DeepL Voice nécessite un forfait API DeepL payant (Growth ou supérieur) : les clés API gratuites, qui se terminent par :fx, sont refusées.',
 		getKey: 'Obtenir une clé',
-		opensInBrowser: ' (s’ouvre dans votre navigateur)',
 		placeholder: (name: string) => `Collez votre clé API ${name}`,
 		save: 'Enregistrer',
 		saving: 'Enregistrement…',
@@ -1258,7 +1257,7 @@ export const fr: Messages = {
 		recoveryDelete: 'La copie de récupération n’a pas pu être supprimée',
 		historyStorage: 'Le dossier de l’historique n’a pu être ni lu ni modifié',
 		historySessionDeleted: 'Cette session a été supprimée et ne peut plus être renommée',
-		openLink: 'Windows n’a pas pu ouvrir la page dans votre navigateur',
+		openLink: 'Windows n’a pas pu ouvrir la page',
 		taskFailed: 'Une tâche en arrière-plan s’est arrêtée de façon inattendue',
 		micStream:
 			'Le microphone a cessé d’envoyer de l’audio. Vérifiez la connexion dans Paramètres Windows > Système > Son (ms-settings:sound), puis réessayez',

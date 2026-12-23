@@ -30,7 +30,6 @@ use tauri::{AppHandle, Emitter, State};
 use tokio::sync::{Mutex as AsyncMutex, mpsc};
 use tokio_util::sync::CancellationToken;
 
-use crate::blocking;
 use crate::errors::{AppError, id};
 use crate::sync::lock;
 use crate::types::{Caption, Origin, Provider, events};
@@ -44,11 +43,6 @@ const QUEUE: usize = 64;
 
 /// The longest test caption, in characters.
 const TEST_CHARS: usize = 500;
-
-/// The step-by-step setup guide the dialog links to: Zoom's settings are several menus deep,
-/// and the host's part happens outside this app. Also in `src/lib/zoomCaptions.svelte.ts`,
-/// which shows it; a test below keeps the two in step.
-pub const GUIDE_URL: &str = "https://live-translation.frederickmadore.com/zoom-captions.html";
 
 /// What the operator is told about the share. Each state but `Off` follows Zoom's latest
 /// answer.
@@ -435,13 +429,6 @@ pub async fn send_zoom_test_caption(
 #[tauri::command]
 pub async fn zoom_captions_status(zoom: State<'_, ZoomCaptions>) -> Result<ZoomStatus, AppError> {
     Ok(zoom.status())
-}
-
-/// Open the setup guide in the default browser. It takes no argument, for the reason
-/// `open_support_page` takes none: the interface must not be able to hand the shell a URL.
-#[tauri::command]
-pub async fn open_zoom_guide() -> Result<(), AppError> {
-    blocking::run(|| crate::support::open(GUIDE_URL)).await?
 }
 
 #[cfg(test)]
@@ -847,16 +834,6 @@ mod tests {
                 .publisher
                 .take(&caption(Origin::Microphone, 0, 1, "Short again.", true)),
             Some("Short again.")
-        );
-    }
-
-    #[test]
-    fn the_guide_is_https_and_the_page_the_front_end_shows() {
-        assert!(GUIDE_URL.starts_with("https://"));
-        assert!(
-            include_str!("../../src/lib/zoomCaptions.svelte.ts")
-                .contains(&format!("'{GUIDE_URL}'")),
-            "src/lib/zoomCaptions.svelte.ts shows a different guide from the one this opens"
         );
     }
 

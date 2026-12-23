@@ -1013,7 +1013,6 @@ export const de: Messages = {
 		deeplPlan:
 			'DeepL Voice erfordert einen kostenpflichtigen DeepL-API-Tarif (Growth oder höher): Kostenlose API-Schlüssel, die auf :fx enden, werden abgelehnt.',
 		getKey: 'Schlüssel holen',
-		opensInBrowser: ' (öffnet sich im Browser)',
 		placeholder: (name: string) => `${name}-API-Schlüssel einfügen`,
 		save: 'Speichern',
 		saving: 'Wird gespeichert…',
@@ -1247,7 +1246,7 @@ export const de: Messages = {
 		recoveryDelete: 'Die Wiederherstellungskopie konnte nicht gelöscht werden',
 		historyStorage: 'Der Verlaufsordner konnte nicht gelesen oder geändert werden',
 		historySessionDeleted: 'Diese Sitzung wurde gelöscht und kann nicht mehr umbenannt werden',
-		openLink: 'Windows konnte die Seite nicht im Browser öffnen',
+		openLink: 'Windows konnte die Seite nicht öffnen',
 		taskFailed: 'Eine Hintergrundaufgabe wurde unerwartet beendet',
 		micStream:
 			'Das Mikrofon sendet kein Audio mehr. Prüfen Sie die Verbindung unter Windows-Einstellungen > System > Sound (ms-settings:sound) und versuchen Sie es erneut',

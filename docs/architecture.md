@@ -599,11 +599,10 @@ release page, and downloads nothing; there is no updater plugin and no signed up
   tag that still reads as one (`v1.15.0-rc.1`, or `prerelease: true`) is ignored, and anything
   that is not exactly `vMAJOR.MINOR.PATCH` is malformed. Versions are compared field by field,
   by a dozen lines rather than a crate. Every failure is logged at info and shown nowhere.
-- **The trust boundary for the release page.** `open_release_page` takes no argument, as
-  `open_support_page` takes none: the core builds
-  `https://github.com/fmadore/Live-translation/releases/tag/v<X.Y.Z>` from the three numbers it
-  parsed and hands that to the shell. The answer's own `html_url` is never read, and the renderer
-  cannot name a page. The state file keeps versions as text and parses them again on every read,
+- **The trust boundary for the release page.** `open_release_page` takes no argument: the
+  core builds `https://github.com/fmadore/Live-translation/releases/tag/v<X.Y.Z>` from the three
+  numbers it parsed and hands that to the shell. The answer's own `html_url` is never read, and
+  the renderer cannot name a page. The state file keeps versions as text and parses them again on every read,
   so a damaged or edited file cannot put anything else into a status or a URL.
 - **State.** `update-check.json` in the app's local data folder, replaced whole through
   `atomic_file`: the answer (`unanswered`, `on`, `off`), the launches counted until it is given,
@@ -834,6 +833,10 @@ Two things make the split real rather than documentary:
   commands that act on the overlay window alone — `start_overlay_drag` (in place of
   `data-tauri-drag-region`), `nudge_overlay`, `snap_overlay_to_bottom`, `undo_overlay_move`
   (Escape) — besides `set_overlay_click_through`.
+
+The operator window cannot open an address either. `open_page` takes the name of one of the
+app's own pages, and `links.rs` has the addresses; `contract.test.ts` checks that the interface
+shows the same ones.
 
 The tests in `src/command_names.rs` hold the three pieces together: they fail if a command is
 registered without a permission (which would be rejected at runtime the first time an operator

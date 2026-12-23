@@ -24,7 +24,7 @@ those runs, not a real meeting.
 | Device changes | Core Audio notifications, as Windows' endpoint notifications | tested |
 | Caption overlay | screen-saver window level, every Space, beside full-screen apps; not key while click-through | level, transparency, move mode, click-through, full screen tested; Spaces to test |
 | Transcript export | native Save panel (`NSSavePanel`, through rfd); atomic write | tested, direct and sandboxed |
-| External links | `NSWorkspace` opens the support page and the Zoom guide | tested (notarised) |
+| External links | `NSWorkspace` opens the support page, the Zoom guide, the privacy policy and the page where a provider's keys are made | support page and guide tested (notarised); the others not |
 | API keys | login Keychain (keyring's Apple backend) | tested, direct and sandboxed |
 | Local Whisper | Metal on the graphics processor (switch in the setup), CPU fallback with ARMv8.2 dot-product and FP16, and Accelerate's BLAS | tested (Metal, Base model) |
 | Cohere Transcribe | `transcribe-helper` in `Contents/MacOS`, on the processor; signed by the bundler, and into the inherited sandbox (`macos/Helper.plist`) in the store build | tested on Apple silicon (sandboxed, Cohere Nano) |

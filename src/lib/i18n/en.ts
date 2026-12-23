@@ -1067,7 +1067,6 @@ export const en = {
 		deeplPlan:
 			'DeepL Voice needs a paid DeepL API plan (Growth or higher): free API keys, which end in :fx, are refused.',
 		getKey: 'Get a key',
-		opensInBrowser: ' (opens in your browser)',
 		placeholder: (name: string) => `Paste your ${name} API key`,
 		save: 'Save',
 		saving: 'Saving…',
@@ -1309,7 +1308,7 @@ export const en = {
 		historyStorage: 'The history folder could not be read or changed',
 		/** The window's own, not the core's: a session renamed just after it was deleted. */
 		historySessionDeleted: 'This session was deleted, so it can no longer be renamed',
-		openLink: 'Windows could not open the page in your browser',
+		openLink: 'Windows could not open the page',
 		taskFailed: 'A background task stopped unexpectedly',
 		micStream:
 			'The microphone stopped sending audio. Check the connection in Windows Settings > System > Sound (ms-settings:sound), then retry',
