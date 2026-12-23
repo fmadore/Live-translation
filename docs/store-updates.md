@@ -1772,7 +1772,8 @@ over unchanged.
    with the tested version; never reuse a published tag. The
    [`Release installers`](https://github.com/fmadore/Live-translation/blob/main/.github/workflows/release.yml) workflow first checks that the tag
    is `v` followed by the version in all five manifests, then that CI passed on the tagged
-   commit, waiting up to an hour for a run still going, before anything is built. It then
+   commit, waiting up to four hours for a run still going or due another try, before anything
+   is built. It then
    creates the GitHub release as a **draft** and attaches the NSIS and MSI installers, the
    macOS disk image, the Linux `.deb`, `.rpm` and AppImage packages (from 1.18.2), both
    architectures' `.msix` and one multi-architecture `Live.Translation_<version>.msixbundle`. Only once the bundle is attached does it publish
@@ -1780,7 +1781,11 @@ over unchanged.
    the body. Download the bundle from there.
 3. **If a job fails, nothing is public.** The release stays a draft; re-run the failed jobs,
    and the `bundle` job publishes it when it passes; it refuses to publish until all nine
-   assets are attached to the release under their exact names. If the version or CI check fails, nothing was built and no
+   assets are attached to the release under their exact names. A job that GitHub gave no machine
+   (cancelled, with no log; the macOS ones, mostly) needs nothing: *Jobs without a machine*
+   ([`rerun.yml`](https://github.com/fmadore/Live-translation/blob/main/.github/workflows/rerun.yml))
+   starts it again, up to five times over about three hours. After that, re-run it by hand. If
+   the version or CI check fails, nothing was built and no
    release exists for the tag, so it can be deleted (`git push origin --delete
    vX.Y.Z` and `git tag -d vX.Y.Z`) and the fixed commit tagged again. A hyphenated tag
    (`vX.Y.Z-rc.1`) builds the same assets into a draft prerelease, which is never published

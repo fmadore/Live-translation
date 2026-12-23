@@ -1,0 +1,48 @@
+name: Jobs without a machine
+
+# GitHub sometimes never gives a macOS job a machine: after about a quarter of an hour the job ends
+# as cancelled, with no log, and its run as failed. A release then waited until someone pressed
+# *Re-run failed jobs*, for three hours with 2.6.0. This presses it, up to five times over about
+# three hours, and only for such jobs: one that failed by itself, or a run that someone cancelled,
+# is left alone. scripts/rerun-starved-jobs.mjs decides, and src/lib/starvedJobs.test.ts holds its
+# decision against runs from December 2026.
+#
+# GitHub lets a workflow's own token do this, given `actions: write`. A re-run keeps the commit, the
+# ref, the inputs and the rights of whoever started the run: a release still reads its secrets, and
+# a pull request from a fork still gets none.
+#
+# `workflow_run` runs this file from main, whatever branch or fork the other run was for, and
+# nothing of that branch is read here: no checkout, only the script, from the same commit of main.
+
+on:
+  workflow_run:
+    # Every workflow that uses a macOS machine, by its name.
+    workflows: [CI, macOS test build, Mac App Store, Release installers]
+    types: [completed]
+
+permissions:
+  actions: write
+
+# The script stays with a run through its new tries. If GitHub calls this again at the end of one,
+# that call waits here, and then finds nothing left to do.
+concurrency:
+  group: rerun-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    name: Start them again
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    # Close to the six hours GitHub gives a job: notarising a disk image can take four.
+    timeout-minutes: 350
+    steps:
+      - name: Start the jobs that got no machine again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          script="$RUNNER_TEMP/rerun-starved-jobs.mjs"
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --output "$script" \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/scripts/rerun-starved-jobs.mjs"
+          node "$script" "$RUN_ID"
