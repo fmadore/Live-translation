@@ -395,7 +395,7 @@
 	.stable .captions {
 		top: 0;
 		bottom: auto;
-		background: var(--caption-scrim-strong);
+		background: var(--caption-scrim);
 	}
 	/* The window itself is transparent (Tauri transparent:true). Nothing here may paint a
 	   full-window background in audience view — the scrim is the only ink, and only while
@@ -415,9 +415,8 @@
 		cursor: move;
 	}
 
-	/* The backing fade is the container's own background, so it is exactly as tall as the
-	   captions plus the padded fade-out above them — a light veil the slide shows through,
-	   not a band that blanks its lower half. The text shadow carries the legibility. */
+	/* The backing is the container's own background, so it is exactly as tall as the captions
+	   plus the padding above them, where it fades out. */
 	.captions {
 		position: absolute;
 		left: 0;
@@ -433,14 +432,13 @@
 		/* The audience view only. Move-mode chrome stays on the app's own face: it is this
 		   operator's interface, not the thing being projected. */
 		font-family: var(--caption-face);
-		/* Operator-chosen, and the shape is the point: strongest at the bottom edge, thinner
-		   where the text sits, gone at the top. Moving the opacity scales all three stops
-		   together, so the veil never becomes a band with an edge. */
+		/* Whole behind every row, whatever their number: a backing that thinned toward the top
+		   let a white slide through the upper rows. Only the padding above the first row fades,
+		   so the band has no hard edge over the slide. */
 		background: linear-gradient(
 			to top,
-			var(--caption-scrim-strong) 0%,
-			var(--caption-scrim-mid) 55%,
-			var(--caption-scrim-none) 100%
+			var(--caption-scrim) calc(100% - var(--top-pad)),
+			var(--caption-scrim-none)
 		);
 	}
 	/* Centred like cinema subtitles, beside up to two columns of labels: who is speaking, then
@@ -511,8 +509,8 @@
 		line-height: 1;
 		letter-spacing: var(--tracking-caps);
 		text-transform: uppercase;
-		/* A finished caption's ink and halo: the backing is thin where the top row sits, and over
-		   a bright slide a fainter label was lost there. Its size and capitals set it apart. */
+		/* A finished caption's ink and halo: over a bright slide a fainter label was lost. Its
+		   size and capitals set it apart. */
 		color: var(--caption-ink-final);
 		text-shadow:
 			0 1px 3px var(--caption-halo-tight),

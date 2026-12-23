@@ -87,11 +87,13 @@
 	}
 	.sample {
 		color: var(--caption-ink);
-		background: var(--caption-scrim-strong);
+		background: var(--caption-scrim);
 		padding: var(--space-2) var(--space-3);
 		line-height: 1.34;
 		font-weight: 600;
 		overflow-wrap: anywhere;
-		text-shadow: 0 1px 3px var(--caption-halo-tight);
+		text-shadow:
+			0 1px 3px var(--caption-halo-tight),
+			0 2px 14px var(--caption-halo-soft);
 	}
 </style>

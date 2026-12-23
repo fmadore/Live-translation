@@ -16,11 +16,11 @@ import {
 	loadCaptionPalette,
 	luminance,
 	parseHex,
-	SCRIM_AT_TEXT,
 	SCRIM_OPACITY_MAX,
 	SCRIM_OPACITY_MIN,
 	STEP_ALPHA,
 	STEP_ALPHA_CEILING,
+	TEXT_SWATCHES,
 	type CaptionPalette,
 	type Rgb
 } from './captionColour';
@@ -96,38 +96,21 @@ describe('the shipped default', () => {
 		expect(judged.worstStep).toBe('lead');
 	});
 
-	// #55 requires the defaults to reproduce today's appearance exactly. "Exactly" is
-	// checkable: these are the literals that were written in the overlay's stylesheet before
-	// any of this was configurable.
-	it('paints precisely what the stylesheet used to hard-code', () => {
+	it('paints exactly this', () => {
 		expect(captionCssVars(DEFAULT_CAPTION_PALETTE)).toEqual({
 			'--caption-ink': 'rgba(255, 255, 255, 1)',
 			'--caption-ink-final': 'rgba(255, 255, 255, 0.9)',
 			'--caption-ink-label': 'rgba(255, 255, 255, 0.62)',
-			'--caption-ink-lead': 'rgba(255, 255, 255, 0.52)',
+			'--caption-ink-lead': 'rgba(255, 255, 255, 0.6)',
 			'--caption-halo-tight': 'rgba(0, 0, 0, 0.9)',
 			'--caption-halo-soft': 'rgba(0, 0, 0, 0.8)',
-			'--caption-scrim-strong': 'rgba(6, 8, 10, 0.72)',
-			'--caption-scrim-mid': 'rgba(6, 8, 10, 0.42)',
+			'--caption-scrim': 'rgba(6, 8, 10, 0.72)',
 			'--caption-scrim-none': 'rgba(6, 8, 10, 0)'
 		});
 	});
 });
 
 describe('the composite the check is computed on', () => {
-	// The trap #55 names. The scrim is a gradient and the text sits over the thin part of it,
-	// so measuring against the opacity on the control flatters every palette.
-	it('uses the scrim as it is under the text, not as it is on the control', () => {
-		expect(SCRIM_AT_TEXT).toBeLessThan(1);
-		const honest = captionContrast(DEFAULT_CAPTION_PALETTE).worst;
-		const flattering = captionContrast({
-			...DEFAULT_CAPTION_PALETTE,
-			// What the check would see if it believed the control's number.
-			scrimOpacity: DEFAULT_CAPTION_PALETTE.scrimOpacity / SCRIM_AT_TEXT
-		}).worst;
-		expect(flattering).toBeGreaterThan(honest);
-	});
-
 	// A scrim swatch alone would say "white on near-black, 20:1" and mean nothing, because the
 	// slide behind it is showing through. Both extremes, or the number is decoration.
 	it('judges a bright slide differently from a dark one', () => {
@@ -142,12 +125,28 @@ describe('the composite the check is computed on', () => {
 		}
 	});
 
-	// Turning the scrim off is allowed; it does not become unmeasurable. The halo is what
-	// still carries the text, and the check says so rather than dividing by nothing.
-	it('still has an answer with no scrim at all', () => {
-		const bare = captionContrast({ ...DEFAULT_CAPTION_PALETTE, scrimOpacity: 0 });
-		expect(bare.worst).toBeGreaterThan(1);
-		expect(bare.passes).toBe(true);
+	// Turning the scrim off is allowed, for a screen that is dark already. The blurred shadow
+	// does not carry white captions over a white slide, and the check has to say so: it once
+	// counted the shadow as solid, and passed every opacity down to nothing.
+	it('warns when the scrim is too weak for a white slide', () => {
+		const at = (scrimOpacity: number) =>
+			captionContrast({ ...DEFAULT_CAPTION_PALETTE, scrimOpacity });
+		expect(at(0).passes).toBe(false);
+		expect(at(0).steps.find((s) => s.step === 'live')!.onBright).toBeLessThan(3);
+		expect(at(0).steps.find((s) => s.step === 'live')!.onDark).toBeGreaterThan(20);
+		expect(at(0.3).passes).toBe(false);
+		expect(at(0.5).passes).toBe(true);
+	});
+
+	it('finds every quick pick readable on the default backing, but for the dark ink', () => {
+		for (const { name, hex } of TEXT_SWATCHES) {
+			const judged = captionContrast({ ...DEFAULT_CAPTION_PALETTE, text: hex });
+			expect(judged.passes, name).toBe(name !== 'charcoal');
+		}
+		const charcoal = TEXT_SWATCHES.find((s) => s.name === 'charcoal')!.hex;
+		expect(
+			captionContrast({ ...DEFAULT_CAPTION_PALETTE, text: charcoal, scrim: '#ffffff' }).passes
+		).toBe(true);
 	});
 });
 
@@ -165,13 +164,12 @@ describe('the palettes an operator can reach', () => {
 	});
 
 	// A plausible house colour. It is the case that shows why checking the caption colour
-	// alone would be useless: the live caption is comfortable at 13:1 and the palette is still
-	// decided, all the way down at the bar, by the step nobody looks at directly.
+	// alone would be useless: the live caption is comfortable at 9:1 and the palette is still
+	// decided, all the way down at the bar, by the steps nobody looks at directly.
 	it('carries a house colour on the strength of its dimmest step', () => {
 		const yellow = judge({ text: '#ffd400' });
 		expect(yellow.passes).toBe(true);
-		expect(yellow.worstStep).toBe('lead');
-		expect(yellow.steps.find((s) => s.step === 'live')!.worst).toBeGreaterThan(10);
+		expect(yellow.steps.find((s) => s.step === 'live')!.worst).toBeGreaterThan(8);
 		// It only clears because the lead-in gave up some dimming to get there.
 		expect(yellow.steps.find((s) => s.step === 'lead')!.lifted).toBe(true);
 	});
@@ -183,8 +181,6 @@ describe('the palettes an operator can reach', () => {
 		expect(grey.worst).toBeLessThan(CAPTION_CONTRAST_TARGET);
 	});
 
-	// A whole direction that a fixed alpha table would have condemned: sRGB alpha is not
-	// perceptually uniform, so the 0.52 that buys white ink 5.7:1 buys black ink 4.2:1.
 	it('accepts dark captions on a light backing', () => {
 		for (const p of [
 			{ text: '#000000', scrim: '#ffffff', scrimOpacity: 0.95 },
@@ -208,12 +204,12 @@ describe('a step that cannot afford the dimming it asks for', () => {
 	});
 
 	it('gives up dimming, and only as much as the bar requires', () => {
-		const dark = captionContrast({ text: '#000000', scrim: '#ffffff', scrimOpacity: 0.95 });
+		const dark = captionContrast({ text: '#101010', scrim: '#f2f2f2', scrimOpacity: 0.72 });
 		const lead = dark.steps.find((s) => s.step === 'lead')!;
 		expect(lead.lifted).toBe(true);
 		expect(lead.alpha).toBeGreaterThan(STEP_ALPHA.lead);
 		// Only just: a step lifted further than it needs to be is dimming thrown away.
-		expect(lead.alpha).toBeLessThan(STEP_ALPHA.lead + 0.1);
+		expect(lead.worst).toBeLessThan(CAPTION_CONTRAST_TARGET + 0.1);
 		expect(dark.passes).toBe(true);
 	});
 
@@ -233,9 +229,9 @@ describe('a step that cannot afford the dimming it asks for', () => {
 	// The readout and the projector have to be describing the same picture. They do, because
 	// both go through `captionContrast` — this is the test that keeps it that way.
 	it('paints the alpha it was judged at', () => {
-		const palette = { text: '#000000', scrim: '#ffffff', scrimOpacity: 0.95 };
+		const palette = { text: '#101010', scrim: '#f2f2f2', scrimOpacity: 0.72 };
 		const lead = captionContrast(palette).steps.find((s) => s.step === 'lead')!;
-		expect(captionCssVars(palette)['--caption-ink-lead']).toBe(`rgba(0, 0, 0, ${lead.alpha})`);
+		expect(captionCssVars(palette)['--caption-ink-lead']).toBe(`rgba(16, 16, 16, ${lead.alpha})`);
 	});
 });
 
@@ -326,8 +322,7 @@ describe('the overlay stylesheet', () => {
 			'--caption-ink-lead',
 			'--caption-halo-tight',
 			'--caption-halo-soft',
-			'--caption-scrim-strong',
-			'--caption-scrim-mid',
+			'--caption-scrim',
 			'--caption-scrim-none'
 		]) {
 			expect(style, `${name} is not used in the overlay`).toContain(`var(${name})`);
