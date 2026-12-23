@@ -363,13 +363,14 @@ packaging above: single-architecture, and not what the release workflow uses.
 ## What CI does
 
 Once the `prepare` job has created the draft release, the `vulkan-helper` job in
-`.github/workflows/release.yml` builds the Vulkan helper once per architecture and hands it on
-as a workflow artefact, which the installer build and the `msix` job download and check is a
-program for their architecture. The `msix` job runs the same build command natively per
-architecture and checks that the package carries `live-translation.exe`,
-`whisper-vulkan.exe`, `transcribe-helper.exe` and `models/ggml-silero-v5.1.2.bin`. The
-`windows-attach` job, which has the right to, puts both `Live.Translation_<version>_<arch>.msix`
-on the release. The `bundle` job then combines them into
-`Live.Translation_<version>.msixbundle` with MakeAppx and uploads that single Store bundle.
-Nothing is signed: Partner Center expects an unsigned package and the Store applies its own
+`.github/workflows/release.yml` builds the Vulkan helper once per architecture and hands it on as a
+workflow artefact, which the installer build and the `msix` job download and check is a program for
+their architecture. The `msix` job runs the same build command natively per architecture and checks
+that the package carries `live-translation.exe`, `whisper-vulkan.exe`, `transcribe-helper.exe` and
+`models/ggml-silero-v5.1.2.bin`. It also starts the ARM64 program, without its package, with
+[`scripts/check-windows-start.ps1`](https://github.com/fmadore/Live-translation/blob/main/scripts/check-windows-start.ps1);
+the installer job does the same with the x64 one. The `windows-attach` job, which has the right to,
+puts both `Live.Translation_<version>_<arch>.msix` on the release. The `bundle` job then combines
+them into `Live.Translation_<version>.msixbundle` with MakeAppx and uploads that single Store
+bundle. Nothing is signed: Partner Center expects an unsigned package and the Store applies its own
 signature.

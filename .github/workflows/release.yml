@@ -306,7 +306,8 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # The x64 installers, built and checked. `windows-attach` puts them on the release.
+  # The x64 installers, built and checked: they hold both helpers, and the app they install
+  # starts. `windows-attach` puts them on the release.
   build:
     needs: [prepare, vulkan-helper]
     strategy:
@@ -389,6 +390,15 @@ jobs:
             }
           }
           Write-Output "NSIS ($($nsis.Name)) and MSI ($($msi.Name)) both carry whisper-vulkan.exe and transcribe-helper.exe."
+
+      # As a user gets it: installed by its own installer, for one user and without questions.
+      - name: Install the app and start it
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem "src-tauri/target/${{ matrix.target }}/release/bundle/nsis" -Filter '*-setup.exe'
+          $install = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "The installer failed with exit code $($install.ExitCode)." }
+          ./scripts/check-windows-start.ps1 "$env:LOCALAPPDATA/Live Translation/live-translation.exe"
 
       - name: Upload the installers
         uses: actions/upload-artifact@v7
@@ -516,6 +526,14 @@ jobs:
           xcrun stapler validate "$app"
           spctl --assess --type execute --verbose=4 "$app"
           ls -l src-tauri/target/release/bundle/dmg/
+
+      # The signed app itself, from the image, with the check macos.yml makes of its test builds.
+      - name: Start the app
+        run: |
+          mnt=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mnt" src-tauri/target/release/bundle/dmg/*_aarch64.dmg
+          trap 'hdiutil detach "$mnt" -quiet || true' EXIT
+          bash scripts/check-mac-start.sh "$mnt/Live Translation.app"
 
       # Only once checked, and under a fixed name, as the Linux packages below.
       - name: Attach the disk image to the release
@@ -662,6 +680,13 @@ jobs:
           $missing = @('live-translation.exe', 'whisper-vulkan.exe', 'transcribe-helper.exe', 'models/ggml-silero-v5.1.2.bin') | Where-Object { $_ -notin $entries }
           if ($missing) { throw "The package lacks: $($missing -join ', ')" }
           Write-Output "The package carries every required file."
+
+      # The program in the package, outside it: Windows installs only a signed package. `build`
+      # starts the x64 one from its installer; the Store is the only way to the ARM64 one.
+      - name: Start the ARM64 app
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: ./scripts/check-windows-start.ps1 src-tauri/target/${{ matrix.target }}/release/live-translation.exe
 
       # For `windows-attach`, and for `bundle`, which needs both architectures on one runner.
       - name: Upload the MSIX

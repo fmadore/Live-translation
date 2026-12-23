@@ -121,7 +121,7 @@ those runs, not a real meeting.
   beside the shared logic of its feature (`loopback.rs`, `overlay.rs`, `export.rs`,
   `support.rs`); macOS follows the same pattern rather than a new `platform/` layer.
 - **Distribution.** Each GitHub release attaches an Apple silicon disk image signed with the
-  Developer ID and notarised (`release.yml`, job `macos`), and is published only once it is
+  Developer ID, notarised and started once (`release.yml`, job `macos`), and is published only once it is
   there; its `homebrew` job then points the `live-translation` cask in
   [`fmadore/homebrew-tap`](https://github.com/fmadore/homebrew-tap) at that image
   ([Homebrew](#homebrew)). The Mac App Store version is free, like Windows; the trial and unlock proposed in #195
