@@ -229,9 +229,6 @@ pub fn run() {
         .manage(hotkeys::Hotkeys::default())
         .manage(clipboard::ClipboardState::default())
         .manage(tips::Tips::default())
-        // Registers nothing by itself: the opt-in system-wide keys are asked for by
-        // `hotkeys::set_global_shortcuts`, and no window is granted the plugin's own commands.
-        .plugin(hotkeys::plugin())
         .invoke_handler(tauri::generate_handler![
             commands::list_microphones,
             commands::list_outputs,

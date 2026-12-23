@@ -808,7 +808,9 @@ only). The switch is a renderer preference, mirrored like *Keep running in the t
 `set_global_shortcuts`, on mount and on every change, and the core holds the keys only while
 both are true. The command answers which keys are held and which the system refused; Settings
 names a refused one. It is synchronous, so registration happens on the main thread, where macOS
-requires it.
+requires it. The plugin itself joins the app with the first key asked for, not at launch: on
+Linux its listener looks for a press twenty times a second from then on, more often than anything
+else an idle app does.
 
 A press does what a tray entry does: the core emits `tray-command` (`toggle-pause` or
 `toggle-overlay`) and the operator window carries it out with the function its own shortcut
