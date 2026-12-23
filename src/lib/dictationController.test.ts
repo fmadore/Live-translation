@@ -149,6 +149,46 @@ describe('text that has not reached the clipboard', () => {
 		expect(controller.lastResult?.text).toBe('Refused.');
 		// Shown once: the operator can leave without copying it.
 		expect(controller.settleForQuit()).toBeNull();
+		expect(controller.holdsText).toBe(false);
+	});
+
+	it('holds one quit for text an earlier copy was refused, and tries the copy again', async () => {
+		const writeClipboard = vi.fn().mockRejectedValue(new Error('clipboard busy'));
+		const controller = createDictationController({ writeClipboard });
+		const refuse = async () => {
+			controller.begin();
+			expect(controller.holdsText).toBe(true);
+			controller.noteCaption(caption(1, 'Only here.', true));
+			await controller.finish(true);
+			expect(controller.holdsText).toBe(true);
+		};
+		await refuse();
+		expect(await controller.settleForQuit()?.()).toBe(true);
+		expect(controller.holdsText).toBe(false);
+		expect(controller.settleForQuit()).toBeNull();
+
+		await refuse();
+		writeClipboard.mockResolvedValue(undefined);
+		expect(await controller.settleForQuit()?.()).toBe(false);
+		expect(writeClipboard).toHaveBeenLastCalledWith('Only here.');
+		expect(controller.holdsText).toBe(false);
+	});
+
+	it('puts back the text of the run it was to continue when the new one does not start', async () => {
+		const controller = createDictationController({
+			writeClipboard: vi.fn().mockRejectedValue(new Error('clipboard busy'))
+		});
+		controller.begin();
+		controller.noteCaption(caption(1, 'Before.', true));
+		const before = await controller.finish(true);
+		controller.begin(true);
+		controller.abort();
+		expect(controller.active).toBe(false);
+		expect(controller.lastResult).toEqual(before);
+
+		controller.begin();
+		controller.abort();
+		expect(controller.lastResult).toBeNull();
 	});
 
 	it('does not let a clipboard that never answers hold a quit', async () => {

@@ -1119,6 +1119,8 @@ export const fr: Messages = {
 	},
 
 	prompt: {
+		signOut:
+			'Des sous-titres ou un texte dicté seraient perdus. Annulez pour revenir à l’application et choisir ce qu’il faut garder.',
 		unsaved: {
 			title: 'Enregistrer cette transcription avant de fermer ?',
 			sessionEnded: 'La session a été arrêtée et les derniers sous-titres ont été récupérés.',

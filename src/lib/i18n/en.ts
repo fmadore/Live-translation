@@ -1170,6 +1170,10 @@ export const en = {
 	},
 
 	prompt: {
+		/** The reason Windows shows while the app holds up a sign-out, restart or shutdown. Windows
+		 *  takes 256 characters. */
+		signOut:
+			'Captions or dictated text would be lost. Cancel to go back to the app and decide what to keep.',
 		unsaved: {
 			title: 'Save this transcript before closing?',
 			sessionEnded: 'The session has been stopped and the last captions collected.',

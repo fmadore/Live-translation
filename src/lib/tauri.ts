@@ -168,7 +168,8 @@ export const api = {
 
 	/** Tell the core whether closing the window would lose something, so it knows when to
 	 *  intercept a close and when to leave it alone. See `shouldGuardClose`. */
-	setCloseGuard: (guard: boolean) => invoke<void>('set_close_guard', { guard }),
+	setCloseGuard: (guard: boolean, reason: string) =>
+		invoke<void>('set_close_guard', { guard, reason }),
 
 	/** Say that an intercepted close is being handled. Sent immediately, before the session is
 	 *  stopped: without it the core releases the window after `ACK_TIMEOUT` rather than let a

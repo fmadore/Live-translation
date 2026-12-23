@@ -31,7 +31,9 @@ afterEach(async () => {
 async function mount(clock = { elapsedMs: 0 } as SessionClock) {
 	const overlay = createOverlayController();
 	unlisten = await on.overlayState(overlay.applyState);
-	stop = $effect.root(() => syncNative({ desktop: true, overlay, clock }));
+	stop = $effect.root(() =>
+		syncNative({ desktop: true, overlay, clock, dictation: { holdsText: false } })
+	);
 	flushSync();
 	return overlay;
 }

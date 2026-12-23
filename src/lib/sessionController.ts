@@ -1,10 +1,11 @@
-import { get, writable } from 'svelte/store';
+import { derived, get, writable } from 'svelte/store';
 import { asStatus } from './errors';
 import {
 	applyStatus,
 	beginSession,
 	endTranscriptSession,
 	heldRunEnd,
+	coreHoldsSession,
 	isRunning,
 	pauseRequested,
 	sourcesActive,
@@ -19,9 +20,10 @@ import { locale, t } from './i18n';
 /** How long Stop waits for the run's end to reach the window once the core has answered. */
 const IDLE_WAIT_MS = 1000;
 
-/** The run's last status. The core sends it, and the last captions before it, ahead of its
- *  answer to Stop, but events and answers travel separately: closing the record or copying a
- *  dictation on the answer alone could miss the last words. */
+/** The core's whole-session Idle, the run's last status. The core sends it, and the last captions
+ *  before it, ahead of its answer to Stop, but events and answers travel separately: closing the
+ *  record or copying a dictation on the answer alone could miss the last words. The sources'
+ *  own states are not enough: one whose device failed has ended before its last words arrive. */
 function runEnded(): Promise<void> {
 	return new Promise((resolve) => {
 		let timer: ReturnType<typeof setTimeout> | undefined;
@@ -32,8 +34,9 @@ function runEnded(): Promise<void> {
 			resolve();
 		};
 		timer = setTimeout(done, IDLE_WAIT_MS);
-		unsubscribe = isRunning.subscribe((running) => {
-			if (!running) queueMicrotask(done);
+		const open = derived([isRunning, coreHoldsSession], ([running, held]) => running || held);
+		unsubscribe = open.subscribe((on) => {
+			if (!on) queueMicrotask(done);
 		});
 	});
 }

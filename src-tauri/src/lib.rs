@@ -351,8 +351,9 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             {
                 app_menu::install(app)?;
-                lifecycle::guard_termination(app.handle());
             }
+            #[cfg(any(windows, target_os = "macos"))]
+            lifecycle::guard_termination(app.handle());
             audio::devices::watch(app.handle().clone());
             // Before anything else: once a session is live, the tray is the only surface that
             // can stop it with the window hidden.
