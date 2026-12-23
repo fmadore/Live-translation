@@ -345,6 +345,8 @@ export function createHistoryCoordinator(
 	writeInterval = HISTORY_WRITE_INTERVAL_MS
 ) {
 	let active: SavedSession | null = null;
+	/** `active` is the transcript of a recording rather than of a session. */
+	let recorded = false;
 	let queue = Promise.resolve();
 	let revision = 0;
 	// Appends write at once when the last append-triggered write is old enough — so a new
@@ -416,6 +418,12 @@ export function createHistoryCoordinator(
 		if (wait <= 0) writeAppends();
 		else timer = setTimeout(writeAppends, wait);
 	}
+	/** How long `session` is at `now`. A recording's is as far as its newest line goes into it,
+	 *  however fast it was transcribed. */
+	function lengthAt(session: SavedSession, now: Date): number {
+		if (recorded) return session.lines[0]?.endMs ?? 0;
+		return Math.max(0, now.getTime() - Date.parse(session.startedAt));
+	}
 	/** Take back the deletion of sessions the core did not delete: they stay listed, so they
 	 *  stay renameable, and the recording one is written again, whole, with what its lines
 	 *  gained meanwhile. */
@@ -449,8 +457,10 @@ export function createHistoryCoordinator(
 					options.rehearsal ?? (options.provider === 'ondevice' ? options.targetLanguage : 'auto'),
 				targetLanguage: options.mode === 'translate' ? options.targetLanguage : null,
 				secondTargetLanguage: secondCaptionLanguageOf(options) ?? null,
-				lines: []
+				lines: [],
+				...(options.recording ? { title: cleanTitle(options.recording.name) } : {})
 			};
+			recorded = !!options.recording;
 		},
 		append(line: TranscriptLine, now = new Date()) {
 			if (!active || !enabled() || deleted.has(active.id)) return;
@@ -463,8 +473,7 @@ export function createHistoryCoordinator(
 			// then cancelled, goes on committing lines. They are the session's text, so they
 			// are kept, but the session ended when it ended: measured to the line's arrival, a
 			// talk stopped after three minutes could claim every minute until the next Start.
-			if (active.endedAt === null)
-				active.durationMs = Math.max(0, now.getTime() - Date.parse(active.startedAt));
+			if (active.endedAt === null) active.durationMs = lengthAt(active, now);
 			scheduleAppends();
 		},
 		/** An operator's marker, on the session's own timeline. Written with the next lines. */
@@ -478,7 +487,7 @@ export function createHistoryCoordinator(
 			if (active && active.endedAt === null) {
 				active.endedAt = now.toISOString();
 				active.savedAt = now.toISOString();
-				active.durationMs = Math.max(0, now.getTime() - Date.parse(active.startedAt));
+				active.durationMs = lengthAt(active, now);
 				persist();
 			} else if (waiting) {
 				persist();

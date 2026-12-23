@@ -4,7 +4,7 @@
 import { derived, get, writable } from 'svelte/store';
 import { cleanMarkerLabel, isDirty, newestDocumentId, NOTHING_SAVED } from './document';
 import { historyEnabled, historyError, historyRevision, sessionHistory } from './history';
-import { options } from './preferences';
+import { runSetup } from './run';
 import { noteActivity } from './sourceActivity';
 import { providerDetectsLanguage } from './providers';
 import { laneCount, laneLanguage, trackLane, trackOf } from './types';
@@ -110,8 +110,8 @@ const pending: Partial<Record<Track, Caption>> = {};
 let nextLineId = 1;
 let transcriptTimeOffset = 0;
 
-/** A caption as the log line it becomes, on the document's timeline. `setup` is the current
- *  options, read once by the caller rather than once per field. */
+/** A caption as the log line it becomes, on the document's timeline. `setup` is the run's, read
+ *  once by the caller rather than once per field. */
 function toLine(c: Caption, id: number, setup: StartOptions): TranscriptLine {
 	return {
 		id,
@@ -121,6 +121,8 @@ function toLine(c: Caption, id: number, setup: StartOptions): TranscriptLine {
 		...(c.lane ? { lane: c.lane } : {}),
 		// With two caption languages, each line says which it is in; see `TranscriptLine`.
 		...(laneCount(setup) === 2 ? { language: laneLanguage(setup, c.lane ?? 0) } : {}),
+		...(setup.provider === 'ondevice' ? { played: 'demo' } : {}),
+		...(setup.recording ? { played: 'recording' } : {}),
 		// The committed caption's own interval: the turn's start, and the moment this text
 		// was the last thing the provider had to say about it.
 		startMs: c.startMs === undefined ? undefined : c.startMs + transcriptTimeOffset,
@@ -145,7 +147,7 @@ export function loggedLanguage(line: { id: number; language?: TargetLanguage }) 
 
 function commit(c: Caption) {
 	if (!c.text.trim()) return;
-	const setup = get(options);
+	const setup = get(runSetup);
 	const line = toLine(c, nextLineId++, setup);
 	const language = trackLanguage(setup, trackOf(c.origin, c.lane)) ?? c.detectedLanguage;
 	if (language) lineLanguages.set(line.id, language);
@@ -168,7 +170,7 @@ function inFlight(captions: Partial<Record<Track, Caption>>): Caption[] {
  * draws these lines, subscribes; Copy reads it once with `get()` when pressed (review E4).
  */
 export const inFlightLines = derived([currentCaptions, transcript, markers], ([captions]) => {
-	const setup = get(options);
+	const setup = get(runSetup);
 	return inFlight(captions).map((c, i) => toLine(c, nextLineId + i, setup));
 });
 
@@ -250,8 +252,10 @@ export function endTranscriptSession(at?: Date): Promise<void> {
 }
 
 /** The transcript's part of `beginSession`: open the run's record, without discarding already
- *  finalized lines. */
+ *  finalized lines. Only a recording's transcript is a document of its own, so that its times are
+ *  the recording's; its dialog has asked about the one on screen. */
 export function beginTranscriptRun(sessionOptions: StartOptions) {
+	if (sessionOptions.recording) clearTranscript();
 	trackEngines.set({});
 	detectedLanguages.set({});
 	sessionHistory.begin(sessionOptions);

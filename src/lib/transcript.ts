@@ -104,7 +104,8 @@ export function createItemReuse(): (items: TranscriptItem[]) => TranscriptItem[]
 				before.sourceText === now.sourceText &&
 				before.origin === now.origin &&
 				before.lane === now.lane &&
-				before.language === now.language;
+				before.language === now.language &&
+				before.played === now.played;
 			const chosen = old && same ? old : item;
 			next.set(now.id, chosen);
 			return chosen;
@@ -154,8 +155,9 @@ function timedTranscript(
 			// One line per part: a line break, a blank one above all, would end the cue.
 			const oneLine = (value: string) => escape(value.trim().replace(/\s*\r?\n\s*/g, ' '));
 			const text = oneLine(line.text);
-			const origin = escape(speakerLabel(labels, line));
-			const payload = format === 'vtt' ? `<v ${origin}>${text}</v>` : `[${origin}] ${text}`;
+			const speaker = escape(speakerLabel(labels, line));
+			const named = format === 'vtt' ? `<v ${speaker}>${text}</v>` : `[${speaker}] ${text}`;
+			const payload = speaker ? named : text;
 			// The original speech as the cue's second line, in italics, the way bilingual
 			// subtitles are usually set. Both players and editors take `<i>` in either format.
 			const source = oneLine(originalOf(line, original));
@@ -200,10 +202,25 @@ export interface TranscriptParagraph {
 	language?: TargetLanguage;
 	/** Which of the session's languages: the second never repeats the original speech. */
 	lane: Lane;
+	/** What it was played from, when it was not heard. */
+	played?: TranscriptLine['played'];
 	/** When it began, as its first line's `startMs`, and when its last line ended; absent when
 	 *  that line has no timing. */
 	startMs?: number;
 	endMs?: number;
+}
+
+/** What the sources are called, and the built-in demonstration. */
+type SpeakerNames = Record<Origin | 'demo', string>;
+
+/** Who speaks a line, by where it was heard. Nobody in a recording: everyone in it comes from the
+ *  one file, and a name on every subtitle would only be in the way. */
+export function speakerName(
+	names: SpeakerNames,
+	{ origin, played }: Pick<TranscriptLine, 'origin' | 'played'>
+): string {
+	if (played === 'recording') return '';
+	return names[played ?? origin];
 }
 
 /** What the saved file calls each audio source, and what it calls itself. Passed in rather
@@ -211,7 +228,7 @@ export interface TranscriptParagraph {
  *  document it writes still follows the interface language. */
 export interface TranscriptLabels {
 	title: string;
-	origin: Record<Origin, string>;
+	origin: SpeakerNames;
 	/** What introduces the original speech in a bilingual export. */
 	original: string;
 	/** What stands beside it in a Word document. */
@@ -227,7 +244,7 @@ export interface TranscriptLabels {
 /** English, for tests and for any caller with nothing better to pass. */
 export const DEFAULT_LABELS: TranscriptLabels = {
 	title: 'Live captions transcript',
-	origin: { microphone: 'Room', system: 'Remote' },
+	origin: { microphone: 'Room', system: 'Remote', demo: 'Demo' },
 	original: 'Original',
 	translation: 'Translation',
 	tag: 'en-GB',
@@ -254,14 +271,11 @@ export function hasOriginalSpeech(lines: TranscriptLine[]): boolean {
 	return lines.some((line) => line.sourceText.trim() !== '');
 }
 
-/** A source's label, with its caption language when the line records one. */
-function speakerLabel(
-	labels: TranscriptLabels,
-	line: { origin: Origin; language?: TargetLanguage }
-): string {
-	const origin = labels.origin[line.origin];
-	if (!line.language) return origin;
-	return `${origin} · ${labels.language?.(line.language) ?? line.language.toUpperCase()}`;
+/** A line's speaker, with its caption language when the line records one. */
+function speakerLabel(labels: TranscriptLabels, line: TranscriptLine): string {
+	const speaker = speakerName(labels.origin, line);
+	if (!line.language) return speaker;
+	return `${speaker} · ${labels.language?.(line.language) ?? line.language.toUpperCase()}`;
 }
 
 /** The original speech worth writing beside a line: only when asked, and only once — the
@@ -331,6 +345,7 @@ function groupStream(
 			last &&
 			last.origin === line.origin &&
 			last.language === line.language &&
+			last.played === line.played &&
 			!pause &&
 			last.text.length + text.length + 1 <= 600
 		) {
@@ -346,6 +361,7 @@ function groupStream(
 				sourceText,
 				lane,
 				...(line.language ? { language: line.language } : {}),
+				...(line.played ? { played: line.played } : {}),
 				...(line.startMs === undefined ? {} : { startMs: line.startMs }),
 				...(line.endMs === undefined ? {} : { endMs: line.endMs })
 			});
@@ -381,11 +397,14 @@ export function formatTranscript(
 	if (!parts.length && markers.length) parts.push({ language: undefined, paragraphs: [] });
 	const languageName = (language: TargetLanguage) =>
 		labels.language?.(language) ?? language.toUpperCase();
-	// Within a section the language is its heading, so paragraphs name only their source.
-	const label = (p: TranscriptParagraph) => labels.origin[p.origin];
-	// Written as a marker's is, so that both are looked up the same way.
-	const time = (p: TranscriptParagraph) =>
-		times && p.startMs !== undefined ? ` · ${markerTime(p.startMs)}` : '';
+	// Who speaks a paragraph and when it began, on a line above it. Within a section the language is
+	// its heading, so it is not said here. The time is written as a marker's is, so that both are
+	// looked up the same way.
+	const above = (p: TranscriptParagraph, emphasis: string) => {
+		const speaker = speakerName(labels.origin, p);
+		const time = times && p.startMs !== undefined ? markerTime(p.startMs) : '';
+		return [speaker && emphasis + speaker + emphasis, time].filter(Boolean).join(' · ');
+	};
 	// Every section shows every marker, so a document in two languages has each talk's start in
 	// both; the numbers are the document's, so a blank marker has the same one in both.
 	const title = (marker: TranscriptMarker, number: number) =>
@@ -400,8 +419,9 @@ export function formatTranscript(
 						if (item.kind === 'marker') return `--- ${title(item.marker, item.number)} ---\n`;
 						const p = item.paragraph;
 						const source = originalOf(p, original);
+						const heading = above(p, '');
 						return (
-							`${label(p)}${time(p)}\n${p.text}\n` +
+							`${heading && `${heading}\n`}${p.text}\n` +
 							(source ? `${labels.original}: ${source}\n` : '')
 						);
 					})
@@ -425,8 +445,9 @@ export function formatTranscript(
 						if (item.kind === 'marker') return `\n${level} ${title(item.marker, item.number)}\n`;
 						const p = item.paragraph;
 						const source = originalOf(p, original);
+						const heading = above(p, '**');
 						return (
-							`\n**${label(p)}**${time(p)}\n\n${p.text}\n` +
+							`${heading && `\n${heading}\n`}\n${p.text}\n` +
 							(source ? `\n> *${labels.original}:* ${source}\n` : '')
 						);
 					})

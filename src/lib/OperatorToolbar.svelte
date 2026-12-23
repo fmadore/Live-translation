@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import ToolButton from './ui/ToolButton.svelte';
 	import { t } from './i18n';
-	import { isRunning, options, sessionStartedAt, sessionState } from './stores';
+	import { isRunning, sessionStartedAt, sessionState, stateWord } from './stores';
 	import type { SessionState, ZoomState } from './types';
 
 	/** The window's one bar: the session's actions on the left, its state and the settings on
@@ -10,7 +10,6 @@
 	 *  its width on the controls instead. */
 	let {
 		elapsed,
-		dictating = false,
 		settingsOpen,
 		onOpenSettings,
 		zoomState,
@@ -20,8 +19,6 @@
 	}: {
 		/** The running session's clock, already formatted. */
 		elapsed: string;
-		/** The running session is a quick dictation to clipboard. */
-		dictating?: boolean;
 		settingsOpen: boolean;
 		onOpenSettings: () => void;
 		/** Where sharing captions with Zoom stands; see `zoomCaptions.svelte.ts`. */
@@ -116,13 +113,7 @@
 		</ToolButton>
 		<div class="pill {stateTone[$sessionState]}">
 			<span class="pill-dot" aria-hidden="true"></span>
-			<span class="pill-label">
-				{$sessionState === 'running' && dictating
-					? $t.state.dictating
-					: $sessionState === 'running' && $options.provider === 'ondevice'
-						? $t.state.demo
-						: $t.state[$sessionState]}
-			</span>
+			<span class="pill-label">{$t.state[$stateWord]}</span>
 			{#if $isRunning && $sessionStartedAt !== null}
 				<span class="pill-time">{elapsed}</span>
 			{/if}

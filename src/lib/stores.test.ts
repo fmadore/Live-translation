@@ -11,6 +11,7 @@ import {
 	sessionStartedAt,
 	statusMessage,
 	sessionState,
+	stateWord,
 	pauseRequested,
 	clearTranscript,
 	currentCaptions,
@@ -25,6 +26,7 @@ import {
 	transcriptDirty
 } from './stores';
 import { NOTHING_SAVED } from './document';
+import { DEFAULT_START_OPTIONS } from './startOptions';
 import type { Caption, TranscriptLine } from './types';
 
 function caption(turnId: number, text: string, final = true): Caption {
@@ -42,6 +44,29 @@ function caption(turnId: number, text: string, final = true): Caption {
 
 beforeEach(() => {
 	clearTranscript();
+});
+
+describe('what kind of run it is', () => {
+	it.each([
+		[{}, 'running', undefined],
+		[{ dictate: true }, 'dictating', undefined],
+		[{ provider: 'ondevice' }, 'demo', 'demo'],
+		[
+			{ provider: 'whisper', recording: { name: 'talk.mp3', durationMs: null } },
+			'transcribing',
+			'recording'
+		]
+	] as const)('shows in the word for its state and in its lines: %o', (setup, word, played) => {
+		beginSession({ ...DEFAULT_START_OPTIONS, ...setup });
+		applyStatus({ state: 'connecting', origin: 'microphone' });
+		expect(get(stateWord)).toBe('connecting');
+		applyStatus({ state: 'running', origin: 'microphone' });
+		expect(get(stateWord)).toBe(word);
+		pushCaption(caption(1, 'First'));
+		expect(get(transcript)[0].played).toBe(played);
+		applyStatus({ state: 'paused', origin: 'microphone' });
+		expect(get(stateWord)).toBe('paused');
+	});
 });
 
 describe('caption timing', () => {

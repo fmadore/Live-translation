@@ -122,6 +122,92 @@ it('runs the built-in demo from Start to Stop and keeps its transcript', async (
 	expect(within(screen.getByRole('main')).getByText('Unsaved')).toBeInTheDocument();
 });
 
+/** Choose a recording and start it, with the core's side played up to its first words. */
+async function transcribeRecording() {
+	core.handle('whisper_models', (): WhisperModelInfo[] => [
+		{
+			id: 'base',
+			bytes: 57_000_000,
+			downloadedBytes: 0,
+			installed: true,
+			downloading: false,
+			inUse: false
+		}
+	]);
+	core.handle('choose_recording', () => ({ name: 'interview.mp3', durationMs: 2_710_000 }));
+	// Whatever engine the setup is on, and nothing is asked about sending audio to it.
+	options.set({ ...DEFAULT_START_OPTIONS, provider: 'gemini', mode: 'translate', source: 'both' });
+	render(Page);
+	await fireEvent.click(await screen.findByRole('button', { name: 'Transcribe a recording…' }));
+	const dialog = await screen.findByRole('dialog', { name: 'Transcribe a recording' });
+	await fireEvent.click(within(dialog).getByRole('button', { name: 'Transcribe' }));
+	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(1));
+	await core.emit('status', { state: 'connecting', origin: 'system' } satisfies StatusUpdate);
+	await core.emit('status', { state: 'running', origin: 'system' } satisfies StatusUpdate);
+	const line = { sourceText: '', origin: 'system', lane: 0, final: true } as const;
+	await core.emit('caption', {
+		...line,
+		turnId: 1,
+		text: 'Thank you for having me.',
+		startMs: 62_000,
+		endMs: 64_000
+	} satisfies Caption);
+	await core.emit('whisper-progress', {
+		origin: 'system',
+		pendingMs: 28_000,
+		finalizing: false,
+		reachedMs: 760_000
+	});
+}
+
+it('transcribes a recording to its end, and leaves its transcript to be saved', async () => {
+	await transcribeRecording();
+	expect(core.callsTo('start_session')[0].options).toMatchObject({
+		provider: 'whisper',
+		mode: 'transcribe',
+		recording: { name: 'interview.mp3', durationMs: 2_710_000 }
+	});
+	const stage = within(screen.getByRole('main'));
+	const progress = await stage.findByRole('progressbar', { name: 'Transcribing' });
+	await waitFor(() => expect(progress).toHaveAttribute('aria-valuetext', '12:40 of 45:10'));
+	expect(stage.getByText('interview.mp3')).toBeInTheDocument();
+	expect(stage.getByText('Thank you for having me.')).toBeInTheDocument();
+	// It is not live: nobody reads it on the overlay, and nothing of it is heard or sent.
+	expect(stage.queryByRole('tab')).toBeNull();
+	expect(stage.queryByText(/Audio waiting to be processed/)).toBeNull();
+	expect(screen.queryByRole('button', { name: 'Hide overlay' })).toBeNull();
+	expect(screen.queryByRole('button', { name: /marker/i })).toBeNull();
+	expect(screen.getByRole('button', { name: 'Stop transcribing' })).toBeInTheDocument();
+
+	// Read to its end, the source ends by itself and the window closes the run.
+	await core.emit('whisper-progress', {
+		origin: 'system',
+		pendingMs: 0,
+		finalizing: true,
+		reachedMs: 2_710_000
+	});
+	await core.emit('status', { state: 'idle', origin: 'system' } satisfies StatusUpdate);
+	await waitFor(() => expect(core.callsTo('stop_session')).toHaveLength(1));
+	expect(await stage.findAllByText('Transcribed to the end.')).not.toHaveLength(0);
+	expect(stage.queryByRole('progressbar', { name: 'Transcribing' })).toBeNull();
+	expect(stage.getByText('Unsaved')).toBeInTheDocument();
+	// Its result stands where the setup check does, until it is dismissed.
+	expect(stage.queryByText('Before you start')).toBeNull();
+	await fireEvent.click(stage.getByRole('button', { name: 'Dismiss' }));
+	expect(stage.queryByText('interview.mp3')).toBeNull();
+	expect(stage.getByText('Before you start')).toBeInTheDocument();
+	expect(stage.getByText('Thank you for having me.')).toBeInTheDocument();
+});
+
+it('says where a recording was stopped', async () => {
+	await transcribeRecording();
+	const stage = within(screen.getByRole('main'));
+	await stage.findByText(/12:40 of 45:10/);
+	await fireEvent.click(screen.getByRole('button', { name: 'Stop transcribing' }));
+	expect(await stage.findAllByText('Stopped at 12:40.')).not.toHaveLength(0);
+	expect(get(transcript)[0]).toMatchObject({ startMs: 62_000, endMs: 64_000 });
+});
+
 // U4: Start makes way for Stop as the run begins, and Stop for Start as it ends. The button
 // pressed goes with that swap, so the keyboard is handed to the one that replaced it rather
 // than dropped on the page — and the pressed button stays focusable while it is busy, or the

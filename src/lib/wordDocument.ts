@@ -10,6 +10,7 @@ import {
 	groupTranscript,
 	markerTime,
 	markerTitle,
+	speakerName,
 	withMarkers,
 	type TranscriptLabels,
 	type TranscriptOptions,
@@ -21,6 +22,7 @@ import type { Origin, TranscriptLine, TranscriptMarker } from './types';
 interface Row {
 	id: number;
 	origin: Origin;
+	played?: TranscriptLine['played'];
 	startMs?: number;
 	first?: TranscriptParagraph;
 	second?: TranscriptParagraph;
@@ -105,7 +107,7 @@ export function wordDocument(
 				.map((row) =>
 					line(
 						[
-							label('Speaker', labels.origin[row.origin]) +
+							label('Speaker', speakerName(labels.origin, row)) +
 								(times && row.startMs !== undefined ? label('Time', markerTime(row.startMs)) : ''),
 							...columns.map((column) =>
 								paragraph('Caption', column.text(row) ?? '', column.language(row))
@@ -123,9 +125,10 @@ export function wordDocument(
 	function plain(rows: Row[], column: Column): string {
 		return rows
 			.map((row) => {
-				const time = times && row.startMs !== undefined ? ` · ${markerTime(row.startMs)}` : '';
+				const time = times && row.startMs !== undefined ? markerTime(row.startMs) : '';
+				const above = [speakerName(labels.origin, row), time].filter(Boolean).join(' · ');
 				return (
-					label('SpeakerAbove', labels.origin[row.origin] + time) +
+					(above && label('SpeakerAbove', above)) +
 					paragraph('Caption', column.text(row) ?? '', column.language(row))
 				);
 			})
@@ -175,6 +178,7 @@ function pairLanguages(newestFirst: TranscriptLine[], markers: readonly Transcri
 	const rows: Row[] = groupTranscript(inLane(0), markers).map((first) => ({
 		id: first.id,
 		origin: first.origin,
+		played: first.played,
 		startMs: first.startMs,
 		first
 	}));

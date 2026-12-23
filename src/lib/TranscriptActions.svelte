@@ -10,6 +10,7 @@
 		hasInFlightLines,
 		inFlightLines,
 		recoveryEnabled,
+		run,
 		savedPath,
 		transcriptDirty
 	} from './stores';
@@ -228,7 +229,10 @@
 	<!-- Two groups, so that a window too narrow for one line moves each under the heading whole,
 	     rather than leaving a button or two behind. -->
 	<div class="tools">
-		{#if live}<AddMarker request={markerRequest} count={markers.length} />{/if}
+		<!-- A marker notes the moment something is said, and a recording is read faster than that. -->
+		{#if live && $run.kind !== 'recording'}
+			<AddMarker request={markerRequest} count={markers.length} />
+		{/if}
 		{#if reader && onFind}
 			<ToolButton
 				variant="ghost"

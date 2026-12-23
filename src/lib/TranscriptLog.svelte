@@ -4,7 +4,7 @@
 	import {
 		detectedLanguages,
 		loggedLanguage,
-		options,
+		runSetup,
 		trackEngines,
 		trackLanguage
 	} from './stores';
@@ -56,7 +56,7 @@
 		if (!pending) return loggedLanguage(row);
 		const track = trackOf(row.origin, row.lane);
 		return (
-			row.language ?? trackLanguage($options, track, $trackEngines) ?? $detectedLanguages[track]
+			row.language ?? trackLanguage($runSetup, track, $trackEngines) ?? $detectedLanguages[track]
 		);
 	}
 

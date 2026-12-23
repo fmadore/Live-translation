@@ -509,6 +509,9 @@ export interface TranscriptLine {
 	/** The caption language itself, recorded for a session in two languages so a document that
 	 *  spans several runs still names each line's language correctly. */
 	language?: TargetLanguage;
+	/** Set when the speech was played rather than heard: by the built-in demonstration, or from the
+	 *  operator's own recording. The origin would call it the room's or the call's. */
+	played?: 'demo' | 'recording';
 	/** The caption's interval, in ms since its session started. Optional because a recovery
 	 *  file written before timing existed has none, and a line restored from one is still a
 	 *  perfectly good caption — it just cannot be exported as a timed cue. Present or absent

@@ -140,11 +140,17 @@ it('does not pause again while a Resume is still connecting', () => {
 });
 
 it('leaves local Whisper and the demo alone: they cost nothing', () => {
-	options.update((o) => ({ ...o, mode: 'transcribe', provider: 'whisper' }));
 	start();
-	advance(60 * MINUTE);
-	options.update((o) => ({ ...o, provider: 'ondevice' }));
-	advance(60 * MINUTE);
+	for (const extra of [
+		{ mode: 'transcribe', provider: 'whisper' },
+		{ mode: 'transcribe', provider: 'ondevice' },
+		// Whatever the setup says: a recording is read on this computer.
+		{ provider: 'whisper', recording: { name: 'interview.mp3', durationMs: null } }
+	] as const) {
+		beginSession({ ...get(options), ...extra });
+		applyStatus({ state: 'running', origin: 'system' });
+		advance(60 * MINUTE);
+	}
 	expect(pause).not.toHaveBeenCalled();
 });
 

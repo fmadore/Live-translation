@@ -202,7 +202,8 @@ export const fr: Messages = {
 		error: 'Erreur',
 		/** Shown in place of "Live" while the bundled demonstration is playing. */
 		demo: 'Démo',
-		dictating: 'Dictée'
+		dictating: 'Dictée',
+		transcribing: 'Transcription'
 	},
 
 	/** Spoken by the status region on a state change. Never drawn. */
@@ -227,7 +228,8 @@ export const fr: Messages = {
 		/** The microphone tile and meter while the built-in demonstration is selected. */
 		demo: 'Audio de démo',
 		/** The source chip during a rehearsal, which plays a bundled recording. */
-		sample: 'Échantillon'
+		sample: 'Échantillon',
+		recording: 'Enregistrement'
 	},
 
 	whisper: {
@@ -477,6 +479,8 @@ export const fr: Messages = {
 			'Un enregistrement d’échantillon est en cours — rien de ce qui se dit dans la salle n’est capté.',
 		dictationNote:
 			'Dictée rapide : capture uniquement le microphone et copie dans le presse-papiers à l’arrêt. La surimpression, le partage Zoom et la transcription ne sont pas modifiés.',
+		recordingNote:
+			'Le fichier est lu aussi vite que cet ordinateur peut le transcrire. Rien n’est capté dans la salle, affiché en surimpression ni envoyé à Zoom.',
 		chip: {
 			mode: 'Mode',
 			source: 'Source',
@@ -1116,7 +1120,8 @@ export const fr: Messages = {
 			'Les sous-titres finalisés s’accumulent ici, prêts à être exportés dans le format de votre choix.',
 		side: {
 			microphone: 'Salle',
-			system: 'Distant'
+			system: 'Distant',
+			demo: 'Démo'
 		},
 		recovery: {
 			title: 'Conserver une copie de récupération locale pendant le sous-titrage',
@@ -1147,7 +1152,8 @@ export const fr: Messages = {
 		translation: 'Traduction',
 		origin: {
 			microphone: 'Salle',
-			system: 'Distant'
+			system: 'Distant',
+			demo: 'Démo'
 		}
 	},
 
@@ -1263,6 +1269,39 @@ export const fr: Messages = {
 		copiedAgain: 'Copié',
 		dismiss: 'Fermer',
 		translatingNote: (language: string) => `Traduction en ${language}`
+	},
+
+	recording: {
+		open: 'Transcrire un enregistrement…',
+		opening: 'Ouverture de l’enregistrement…',
+		files: 'Audio et vidéo',
+		title: 'Transcrire un enregistrement',
+		intro:
+			'Transcrit, avec les minutages, ce qui est dit dans un fichier audio ou vidéo : à enregistrer en texte, en document Word ou en sous-titres. Le fichier est lu sur cet ordinateur et n’est envoyé nulle part.',
+		lengthUnknown: 'Durée inconnue',
+		modelHint:
+			'Un modèle plus précis prend plus de temps. L’ordinateur reste utilisable pendant ce temps.',
+		translate: 'Traduire en anglais',
+		replaces: 'Sa transcription prend la place de celle qui est à l’écran.',
+		unsaved: 'La transcription à l’écran n’est pas enregistrée, et celle-ci prend sa place.',
+		saveFirst: 'L’enregistrer d’abord…',
+		start: 'Transcrire',
+		startUnsaved: 'Transcrire sans l’enregistrer',
+		stop: 'Arrêter la transcription',
+		activeSession: {
+			title: 'Un enregistrement est en cours de transcription',
+			body: (elapsed: string) =>
+				`La transcription dure depuis ${elapsed}. Fermer l’arrête là, garde ce qui est déjà transcrit, puis quitte l’application.`,
+			keep: 'Continuer la transcription'
+		},
+		another: 'Choisir un autre fichier…',
+		reached: (at: string, length: string) => `${at} sur ${length}`,
+		left: (minutes: number) =>
+			minutes ? `encore ${minutes} min environ` : 'encore moins d’une minute',
+		finished: 'Transcrit jusqu’à la fin.',
+		stopped: (at: string) => `Arrêté à ${at}.`,
+		broken: (at: string) => `Transcrit jusqu’à ${at}.`,
+		nothing: 'Aucune parole n’y a été trouvée.'
 	},
 
 	// One sentence per failure the core can name (`src-tauri/src/errors.rs`). The technical

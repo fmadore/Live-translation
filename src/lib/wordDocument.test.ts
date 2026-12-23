@@ -91,6 +91,15 @@ describe('a transcript in one language', () => {
 	});
 });
 
+it('names the demonstration, and nobody in a recording', () => {
+	expect(
+		body([line(1, 'Welcome.', { played: 'demo' }), line(2, 'Good morning.')], { times: true })
+	).toEqual(['Demo · 0:00:01', 'Welcome.', 'Room · 0:00:02', 'Good morning.']);
+	const recording = [line(1, 'Thank you.', { origin: 'system', played: 'recording' })];
+	expect(body(recording)).toEqual(['Thank you.']);
+	expect(body(recording, { times: true })).toEqual(['0:00:01', 'Thank you.']);
+});
+
 describe('a transcript in two languages', () => {
 	const fr = (id: number, text: string, startMs: number, more: Partial<TranscriptLine> = {}) =>
 		line(id, text, { language: 'fr', startMs, ...more });

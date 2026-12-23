@@ -112,6 +112,20 @@ it('requires a separate confirmation to discard pending audio and clears progres
 	view.unmount();
 });
 
+// A recording is read ahead of the transcript, up to a full window, and says itself how far it
+// has got: what is waiting is no news, until Stop has to wait for it.
+it('says nothing of what is waiting when the page says not to', async () => {
+	applyStatus({ state: 'running', origin: 'system' });
+	const view = render(WhisperActivity, { backlog: false });
+	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: false, reachedMs: 0 });
+	await tick();
+	expect(view.queryByText(/Audio waiting/)).not.toBeInTheDocument();
+	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: true, reachedMs: 0 });
+	await view.rerender({ backlog: true });
+	expect(view.getByText(/Finishing the transcript.*30 s/)).toBeInTheDocument();
+	view.unmount();
+});
+
 // One of two sources has ended — its device was unplugged, say — with audio left, and the other
 // captions on. Discarding ends the run, the other source with it.
 it('offers no Discard while another source runs on, and says what is finishing has left', async () => {

@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { createRawSnippet, tick } from 'svelte';
 import SessionControls from './SessionControls.svelte';
 import OperatorToolbar from './OperatorToolbar.svelte';
 import { setLocale } from './i18n';
-import { applyStatus } from './stores';
+import { DEFAULT_START_OPTIONS } from './startOptions';
+import { applyStatus, beginSession } from './stores';
 import type { ZoomState } from './types';
 
 /** Idle and ready to start. */
@@ -34,6 +35,7 @@ function controls(paused = false, onPause = vi.fn()) {
 	});
 }
 
+beforeEach(() => beginSession({ ...DEFAULT_START_OPTIONS }));
 afterEach(() => {
 	applyStatus({ state: 'idle' });
 	setLocale('en');
@@ -88,9 +90,10 @@ describe('the session actions', () => {
 	// A dictation has no Pause button, but the spending guard pauses a silent one, and so does the
 	// Pause key.
 	it('offer Resume beside Stop & copy while a dictation is paused, and only then', async () => {
+		beginSession({ ...DEFAULT_START_OPTIONS, source: 'microphone', dictate: true });
 		applyStatus({ state: 'running', origin: 'microphone' });
 		const onPause = vi.fn();
-		const view = render(SessionControls, { props: { ...idle, dictating: true, onPause } });
+		const view = render(SessionControls, { props: { ...idle, onPause } });
 		expect(view.queryByRole('button', { name: /Resume|Pause/ })).toBeNull();
 
 		applyStatus({ state: 'paused', origin: 'microphone' });

@@ -4,6 +4,9 @@
 - page: local-whisper.md
   title: Offline captions with Whisper and Cohere
   blurb: Whisper and Cohere models, languages, offline English translation, GPU acceleration and cloud fallback.
+- page: recordings.md
+  title: Transcribing a recording
+  blurb: Turn an audio or video file into a transcript with times, on your computer, for free.
 - page: application-capture.md
   title: Capturing one application
   blurb: Isolate a single app's audio instead of captioning the whole system.

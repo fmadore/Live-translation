@@ -110,13 +110,16 @@ export interface RunStreams {
 }
 
 /** What a run of `kind` started from `setup` streams, which is not always what the setup says: a
- *  rehearsal is one System-origin stream whatever source is saved, and a dictation is the
- *  microphone alone, in one language. The meters, the running cost and its tags, the spending
+ *  rehearsal and a recording are one System-origin stream whatever source is saved, and a dictation
+ *  is the microphone alone, in one language. The meters, the running cost and its tags, the spending
  *  guard and the pre-flight row all take it from here, so no two of them can disagree. */
 export function runStreams(kind: RunKind, setup: StartOptions): RunStreams {
 	const uses = {
 		microphone: kind === 'dictation' || (kind === 'live' && setup.source !== 'system'),
-		system: kind === 'rehearsal' || (kind === 'live' && setup.source !== 'microphone')
+		system:
+			kind === 'rehearsal' ||
+			kind === 'recording' ||
+			(kind === 'live' && setup.source !== 'microphone')
 	};
 	const origins = ORIGINS.filter((origin) => uses[origin]);
 	const lanes = LANES.slice(0, kind === 'dictation' ? 1 : laneCount(setup));

@@ -7,7 +7,7 @@
 	import LiveActivity from './LiveActivity.svelte';
 	import { displayLanguageName, languageName } from './languages';
 	import { locale, localeTag, t } from './i18n';
-	import { detectedLanguages, options, pauseRequested } from './stores';
+	import { detectedLanguages, isPrivate, pauseRequested, run, runSetup } from './stores';
 	import {
 		PROVIDER_META,
 		engineName,
@@ -24,18 +24,12 @@
 	 *  can change mid-session — incoming audio, cost, the overlay — takes its place. */
 	let {
 		clock,
-		rehearsing,
-		dictating = false,
 		usesMic,
 		usesSystem,
 		costUsd,
 		costTags
 	}: {
 		clock: SessionClock;
-		/** The run is fed by the bundled sample recording rather than live audio. */
-		rehearsing: boolean;
-		/** The run is a quick dictation to clipboard (microphone only, no overlay). */
-		dictating?: boolean;
 		usesMic: boolean;
 		usesSystem: boolean;
 		/** The run's cost estimate so far, in US dollars, and what multiplies its rate. */
@@ -43,14 +37,17 @@
 		costTags: RunStreams['tags'];
 	} = $props();
 	const overlay = overlayContext();
+	const kind = $derived($run.kind);
+	/** Nobody in the room reads its captions: there is no overlay to control. */
+	const unseen = $derived(isPrivate(kind));
 
 	// The subtitle engines detect the spoken language themselves, so there is nothing to lock.
 	// Whisper's, Gemini Transcribe's and OpenAI's subtitles are in the spoken language, when one
 	// was chosen; Whisper's translations are in English, the target, like any other translation.
-	const second = $derived(dictating ? null : secondCaptionLanguageOf($options));
+	const second = $derived(secondCaptionLanguageOf($runSetup));
 	const spoken = $derived(
-		providerDetectsLanguage($options.provider)
-			? spokenLanguageFor($options.provider, $options.spokenLanguage, $options.whisperModel)
+		providerDetectsLanguage($runSetup.provider)
+			? spokenLanguageFor($runSetup.provider, $runSetup.spokenLanguage, $runSetup.whisperModel)
 			: null
 	);
 	const detectedLabel = $derived.by(() => {
@@ -61,15 +58,15 @@
 	const roomReadsLabel = $derived(
 		spoken
 			? displayLanguageName(spoken, $locale)
-			: providerDetectsLanguage($options.provider)
+			: providerDetectsLanguage($runSetup.provider)
 				? detectedLabel
 					? $t.language.detected(detectedLabel)
 					: $t.language.auto
-				: [$options.targetLanguage, ...(second ? [second] : [])]
+				: [$runSetup.targetLanguage, ...(second ? [second] : [])]
 						.map((code) => languageName(code, $locale))
 						.join(' + ')
 	);
-	const free = $derived(PROVIDER_META[$options.provider].hourlyRate === null);
+	const free = $derived(PROVIDER_META[$runSetup.provider].hourlyRate === null);
 </script>
 
 <div class="rail-head">
@@ -94,26 +91,25 @@
 <div class="chips">
 	<div class="chip">
 		<span class="chip-label">{$t.rail.chip.mode}</span>
-		<span class="chip-value">{$t.mode[$options.mode]}</span>
+		<span class="chip-value">{$t.mode[$runSetup.mode]}</span>
 	</div>
 	<div class="chip">
 		<span class="chip-label">{$t.rail.chip.source}</span>
 		<span class="chip-value">
-			{$options.provider === 'ondevice'
+			{$runSetup.provider === 'ondevice'
 				? $t.source.demo
-				: rehearsing
+				: kind === 'rehearsal'
 					? $t.source.sample
-					: dictating
-						? $t.source.microphone
-						: $t.source[$options.source]}
+					: kind === 'recording'
+						? $t.source.recording
+						: $t.source[$runSetup.source]}
 		</span>
 	</div>
 	<div class="chip">
-		<!-- Nobody in the room reads a dictation. -->
 		<span class="chip-label">
-			{!dictating
+			{!unseen
 				? $t.rail.chip.roomReads
-				: providerDetectsLanguage($options.provider)
+				: providerDetectsLanguage($runSetup.provider)
 					? $t.rail.step.spokenLanguage
 					: $t.usability.language}
 		</span>
@@ -121,35 +117,40 @@
 	</div>
 	<div class="chip">
 		<span class="chip-label">{$t.rail.chip.engine}</span>
-		<span class="chip-value">{engineName($t, $options.provider, $options.whisperModel)}</span>
+		<span class="chip-value">{engineName($t, $runSetup.provider, $runSetup.whisperModel)}</span>
 	</div>
 </div>
 
 <p class="rail-note">
 	<!-- The target language is fixed at session start (the backend takes it once),
 	     so no mid-session F2 promise here — the idle sheet carries the F2 hint. -->
-	{#if $pauseRequested}
+	{#if $pauseRequested && kind !== 'recording'}
 		<span>{$t.rail.pauseNote}</span>
 	{/if}
-	{#if $options.provider === 'ondevice'}
+	{#if $runSetup.provider === 'ondevice'}
 		<span>{$t.rail.demoNote}</span>
-	{:else if rehearsing}
+	{:else if kind === 'rehearsal'}
 		<span>{$t.rail.rehearsalNote}</span>
-	{:else if dictating}
+	{:else if kind === 'dictation'}
 		<span>{$t.rail.dictationNote}</span>
+	{:else if kind === 'recording'}
+		<span>{$t.rail.recordingNote}</span>
 	{/if}
-	{#if !dictating}<span>{$t.rail.lockedNote}</span>{/if}
+	{#if !unseen}<span>{$t.rail.lockedNote}</span>{/if}
 </p>
 
-<div class="divider"></div>
+<!-- A recording is read from its file, with nothing to listen for. -->
+{#if kind !== 'recording'}
+	<div class="divider"></div>
 
-<div class="rail-section">
-	<h2 class="kicker">{$t.rail.arriving}</h2>
-	<LiveActivity now={clock.now} microphone={usesMic} system={usesSystem} />
-</div>
+	<div class="rail-section">
+		<h2 class="kicker">{$t.rail.arriving}</h2>
+		<LiveActivity now={clock.now} microphone={usesMic} system={usesSystem} />
+	</div>
+{/if}
 
-<!-- A dictation that costs nothing has nothing to say here. -->
-{#if !(free && dictating)}
+<!-- A private run that costs nothing has nothing to say here. -->
+{#if !(free && unseen)}
 	<div class="cost-card">
 		<div class="cost-figures">
 			<div class="figure">
@@ -162,11 +163,11 @@
 				<span class="cost-tag">{$t.cost[tag]}</span>
 			{/each}
 		</div>
-		<p class="cost-note">{$t.provider.costNote[$options.provider]}</p>
+		<p class="cost-note">{$t.provider.costNote[$runSetup.provider]}</p>
 	</div>
 {/if}
 
-{#if !dictating}
+{#if !unseen}
 	<div class="divider"></div>
 
 	<div class="rail-section">

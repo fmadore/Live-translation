@@ -3,6 +3,7 @@
 	import SourceStep from './setup/SourceStep.svelte';
 	import EngineStep from './setup/EngineStep.svelte';
 	import LanguageStep from './setup/LanguageStep.svelte';
+	import type { RecordingController } from './recordingController.svelte';
 	import type { SetupActions } from './setupActions';
 
 	/** The idle rail: the numbered setup sheet — what to show, where from, with which engine
@@ -10,6 +11,7 @@
 	 *  steps read the pre-flight controller from the page's context. */
 	let {
 		actions,
+		recording,
 		locked,
 		browserMode,
 		usesMic,
@@ -17,6 +19,7 @@
 		languageError
 	}: {
 		actions: SetupActions;
+		recording: RecordingController;
 		/** A session, a start or a profile load is under way. */
 		locked: boolean;
 		browserMode: boolean;
@@ -31,7 +34,7 @@
 
 <div class="divider"></div>
 
-<SourceStep {actions} {locked} {browserMode} {usesMic} {usesSystem} />
+<SourceStep {actions} {recording} {locked} {browserMode} {usesMic} {usesSystem} />
 
 <div class="divider"></div>
 

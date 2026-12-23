@@ -15,6 +15,8 @@
 	import SessionControls from '#lib/SessionControls.svelte';
 	import DeviceRecoveryBanner from '#lib/DeviceRecoveryBanner.svelte';
 	import DictationPanel from '#lib/DictationPanel.svelte';
+	import RecordingDialog from '#lib/RecordingDialog.svelte';
+	import RecordingPanel from '#lib/RecordingPanel.svelte';
 	import SourceFallbackBanner from '#lib/SourceFallbackBanner.svelte';
 	import RunningStage from '#lib/RunningStage.svelte';
 	import IdleStage from '#lib/IdleStage.svelte';
@@ -39,6 +41,7 @@
 	import { createDeviceFailure } from '#lib/deviceFailure.svelte.js';
 	import { createDictationController } from '#lib/dictationController.svelte.js';
 	import { createDictationRun } from '#lib/dictationRun.svelte.js';
+	import { createRecordingController } from '#lib/recordingController.svelte.js';
 	import { createSourceFallback } from '#lib/sourceFallback.svelte.js';
 	import { createRecoveryOffer } from '#lib/recoveryOffer.svelte.js';
 	import { createZoomCaptions } from '#lib/zoomCaptions.svelte.js';
@@ -58,8 +61,11 @@
 	import { describeError } from '#lib/errors.js';
 	import {
 		sessionState,
+		stateWord,
 		isRunning,
+		isPrivate,
 		run,
+		runSetup,
 		inThisRun,
 		statusMessage,
 		applyStatus,
@@ -95,7 +101,10 @@
 	const dictation = createDictationController();
 	onDestroy(() => dictation.dispose());
 	const overlay = createOverlayController();
-	const stop = () => (dictation.active ? dictationRun.stop() : session.stop());
+	const stop = () => {
+		recording.noteStop();
+		return dictation.active ? dictationRun.stop() : session.stop();
+	};
 	const settle = () => (dictation.active ? dictationRun.settle() : session.settle());
 	const quit = createQuitController({
 		stop,
@@ -176,6 +185,16 @@
 	});
 	const rehearsalRunning = $derived(launch.rehearsalRunning);
 	const dictationRunning = $derived(launch.dictationRunning);
+	const recordingRunning = $derived(launch.recordingRunning);
+	// Captions for people to read. The runs that are for this window alone have their own stage.
+	const captioning = $derived($isRunning && !isPrivate($run.kind));
+	/** The setup in force: the run's own while one is on. */
+	const setup = $derived($isRunning ? $runSetup : $options);
+
+	// A recording transcribed instead of anything heard.
+	const recording = createRecordingController({ launch: launch.transcribe });
+	/** The panel of the last recording is up, running or not. Another run takes its place. */
+	const recordingShown = $derived($run.kind === 'recording' && recording.current !== null);
 
 	// Stop & copy, Cancel, and a dictation that ends by itself.
 	const dictationRun = createDictationRun({
@@ -194,7 +213,7 @@
 			setup: $options,
 			models: $whisperModels,
 			cpuSupported: preflight.whisperCpu?.supported === true,
-			rehearsal: rehearsalRunning || dictationRunning
+			rehearsal: rehearsalRunning || !captioning
 		})
 	});
 	onDestroy(() => fallback.dispose());
@@ -207,7 +226,7 @@
 	});
 	// Whisper runs in this session, from the start or since a source was continued with it.
 	const whisperRuns = $derived(
-		isLocalWhisper($options.provider) ||
+		isLocalWhisper(setup.provider) ||
 			Object.values($trackEngines).some((engine) => engine && isLocalWhisper(engine))
 	);
 
@@ -217,10 +236,10 @@
 		usesSystem,
 		tracks,
 		tags: costTags
-	} = $derived(runStreams($isRunning ? $run.kind : 'live', $options));
+	} = $derived(runStreams($isRunning ? $run.kind : 'live', setup));
 	// The estimate so far, worked out once: the rail shows it and the spending guard warns by it.
 	const costUsd = $derived(
-		ledgerCost(tracks, $options.provider, $billingChanges, clock.elapsedMs, $reportedUsage)
+		ledgerCost(tracks, setup.provider, $billingChanges, clock.elapsedMs, $reportedUsage)
 	);
 
 	// The spending guard for cloud engines: pause a session nothing has been captioned in for a
@@ -291,7 +310,10 @@
 			),
 			// Here rather than in `WhisperActivity`, which is mounted only once a run uses Whisper:
 			// the engine is reported as the model loads, before the first status.
-			on.whisperProgress(noteWhisperProgress),
+			on.whisperProgress((progress) => {
+				noteWhisperProgress(progress);
+				recording.noteProgress(progress);
+			}),
 			on.whisperEngine((update) => whisperEngine.set(update)),
 			on.tipCompleted((tier) => tipJar.noteCompleted(tier)),
 			on.devicesChanged(() => void preflight.refresh()),
@@ -376,10 +398,11 @@
 	// What a screen reader hears when the session changes state. Deliberately separate from the
 	// pill: the pill carries a clock that reprints every second, and a live region wrapped
 	// around a ticking clock announces the whole session state every second with it.
-	// The running stage is reading the whole transcript rather than the turns on screen.
-	const reading = $derived($isRunning && !dictationRunning && $stageView === 'transcript');
-
 	const stateAnnouncement = $derived<Record<SessionState, string>>($t.announce);
+
+	// The running stage is reading the whole transcript rather than the turns on screen: a
+	// recording's has nothing else to show.
+	const reading = $derived(recordingRunning || (captioning && $stageView === 'transcript'));
 </script>
 
 <svelte:window
@@ -395,7 +418,7 @@
 		if (!command) return;
 		e.preventDefault();
 		if (command === 'direction') actions.flipDirection();
-		if (command === 'addMarker' && $isRunning && !dictationRunning) markerRequest++;
+		if (command === 'addMarker' && captioning) markerRequest++;
 		if (command === 'find' && reading) findRequest++;
 		if (command === 'larger') overlay.setFont($overlayFontSize + 2);
 		if (command === 'smaller') overlay.setFont($overlayFontSize - 2);
@@ -420,7 +443,6 @@
 >
 	<OperatorToolbar
 		elapsed={clock.elapsed}
-		dictating={dictationRunning}
 		{settingsOpen}
 		onOpenSettings={() => (settingsOpen = true)}
 		zoomState={zoom.status.state}
@@ -434,7 +456,6 @@
 				startReason={launch.startReason}
 				rehearseDisabled={!launch.canRehearse}
 				dictateDisabled={!launch.canDictate}
-				dictating={dictationRunning}
 				paused={$pauseRequested}
 				onStart={launch.start}
 				onRehearse={launch.rehearse}
@@ -450,7 +471,9 @@
 	     timer, so they announce on real changes only, and both are in the DOM from the first
 	     render — a live region inserted at the same moment as its text is often missed. The
 	     visible copies of this text below are `aria-hidden`, so nothing is announced twice. -->
-	<p class="sr-only" role="status">{stateAnnouncement[$sessionState]}</p>
+	<p class="sr-only" role="status">
+		{recordingRunning ? $t.state[$stateWord] : stateAnnouncement[$sessionState]}
+	</p>
 	<p class="sr-only" role="status">{statusText}</p>
 	{#if device.failed}
 		<DeviceRecoveryBanner
@@ -492,19 +515,12 @@
 				/>
 			{/if}
 			{#if $isRunning}
-				<LiveRail
-					{clock}
-					rehearsing={rehearsalRunning}
-					dictating={dictationRunning}
-					{usesMic}
-					{usesSystem}
-					{costUsd}
-					{costTags}
-				/>
+				<LiveRail {clock} {usesMic} {usesSystem} {costUsd} {costTags} />
 			{:else}
 				<SetupSheet
 					{actions}
-					locked={controlsLocked}
+					{recording}
+					locked={controlsLocked || launch.opening}
 					{browserMode}
 					{usesMic}
 					{usesSystem}
@@ -515,7 +531,9 @@
 
 		<!-- Focusable from code only: where the keyboard goes when a banner in it is dismissed. -->
 		<main class="stage" tabindex="-1">
-			{#if whisperRuns}<WhisperActivity />{/if}
+			{#if whisperRuns}
+				<WhisperActivity backlog={!recordingRunning || recording.stopped} />
+			{/if}
 			{#if browserMode}
 				<div class="banner">
 					{$t.stage.browserBanner.before}
@@ -530,10 +548,10 @@
 					overlayNoticeShown={!!overlay.notice}
 					onResume={() => void session.pause(false)}
 					{pausedNotice}
-					onShowNotice={dictationRunning ? undefined : () => overlay.setNotice(pausedNotice)}
+					onShowNotice={captioning ? () => overlay.setNotice(pausedNotice) : undefined}
 				/>
 			{/if}
-			{#if $isRunning && !dictationRunning}
+			{#if captioning}
 				<!-- Issue #124: the turns on screen, or the whole transcript to read back and copy
 				     from while the meeting goes on. -->
 				<Tabs
@@ -552,17 +570,24 @@
 			     under way all carry over. While a session runs it is the view tabs' panel. -->
 			<div
 				class="stage-panel"
-				class:running={$isRunning && !dictationRunning}
+				class:running={captioning}
 				class:reading
 				id="stage-panel"
-				role={$isRunning && !dictationRunning ? 'tabpanel' : undefined}
-				aria-labelledby={$isRunning && !dictationRunning ? `stage-view-${$stageView}` : undefined}
+				role={captioning ? 'tabpanel' : undefined}
+				aria-labelledby={captioning ? `stage-view-${$stageView}` : undefined}
 			>
 				{#if dictationRunning}
 					{#if stageStatus}
 						<p class="status-msg" aria-hidden="true">{stageStatus}</p>
 					{/if}
 					<DictationPanel {dictation} />
+				{:else if recordingShown}
+					<!-- Kept once it is over, with its transcript right under it: saving that is what comes
+					     next, rather than checking the setup for a session. -->
+					{#if stageStatus}
+						<p class="status-msg" aria-hidden="true">{stageStatus}</p>
+					{/if}
+					<RecordingPanel {recording} />
 				{:else if $isRunning}
 					<RunningStage statusText={stageStatus} />
 				{:else}
@@ -581,7 +606,7 @@
 				<!-- Idle, the saved transcript follows the pre-flight check, once there is one. -->
 				{#if !dictationRunning && ($isRunning || $transcript.length > 0 || $markers.length > 0)}
 					<TranscriptMonitor
-						mode={$options.mode}
+						mode={setup.mode}
 						transcript={$transcript}
 						onError={(message) => statusMessage.set(message)}
 						live={$isRunning}
@@ -640,6 +665,15 @@
 	/>
 {/if}
 
+{#if recording.asked}
+	<RecordingDialog
+		{recording}
+		cpuUnsupported={preflight.whisperRefused
+			? $t.whisper.cpuUnsupported(preflight.whisperCpuMissing)
+			: ''}
+	/>
+{/if}
+
 {#if launch.consentAsk}
 	<ProviderConsentPrompt
 		vendor={$t.provider.vendor[launch.consentAsk]}
@@ -655,7 +689,7 @@
 	<ActiveSessionPrompt
 		elapsed={clock.elapsed}
 		fromTray={quit.sessionPromptFromTray}
-		pendingSeconds={whisperRuns ? $whisperPendingSeconds : 0}
+		pendingSeconds={whisperRuns && !recordingRunning ? $whisperPendingSeconds : 0}
 		onChoice={(stopIt) => void quit.onSessionChoice(stopIt)}
 	/>
 {/if}

@@ -3,7 +3,7 @@
 	import { t } from './i18n';
 	import ToolButton from './ui/ToolButton.svelte';
 	import { ariaKeyShortcut, keyLabel } from './shortcuts';
-	import { isRunning, options } from './stores';
+	import { isRunning, options, run } from './stores';
 
 	let {
 		busy,
@@ -11,7 +11,6 @@
 		startReason = '',
 		rehearseDisabled,
 		dictateDisabled = false,
-		dictating = false,
 		paused,
 		onStart,
 		onRehearse,
@@ -27,8 +26,6 @@
 		startReason?: string;
 		rehearseDisabled: boolean;
 		dictateDisabled?: boolean;
-		/** The running session is a quick dictation to clipboard. */
-		dictating?: boolean;
 		/** The running session is paused. */
 		paused: boolean;
 		onStart: () => void;
@@ -47,6 +44,8 @@
 	const dictateKeys = $derived(keyLabel('toggleDictate', $t.keys));
 	const ariaDictateKeys = ariaKeyShortcut('toggleDictate');
 	const pauseKeys = $derived(keyLabel('togglePause', $t.keys));
+
+	const dictating = $derived($run.kind === 'dictation');
 
 	const reasonId = $props.id();
 
@@ -201,7 +200,7 @@
 			>
 				<rect x="6" y="6" width="12" height="12" rx="2" />
 			</svg>
-			{busy ? $t.rail.stopping : $t.rail.stop}
+			{busy ? $t.rail.stopping : $run.kind === 'recording' ? $t.recording.stop : $t.rail.stop}
 			<span class="shortcut" aria-hidden="true">{keys}</span>
 		</ToolButton>
 		{@render pauseButton()}

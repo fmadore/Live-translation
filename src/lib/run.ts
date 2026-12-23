@@ -1,6 +1,6 @@
-// The window's record of a run: a session, a rehearsal or a dictation, from the moment Start is
-// asked for until the core has ended it. There is one at a time. The last one stays here once it
-// is over, and before the first there is an empty one.
+// The window's record of a run: a session, a rehearsal, a dictation or a recording, from the moment
+// Start is asked for until the core has ended it. There is one at a time. The last one stays here
+// once it is over, and before the first there is an empty one.
 //
 // The core numbers each run (`src-tauri/src/session/run.rs`). Its events carry the number and its
 // answers to Start and Stop give it, because the two keep no order between them: it is the
@@ -9,11 +9,16 @@
 // `sessionStatus.ts` moves the record on from what the core reports.
 
 import { derived, get, writable } from 'svelte/store';
+import { options } from './preferences';
 import type { OfRun, StartOptions } from './types';
 
 /** What a run is for: captions from the room, the bundled sample recording instead of live
- *  audio, or a quick dictation to the clipboard. */
-export type RunKind = 'live' | 'rehearsal' | 'dictation';
+ *  audio, a quick dictation to the clipboard, or the captions of a recording. */
+export type RunKind = 'live' | 'rehearsal' | 'dictation' | 'recording';
+
+/** Whether a run is for this window alone: its captions reach neither the overlay nor Zoom, and
+ *  nobody in the room is listening. */
+export const isPrivate = (kind: RunKind) => kind === 'dictation' || kind === 'recording';
 
 type RunPhase =
 	/** Asked for; no source has reported yet. */
@@ -32,6 +37,8 @@ type RunPhase =
 
 export interface Run {
 	kind: RunKind;
+	/** What it was started with. Null before the first. */
+	setup: StartOptions | null;
 	phase: RunPhase;
 	/** Null until the core has given it. */
 	number: number | null;
@@ -45,6 +52,7 @@ export interface Run {
 
 const NO_RUN: Run = {
 	kind: 'live',
+	setup: null,
 	phase: 'over',
 	number: null,
 	startedAt: null,
@@ -53,11 +61,21 @@ const NO_RUN: Run = {
 
 export const run = writable<Run>(NO_RUN);
 
-/** Record a run about to be asked of the core with `options`. */
-export function beginRun({ dictate, rehearsal }: StartOptions) {
-	const kind = dictate ? 'dictation' : rehearsal ? 'rehearsal' : 'live';
-	run.set({ ...NO_RUN, kind, phase: 'starting', startedAt: Date.now() });
+/** Record a run about to be asked of the core with `setup`. */
+export function beginRun(setup: StartOptions) {
+	const kind = setup.dictate
+		? 'dictation'
+		: setup.recording
+			? 'recording'
+			: setup.rehearsal
+				? 'rehearsal'
+				: 'live';
+	run.set({ ...NO_RUN, kind, setup, phase: 'starting', startedAt: Date.now() });
 }
+
+/** What the current run was started with, or the last: the saved setup, but for a recording, which
+ *  has an engine and a language of its own. */
+export const runSetup = derived([run, options], ([{ setup }, saved]) => setup ?? saved);
 
 /** The highest number the core has given a run so far. */
 let newest = 0;

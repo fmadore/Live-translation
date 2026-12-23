@@ -8,18 +8,21 @@
 	import { t } from '../i18n';
 	import { micLevel, options, systemLevel } from '../stores';
 	import { preflightContext } from '../operatorContext';
+	import type { RecordingController } from '../recordingController.svelte';
 	import type { SetupActions } from '../setupActions';
 
 	/** Step 02: where the audio comes from — the room, the computer's sound, or both — with the
-	 *  devices for each and their meters. */
+	 *  devices for each and their meters; or a recording, which starts a run of its own. */
 	let {
 		actions,
+		recording,
 		locked,
 		browserMode,
 		usesMic,
 		usesSystem
 	}: {
 		actions: SetupActions;
+		recording: RecordingController;
 		locked: boolean;
 		browserMode: boolean;
 		usesMic: boolean;
@@ -219,6 +222,31 @@
 			<LevelMeter level={$systemLevel} label={$t.stage.origin.system} />
 		{/if}
 	</div>
+	<ToolButton
+		variant="ghost"
+		size="sm"
+		class="open-recording"
+		aria-haspopup="dialog"
+		disabled={locked || browserMode}
+		aria-busy={recording.choosing}
+		onclick={() => void recording.choose()}
+	>
+		<svg
+			width="0.875rem"
+			height="0.875rem"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.75"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z" />
+			<path d="M13.5 3v5.5H19M9 14v2M12 12.5v5M15 14v2" />
+		</svg>
+		{recording.choosing ? $t.recording.opening : $t.recording.open}
+	</ToolButton>
 </section>
 
 <style>
@@ -259,6 +287,10 @@
 		font-weight: 600;
 	}
 
+	/* Not a fourth source of the session's: it starts a run of its own. */
+	.rail-section > :global(.open-recording) {
+		margin-top: var(--space-2);
+	}
 	.meters {
 		display: flex;
 		flex-direction: column;

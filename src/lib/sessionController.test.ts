@@ -3,6 +3,7 @@ import { get } from 'svelte/store';
 import { createSessionController } from './sessionController';
 import {
 	applyStatus,
+	beginSession,
 	clearTranscript,
 	describeStatus,
 	inThisRun,
@@ -419,7 +420,7 @@ describe('continuing a source with another engine', () => {
 	});
 
 	it('does not pause a held run, which has no source left to pause', async () => {
-		options.update((setup) => ({ ...setup, source: 'system' }));
+		beginSession({ ...get(options), source: 'system' });
 		const pauseSession = vi.fn();
 		const controller = createSessionController({
 			startSession: vi.fn(),

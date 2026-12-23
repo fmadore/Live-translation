@@ -8,6 +8,7 @@ import { DEFAULT_START_OPTIONS } from './startOptions';
 import { setLocale } from './i18n';
 import type { PreflightController } from './preflightController.svelte';
 import { operatorContextMap } from './operatorContext';
+import { createRecordingController } from './recordingController.svelte';
 
 /** Just the preflight surface the sheet reads with the demo selected. */
 function preflight(whisperRefused: boolean) {
@@ -36,6 +37,7 @@ function mount(whisperRefused: boolean) {
 	return render(SetupSheet, {
 		props: {
 			actions,
+			recording: createRecordingController({ launch: vi.fn() }),
 			locked: false,
 			// Keeps the Whisper model panel from asking a core that is not there.
 			browserMode: true,

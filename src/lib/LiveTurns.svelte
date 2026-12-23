@@ -2,7 +2,7 @@
 	import { CAPTION_TAIL_CHARS, tail } from './captionLayout';
 	import { locale, t } from './i18n';
 	import { captionDirection, displayLanguageName } from './languages';
-	import { currentCaptions, options, trackEngines, trackLanguage } from './stores';
+	import { currentCaptions, runSetup, trackEngines, trackLanguage } from './stores';
 	import {
 		laneCount,
 		trackLane,
@@ -44,7 +44,7 @@
 				track,
 				caption,
 				text: tail(caption.text, CAPTION_TAIL_CHARS),
-				language: trackLanguage($options, track, $trackEngines) ?? caption.detectedLanguage
+				language: trackLanguage($runSetup, track, $trackEngines) ?? caption.detectedLanguage
 			};
 			if (trackLane(track) === 0) {
 				turn.source = tail(caption.sourceText, CAPTION_TAIL_CHARS);
@@ -56,9 +56,9 @@
 		}
 		return [...bySpeaker.values()];
 	});
-	const demo = $derived($options.provider === 'ondevice');
+	const demo = $derived($runSetup.provider === 'ondevice');
 	// With two caption languages, each caption says which it is.
-	const dual = $derived(laneCount($options) === 2);
+	const dual = $derived(laneCount($runSetup) === 2);
 </script>
 
 <div class="stage-head">
@@ -108,7 +108,7 @@
 	</div>
 {:else}
 	<p class="hint stage-hint">
-		{$options.mode === 'translate'
+		{$runSetup.mode === 'translate'
 			? $t.stage.waitingTranslation
 			: demo
 				? $t.stage.waitingDemo

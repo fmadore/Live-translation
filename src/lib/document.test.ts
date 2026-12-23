@@ -110,6 +110,17 @@ describe('recovery snapshot', () => {
 		expect('endMs' in without).toBe(false);
 	});
 
+	it('keeps what a line was played from, and only what it can be', () => {
+		const lines: TranscriptLine[] = [
+			{ ...line(3), played: 'recording' },
+			{ ...line(2), played: 'demo' },
+			line(1)
+		];
+		expect(decodeRecovery(encodeRecovery(lines, new Date()))?.lines).toEqual(lines);
+		const odd = [{ ...line(1), played: 'constructor' }] as unknown as TranscriptLine[];
+		expect(decodeRecovery(encodeRecovery(odd, new Date()))?.lines).toEqual([line(1)]);
+	});
+
 	it('round-trips a cue', () => {
 		const lines = [timed(2), timed(1)];
 		const snapshot = decodeRecovery(encodeRecovery(lines, new Date()));

@@ -16,6 +16,7 @@ import {
 	options,
 	recoveryEnabled,
 	sessionState,
+	stateWord,
 	statusMessage,
 	transcript,
 	transcriptAtRisk,
@@ -51,6 +52,7 @@ export function syncNative({
 	const trayOnClose = fromStore(closeToTray);
 	const systemWideKeys = fromStore(globalShortcuts);
 	const state = fromStore(sessionState);
+	const word = fromStore(stateWord);
 	const spooling = fromStore(recoveryEnabled);
 	const messages = fromStore(t);
 	const interfaceLocale = fromStore(locale);
@@ -105,7 +107,7 @@ export function syncNative({
 				stop: m.design.trayStop,
 				show: m.design.trayShow,
 				hide: m.design.trayHide,
-				status: `${m.state[state.current]}${running.current ? ' · ' + m.design.trayElapsed(trayMinutes) : ''}`
+				status: `${m.state[word.current]}${running.current ? ' · ' + m.design.trayElapsed(trayMinutes) : ''}`
 			})
 			.catch(() => {});
 	});

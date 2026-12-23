@@ -4,6 +4,7 @@ import { createLaunchController, type LaunchPort } from './launchController.svel
 import { createSessionController } from './sessionController';
 import { applyStatus, describeStatus, inThisRun, options, run, statusMessage } from './stores';
 import { aiConsent } from './aiConsent';
+import { buildRecordingOptions } from './recording';
 import { DEFAULT_START_OPTIONS } from './startOptions';
 import { en } from './i18n/en';
 import { locale } from './i18n';
@@ -20,6 +21,12 @@ const translation: StartOptions = {
 	targetLanguage: 'en',
 	source: 'system'
 };
+
+const recordingOptions = buildRecordingOptions(
+	translation,
+	{ name: 'interview.mp3', durationMs: 60_000 },
+	{ model: 'base', spokenLanguage: null, translate: false }
+);
 
 let ready: { engine: boolean; application: boolean; profileBusy: boolean };
 
@@ -288,9 +295,32 @@ describe('the provider question', () => {
 		expect(launch.consentAsk).toBeNull();
 		expect(startSession).toHaveBeenCalledOnce();
 	});
+
+	it('asks nothing for a recording, whichever provider the setup is on', async () => {
+		const { launch, startSession } = setup();
+		await launch.transcribe(recordingOptions);
+		expect(launch.consentAsk).toBeNull();
+		expect(startSession).toHaveBeenCalledOnce();
+	});
 });
 
 describe('the kind of a run', () => {
+	it('is a recording, whatever the setup still needs for a session', async () => {
+		ready = { engine: false, application: false, profileBusy: false };
+		const { launch, startSession, status } = setup();
+		expect(launch.canStart).toBe(false);
+		await launch.transcribe(recordingOptions);
+		expect(startSession.mock.lastCall?.[0]).toMatchObject({
+			provider: 'whisper',
+			recording: { name: 'interview.mp3' }
+		});
+		status({ state: 'running', origin: 'system' });
+		expect(launch.recordingRunning).toBe(true);
+		// Not two at once.
+		await launch.transcribe(recordingOptions);
+		expect(startSession).toHaveBeenCalledOnce();
+	});
+
 	it('is a dictation again when its microphone is retried, with the text so far', async () => {
 		const onDictateBegin = vi.fn();
 		const { launch, startSession, status } = setup({ onDictateBegin });

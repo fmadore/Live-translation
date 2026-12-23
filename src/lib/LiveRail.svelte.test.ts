@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import LiveRail from './LiveRail.svelte';
 import { createOverlayController } from './overlayController.svelte';
 import { api } from './tauri';
 import { setLocale } from './i18n';
-import { options } from './stores';
+import { beginRun, options } from './stores';
 import { DEFAULT_START_OPTIONS } from './startOptions';
+import type { StartOptions } from './types';
 import type { SessionClock } from './sessionClock.svelte';
 import { operatorContextMap } from './operatorContext';
 
@@ -18,17 +20,12 @@ const clock = {
 // What the page works out for a live run on both sources, an hour in (`billing.test.ts`).
 const costs = { costUsd: 3.46, costTags: ['twoSources' as const] };
 
-function rail(dictating = false) {
+/** The rail of a run started with the saved setup and `extra`. */
+function rail(extra: Partial<StartOptions> = {}) {
+	beginRun({ ...get(options), ...extra });
 	return render(LiveRail, {
 		context: operatorContextMap({ overlay: createOverlayController() }),
-		props: {
-			clock,
-			rehearsing: false,
-			dictating,
-			usesMic: true,
-			usesSystem: !dictating,
-			...costs
-		}
+		props: { clock, usesMic: true, usesSystem: true, ...costs }
 	});
 }
 
@@ -93,11 +90,34 @@ it('says a free engine is free, and nothing at all of it in a dictation', () => 
 	expect(running.queryByText('×2 sources')).toBeNull();
 	running.unmount();
 
-	const dictating = rail(true);
+	const dictating = rail({ dictate: true, source: 'microphone' });
 	expect(dictating.queryByText('Running cost')).toBeNull();
 	expect(dictating.queryByText('Room reads')).toBeNull();
 	expect(dictating.getByText('Spoken language').nextElementSibling).toHaveTextContent('Auto');
 	dictating.unmount();
+});
+
+it('says of a recording only what it is read with', () => {
+	// Whatever the setup says of sessions, which is a cloud engine here.
+	const view = rail({
+		provider: 'whisper',
+		mode: 'transcribe',
+		source: 'system',
+		whisperModel: 'base',
+		spokenLanguage: 'de',
+		recording: { name: 'interview.mp3', durationMs: 60_000 }
+	});
+	const chip = (label: string) => view.getByText(label).nextElementSibling;
+	expect(chip('Mode')).toHaveTextContent('Subtitles');
+	expect(chip('Source')).toHaveTextContent('Recording');
+	expect(chip('Spoken language')).toHaveTextContent('German');
+	expect(chip('Engine')).toHaveTextContent('Whisper');
+	// Nothing to listen for, nothing to pay, and no overlay that anyone reads it on.
+	for (const absent of ['Audio arriving', 'Running cost', 'Room reads', 'Overlay'])
+		expect(view.queryByText(absent)).toBeNull();
+	expect(view.container).not.toHaveTextContent('Stop the session to change');
+	expect(view.queryByRole('button')).toBeNull();
+	view.unmount();
 });
 
 it('names the overlay’s button by the words on it', () => {
@@ -116,7 +136,7 @@ it('names the move button by what a press does, without a pressed state', async 
 		setOverlayConfig: vi.fn().mockResolvedValue(undefined)
 	});
 	const view = render(LiveRail, {
-		props: { clock, rehearsing: false, usesMic: true, usesSystem: true, ...costs },
+		props: { clock, usesMic: true, usesSystem: true, ...costs },
 		context: operatorContextMap({ overlay })
 	});
 	const move = view.getByRole('button', { name: 'Move overlay' });

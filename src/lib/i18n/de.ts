@@ -198,7 +198,8 @@ export const de: Messages = {
 		error: 'Fehler',
 		/** Shown in place of "Live" while the bundled demonstration is playing. */
 		demo: 'Demo',
-		dictating: 'Diktat'
+		dictating: 'Diktat',
+		transcribing: 'Transkription'
 	},
 
 	/** Spoken by the status region on a state change. Never drawn. */
@@ -223,7 +224,8 @@ export const de: Messages = {
 		/** The microphone tile and meter while the built-in demonstration is selected. */
 		demo: 'Demo-Audio',
 		/** The source chip during a rehearsal, which plays a bundled recording. */
-		sample: 'Beispiel'
+		sample: 'Beispiel',
+		recording: 'Aufnahme'
 	},
 
 	whisper: {
@@ -473,6 +475,8 @@ export const de: Messages = {
 		rehearsalNote: 'Eine Beispielaufnahme läuft – im Raum wird nichts aufgenommen.',
 		dictationNote:
 			'Schnelldiktat: nimmt nur das Mikrofon auf und kopiert beim Stoppen in die Zwischenablage. Overlay, Zoom-Freigabe und Transkript bleiben unberührt.',
+		recordingNote:
+			'Die Datei wird so schnell gelesen, wie dieser Computer sie transkribieren kann. Im Raum wird nichts aufgenommen, und nichts erscheint im Overlay oder geht an Zoom.',
 		chip: {
 			mode: 'Modus',
 			source: 'Quelle',
@@ -1108,7 +1112,8 @@ export const de: Messages = {
 			'Fertige Untertitel sammeln sich hier und können im gewählten Format exportiert werden.',
 		side: {
 			microphone: 'Raum',
-			system: 'Remote'
+			system: 'Remote',
+			demo: 'Demo'
 		},
 		recovery: {
 			title: 'Während des Untertitelns eine lokale Wiederherstellungskopie behalten',
@@ -1138,7 +1143,8 @@ export const de: Messages = {
 		translation: 'Übersetzung',
 		origin: {
 			microphone: 'Raum',
-			system: 'Remote'
+			system: 'Remote',
+			demo: 'Demo'
 		}
 	},
 
@@ -1255,6 +1261,39 @@ export const de: Messages = {
 		copiedAgain: 'Kopiert',
 		dismiss: 'Schließen',
 		translatingNote: (language: string) => `Übersetzung: ${language}`
+	},
+
+	recording: {
+		open: 'Aufnahme transkribieren…',
+		opening: 'Aufnahme wird geöffnet…',
+		files: 'Audio und Video',
+		title: 'Aufnahme transkribieren',
+		intro:
+			'Macht aus dem, was in einer Audio- oder Videodatei gesagt wird, ein Transkript mit Zeitangaben, das sich als Text, Word-Dokument oder Untertitel speichern lässt. Die Datei wird auf diesem Computer gelesen und nirgendwohin gesendet.',
+		lengthUnknown: 'Länge unbekannt',
+		modelHint:
+			'Ein genaueres Modell braucht länger. Sie können den Computer währenddessen weiter benutzen.',
+		translate: 'Ins Englische übersetzen',
+		replaces: 'Ihr Transkript ersetzt das angezeigte.',
+		unsaved: 'Das angezeigte Transkript ist nicht gespeichert und wird durch das neue ersetzt.',
+		saveFirst: 'Zuerst speichern…',
+		start: 'Transkribieren',
+		startUnsaved: 'Ohne Speichern transkribieren',
+		stop: 'Transkription beenden',
+		activeSession: {
+			title: 'Eine Aufnahme wird transkribiert',
+			body: (elapsed: string) =>
+				`Die Transkription läuft seit ${elapsed}. Beim Schließen wird sie an dieser Stelle beendet, das bisherige Transkript bleibt erhalten, und die App wird danach geschlossen.`,
+			keep: 'Weiter transkribieren'
+		},
+		another: 'Andere Datei auswählen…',
+		reached: (at: string, length: string) => `${at} von ${length}`,
+		left: (minutes: number) =>
+			minutes ? `noch etwa ${minutes} Min.` : 'noch weniger als eine Minute',
+		finished: 'Bis zum Ende transkribiert.',
+		stopped: (at: string) => `Bei ${at} beendet.`,
+		broken: (at: string) => `Bis ${at} transkribiert.`,
+		nothing: 'Darin wurde keine Sprache gefunden.'
 	},
 
 	error: {

@@ -15,7 +15,7 @@ import {
 import { describeError, isAppError, type AppError } from './errors';
 import type { Messages } from './i18n/en';
 import { options } from './preferences';
-import { beginRun, run } from './run';
+import { beginRun, run, runSetup } from './run';
 import { activityTimes, micLevel, systemLevel } from './sourceActivity';
 import {
 	beginTranscriptRun,
@@ -60,6 +60,18 @@ export const sessionState = derived(originStates, (m): SessionState => {
 	const states = Object.values(m);
 	return DISPLAY_PRIORITY.find((s) => states.includes(s)) ?? 'idle';
 });
+
+/** The word for that state, by its key in the catalogues' `state`. "Live" is for what the room
+ *  says: a run of another kind says what it is doing instead. */
+export const stateWord = derived(
+	[sessionState, run, runSetup],
+	([state, { kind }, { provider }]): keyof Messages['state'] => {
+		if (state !== 'running') return state;
+		if (kind === 'dictation') return 'dictating';
+		if (kind === 'recording') return 'transcribing';
+		return provider === 'ondevice' ? 'demo' : state;
+	}
+);
 
 // ---- The held run (#248) ----------------------------------------------------
 
@@ -130,7 +142,7 @@ export function applyUsage(u: UsageUpdate) {
 
 /** Note what `tracks` are billed at now that they report `state`: nothing while no audio is sent. */
 function noteBilling(tracks: Track[], state: SessionState) {
-	const setup = get(options).provider;
+	const setup = get(runSetup).provider;
 	const engines = get(trackEngines);
 	const atMs = elapsedMs();
 	const inactive =
@@ -255,7 +267,7 @@ export function applyStatus(u: StatusUpdate) {
 function everySourceEnded(): boolean {
 	const states = get(originStates);
 	const reported = (Object.keys(states) as Track[]).map(trackOrigin);
-	const { tracks } = runStreams(get(run).kind, get(options));
+	const { tracks } = runStreams(get(run).kind, get(runSetup));
 	return (
 		!Object.values(states).some(isActive) &&
 		tracks.every((track) => reported.includes(trackOrigin(track)))

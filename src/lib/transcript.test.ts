@@ -162,7 +162,7 @@ describe('formatTranscript', () => {
 	it('writes its headings and its date in the language it is given', () => {
 		const result = formatTranscript(lines, 'markdown', new Date('2026-09-21T10:00:00Z'), {
 			title: 'Transcription des sous-titres',
-			origin: { microphone: 'Microphone', system: 'Audio du système' },
+			origin: { microphone: 'Microphone', system: 'Audio du système', demo: 'Démo' },
 			original: 'Original',
 			translation: 'Traduction',
 			tag: 'fr-FR'
@@ -176,7 +176,7 @@ describe('formatTranscript', () => {
 	it('says the same thing in plain text', () => {
 		const result = formatTranscript(lines, 'text', new Date(), {
 			title: 'Transcription des sous-titres',
-			origin: { microphone: 'Micro', system: 'Système' },
+			origin: { microphone: 'Micro', system: 'Système', demo: 'Démo' },
 			original: 'Original',
 			translation: 'Traduction',
 			tag: 'fr-FR'
@@ -227,6 +227,51 @@ describe('times', () => {
 			expect(formatTranscript(spoken, format, at, DEFAULT_LABELS, { times: true })).toBe(
 				formatTranscript(spoken, format, at)
 			);
+	});
+});
+
+describe('speech that was played', () => {
+	const said = (id: number, text: string, more: Partial<TranscriptLine>): TranscriptLine => ({
+		id,
+		text,
+		sourceText: '',
+		origin: 'microphone',
+		startMs: id * 1000,
+		endMs: id * 1000 + 900,
+		...more
+	});
+	const write = (
+		lines: TranscriptLine[],
+		format: 'text' | 'markdown' | 'srt' | 'vtt',
+		times = false
+	) => formatTranscript([...lines].reverse(), format, new Date(), undefined, { times });
+
+	it('is the demonstration’s, not the room’s', () => {
+		const lines = [
+			said(1, 'Welcome.', { played: 'demo' }),
+			said(2, 'Good morning.', {}),
+			said(3, 'And to you.', {})
+		];
+		expect(write(lines, 'text')).toBe('Demo\nWelcome.\n\nRoom\nGood morning. And to you.\n');
+		expect(write(lines, 'markdown')).toContain('**Demo**\n\nWelcome.\n\n**Room**\n\nGood morning.');
+		expect(write(lines, 'srt')).toContain('[Demo] Welcome.');
+		expect(write(lines, 'vtt')).toContain('<v Demo>Welcome.</v>');
+	});
+
+	it('is nobody’s in a recording', () => {
+		const lines = [
+			said(1, 'Thank you for coming.', { origin: 'system', played: 'recording' }),
+			said(12, 'With pleasure.', { origin: 'system', played: 'recording' })
+		];
+		expect(write(lines, 'text')).toBe('Thank you for coming.\n\nWith pleasure.\n');
+		expect(write(lines, 'text', true)).toBe(
+			'0:00:01\nThank you for coming.\n\n0:00:12\nWith pleasure.\n'
+		);
+		expect(write(lines, 'markdown', true)).toMatch(
+			/\n\n0:00:01\n\nThank you for coming\.\n\n0:00:12\n\nWith pleasure\.\n$/
+		);
+		expect(write(lines, 'srt')).toContain('00:00:01,000 --> 00:00:01,900\nThank you for coming.\n');
+		expect(write(lines, 'vtt')).toContain('00:00:01.000 --> 00:00:01.900\nThank you for coming.\n');
 	});
 });
 

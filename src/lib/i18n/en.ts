@@ -204,7 +204,9 @@ export const en = {
 		/** Shown in place of "Live" while the bundled demonstration is playing. */
 		demo: 'Demo',
 		/** Shown in place of "Live" during quick dictation to clipboard. */
-		dictating: 'Dictating'
+		dictating: 'Dictating',
+		/** Shown in place of "Live" while a recording is transcribed. */
+		transcribing: 'Transcribing'
 	},
 
 	/** Spoken by the status region on a state change. Never drawn. */
@@ -229,7 +231,9 @@ export const en = {
 		/** The microphone tile and meter while the built-in demonstration is selected. */
 		demo: 'Demo audio',
 		/** The source chip during a rehearsal, which plays a bundled recording. */
-		sample: 'Sample'
+		sample: 'Sample',
+		/** The source chip while a file of the operator's is transcribed. */
+		recording: 'Recording'
 	},
 
 	whisper: {
@@ -507,6 +511,8 @@ export const en = {
 		rehearsalNote: 'A sample recording is playing — nothing in the room is being captured.',
 		dictationNote:
 			'Quick dictation: captures the microphone only and copies to the clipboard on Stop. The caption overlay, Zoom sharing and the transcript are untouched.',
+		recordingNote:
+			'The file is read as fast as this computer can transcribe it. Nothing in the room is captured, shown on the overlay or sent to Zoom.',
 		chip: {
 			mode: 'Mode',
 			source: 'Source',
@@ -1171,7 +1177,8 @@ export const en = {
 		emptySubtitles: 'Finalized subtitles collect here, ready to export in your chosen format.',
 		side: {
 			microphone: 'Room',
-			system: 'Remote'
+			system: 'Remote',
+			demo: 'Demo'
 		},
 		recovery: {
 			title: 'Keep a local recovery copy while captioning',
@@ -1205,7 +1212,8 @@ export const en = {
 		translation: 'Translation',
 		origin: {
 			microphone: 'Room',
-			system: 'Remote'
+			system: 'Remote',
+			demo: 'Demo'
 		}
 	},
 
@@ -1320,6 +1328,47 @@ export const en = {
 		copiedAgain: 'Copied',
 		dismiss: 'Dismiss',
 		translatingNote: (language: string) => `Translating into ${language}`
+	},
+
+	/** An audio or video file of the operator's, transcribed on this computer. */
+	recording: {
+		/** The button under the sources; the system's Open dialog follows. */
+		open: 'Transcribe a recording…',
+		/** The same button while the file is looked into. */
+		opening: 'Opening the recording…',
+		/** What the Open dialog lists. */
+		files: 'Audio and video',
+		title: 'Transcribe a recording',
+		intro:
+			'Turns the speech in an audio or video file into a transcript with times, to save as text, a Word document or subtitles. The file is read on this computer and sent nowhere.',
+		lengthUnknown: 'Length unknown',
+		modelHint: 'A more accurate model takes longer. You can go on using the computer meanwhile.',
+		translate: 'Translate into English',
+		/** What becomes of the transcript already there: saved, or not. */
+		replaces: 'Its transcript takes the place of the one on screen.',
+		unsaved: 'The transcript on screen has not been saved, and this one takes its place.',
+		saveFirst: 'Save it first…',
+		start: 'Transcribe',
+		startUnsaved: 'Transcribe without saving it',
+		/** The toolbar's Stop while one is transcribed. */
+		stop: 'Stop transcribing',
+		/** Leaving while one is transcribed: these take the place of the live session's words. */
+		activeSession: {
+			title: 'A recording is being transcribed',
+			body: (elapsed: string) =>
+				`It has been at work for ${elapsed}. Closing stops it there, keeps the transcript so far, and then quits.`,
+			keep: 'Keep transcribing'
+		},
+		another: 'Choose another file…',
+		/** How far it has got, as on a clock: "12:40 of 45:10". */
+		reached: (at: string, length: string) => `${at} of ${length}`,
+		/** What is left, in whole minutes; 0 is less than one. */
+		left: (minutes: number) => (minutes ? `about ${minutes} min left` : 'less than a minute left'),
+		finished: 'Transcribed to the end.',
+		/** Stop was pressed, or a failure ended it. */
+		stopped: (at: string) => `Stopped at ${at}.`,
+		broken: (at: string) => `Transcribed up to ${at}.`,
+		nothing: 'No speech was found in it.'
 	},
 
 	// One sentence per failure the core can name (`src-tauri/src/errors.rs`). The technical

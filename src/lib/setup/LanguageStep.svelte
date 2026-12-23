@@ -2,21 +2,15 @@
 	import DeepLVocabulary from '../DeepLVocabulary.svelte';
 	import GlossaryList from '../GlossaryList.svelte';
 	import LanguagePicker from '../LanguagePicker.svelte';
-	import whisperLanguages from '../whisperLanguages.json';
+	import SpokenLanguageSelect from '../SpokenLanguageSelect.svelte';
 	import Disclosure from '../ui/Disclosure.svelte';
 	import Kbd from '../ui/Kbd.svelte';
 	import Field from '../ui/Field.svelte';
 	import LanguageCard from '../ui/LanguageCard.svelte';
-	import Select from '../ui/Select.svelte';
-	import { displayNames, languageName } from '../languages';
+	import { languageName } from '../languages';
 	import { locale, t } from '../i18n';
 	import { languageFavourites, options } from '../stores';
-	import {
-		isLocalWhisper,
-		providerTakesGlossary,
-		spokenLanguageFor,
-		spokenLanguagesOf
-	} from '../providers';
+	import { isLocalWhisper, providerTakesGlossary } from '../providers';
 	import type { TargetLanguage } from '../types';
 	import type { SetupActions } from '../setupActions';
 
@@ -43,15 +37,6 @@
 	// This step asks which language to render into, which demo script to play, or nothing when
 	// the backend detects the spoken language itself; then the names and terms for the engines
 	// that take them.
-	// Whisper's list, or the part of it the engine can be told about (Gemini Transcribe).
-	const spokenChoices = $derived.by(() => {
-		const names = displayNames($locale, 'none');
-		const offered = spokenLanguagesOf($options.provider, $options.whisperModel) ?? [];
-		return whisperLanguages
-			.filter((l) => offered.includes(l.code))
-			.map((l) => ({ code: l.code, name: names?.of(l.code) || l.name }))
-			.sort((a, b) => a.name.localeCompare(b.name, $locale));
-	});
 	const languageStepTitle = $derived(
 		$options.mode === 'translate'
 			? $t.rail.step.roomReads
@@ -88,21 +73,13 @@
 	</div>
 	{#snippet spokenLanguage(hint: string)}
 		<Field label={$t.whisper.language}>
-			<Select
-				value={spokenLanguageFor(
-					$options.provider,
-					$options.spokenLanguage,
-					$options.whisperModel
-				) ?? ''}
+			<SpokenLanguageSelect
+				provider={$options.provider}
+				model={$options.whisperModel}
+				value={$options.spokenLanguage}
 				disabled={locked}
-				onchange={(e) =>
-					($options = { ...$options, spokenLanguage: e.currentTarget.value || null })}
-			>
-				<option value="">{$t.whisper.auto}</option>
-				{#each spokenChoices as language (language.code)}
-					<option value={language.code}>{language.name}</option>
-				{/each}
-			</Select>
+				onchange={(code) => ($options = { ...$options, spokenLanguage: code })}
+			/>
 		</Field>
 		<p class="hint">{hint}</p>
 	{/snippet}

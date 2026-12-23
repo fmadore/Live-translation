@@ -46,6 +46,19 @@ beforeEach(() => {
 	document.getSelection()?.removeAllRanges();
 });
 
+it('says who spoke, but not in a recording', async () => {
+	const { queryByText, rerender, getByText, getAllByText } = mount(2);
+	expect(getByText('Room')).toBeInTheDocument();
+	expect(getByText('Remote')).toBeInTheDocument();
+	await rerender({ transcript: lines(2).map((line) => ({ ...line, played: 'demo' as const })) });
+	expect(getAllByText('Demo')).toHaveLength(2);
+	await rerender({
+		transcript: lines(2).map((line) => ({ ...line, played: 'recording' as const }))
+	});
+	expect(getByText('Line 1.')).toBeInTheDocument();
+	expect(queryByText(/^(Room|Remote|Demo)$/)).toBeNull();
+});
+
 it('follows new text while the operator is at the bottom', async () => {
 	const { box, rerender } = mount();
 	box.scrollTop = 800;

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import type { Lane, Origin, TargetLanguage } from './types';
+	import type { Lane, Origin, TargetLanguage, TranscriptLine } from './types';
 
 	/** What tells the language a row's text is in. */
 	export interface RowSpeech {
@@ -8,14 +8,14 @@
 		lane?: Lane;
 		/** Recorded with the text, for a session in two languages. */
 		language?: TargetLanguage;
+		played?: TranscriptLine['played'];
 	}
 </script>
 
 <script lang="ts">
 	import { t } from './i18n';
 	import { captionDirection } from './languages';
-	import { markerTime, markerTitle, type TranscriptItem } from './transcript';
-	import type { TranscriptLine } from './types';
+	import { markerTime, markerTitle, speakerName, type TranscriptItem } from './transcript';
 
 	/** The rows of a transcript: when each paragraph began, who spoke and what was said, with
 	 *  the operator's markers as headings between them. The transcript on the stage and a saved
@@ -40,6 +40,12 @@
 		/** The language a row's text is in; undefined when it is not known. */
 		languageOf: (row: RowSpeech, pending: boolean) => string | undefined;
 	} = $props();
+
+	const speaker = (row: RowSpeech) => speakerName($t.transcript.side, row);
+	// A recording's transcript names no speaker, and has no column for them.
+	const named = $derived(
+		pending.some(speaker) || items.some((i) => i.kind === 'paragraph' && speaker(i.paragraph))
+	);
 </script>
 
 <!-- The caption text carries the language it is in, as the overlay's does (review U12), so
@@ -57,11 +63,13 @@
 	{#if reader}
 		<span class="time">{speech.startMs === undefined ? '' : markerTime(speech.startMs)}</span>
 	{/if}
-	<span class="side {speech.origin}">
-		{$t.transcript.side[speech.origin]}{#if speech.language}<span class="language">
-				{speech.language}
-			</span>{/if}
-	</span>
+	{#if named}
+		<span class="side {speech.played ?? speech.origin}">
+			{speaker(speech)}{#if speech.language}<span class="language">
+					{speech.language}
+				</span>{/if}
+		</span>
+	{/if}
 	<span
 		class="text"
 		lang={language ?? ''}
@@ -79,7 +87,7 @@
 	</span>
 {/snippet}
 
-<ul class="log" class:reader>
+<ul class="log" class:reader class:named>
 	{#each items as item (item.kind === 'marker' ? `m${item.marker.id}` : item.paragraph.id)}
 		{#if item.kind === 'marker'}
 			<!-- A heading, so a screen reader can move from one talk to the next by heading. -->
@@ -110,13 +118,19 @@
 	}
 	li {
 		display: grid;
-		grid-template-columns: 4.25em minmax(0, 1fr);
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-3);
+	}
+	.named li {
+		grid-template-columns: 4.25em minmax(0, 1fr);
 	}
 	.reader {
 		gap: var(--space-3);
 	}
 	.reader li {
+		grid-template-columns: 3.5em minmax(0, 1fr);
+	}
+	.reader.named li {
 		grid-template-columns: 3.5em 4.25em minmax(0, 1fr);
 	}
 	/* Two pixels down, so the small label sits on the baseline of the first line of the larger

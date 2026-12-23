@@ -14,6 +14,14 @@
 	} from './whisperProgress';
 	import ToolButton from './ui/ToolButton.svelte';
 
+	let {
+		backlog = true
+	}: {
+		/** Whether what is left to transcribe is worth a word. Not of a recording, which is always
+		 *  read a little ahead and shows how far it has got itself, until Stop waits for that. */
+		backlog?: boolean;
+	} = $props();
+
 	// Discard ends the run along with the audio, so it is offered only once nothing else is being
 	// captioned. It asks a second time, and the question goes as soon as Discard does. `$derived`
 	// is writable: the button sets it, and Discard being offered or not resets it.
@@ -35,7 +43,7 @@
 			$isRunning && (wasBehind ? $pending > CAUGHT_UP_SECONDS : $pending > KEEPING_UP_SECONDS);
 		return wasBehind;
 	});
-	const shown = $derived(finishing || behind);
+	const shown = $derived(backlog && (finishing || behind));
 	// Progress arrives about once a second, so a live region around the seconds would speak for
 	// the whole session. Narrator hears the changes of state instead: finishing starting, and a
 	// discard being confirmed. `$derived` is writable again: Discard sets it, and finishing

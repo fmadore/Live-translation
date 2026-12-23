@@ -103,6 +103,10 @@ export class LaunchController {
 		return this.#last.current.kind === 'dictation' && this.#running.current;
 	}
 
+	get recordingRunning(): boolean {
+		return this.#last.current.kind === 'recording' && this.#running.current;
+	}
+
 	/** Which language the sample recording should be spoken in. Translation rehearses on the
 	 *  language the room is *not* reading, so the operator sees real translation rather than a
 	 *  passthrough. Subtitles rehearse in the spoken language the engine is told to expect, as
@@ -207,6 +211,12 @@ export class LaunchController {
 		await this.#run(buildDictationOptions);
 	};
 
+	/** Transcribe a recording with the options its dialog made (`recording.ts`). The setup is not
+	 *  asked: a recording has an engine and a language of its own. */
+	transcribe = async (selected: StartOptions): Promise<void> => {
+		if (!this.blockers.busy) await this.#run(() => selected);
+	};
+
 	/** Start the last run again with `setup`, after a capture device was lost: a dictation
 	 *  comes back as a dictation. A rehearsal has no device to lose. */
 	relaunch = (setup: StartOptions): Promise<void> =>
@@ -214,10 +224,10 @@ export class LaunchController {
 			? this.#run(() => buildDictationOptions(setup), true)
 			: this.#run(() => setup);
 
-	/** The one way a run starts. `build` is given the setup once the operator has agreed to the
-	 *  provider: a rehearsal and a dictation send audio to it too, so they ask as well. */
+	/** The one way a run starts. `build` is given the setup, again once the operator has agreed to
+	 *  the provider: a rehearsal and a dictation send audio to it too, so they ask as well. */
 	async #run(build: (setup: StartOptions) => StartOptions, continued = false) {
-		if (!(await this.#consent(this.#options.current.provider))) return;
+		if (!(await this.#consent(build(this.#options.current).provider))) return;
 		this.#starting = true;
 		try {
 			// First, so that its last words are its own.

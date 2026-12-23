@@ -9,10 +9,10 @@ import { untrack } from 'svelte';
 import {
 	activityTimes,
 	isRunning,
-	options,
 	originStates,
 	pauseRequested,
 	runningSince,
+	runSetup,
 	trackEngines
 } from './stores';
 import {
@@ -45,7 +45,7 @@ export function createSpendingGuard({
 }) {
 	const running = fromStore(isRunning);
 	const paused = fromStore(pauseRequested);
-	const setup = fromStore(options);
+	const setup = fromStore(runSetup);
 	const minutes = fromStore(idlePauseMinutes);
 	const threshold = fromStore(costWarningUsd);
 	const hours = fromStore(durationWarningHours);
