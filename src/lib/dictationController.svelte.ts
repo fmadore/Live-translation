@@ -48,6 +48,9 @@ export class DictationController {
 	#finishing: Promise<DictationResult> | null = null;
 	/** The result a continued run took its text from, for a run that then does not start. */
 	#continued: DictationResult | null = null;
+	/** Texts the clipboard refused, oldest first. Each is in this window only until it is copied
+	 *  or dismissed, so the last of them is shown again whenever nothing newer is. */
+	#refused = $state.raw<readonly DictationResult[]>([]);
 	/** A quit was held once for text the clipboard refused; the next one goes ahead. */
 	#quitHeld = $state(false);
 
@@ -82,18 +85,12 @@ export class DictationController {
 		return this.liveText.length > 0;
 	}
 
-	/** The last result when the clipboard refused its text. A run in which nothing was heard has
-	 *  no text to refuse. */
-	get #refused(): DictationResult | null {
-		return this.lastResult?.text && !this.lastResult.copied ? this.lastResult : null;
-	}
-
 	/** Whether dictated text is in this window only, so that closing it now would lose it: a run
 	 *  still collecting, a copy under way, or one the clipboard refused. Once a quit has been held
 	 *  for a refused copy, the operator has seen it and can leave. */
 	get holdsText(): boolean {
 		if (this.active || this.copying) return true;
-		return !!this.#refused && !this.#quitHeld;
+		return this.#refused.length > 0 && !this.#quitHeld;
 	}
 
 	/** Start collecting a dictation run, clearing any previous result banner. `continued` keeps
@@ -114,7 +111,7 @@ export class DictationController {
 	/** The run did not start. What it was to continue stays on screen, as it was. */
 	abort = (): void => {
 		void this.finish(false);
-		this.lastResult = this.#continued;
+		if (this.#continued) this.lastResult = this.#continued;
 		this.#continued = null;
 	};
 
@@ -163,10 +160,12 @@ export class DictationController {
 
 		if (!copy) {
 			this.segments = [];
-			this.lastResult = null;
+			this.#showRefused();
 			return null;
 		}
 
+		// The text it went on from is part of its own.
+		this.#settle(this.#continued?.text);
 		const text = formatDictationText(this.segments, {
 			cleanSpeech: this.#port.cleanSpeech?.(),
 			fillerWords: this.#port.fillerWords?.()
@@ -185,17 +184,20 @@ export class DictationController {
 
 	/** Before a quit: what has to be waited for so that dictated words are not lost with the
 	 *  window, or null when there is nothing. It answers whether they still are only in this
-	 *  window — the clipboard refused them, or took too long. A copy refused earlier is tried
-	 *  once more. */
+	 *  window — the clipboard refused them, or took too long. The copy of a refused text on
+	 *  screen is tried once more. One from before a newer result is shown instead: writing it
+	 *  would replace what has been copied since. */
 	settleForQuit = (): (() => Promise<boolean>) | null => {
 		if (!this.holdsText) return null;
 		return async () => {
-			const refused = this.active || this.#finishing ? null : this.#refused;
+			const last = this.active || this.#finishing ? null : this.lastResult;
 			const result = await Promise.race([
-				refused ? this.#writeToClipboard(refused.text) : this.finish(true),
+				last?.text && !last.copied ? this.#writeToClipboard(last.text) : this.finish(true),
 				new Promise<undefined>((resolve) => setTimeout(resolve, CLIPBOARD_TIMEOUT_MS))
 			]);
-			const lost = result === undefined || (!!result?.text && !result.copied);
+			const refused = this.#refused.length > 0;
+			if (refused) this.#showRefused();
+			const lost = refused || result === undefined;
 			if (lost) this.#quitHeld = true;
 			return lost;
 		};
@@ -219,27 +221,36 @@ export class DictationController {
 	dismiss = (): void => {
 		clearTimeout(this.#copiedTimer);
 		this.copiedAgain = false;
-		this.lastResult = null;
+		this.#settle(this.lastResult?.text);
+		this.#showRefused();
 	};
 
 	dispose = (): void => {
 		clearTimeout(this.#copiedTimer);
 	};
 
+	/** `text` is no longer only in this window, or the operator has let it go. */
+	#settle(text: string | undefined): void {
+		this.#refused = this.#refused.filter((result) => result.text !== text);
+	}
+
+	#showRefused(): void {
+		this.lastResult = this.#refused.at(-1) ?? null;
+	}
+
 	async #writeToClipboard(text: string): Promise<DictationResult> {
 		this.copying = true;
+		let result: DictationResult = { text, copied: true, error: null };
 		try {
 			await this.#port.writeClipboard(text);
-			const result: DictationResult = { text, copied: true, error: null };
-			this.lastResult = result;
-			return result;
 		} catch (error) {
-			const result: DictationResult = { text, copied: false, error: asStatus(error) };
-			this.lastResult = result;
-			return result;
-		} finally {
-			this.copying = false;
+			result = { text, copied: false, error: asStatus(error) };
 		}
+		this.copying = false;
+		this.#settle(text);
+		if (!result.copied) this.#refused = [...this.#refused, result];
+		this.lastResult = result;
+		return result;
 	}
 }
 
