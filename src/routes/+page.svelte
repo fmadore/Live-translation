@@ -675,10 +675,7 @@
 {/if}
 
 {#if launch.consentAsk}
-	<ProviderConsentPrompt
-		vendor={$t.provider.vendor[launch.consentAsk]}
-		onChoice={launch.answerConsent}
-	/>
+	<ProviderConsentPrompt provider={launch.consentAsk} onChoice={launch.answerConsent} />
 {/if}
 
 {#if quit.hidePrompt}

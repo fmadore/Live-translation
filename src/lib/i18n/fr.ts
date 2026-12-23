@@ -1222,6 +1222,12 @@ export const fr: Messages = {
 			title: (vendor: string) => `Envoyer l’audio à ${vendor} ?`,
 			body: (vendor: string) =>
 				`Avec ce moteur, l’audio capté part de cet ordinateur vers ${vendor} pour être sous-titré, avec tout ce qui y est dit, y compris des noms et d’autres informations personnelles. Il est envoyé avec votre propre compte et votre clé d’API, selon les conditions de ${vendor}, qui peut vous le facturer. Le développeur de cette application ne reçoit rien.`,
+			dataUse: {
+				Gemini:
+					'Avec une clé Gemini gratuite, Google utilise cet audio pour améliorer ses produits et des personnes peuvent l’examiner, sauf dans l’EEE, en Suisse et au Royaume-Uni. Pour tout ce qui est confidentiel, utilisez la clé d’un projet avec facturation.',
+				Mistral:
+					'Mistral peut utiliser cet audio pour améliorer ses services, sauf si vous désactivez « Anonymous improvement data » dans son panneau d’administration, menu Privacy.'
+			},
 			note: 'Demandé une seule fois par fournisseur. La transcription locale et la démo intégrée n’envoient rien. La politique de confidentialité :',
 			send: (vendor: string) => `Envoyer à ${vendor}`,
 			cancel: 'Annuler'

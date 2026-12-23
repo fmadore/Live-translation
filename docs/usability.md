@@ -60,6 +60,9 @@ Windows Credential Manager (the Keychain on a Mac, or the desktop's keyring on L
 beside a saved key asks first: *Remove the … key?* names the engine and where the key is stored,
 **Keep key** has the focus and Escape keeps it, so a stray click does not cost a key you would have
 to fetch again from the provider. Both Gemini engines share one key, and so do both OpenAI engines.
+Before the first session with a provider, the app asks whether to send it your audio, and says what
+Google (with a free key) or Mistral may do with it beyond the captions; the
+[privacy policy](privacy.md#third-party-processing) has the details.
 
 Fresh installations open on Whisper with Base and automatic language detection. The pre-flight
 checklist's **Local transcription** row includes a direct download button showing the model's size

@@ -1283,6 +1283,14 @@ export const en = {
 			title: (vendor: string) => `Send audio to ${vendor}?`,
 			body: (vendor: string) =>
 				`With this engine, the audio you capture goes from this computer to ${vendor} to be captioned, with whatever is said in it, including names and other personal information. It goes under your own account and API key and ${vendor}’s terms, which may charge you for it. The developer of this app receives nothing.`,
+			/** The two companies that may use what they receive for more than the captions
+			 *  (docs/privacy.md, "Third-party processing"). Mistral's menus are in English only. */
+			dataUse: {
+				Gemini:
+					'With a free Gemini key, Google uses this audio to improve its products and people may review it, except in the EEA, Switzerland and the United Kingdom. For anything confidential, use a key from a project with billing.',
+				Mistral:
+					'Mistral may use this audio to improve its services, unless you turn off “Anonymous improvement data” in its Admin panel, under Privacy.'
+			},
 			note: 'Asked once for each provider. Local transcription and the built-in demo send nothing. The privacy policy:',
 			send: (vendor: string) => `Send to ${vendor}`,
 			cancel: 'Cancel'

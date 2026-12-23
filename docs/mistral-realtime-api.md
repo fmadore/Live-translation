@@ -26,6 +26,13 @@ verification of Realtime 2602 used Mistral's earlier guide, which Mistral now fi
 [deprecated pages](https://docs.mistral.ai/studio/audio/deprecated/speech_to_text/realtime_transcription),
 and its [client-auth page](https://docs.mistral.ai/studio/audio/deprecated/speech_to_text/realtime_transcription/client_auth).
 
+**What Mistral may do with the audio** (read 23 December 2026). It may use API input and output to
+improve its services, and in free mode to train its models; the customer can refuse at any time, in
+the Admin panel under *Privacy*, *Anonymous improvement data*
+([opting out](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training),
+[training](https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models)).
+The consent dialog, the home page and the [privacy policy](privacy.md#third-party-processing) say so.
+
 ## Scope
 
 `voxtral-mini-transcribe-realtime-3-1` (Voxtral Mini Transcribe Realtime 3.1, released 21

@@ -32,6 +32,16 @@ minute) and $15.00 per million text tokens out (about $0.0026 a minute), against
 $21.00, so $0.23–0.38 an hour instead of $0.30–0.54. The probes ran on it on 11 December
 2026 ([results](#re-verifying-against-the-live-endpoint)); repeat them before an event.
 
+**Free keys** (terms read 23 December 2026). A key whose project has no active billing account is an
+"unpaid service" in [Google's terms](https://aistudio.google.com/docs/terms): Google uses what is
+sent and returned to improve its products, human reviewers may read it, and nothing sensitive,
+confidential or personal should be sent. In the EEA, Switzerland and the United Kingdom the terms of
+the paid service apply to free keys too, without any of that. The consent dialog, the home page and
+the [privacy policy](privacy.md#third-party-processing) say so. **Open question, for Google:** the
+same terms allow "only Paid Services when making API Clients available to users in the European
+Economic Area, Switzerland, or the United Kingdom". They do not say whether that covers an app in
+which each user enters a key of their own.
+
 ## Gemini 4 Live Translate
 
 ### Connection and audio

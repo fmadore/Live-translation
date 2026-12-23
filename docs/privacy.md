@@ -2,7 +2,9 @@
 
 **Effective date:** 23 December 2026 (from the version after 2.6.0, the installed Windows app keeps a
 small log of its own problems on your computer, described under
-[Problem log](#problem-log-windows); it is never sent, and holds no captions, audio or keys)
+[Problem log](#problem-log-windows); it is never sent, and holds no captions, audio or keys. This
+version also says what Google and Mistral may do with the audio they receive, under
+[Third-party processing](#third-party-processing); what the app sends them has not changed)
 
 Previous version: 22 December 2026 (this version describes the app more completely; what it sends
 and keeps has not changed. It now says that Gemini subtitles also receive your chosen spoken
@@ -341,9 +343,25 @@ prices.
 Starting a cloud session streams audio directly to the provider you chose under your own account
 and terms. Before your first session or rehearsal with each provider, the app asks for
 confirmation: it names the provider, explains that captured audio goes there under your own
-account, API key and terms, and links to this policy. Nothing is sent unless you agree, and your
-answer is remembered locally for that provider. Deleting a provider's API key stops all traffic to
-it.
+account, API key and terms, says what Google or Mistral may do with it beyond the captions, and
+gives the address of this policy. Nothing is sent unless you agree, and your answer is remembered
+locally for that provider. Deleting a provider's API key stops all traffic to it.
+
+Two providers may use what they receive for more than your captions (their pages read on 23 December
+2026):
+
+- **Google, with a free Gemini key.** A key is free when its Google Cloud project has no active
+  billing account. Under [Google's terms](https://aistudio.google.com/docs/terms), Google then uses
+  what you send and what it returns to improve its products, and human reviewers may read and
+  annotate it, after it has been separated from your Google account and key. The terms ask you not
+  to send sensitive, confidential or personal information this way. With a key from a project with
+  billing, and with any key in the European Economic Area, Switzerland and the United Kingdom, Google
+  does not use it to improve its products; it keeps it for a limited time, to detect abuse and for
+  disclosures the law requires.
+- **Mistral.** Mistral may use what you send and what it returns to improve its services, and on its
+  free plan to train its models. You can refuse at any time: in Mistral's Admin panel, open
+  **Privacy** and turn off **Anonymous improvement data**
+  ([Mistral's instructions](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training)).
 
 With Mistral, Gemini or OpenAI subtitles, and with Gemini translation, any names and terms you
 entered are sent to that provider at session start alongside the audio to guide spelling: the

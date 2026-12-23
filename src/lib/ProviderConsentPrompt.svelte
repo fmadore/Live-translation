@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Asked once for each cloud provider, before audio is first sent to it (App Review
 	// Guideline 5.1.2(i); docs/decisions/2026-11-05-mac-app-store.md). It names the provider,
-	// says what goes to it and under whose account, and links to the privacy policy.
+	// says what goes to it, under whose account and what else the company may do with it, and
+	// links to the privacy policy.
 	// Escape and Cancel start nothing; only Send records the answer.
 
 	import ModalPrompt from './ModalPrompt.svelte';
@@ -9,14 +10,24 @@
 	import ToolButton from './ui/ToolButton.svelte';
 	import { t } from './i18n';
 	import { PAGES } from './pages.svelte';
+	import { providerKeyName } from './providers';
+	import type { Provider } from './types';
 
 	interface Props {
-		/** The provider's name as the engine picker shows it. */
-		vendor: string;
+		provider: Provider;
 		onChoice: (send: boolean) => void;
 	}
 
-	let { vendor, onChoice }: Props = $props();
+	let { provider, onChoice }: Props = $props();
+
+	/** The provider's name as the engine picker shows it. */
+	const vendor = $derived($t.provider.vendor[provider]);
+	const dataUse = $derived.by(() => {
+		const company = providerKeyName(provider);
+		return company === 'Gemini' || company === 'Mistral'
+			? $t.prompt.aiConsent.dataUse[company]
+			: null;
+	});
 
 	let cancelEl = $state<HTMLButtonElement | null>(null);
 
@@ -29,6 +40,9 @@
 
 <ModalPrompt title={$t.prompt.aiConsent.title(vendor)} onDismiss={() => onChoice(false)}>
 	<p>{$t.prompt.aiConsent.body(vendor)}</p>
+	{#if dataUse}
+		<p>{dataUse}</p>
+	{/if}
 	<!-- The address itself is the link's text: it can be read or copied without leaving the
 	     prompt. -->
 	<p class="note">

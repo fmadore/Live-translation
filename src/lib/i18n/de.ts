@@ -1211,6 +1211,12 @@ export const de: Messages = {
 			title: (vendor: string) => `Audio an ${vendor} senden?`,
 			body: (vendor: string) =>
 				`Mit dieser Engine geht das aufgenommene Audio von diesem Computer an ${vendor}, um untertitelt zu werden – mit allem, was darin gesagt wird, auch Namen und anderen personenbezogenen Daten. Es läuft über Ihr eigenes Konto und Ihren API-Schlüssel, zu den Bedingungen von ${vendor}, die Ihnen dafür Kosten berechnen können. Der Entwickler dieser App erhält nichts.`,
+			dataUse: {
+				Gemini:
+					'Mit einem kostenlosen Gemini-Schlüssel nutzt Google dieses Audio, um seine Produkte zu verbessern, und Menschen können es auswerten, außer im EWR, in der Schweiz und im Vereinigten Königreich. Für Vertrauliches verwenden Sie den Schlüssel eines Projekts mit Abrechnung.',
+				Mistral:
+					'Mistral kann dieses Audio nutzen, um seine Dienste zu verbessern. Abschalten lässt sich das im Admin-Bereich von Mistral unter Privacy: „Anonymous improvement data“.'
+			},
 			note: 'Wird einmal pro Anbieter gefragt. Lokale Transkription und die integrierte Demo senden nichts. Die Datenschutzerklärung:',
 			send: (vendor: string) => `An ${vendor} senden`,
 			cancel: 'Abbrechen'
