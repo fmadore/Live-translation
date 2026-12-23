@@ -112,7 +112,8 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   bare X11 window manager without one (or Xvfb) draws the overlay's background black.
 - **The tray needs AppIndicator.** Tauri's tray on Linux loads `libayatana-appindicator3` at
   run time, and the app stops at launch without it, so the `.deb` (Tauri adds it there) and the
-  `.rpm` (`tauri.linux.conf.json`) depend on it. GNOME shows the icon only with the
+  `.rpm` depend on it; the `.rpm` asks for the library itself, since Fedora and openSUSE name its
+  package differently. GNOME shows the icon only with the
   AppIndicator extension (Ubuntu ships it); the window and the overlay work without it.
 - **Whisper on the graphics processor through the Windows helper.** The Vulkan helper
   (`whisper-vulkan`) builds on Linux with the distribution's Vulkan headers and `glslc` (Ubuntu
@@ -158,7 +159,9 @@ GitHub).
 - **`.deb`** for Debian, Ubuntu and their derivatives:
   `sudo apt install ./Live.Translation_<version>_amd64.deb`, which also installs AppIndicator
   for the tray.
-- **`.rpm`** for Fedora and openSUSE: `sudo dnf install ./Live.Translation_<version>_x86_64.rpm`.
+- **`.rpm`** for Fedora: `sudo dnf install ./Live.Translation_<version>_x86_64.rpm`. For openSUSE,
+  `sudo zypper install --allow-unsigned-rpm` with the same file, from the version after 2.6.0: up to
+  2.6.0 it asked for a library by Fedora's name, so take the AppImage.
 - **AppImage** for any distribution with glibc 2.35 or later (Ubuntu 22.04 and later): make it
   executable (`chmod +x`) and run it.
 

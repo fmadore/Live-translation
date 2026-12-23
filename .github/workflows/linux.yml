@@ -135,8 +135,15 @@ jobs:
           grep -q libayatana-appindicator3-1 <<< "$deb_depends" \
             || { echo "::error::The .deb does not depend on AppIndicator; the tray would stop the app."; exit 1; }
           rpm_requires=$(rpm -qp --requires "$rpm")
-          grep -q libayatana-appindicator-gtk3 <<< "$rpm_requires" \
+          grep -Fxq 'libayatana-appindicator3.so.1()(64bit)' <<< "$rpm_requires" \
             || { echo "::error::The .rpm does not depend on AppIndicator; the tray would stop the app."; exit 1; }
+          # Fedora and openSUSE give the same library packages of different names, so the .rpm asks
+          # for the libraries. One name that only Fedora knows, and openSUSE refuses to install it.
+          named=$(grep -Fv -e '.so.' -e 'rpmlib(' <<< "$rpm_requires" | grep -Fxv xdg-utils || true)
+          if [ -n "$named" ]; then
+            echo "::error::The .rpm asks for packages by name: ${named//$'\n'/, }."
+            exit 1
+          fi
           deb_files=$(dpkg-deb --contents "$deb")
           for helper in whisper-vulkan transcribe-helper; do
             grep -Eq "(^|[ /])usr/bin/$helper\$" <<< "$deb_files" \

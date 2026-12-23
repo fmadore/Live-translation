@@ -49,8 +49,8 @@
         "section": "sound"
       },
       "rpm": {
-        "depends": ["libayatana-appindicator-gtk3", "xdg-utils"],
-        "recommends": ["vulkan-loader"]
+        "depends": ["xdg-utils"],
+        "recommends": ["libvulkan.so.1()(64bit)"]
       },
       "appimage": {
         "bundleMediaFramework": false
