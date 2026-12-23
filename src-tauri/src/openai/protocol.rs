@@ -117,9 +117,6 @@ pub struct ServerEvent {
     /// Incremental transcript text on `*output_transcript.delta` / `*input_transcript.delta`.
     #[serde(default)]
     pub delta: Option<String>,
-    /// Full transcript on a `*.done` / `*.completed` event, if the server sends one.
-    #[serde(default)]
-    pub transcript: Option<String>,
     /// Some event variants carry the text as `text` rather than `delta`.
     #[serde(default)]
     pub text: Option<String>,
@@ -129,12 +126,9 @@ pub struct ServerEvent {
 }
 
 impl ServerEvent {
-    /// Best-effort text payload (delta first, then text, then full transcript).
+    /// Best-effort text payload (delta first, then text).
     pub fn payload(&self) -> Option<&str> {
-        self.delta
-            .as_deref()
-            .or(self.text.as_deref())
-            .or(self.transcript.as_deref())
+        self.delta.as_deref().or(self.text.as_deref())
     }
 }
 
@@ -206,13 +200,5 @@ mod tests {
         let ev: ServerEvent = serde_json::from_str(raw).unwrap();
         assert!(ev.kind.ends_with("output_transcript.delta"));
         assert_eq!(ev.payload(), Some("Bonjour"));
-    }
-
-    #[test]
-    fn payload_falls_back_to_transcript_on_done() {
-        let raw = r#"{"type":"session.output_transcript.done","transcript":"Hello world"}"#;
-        let ev: ServerEvent = serde_json::from_str(raw).unwrap();
-        assert!(ev.kind.ends_with("output_transcript.done"));
-        assert_eq!(ev.payload(), Some("Hello world"));
     }
 }

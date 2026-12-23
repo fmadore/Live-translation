@@ -148,23 +148,11 @@ impl RealtimeProtocol for OpenAiConfig {
                 // only target-text activity should start the caption-finalize timer.
                 return MessageOutcome::caption(CaptionUpdate::Interim);
             }
-        } else if kind.ends_with("output_transcript.delta") {
-            if let Some(t) = ev.payload() {
-                acc.text.push_str(t);
-                return MessageOutcome::activity(CaptionUpdate::Interim);
-            }
-        } else if kind.ends_with("output_transcript.done")
-            || kind.ends_with("output_transcript.completed")
+        } else if kind.ends_with("output_transcript.delta")
+            && let Some(t) = ev.payload()
         {
-            // Some preview builds send an explicit completion; finalize immediately.
-            if !acc.is_empty() {
-                if acc.text.is_empty()
-                    && let Some(t) = ev.transcript.as_deref()
-                {
-                    acc.text.push_str(t);
-                }
-                return MessageOutcome::caption(CaptionUpdate::Final);
-            }
+            acc.text.push_str(t);
+            return MessageOutcome::activity(CaptionUpdate::Interim);
         }
 
         MessageOutcome::default()
@@ -245,33 +233,6 @@ mod tests {
                 Emitted::interim(0, "Hello", "Bonjour"),
             ]
         );
-    }
-
-    #[test]
-    fn an_explicit_done_finalizes_and_fills_a_missing_translation() {
-        let mut h = harness();
-        h.send(r#"{"type":"session.input_transcript.delta","delta":"Merci"}"#);
-        h.send(r#"{"type":"session.output_transcript.done","transcript":"Thank you"}"#);
-        h.send(r#"{"type":"session.output_transcript.delta","delta":"Next"}"#);
-        assert_eq!(
-            h.captions,
-            [
-                Emitted::interim(0, "", "Merci"),
-                Emitted::final_(0, "Thank you", "Merci"),
-                Emitted::interim(1, "Next", ""),
-            ]
-        );
-    }
-
-    #[test]
-    fn done_keeps_streamed_text_and_ignores_an_empty_turn() {
-        let mut h = harness();
-        h.send(r#"{"type":"session.output_transcript.done","transcript":"stray"}"#);
-        assert!(h.captions.is_empty(), "nothing to finalize yet");
-
-        h.send(r#"{"type":"session.output_transcript.delta","delta":"Streamed"}"#);
-        h.send(r#"{"type":"session.output_transcript.completed","transcript":"Different"}"#);
-        assert_eq!(h.captions[1], Emitted::final_(0, "Streamed", ""));
     }
 
     #[test]
