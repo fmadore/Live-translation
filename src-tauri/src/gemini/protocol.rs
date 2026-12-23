@@ -198,11 +198,14 @@ pub struct ServerMessage {
     /// segment, beside an empty `serverContent`. Observed on the wire, not in the guide.
     #[serde(default)]
     pub voice_activity: Option<VoiceActivity>,
-    /// Cumulative token counts for the current WebSocket session, reset on a new connection.
     #[serde(default)]
     pub usage_metadata: Option<UsageMetadata>,
 }
 
+/// Google's token counts. Its reference does not say whether they add up over the connection or
+/// count one message, and an hour of the one published series is $2.21 or a few cents depending
+/// on which, so they are logged and the cost meter keeps its estimate
+/// (`docs/gemini-live-api.md`, "What the token counts mean").
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageMetadata {

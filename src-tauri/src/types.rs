@@ -434,10 +434,10 @@ pub struct Caption<'a> {
     pub detected_language: Option<&'a str>,
 }
 
-/// Incremental real billing usage reported by a cloud provider (`usageMetadata` from Gemini
-/// Live, `usage.prompt_audio_seconds` from Mistral `transcription.done`). The frontend adds
-/// `cost_usd` to the track's reported total and switches that track from time estimates up to
-/// this point.
+/// Incremental real billing usage reported by a cloud provider (`usage.prompt_audio_seconds`
+/// from Mistral `transcription.done`, a `duration` from an OpenAI subtitle completion). The
+/// frontend adds `cost_usd` to the track's reported total and switches that track from time
+/// estimates up to this point.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageUpdate {

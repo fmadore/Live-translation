@@ -15,9 +15,7 @@ use super::protocol::{
     ACTIVITY_END, ACTIVITY_START, AUDIO_FRAME, AUDIO_STREAM_END, ServerMessage,
     TranscribeSetupMessage,
 };
-use super::{
-    TRANSCRIBE_INPUT_PER_M, TRANSCRIBE_OUTPUT_PER_M, UsageTracker, gemini_keepalive, gemini_request,
-};
+use super::{gemini_keepalive, gemini_request};
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageOutcome, RealtimeProtocol, TurnAccumulator, parse_or_log,
 };
@@ -283,7 +281,6 @@ impl GeminiTranscribeConfig {
             config: self,
             closed_without_final: false,
             hybrid_vad,
-            usage: UsageTracker::new(TRANSCRIBE_INPUT_PER_M, TRANSCRIBE_OUTPUT_PER_M),
         }
     }
 
@@ -293,7 +290,6 @@ impl GeminiTranscribeConfig {
             config: self,
             closed_without_final: false,
             hybrid_vad: Some(HybridVad::new(gate)),
-            usage: UsageTracker::new(TRANSCRIBE_INPUT_PER_M, TRANSCRIBE_OUTPUT_PER_M),
         }
     }
 }
@@ -308,7 +304,6 @@ pub struct GeminiTranscribeClient {
     closed_without_final: bool,
     /// Client-side Silero pause detector for Hybrid VAD (`audioStreamEnd: true` at real pauses).
     hybrid_vad: Option<HybridVad>,
-    usage: UsageTracker,
 }
 
 impl RealtimeProtocol for GeminiTranscribeClient {
@@ -384,14 +379,11 @@ impl RealtimeProtocol for GeminiTranscribeClient {
 
         if msg.setup_complete.is_some() {
             self.closed_without_final = false;
-            self.usage.reset();
             if let Some(vad) = &mut self.hybrid_vad {
                 vad.reset();
             }
         }
-        let usage = self.usage.observe(msg.usage_metadata.as_ref());
-        if let Some(mut outcome) = msg.control(self, "Gemini Transcribe error") {
-            outcome.usage = usage;
+        if let Some(outcome) = msg.control(self, "Gemini Transcribe error") {
             return outcome;
         }
 
@@ -408,9 +400,7 @@ impl RealtimeProtocol for GeminiTranscribeClient {
                     }
                     if !acc.is_empty() {
                         self.closed_without_final = true;
-                        let mut outcome = MessageOutcome::activity(CaptionUpdate::Final);
-                        outcome.usage = usage;
-                        return outcome;
+                        return MessageOutcome::activity(CaptionUpdate::Final);
                     }
                 }
                 _ => {}
@@ -418,18 +408,12 @@ impl RealtimeProtocol for GeminiTranscribeClient {
         }
 
         let Some(content) = msg.server_content else {
-            return MessageOutcome {
-                usage,
-                ..MessageOutcome::default()
-            };
+            return MessageOutcome::default();
         };
         if content.interim_input_transcription.is_some() {
             self.closed_without_final = false;
         } else if self.closed_without_final && content.input_transcription.is_some() {
-            return MessageOutcome {
-                usage,
-                ..MessageOutcome::default()
-            };
+            return MessageOutcome::default();
         }
         if content.input_transcription.is_some()
             && let Some(vad) = &mut self.hybrid_vad
@@ -439,13 +423,11 @@ impl RealtimeProtocol for GeminiTranscribeClient {
 
         // Empty finalized captions retract speculative text in both windows and the pending
         // transcript. Never archive an interim the server finalized as nothing.
-        let mut outcome = match apply_transcription(&content, acc) {
+        match apply_transcription(&content, acc) {
             Some(true) => MessageOutcome::activity(CaptionUpdate::Final),
             Some(false) => MessageOutcome::activity(CaptionUpdate::Interim),
             None => MessageOutcome::default(),
-        };
-        outcome.usage = usage;
-        outcome
+        }
     }
 
     fn finalize_after(&self) -> Option<Duration> {
@@ -864,9 +846,7 @@ mod client_tests {
     }
 
     #[test]
-    fn detected_language_codes_normalize_and_usage_tracks_deltas() {
-        use crate::realtime::test_support::Harness;
-
+    fn detected_language_codes_normalize_and_stay_with_their_turn() {
         assert_eq!(normalize_detected_language("fr-FR").as_deref(), Some("fr"));
         assert_eq!(
             normalize_detected_language("cmn-Hans-CN").as_deref(),
@@ -884,23 +864,13 @@ mod client_tests {
             crate::realtime::TurnCounter::default(),
         );
         let outcome = proto.handle_message(
-            r#"{"serverContent":{"inputTranscription":{"text":"مرحبا","languageCode":"ar-EG"}},"usageMetadata":{"promptTokenCount":2000,"responseTokenCount":100}}"#,
+            r#"{"serverContent":{"inputTranscription":{"text":"مرحبا","languageCode":"ar-EG"}}}"#,
             &mut acc,
         );
         assert_eq!(outcome.caption, CaptionUpdate::Final);
         assert_eq!(acc.detected_language.as_deref(), Some("ar"));
-        let usage = outcome.usage.expect("usage reported");
-        // 2000 * $2.50/M + 100 * $15.00/M = $0.0065
-        assert!((usage.cost_usd - 0.0065).abs() < 1e-9, "{usage:?}");
         acc.next_turn();
         assert_eq!(acc.detected_language, None);
-
-        let mut h = Harness::new(client());
-        let first = h.send(r#"{"usageMetadata":{"promptTokenCount":1000,"responseTokenCount":0}}"#);
-        assert!((first.usage.unwrap().cost_usd - 0.0025).abs() < 1e-9);
-        h.send(r#"{"setupComplete":{}}"#);
-        let after = h.send(r#"{"usageMetadata":{"promptTokenCount":1000,"responseTokenCount":0}}"#);
-        assert!((after.usage.unwrap().cost_usd - 0.0025).abs() < 1e-9);
     }
 
     fn client() -> GeminiTranscribeClient {

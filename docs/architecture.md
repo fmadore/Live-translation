@@ -224,14 +224,16 @@ is retried the same way, as Reconnecting, and the fifth such failure in a row en
 an accepted setup resets the count. When a WebSocket handshake or DeepL REST session request
 answers HTTP 429 or 503 with a numeric `Retry-After` header, the reconnect policy waits at
 least that many seconds (plus a 1 s margin and per-connection jitter, capped at 300 s) instead of
-retrying early. When a cloud provider reports actual billing usage (`usageMetadata` on Gemini
-Live, `usage.prompt_audio_seconds` on Mistral `transcription.done`, or the `duration` usage on
-each OpenAI subtitle completion), the runner emits incremental `usage` events so the cost meter
-and spending guard use real figures for the time a report covers, from the start of the
-connection that sent it, and time-based estimates for the rest: a connection that ended without
-a report keeps its estimate (`billing.ts`). A provider that sends no setup acknowledgement
-(DeepL alone) has accepted a connection once it is open, so one that it ends within
-five seconds (`UNCONFIRMED_OPEN`) without having sent a message counts as a failed setup too
+retrying early. When a cloud provider reports actual billing usage (`usage.prompt_audio_seconds`
+on Mistral `transcription.done`, or the `duration` usage on each OpenAI subtitle completion), the
+runner emits incremental `usage` events so the cost meter and spending guard use real figures for
+the time a report covers, from the start of the connection that sent it, and time-based estimates
+for the rest: a connection that ended without a report keeps its estimate (`billing.ts`). Gemini's
+token counts are only logged, because
+[what they count is not known](gemini-live-api.md#what-the-token-counts-mean). A provider that
+sends no setup acknowledgement (DeepL alone) has accepted a connection once it is open, so one that
+it ends within five seconds (`UNCONFIRMED_OPEN`) without having sent a message counts as a failed
+setup too
 (`policy::unconfirmed_end`); a connection that stays open, however quiet the room, does not. A
 provider that ends its session mid-stream (OpenAI's `session.closed`, Mistral's
 `transcription.done`, DeepL's `end_of_stream`) does not end the source either: its last caption

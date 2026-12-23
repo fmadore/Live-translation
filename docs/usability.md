@@ -99,9 +99,9 @@ break. Cloud connections close cleanly after flushing their final turn, so no au
 billed until you click **Resume**. The running cost estimate counts only streamed time per source,
 at each engine's own rate: ended streams stop ticking, and a source switched to offline Whisper
 costs nothing from that point on
-([local Whisper](local-whisper.md#when-a-cloud-engine-stops-continue-with-whisper)). Gemini
-(translation and subtitles), Mistral subtitles and OpenAI subtitles also report what they bill,
-which replaces the estimate for the time each report covers. With
+([local Whisper](local-whisper.md#when-a-cloud-engine-stops-continue-with-whisper)). Mistral
+subtitles and OpenAI subtitles also report what they bill, which replaces the estimate for the
+time each report covers; for the other engines the figure stays an estimate. With
 **Whisper**, Pause stops new audio from entering recognition or temporary storage while any queued
 speech finishes decoding. The built-in demo pauses between scripted lines.
 

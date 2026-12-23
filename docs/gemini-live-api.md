@@ -404,8 +404,31 @@ Speaker diarization and word-level timestamps are not available over the Live AP
 to eight hours and cannot serve this app. Finals (and interims, when present) carry the detected
 BCP-47 `languageCode`, which the client normalises (e.g. `fr-FR` → `fr`, `cmn-Hans-CN` → `zh`,
 `ar-EG` → `ar`) to show the detected language in the live rail and set caption `lang` and RTL
-text direction. Both Gemini Live clients also track cumulative `usageMetadata` token counts per
-connection and emit incremental USD deltas to the running cost meter.
+text direction.
+
+### What the token counts mean
+
+Server messages of both models carry `usageMetadata`, with `promptTokenCount` and
+`responseTokenCount`. Google's [reference](https://aistudio.google.com/api-reference/live) does
+not say whether they add up over the connection or count one message. From 2.3.0 to 2.6.0 the app
+took them for running totals, and let their increase replace the estimate in the cost meter. What
+is known (23 December 2026) does not support that:
+
+- The one series published for Live Translate, from the 3.5 preview on
+  [8 July 2026](https://discuss.ai.google.dev/t/gemini-3-5-live-translate-preview-usagemetadata-from-the-websocket-doesnt-match-actual-billing-shown-in-cloud-console-ai-studio-how-is-per-turn-cost-really-calculated/174060),
+  shows 25 and 25 on message after message. Google [bills](https://aistudio.google.com/docs/pricing)
+  "at a rate of 25 tokens per second of audio", so each message counts one second. Added up, an
+  hour of them is $2.21, the upper end of the published price; read as running totals, a few
+  cents at most, and the spending guard would never speak.
+- Its author found that the bill did not match that sum either, and the one answer on the forum
+  says that each turn bills its whole context again.
+
+Until a live session settles it, the counts are not billed from: both clients write them to the
+debug log, and the cost meter keeps its estimate, the price times the time streamed. Of
+[the probes below](#re-verifying-against-the-live-endpoint), `continuous_speech_turn_boundaries`
+prints each message's counts beside the seconds of audio sent, then what each reading comes to,
+to hold against the console's bill for that session; `every_frame_of_continuous_speech` prints
+Transcribe Live's.
 
 ## Re-verifying against the live endpoint
 
@@ -442,7 +465,8 @@ every sentence appears twice with no lost words.
 For Live Translate (`gemini::client::live_probe`), `system_instruction_glossary_and_echo` checks
 `setup.systemInstruction` setup acceptance (100 and 1,000 entries) plus live French-to-English
 translation and English echo (`echoTargetLanguage: true`), and
-`continuous_speech_turn_boundaries` checks 42 s of continuous English-to-French speech.
+`continuous_speech_turn_boundaries` checks 42 s of continuous English-to-French speech and prints
+[the token counts](#what-the-token-counts-mean) of every message.
 
 ## Target-language catalog
 
