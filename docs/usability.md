@@ -135,7 +135,7 @@ spending** offers three optional guards, each set to **Never** until you enable 
 
 The guard watches cloud engines only: the engines on your computer and the demo are free.
 
-![Settings, App tab: Minimize to tray, Cloud spending with idle pause and cost or duration warnings, and keyboard shortcuts.](assets/guides/spending-guard.png)
+![Settings, App tab: Minimize to tray, Cloud spending with idle pause and cost or duration warnings, and keyboard shortcuts.](assets/guides/spending-guard.webp)
 
 ### Notice on the overlay
 
@@ -151,7 +151,7 @@ video clip) stay until cleared; stopping the session always clears them.
 A long notice is drawn smaller to fit a shallow strip. It is never saved to the transcript, sent to
 Zoom or stored on disk.
 
-![Overlay controls in the running rail: caption size, Move and Hide overlay, saved positions (Projector bottom, Laptop top), Save position, and the Notice on the overlay form with presets and a custom message.](assets/guides/overlay-positions-notice.png)
+![Overlay controls in the running rail: caption size, Move and Hide overlay, saved positions (Projector bottom, Laptop top), Save position, and the Notice on the overlay form with presets and a custom message.](assets/guides/overlay-positions-notice.webp)
 
 ## Meeting profiles
 

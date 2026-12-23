@@ -14,6 +14,7 @@ which gives it the home page's masthead, palette and footer from
 heading, the section being read in the bar under the masthead and an *On this page* list. The
 user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
 *Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
+Search engines are asked to list the guides, the home page and the privacy policy, and no other page.
 
 These guides describe the latest version; what is newer than the last release says from which version
 it holds. [Releases](release-notes.md) says what each version brought and which one each Store has. The

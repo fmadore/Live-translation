@@ -88,9 +88,6 @@ with it.
 
 ## Recapturing
 
-The home page's hero, `docs/assets/hero.webp`, is `en/2-overlay.png` resized to 1600×900 (WebP,
-quality 86): export it again when that screenshot changes.
-
 Recapture whenever the interface these show changes. All but the Windows overlay come from a script:
 
 ```sh
@@ -100,13 +97,14 @@ npm run screenshots:store
 
 It opens the production interface in Edge, the engine WebView2 embeds, over the stand-in core of
 the style tests, plays the sample talk and writes over nine Microsoft Store files and ten Mac
-App Store ones in each language. Nothing is captured, sent or billed: the meters, captions,
-saved sessions and cost come from `e2e/store/`, where the talk is in `content.ts` and each image
-is one test in `screenshots.spec.ts`. Each set has the user agent of its own system on any
-machine, and with it that system's wording. `-- --project mac` takes one set, `-- -g " fr "` one
-language, and `BROWSER_PATH` names another Chromium where Edge is missing, as for the set of 22
-December 2026. Look at every image before uploading it, and at the app itself for what the
-script cannot show.
+App Store ones in each language. With each English one it writes the copy the home page's tour
+shows, in `docs/assets/tour/`: WebP, in well under half the bytes. Nothing is captured, sent or
+billed: the meters, captions, saved sessions and cost come from `e2e/store/`, where the talk is in
+`content.ts` and each image is one test in `screenshots.spec.ts`. Each set has the user agent of
+its own system on any machine, and with it that system's wording. `-- --project mac` takes one
+set, `-- -g " fr "` one language, and `BROWSER_PATH` names another Chromium where Edge is missing,
+as for the set of 22 December 2026. Look at every image before uploading it, and at the app itself
+for what the script cannot show.
 
 Take the Windows `2-overlay.png` by hand, from a sideloaded MSIX or a release build of the
 release's tag rather than a dev build. Launch the app on an unlocked desktop: an overlay created
@@ -114,3 +112,10 @@ while Windows is locked can stay invisible until it is moved and locked again.
 Check the current Microsoft
 [screenshot requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images)
 and the [Store rules](../store-updates.md#screenshots) first.
+
+The home page shows that one twice. `npm run screenshots:store -- --project windows -g "en 2-overlay"`
+writes the tour's copy of the file you took. The hero, `docs/assets/hero.webp`, is the same picture
+at 1600×900 (WebP, quality 86): export it by hand.
+
+The guides have pictures of their own, in `docs/assets/guides/`. No store asks for them, so they
+are kept as WebP alone, at the same quality.

@@ -36,7 +36,7 @@ Captions** stores up to six named placements. Clicking any saved position moves 
 immediately without entering move mode or reloading a meeting profile; saving again under the same
 name updates it.
 
-![Saved overlay positions (Projector bottom, Laptop top), Save position, and the Notice on the overlay controls in the running rail.](assets/guides/overlay-positions-notice.png)
+![Saved overlay positions (Projector bottom, Laptop top), Save position, and the Notice on the overlay controls in the running rail.](assets/guides/overlay-positions-notice.webp)
 
 When both sources have visible captions, system audio sits above the microphone with origin labels
 and shares the available height; a single visible source uses the full strip without a label. If
@@ -73,7 +73,7 @@ share the window. Resizing, changing fonts, adding a second source, or provider 
 reflow text.
 The backing is even across the reading area, so top-aligned text is readable over light content.
 
-![Stable reading on the overlay over a light slide: three left-aligned lines of English captions on an even dark backing.](assets/guides/stable-reading-overlay.png)
+![Stable reading on the overlay over a light slide: three left-aligned lines of English captions on an even dark backing.](assets/guides/stable-reading-overlay.webp)
 
 ## Hide filler words
 
@@ -100,7 +100,7 @@ While the option is on, **Settings → Reading** shows the active list under it
 word, including the built-in ones, add words one at a time, and use **Reset to defaults**. Each
 change reaches the overlay at once, without restarting the session.
 
-![Settings, Reading tab: Caption layout set to Stable reading, Hide filler words on with its word list (um, uh, erm, hmm, euh, heu), an Add a word field and Reset to defaults.](assets/guides/reading-settings.png)
+![Settings, Reading tab: Caption layout set to Stable reading, Hide filler words on with its word list (um, uh, erm, hmm, euh, heu), an Add a word field and Reset to defaults.](assets/guides/reading-settings.webp)
 
 - **Whole words only.** A listed word matches only between spaces or punctuation, in any
   script and without regard to case; `eh` never matches inside `ehé`. It is removed wherever it
@@ -146,7 +146,7 @@ centre on the same line, whatever the width of the labels beside them. The origi
 shown, goes under the first language only: the second comes from the same speech. Snap to bottom
 sizes the strip for up to four rows.
 
-![The overlay with two speakers, each captioned in French and English: the names Remote and Room each stand once beside a rule, with the two languages of that speaker next to it.](assets/guides/two-languages-overlay.png)
+![The overlay with two speakers, each captioned in French and English: the names Remote and Room each stand once beside a rule, with the two languages of that speaker next to it.](assets/guides/two-languages-overlay.webp)
 
 ## Recent context and the transcript
 

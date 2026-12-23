@@ -12,6 +12,12 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 const DOCS = join(process.cwd(), 'docs');
+const read = (...path: string[]) => readFileSync(join(DOCS, ...path), 'utf8');
+
+/** The user guides, from the list the pages take their names and the links at their foot from. */
+const GUIDES = [
+	...read('_data', 'guides.yml').matchAll(/^- page: (.+)\.md\n\s+title: (.+)\n\s+blurb: (.+)$/gm)
+].map(([, name, title, blurb]) => ({ name, title, blurb }));
 
 function markdownFiles(dir: string): string[] {
 	return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -129,7 +135,7 @@ describe('Markdown links in docs/', () => {
 });
 
 describe('the public home page, docs/index.html', () => {
-	const page = readFileSync(join(DOCS, 'index.html'), 'utf8');
+	const page = read('index.html');
 	// Attributes only, so the comment at the top of the file, which names paths, is not read.
 	const body = page.replace(/<!--[\s\S]*?-->/g, '');
 	const targets = [
@@ -162,21 +168,27 @@ describe('the public home page, docs/index.html', () => {
 		expect(anchors.filter((anchor) => !ids.has(anchor.slice(1)))).toEqual([]);
 	});
 
-	// The pages take the list at their foot from `_data/guides.yml`.
 	it('lists the guides as the pages do, in the same words', () => {
-		const list = [
-			...readFileSync(join(DOCS, '_data', 'guides.yml'), 'utf8').matchAll(
-				/^- page: (.+)\.md\n\s+title: (.+)\n\s+blurb: (.+)$/gm
-			)
-		].map(([, name, title, blurb]) => ({ name, title, blurb }));
 		const guides = /<section id="guides"[\s\S]*?<\/section>/.exec(body)?.[0] ?? '';
 		const shown = [
 			...guides.matchAll(
 				/<a href="(.+?)\.html">\s*<strong>(.+?)<\/strong>\s*<span\s*>([\s\S]+?)<\/span\s*>/g
 			)
 		].map(([, name, title, blurb]) => ({ name, title, blurb: blurb.replace(/\s+/g, ' ') }));
-		expect(list.length).toBeGreaterThan(10);
-		expect(shown).toEqual(list);
+		expect(GUIDES.length).toBeGreaterThan(10);
+		expect(shown).toEqual(GUIDES);
+	});
+
+	// A screenshot as the Stores want it, in PNG, is more than twice the size.
+	it('shows its pictures as WebP, and so do the guides', () => {
+		const pictures = [
+			...targets,
+			...GUIDES.flatMap(({ name }) => markdownTargets(read(`${name}.md`)))
+		].filter((target) => !isExternal(target) && /\.(png|jpe?g|gif|webp)$/.test(target));
+		expect(pictures.length).toBeGreaterThan(30);
+		expect(pictures.filter((picture) => !picture.endsWith('.webp'))).toEqual([
+			'apple-touch-icon.png'
+		]);
 	});
 
 	it('describes every image', () => {
@@ -190,5 +202,28 @@ describe('the public home page, docs/index.html', () => {
 	// way round that.
 	it('carries no tip or payment link', () => {
 		expect(body).not.toMatch(/buymeacoffee|ko-fi|paypal|patreon/i);
+	});
+});
+
+// GitHub Pages renders the layout, so only its text can be read here.
+describe('what the site tells search engines', () => {
+	const layout = read('_layouts', 'default.html');
+
+	it('leads them to the pages for users, not to the notes for developers', () => {
+		expect(layout).toMatch(
+			/\{%- if guide or is_privacy %\}\s*<link rel="canonical"[^>]+>\s*\{%- else %\}\s*<meta name="robots" content="noindex" \/>\s*\{%- endif %\}/
+		);
+		expect([...read('sitemap.xml').matchAll(/<loc>\{\{ (\S+)/g)].map((m) => m[1])).toEqual([
+			"'/'",
+			'guide.page',
+			"'/privacy.html'"
+		]);
+		// A page a crawler may not fetch is a page whose tag it never sees.
+		expect(read('robots.txt')).not.toMatch(/^Disallow:/m);
+	});
+
+	it('describes each page, not the app on every page', () => {
+		expect(layout.match(/ content="\{\{ page_description \| escape_once \}\}"/g)).toHaveLength(2);
+		expect(new Set(GUIDES.map((guide) => guide.blurb)).size).toBe(GUIDES.length);
 	});
 });

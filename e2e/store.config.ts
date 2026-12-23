@@ -1,7 +1,8 @@
 // `npm run screenshots:store`: the Microsoft Store and Mac App Store screenshots, in English,
-// French and German, written over `docs/store-screenshots`. Not a test and not part of
-// `verify`: run it after `npm run build` when the interface they show has changed, and look at
-// every image before uploading it (`docs/store-screenshots/README.md`).
+// French and German, written over `docs/store-screenshots`, and the website's copies of the
+// English ones, over `docs/assets/tour`. Not a test and not part of `verify`: run it after
+// `npm run build` when the interface they show has changed, and look at every image before
+// uploading it (`docs/store-screenshots/README.md`).
 //
 // In Edge, the engine WebView2 embeds; `BROWSER_PATH` names another Chromium where there is none.
 // The interface takes each system's wording from the user agent (`src/lib/platform.ts`), so each

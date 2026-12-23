@@ -4,7 +4,8 @@
 small log of its own problems on your computer, described under
 [Problem log](#problem-log-windows); it is never sent, and holds no captions, audio or keys. This
 version also says what Google and Mistral may do with the audio they receive, under
-[Third-party processing](#third-party-processing); what the app sends them has not changed)
+[Third-party processing](#third-party-processing), and what a visit to [the website](#the-website)
+sends. What the app sends has not changed)
 
 Previous version: 22 December 2026 (this version describes the app more completely; what it sends
 and keeps has not changed. It now says that Gemini subtitles also receive your chosen spoken
@@ -356,6 +357,18 @@ kinds of request on its own: the optional daily version check to GitHub, on copi
 GitHub, and, in the Mac App Store build, the request to Apple's App Store at launch for the tip
 prices.
 
+## The website
+
+This policy and the guides are at <https://live-translation.frederickmadore.com/>, on GitHub Pages,
+and GitHub logs the IP address of everyone who opens a page there, for security. The home page also
+loads two badges, from Microsoft (`get.microsoft.com`) and Apple
+(`toolbox.marketingtools.apple.com`), and asks GitHub (`api.github.com`) which files the latest
+release has, so that its download buttons lead straight to them.
+
+The website sets no cookies, has no accounts, forms or analytics, and loads nothing from anyone
+else. The developer sees GitHub's totals of downloads and of visits to the code repository, which
+name nobody.
+
 ## Third-party processing
 
 Starting a cloud session streams audio directly to the provider you chose under your own account
@@ -418,8 +431,8 @@ The built-in demonstration and local transcription (Whisper and Cohere Transcrib
 English translation alike) contact none of these services. Captions shared with Zoom are governed by the
 [Zoom Privacy Statement](https://www.zoom.com/en/trust/privacy/privacy-statement/) and the meeting
 host's settings. Model downloads are covered by the
-[Hugging Face privacy policy](https://huggingface.co/privacy). GitHub version checks are covered
-by the
+[Hugging Face privacy policy](https://huggingface.co/privacy). GitHub version checks, and visits to
+the website, are covered by the
 [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Children

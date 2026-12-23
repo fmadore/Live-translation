@@ -1,4 +1,5 @@
-# Every page of the site may be crawled; the sitemap lists the ones worth indexing.
+# Every page may be fetched, the developers' notes too: the tag that keeps those out of search
+# results (_layouts/default.html) works only on a page a crawler may read.
 User-agent: *
 Allow: /
 

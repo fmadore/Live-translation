@@ -3,7 +3,11 @@
 // and no provider is called. The two projects are the two listings: Windows in the Dark theme,
 // macOS in the Light one. The Windows `2-overlay.png` is not taken here: it is a photograph of
 // the overlay over a slide on a real desktop.
+//
+// The website's tour shows the same pictures, so each run also writes its copies.
 
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { Caption, Origin, StartOptions } from '../../src/lib/types';
 import { FakeCore } from '../style/fakeCore';
@@ -133,6 +137,34 @@ const scrollToTop = (page: Page, heading: string, margin = 12) =>
 const file = (locale: Locale, name: string) =>
 	`docs/store-screenshots/${onMac() ? 'mac/' : ''}${locale}/${name}.png`;
 
+/** The languages the website's home page is in. */
+const WEBSITE: Locale[] = ['en'];
+
+/** Write the website's copy of a picture as WebP, which takes well under half the bytes: the
+ *  Stores want PNG. */
+async function copyForWebsite(page: Page, locale: Locale, name: string) {
+	if (!WEBSITE.includes(locale)) return;
+	const png = file(locale, name);
+	const blank = await page.context().newPage();
+	const webp = await blank.evaluate(
+		async (data) => {
+			const image = new Image();
+			image.src = `data:image/png;base64,${data}`;
+			await image.decode();
+			const canvas = document.createElement('canvas');
+			canvas.width = image.naturalWidth;
+			canvas.height = image.naturalHeight;
+			canvas.getContext('2d')?.drawImage(image, 0, 0);
+			return canvas.toDataURL('image/webp', 0.86).split(',')[1];
+		},
+		readFileSync(png, 'base64')
+	);
+	await blank.close();
+	const copy = png.replace('store-screenshots', 'assets/tour').replace(/png$/, 'webp');
+	mkdirSync(dirname(copy), { recursive: true });
+	writeFileSync(copy, webp, 'base64');
+}
+
 async function shoot(app: Operator, locale: Locale, name: string) {
 	await settle(app);
 	// No focus ring: the window is shown as a mouse leaves it.
@@ -142,6 +174,7 @@ async function shoot(app: Operator, locale: Locale, name: string) {
 		animations: 'disabled',
 		caret: 'hide'
 	});
+	await copyForWebsite(app.page, locale, name);
 }
 
 for (const locale of LOCALES) {
@@ -166,6 +199,7 @@ for (const locale of LOCALES) {
 		});
 
 		test('2-overlay', async ({ page }) => {
+			if (!onMac()) await copyForWebsite(page, locale, '2-overlay');
 			test.skip(!onMac(), 'taken by hand on Windows');
 			// The overlay's own window, see-through where the app leaves it so, then laid over the
 			// slide where macOS would show it.
@@ -190,6 +224,7 @@ for (const locale of LOCALES) {
 			await page.setContent(slide(say.slide, overlay.toString('base64'), strip));
 			await page.locator('img').evaluate((img: HTMLImageElement) => img.decode());
 			await page.screenshot({ path: file(locale, '2-overlay') });
+			await copyForWebsite(page, locale, '2-overlay');
 		});
 
 		/** A Gemini session on system audio in two caption languages, under way. */

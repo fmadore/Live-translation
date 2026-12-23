@@ -1115,7 +1115,7 @@ of the contract, sharing the `openai-api-key` credential; `StatusUpdate` gains a
   rollout not recorded).
 - [x] **Mac:** the 1.16.0 build uploaded from its tag (build 9, run 45222738780) and submitted
   for review on 23 November 2026, after 1.13.1 was withdrawn from a twelve-day wait
-  ([status](../mac-app-store.md#status-22-december-2026)); release automatic once approved.
+  ([status](../mac-app-store.md#status)); release automatic once approved.
 - [ ] **Mac, TestFlight:** the system-wide keys in the sandbox, and continuing with Whisper after
   a cloud source ends.
 - [ ] Partner Center *Website* (and *Support*, if wanted) and the App Store Connect *Marketing
