@@ -1,13 +1,13 @@
-import { derived, get, writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { asStatus } from './errors';
 import {
-	applyStatus,
 	beginSession,
+	endRun,
 	endTranscriptSession,
-	heldRunEnd,
-	coreHoldsSession,
 	isRunning,
+	noteNumber,
 	pauseRequested,
+	runOver,
 	sourcesActive,
 	statusMessage
 } from './stores';
@@ -16,30 +16,6 @@ import { secondCaptionLanguageOf, type SourceSwitch, type StartOptions } from '.
 import { captionLanguageError } from './languages';
 import { spokenLanguageFor } from './providers';
 import { locale, t } from './i18n';
-
-/** How long Stop waits for the run's end to reach the window once the core has answered. */
-const IDLE_WAIT_MS = 1000;
-
-/** The core's whole-session Idle, the run's last status. The core sends it, and the last captions
- *  before it, ahead of its answer to Stop, but events and answers travel separately: closing the
- *  record or copying a dictation on the answer alone could miss the last words. The sources'
- *  own states are not enough: one whose device failed has ended before its last words arrive. */
-function runEnded(): Promise<void> {
-	return new Promise((resolve) => {
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		let unsubscribe: (() => void) | undefined;
-		const done = () => {
-			clearTimeout(timer);
-			unsubscribe?.();
-			resolve();
-		};
-		timer = setTimeout(done, IDLE_WAIT_MS);
-		const open = derived([isRunning, coreHoldsSession], ([running, held]) => running || held);
-		unsubscribe = open.subscribe((on) => {
-			if (!on) queueMicrotask(done);
-		});
-	});
-}
 
 /** Own start/stop serialization separately from page rendering. A stop requested during
  * startup waits for that startup; it must not silently return while capture comes alive. */
@@ -57,7 +33,7 @@ export function createSessionController(
 	}
 ) {
 	const busy = writable(false);
-	let startup: Promise<unknown> | null = null;
+	let startup: Promise<number> | null = null;
 	let switching: Promise<void> | null = null;
 	let stopping: Promise<void> | null = null;
 
@@ -91,11 +67,11 @@ export function createSessionController(
 			const work = Promise.resolve().then(() => port.startSession(run));
 			startup = work;
 			try {
-				await work;
+				noteNumber(await work);
 				return true;
 			} catch (error) {
-				// The core sends no Idle for a start that failed; the window ends the run itself.
-				applyStatus({ state: 'idle' }, { local: true });
+				// The core sends no Idle for a start that failed.
+				endRun();
 				statusMessage.set(asStatus(error));
 				return false;
 			} finally {
@@ -138,12 +114,13 @@ export function createSessionController(
 			busy.set(true);
 			stopping = (async () => {
 				await startup?.catch(() => {});
-				// A held run ended when its last source did, not when it is stopped.
-				const heldEnd = heldRunEnd();
 				try {
-					await port.stopSession();
-					await runEnded();
-					await endTranscriptSession(heldEnd);
+					const ended = await port.stopSession();
+					// With nothing to stop, the core sends no Idle.
+					if (ended === null) endRun();
+					else await runOver(ended);
+					// Its record is closed by now; this waits until it is written.
+					await endTranscriptSession();
 				} catch (error) {
 					statusMessage.set(asStatus(error));
 				} finally {

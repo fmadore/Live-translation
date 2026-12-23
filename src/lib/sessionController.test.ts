@@ -5,6 +5,7 @@ import {
 	applyStatus,
 	clearTranscript,
 	describeStatus,
+	inThisRun,
 	isRunning,
 	options,
 	pauseRequested,
@@ -12,11 +13,29 @@ import {
 	statusMessage
 } from './stores';
 import { locale, t } from './i18n';
+import type { StatusUpdate } from './types';
 
 beforeEach(() => {
 	applyStatus({ state: 'idle' });
 	clearTranscript();
 });
+
+/** The newest run's number: they go on from one test to the next, as from one run to the next. */
+let newest = 0;
+
+/** A controller on a core that numbers its runs, and sends Idle before it answers Stop. */
+function fakeCore() {
+	/** A status of a run, the newest unless said otherwise, as the page hears it. */
+	const hear = (status: StatusUpdate, run = newest) => inThisRun(applyStatus)({ ...status, run });
+	const startSession = vi.fn(async () => ++newest);
+	const stopSession = vi.fn(async (): Promise<number | null> => {
+		hear({ state: 'idle' });
+		return newest;
+	});
+	const pauseSession = vi.fn(async () => {});
+	const controller = createSessionController({ startSession, stopSession, pauseSession });
+	return { controller, startSession, stopSession, pauseSession, hear };
+}
 
 /** The status line as the operator would read it now. */
 function statusLine(): string {
@@ -112,30 +131,26 @@ describe('session coordination', () => {
 
 		/** A run that started and then ended by itself: the core still holds it. */
 		async function endedByItself() {
-			const stopSession = vi.fn().mockImplementation(async () => applyStatus({ state: 'idle' }));
-			const startSession = vi.fn().mockResolvedValue(undefined);
-			const controller = createSessionController({
-				startSession,
-				stopSession,
-				pauseSession: vi.fn()
-			});
+			const core = fakeCore();
+			const { controller, hear } = core;
 			expect(await controller.start(get(options))).toBe(true);
-			applyStatus({ state: 'running', origin: 'microphone' });
-			applyStatus({ state: 'error', origin: 'microphone', message: failure });
+			hear({ state: 'running', origin: 'microphone' });
+			hear({ state: 'error', origin: 'microphone', message: failure });
 			expect(get(isRunning)).toBe(false);
 			statusMessage.set('');
-			return { controller, startSession, stopSession };
+			return { ...core, old: newest };
 		}
 
 		it('is not taken for the new run ending when it arrives during the start', async () => {
-			const { controller, startSession } = await endedByItself();
-			startSession.mockImplementationOnce(async () =>
-				applyStatus({ state: 'idle', message: failure })
-			);
+			const { controller, startSession, hear, old } = await endedByItself();
+			startSession.mockImplementationOnce(async () => {
+				hear({ state: 'idle', message: failure }, old);
+				return ++newest;
+			});
 			expect(await controller.start(get(options))).toBe(true);
 			expect(get(sessionStartedAt)).not.toBeNull();
 			expect(get(statusMessage)).toBe('');
-			applyStatus({ state: 'running', origin: 'microphone' });
+			hear({ state: 'running', origin: 'microphone' });
 			expect(get(isRunning)).toBe(true);
 			await controller.stop();
 			expect(get(isRunning)).toBe(false);
@@ -143,52 +158,39 @@ describe('session coordination', () => {
 		});
 
 		it('is not taken for the new run ending when it arrives after the start call answered', async () => {
-			const { controller } = await endedByItself();
+			const { controller, hear, old } = await endedByItself();
 			expect(await controller.start(get(options))).toBe(true);
 			const startedAt = get(sessionStartedAt);
-			applyStatus({ state: 'idle', message: failure });
+			hear({ state: 'idle', message: failure }, old);
 			expect(get(sessionStartedAt)).toBe(startedAt);
 			expect(get(statusMessage)).toBe('');
-			applyStatus({ state: 'connecting', origin: 'microphone' });
-			applyStatus({ state: 'running', origin: 'microphone' });
+			hear({ state: 'connecting', origin: 'microphone' });
+			hear({ state: 'running', origin: 'microphone' });
 			expect(get(isRunning)).toBe(true);
 			expect(get(sessionStartedAt)).toBe(startedAt);
 
-			// Only one was due: the next whole-session Idle is this run's own end.
-			applyStatus({ state: 'idle' });
+			hear({ state: 'idle' });
 			expect(get(isRunning)).toBe(false);
 			expect(get(sessionStartedAt)).toBeNull();
 		});
 
 		it('still lets Stop end a run pressed straight after its Start', async () => {
-			const { controller } = await endedByItself();
+			const { controller, hear, old } = await endedByItself();
 			expect(await controller.start(get(options))).toBe(true);
 			// The old run's Idle, then Stop's own, before any source of the new run reported.
-			applyStatus({ state: 'idle', message: failure });
+			hear({ state: 'idle', message: failure }, old);
 			await controller.stop();
 			expect(get(sessionStartedAt)).toBeNull();
 			expect(get(statusMessage)).toBe('');
 		});
 
 		it('keeps a failed start’s reason when the old run’s Idle lands after it', async () => {
-			const { controller, startSession } = await endedByItself();
+			const { controller, startSession, hear, old } = await endedByItself();
 			startSession.mockRejectedValueOnce(new Error('missing credential'));
 			expect(await controller.start(get(options))).toBe(false);
 			expect(get(sessionStartedAt)).toBeNull();
-			applyStatus({ state: 'idle' });
+			hear({ state: 'idle' }, old);
 			expect(statusLine()).toContain('missing credential');
-			// That Idle was the one due; a later one is honoured again.
-			applyStatus({ state: 'idle' });
-			expect(get(statusMessage)).toBe('');
-		});
-
-		it('is not expected after a run the core answered with its own Idle', async () => {
-			const { controller } = await endedByItself();
-			await controller.stop();
-			expect(await controller.start(get(options))).toBe(true);
-			// Stop pressed before any source reported: its Idle ends the run at once.
-			await controller.stop();
-			expect(get(sessionStartedAt)).toBeNull();
 		});
 	});
 
@@ -206,17 +208,12 @@ describe('session coordination', () => {
 
 	it('serializes Stop behind startup and coalesces repeated stops', async () => {
 		let finish!: () => void;
-		const startSession = vi.fn().mockReturnValue(
-			new Promise<void>((resolve) => {
-				finish = resolve;
+		const { controller, startSession, stopSession } = fakeCore();
+		startSession.mockReturnValueOnce(
+			new Promise((resolve) => {
+				finish = () => resolve(++newest);
 			})
 		);
-		const stopSession = vi.fn().mockResolvedValue(undefined);
-		const controller = createSessionController({
-			startSession,
-			stopSession,
-			pauseSession: vi.fn()
-		});
 		const starting = controller.start(get(options));
 		expect(await controller.start(get(options))).toBe(false);
 		const stopping = controller.stop();
@@ -232,29 +229,27 @@ describe('session coordination', () => {
 
 	// The core sends the last captions and the Idle before it answers Stop, but the window can
 	// receive the answer first.
-	it('stays busy until the run’s end reaches the window, and no longer than a second', async () => {
-		vi.useFakeTimers();
-		try {
-			const controller = createSessionController({
-				startSession: vi.fn(),
-				stopSession: vi.fn().mockResolvedValue(undefined),
-				pauseSession: vi.fn()
-			});
-			for (const reported of [true, false]) {
-				applyStatus({ state: 'running', origin: 'microphone' });
-				let stopped = false;
-				const stopping = controller.stop().then(() => (stopped = true));
-				await vi.advanceTimersByTimeAsync(500);
-				expect(stopped).toBe(false);
-				if (reported) applyStatus({ state: 'idle' });
-				await vi.advanceTimersByTimeAsync(reported ? 0 : 500);
-				expect(stopped).toBe(true);
-				await stopping;
-				applyStatus({ state: 'idle' });
-			}
-		} finally {
-			vi.useRealTimers();
-		}
+	it('stays busy until the run’s end reaches the window', async () => {
+		const { controller, stopSession, hear } = fakeCore();
+		await controller.start(get(options));
+		hear({ state: 'running', origin: 'microphone' });
+		stopSession.mockImplementationOnce(async () => newest);
+		const stopping = controller.stop();
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(get(controller.busy)).toBe(true);
+		expect(get(isRunning)).toBe(true);
+		hear({ state: 'idle' });
+		await stopping;
+		expect(get(controller.busy)).toBe(false);
+	});
+
+	it('ends the run itself when the core has none to stop', async () => {
+		const { controller, stopSession, hear } = fakeCore();
+		await controller.start(get(options));
+		hear({ state: 'running', origin: 'microphone' });
+		stopSession.mockResolvedValueOnce(null);
+		await controller.stop();
+		expect(get(isRunning)).toBe(false);
 	});
 
 	it('pauses and resumes a running session, and ignores a pause with none running', async () => {

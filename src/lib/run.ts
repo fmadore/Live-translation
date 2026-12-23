@@ -1,0 +1,100 @@
+// The window's record of a run: a session, a rehearsal or a dictation, from the moment Start is
+// asked for until the core has ended it. There is one at a time. The last one stays here once it
+// is over, and before the first there is an empty one.
+//
+// The core numbers each run (`src-tauri/src/session/run.rs`). Its events carry the number and its
+// answers to Start and Stop give it, because the two keep no order between them: it is the
+// number, never the moment something arrives, that says which run it is about.
+//
+// `sessionStatus.ts` moves the record on from what the core reports.
+
+import { derived, get, writable } from 'svelte/store';
+import type { OfRun, StartOptions } from './types';
+
+/** What a run is for: captions from the room, the bundled sample recording instead of live
+ *  audio, or a quick dictation to the clipboard. */
+export type RunKind = 'live' | 'rehearsal' | 'dictation';
+
+type RunPhase =
+	/** Asked for; no source has reported yet. */
+	| 'starting'
+	/** At least one source is active: connecting, running, reconnecting or paused. */
+	| 'running'
+	/** The last source ended on a failure another engine can continue from, and the run is kept
+	 *  open while the fallback banner offers that (#248): the clock, the running layout and the
+	 *  history record carry on, as the core's session does. */
+	| 'held'
+	/** Every source has ended; the core still holds the session. */
+	| 'ending'
+	/** The core has ended it, or never started it. */
+	| 'over';
+
+export interface Run {
+	kind: RunKind;
+	phase: RunPhase;
+	/** Null until the core has given it. */
+	number: number | null;
+	/** Its start by this computer's clock, for the elapsed time and the running cost. Null once
+	 *  its sources have ended. */
+	startedAt: number | null;
+	/** While it is held, when its last source ended. */
+	heldSince: number | null;
+}
+
+const NO_RUN: Run = {
+	kind: 'live',
+	phase: 'over',
+	number: null,
+	startedAt: null,
+	heldSince: null
+};
+
+export const run = writable<Run>(NO_RUN);
+
+/** Record a run about to be asked of the core with `options`. */
+export function beginRun({ dictate, rehearsal }: StartOptions) {
+	const kind = dictate ? 'dictation' : rehearsal ? 'rehearsal' : 'live';
+	run.set({ ...NO_RUN, kind, phase: 'starting', startedAt: Date.now() });
+}
+
+/** The highest number the core has given a run so far. */
+let newest = 0;
+
+/** Note a number the core gave: the current run takes the first one above every earlier run's. */
+export function noteNumber(number: number) {
+	if (number > newest) {
+		newest = number;
+		run.update((current) => ({ ...current, number }));
+	}
+}
+
+/** `handler`, called for the current run's events alone: an earlier run's can still be on their
+ *  way. */
+export function inThisRun<T>(handler: (event: T) => void) {
+	return (event: T & OfRun) => {
+		noteNumber(event.run);
+		if (get(run).number === event.run) handler(event);
+	};
+}
+
+/** Wait until the run the core says it has stopped is over in this window too. The core sends the
+ *  Idle that ends it, and the last captions before that, ahead of its answer. */
+export async function runOver(number: number): Promise<void> {
+	noteNumber(number);
+	let unsubscribe = () => {};
+	await new Promise<void>((resolve) => {
+		unsubscribe = run.subscribe((current) => {
+			if (current.number !== number || current.phase === 'over') resolve();
+		});
+	});
+	unsubscribe();
+}
+
+/** Whether a source of the run is active. A paused session is still a session. */
+export const sourcesActive = derived(run, ({ phase }) => phase === 'running');
+
+/** Whether the run is on, so that Stop is there and the setup stays locked: a held run too, until
+ *  the operator continues or declines it. */
+export const isRunning = derived(run, ({ phase }) => phase === 'running' || phase === 'held');
+
+export const sessionStartedAt = derived(run, ({ startedAt }) => startedAt);

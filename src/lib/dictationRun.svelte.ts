@@ -7,7 +7,7 @@ import { fromStore, get } from 'svelte/store';
 import type { DictationController } from './dictationController.svelte';
 import type { LaunchController } from './launchController.svelte';
 import type { createSessionController } from './sessionController';
-import { isRunning, noteActivity, statusMessage } from './stores';
+import { isRunning, noteActivity, run, statusMessage } from './stores';
 import { api } from './tauri';
 import type { Caption } from './types';
 import { KEEPING_UP_SECONDS, whisperPendingSeconds } from './whisperProgress';
@@ -15,7 +15,7 @@ import { KEEPING_UP_SECONDS, whisperPendingSeconds } from './whisperProgress';
 interface DictationRunParts {
 	dictation: DictationController;
 	session: Pick<ReturnType<typeof createSessionController>, 'busy' | 'stop'>;
-	launch: Pick<LaunchController, 'kind' | 'opening'>;
+	launch: Pick<LaunchController, 'opening'>;
 	/** Whisper runs in this session, so there can be audio it has not transcribed yet. */
 	whisperRuns: () => boolean;
 }
@@ -66,7 +66,7 @@ export function createDictationRun({ dictation, session, launch, whisperRuns }: 
 		/** Take a caption of a dictation, so that it reaches neither the transcript nor the overlay;
 		 *  false when it is another run's. One that comes after its dictation has ended is dropped. */
 		noteCaption(caption: Caption): boolean {
-			if (launch.kind !== 'dictation') return false;
+			if (get(run).kind !== 'dictation') return false;
 			if (dictation.active) {
 				if (!(caption.final && !caption.text.trim())) noteActivity(caption.origin, 'caption');
 				dictation.noteCaption(caption);

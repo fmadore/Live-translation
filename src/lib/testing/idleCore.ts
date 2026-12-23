@@ -35,15 +35,21 @@ const INELIGIBLE_UPDATES: UpdateStatus = {
 /** How one command is answered. A thrown error, or a rejected promise, is the command failing. */
 export type CommandHandler = (args: Record<string, unknown>) => unknown;
 
+/** The newest run's number. It goes on from one stand-in core to the next: the window's modules
+ *  outlive a test, and expect a new run to have a higher number than any before it. */
+let run = 0;
+
 /** The runs of a stand-in core, numbered as the core numbers them (`session/run.rs`): each start
  *  takes the next number, and what is emitted from then on belongs to that run. A test that plays
  *  an earlier run's late event gives its number itself. */
 export function numberRuns() {
-	let run = 0;
 	let startedAt = 0;
 	let open = false;
 	const orElse = async (answer: unknown, number: number | null) => (await answer) ?? number;
 	return {
+		get newest() {
+			return run;
+		},
 		/** Answer `cmd`: a start or a stop with its run, where the test's own answer names none. */
 		answer(cmd: string, answer: () => unknown): unknown {
 			if (cmd === 'start_session') {

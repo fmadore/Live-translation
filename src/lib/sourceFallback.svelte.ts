@@ -11,9 +11,8 @@ import {
 	addMarker,
 	endHeldRun,
 	endsForFallback,
-	heldSince,
+	run,
 	sessionStartedAt,
-	sourcesActive,
 	statusMessage,
 	trackEngines
 } from './stores';
@@ -203,7 +202,7 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 
 	/** A held run nothing will continue goes back to ending as it always did. */
 	function releaseIfNothingToOffer() {
-		if (get(heldSince) === null || get(sourcesActive)) return;
+		if (get(run).phase !== 'held') return;
 		const now = whisperOffer(context());
 		const open = ended.some((origin) => now && !tried.includes(`${origin}:${now.to}`));
 		if (!open) endHeldRun();

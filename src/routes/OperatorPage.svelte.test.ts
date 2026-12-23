@@ -322,7 +322,7 @@ it('rehearses on the sample after a run that ended by itself, without its old fa
 
 	// As `SessionManager::start` does with a session nobody stopped: `stop_active` first.
 	core.handle('start_session', async () => {
-		await core.emit('status', { state: 'idle', message: failure } satisfies StatusUpdate);
+		await core.emit('status', { state: 'idle', message: failure, run: core.run - 1 });
 	});
 	await waitFor(() => expect(rehearse).toBeEnabled());
 	await fireEvent.click(rehearse);

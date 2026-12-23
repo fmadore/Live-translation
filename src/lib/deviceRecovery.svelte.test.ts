@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 
@@ -65,9 +65,19 @@ import Page from '../routes/+page.svelte';
 import { options, applyStatus, transcript, pushCaption, clearTranscript } from './stores';
 import { locale } from './i18n';
 import { aiConsent } from './aiConsent';
+import type { RunStatus, StatusUpdate } from './types';
 
 // The sessions below were started, so their provider was agreed to.
 aiConsent.set(['Gemini']);
+
+/** The newest run's number, and a status of that run as the core sends it. */
+let run = 0;
+const report = (status: StatusUpdate) =>
+	native.handlers.status({ ...status, run, elapsedMs: 0 } satisfies RunStatus);
+
+beforeEach(() => {
+	run += 1;
+});
 
 it('reselecting an application stops capture without widening scope or discarding text', async () => {
 	vi.clearAllMocks();
@@ -82,11 +92,12 @@ it('reselecting an application stops capture without widening scope or discardin
 		systemCapture: { kind: 'application', process: { pid: 123, createdAt: 'old' } }
 	});
 	native.stopSession.mockImplementation(async () => {
-		applyStatus({ state: 'idle' });
+		report({ state: 'idle' });
+		return run;
 	});
 	const view = render(Page);
 	await waitFor(() => expect(native.handlers.status).toBeTypeOf('function'));
-	native.handlers.status({ state: 'running', origin: 'microphone' });
+	report({ state: 'running', origin: 'microphone' });
 	pushCaption({
 		origin: 'microphone',
 		turnId: 1,
@@ -96,7 +107,7 @@ it('reselecting an application stops capture without widening scope or discardin
 		startMs: 0,
 		endMs: 100
 	});
-	native.handlers.status({
+	report({
 		state: 'error',
 		origin: 'system',
 		message: { id: 'error.systemCapture', detail: 'Application closed' }
@@ -131,14 +142,16 @@ it('keeps the failed endpoint until an explicit fallback and drains before resta
 	const order: string[] = [];
 	native.stopSession.mockImplementation(async () => {
 		order.push('stop');
-		applyStatus({ state: 'idle' });
+		report({ state: 'idle' });
+		return run;
 	});
 	native.startSession.mockImplementation(async () => {
 		order.push('start');
+		return ++run;
 	});
 	const view = render(Page);
 	await waitFor(() => expect(native.handlers.status).toBeTypeOf('function'));
-	native.handlers.status({ state: 'running', origin: 'microphone' });
+	report({ state: 'running', origin: 'microphone' });
 	pushCaption({
 		origin: 'microphone',
 		turnId: 1,
@@ -148,7 +161,7 @@ it('keeps the failed endpoint until an explicit fallback and drains before resta
 		startMs: 0,
 		endMs: 100
 	});
-	native.handlers.status({
+	report({
 		state: 'error',
 		origin: 'system',
 		message: { id: 'error.systemCapture', detail: 'Dock unplugged' }
@@ -184,8 +197,8 @@ it('tests audio while the capture-failure banner is up', async () => {
 	native.startAudioTest.mockResolvedValue(undefined);
 	const view = render(Page);
 	await waitFor(() => expect(native.handlers.status).toBeTypeOf('function'));
-	native.handlers.status({ state: 'running', origin: 'microphone' });
-	native.handlers.status({
+	report({ state: 'running', origin: 'microphone' });
+	report({
 		state: 'error',
 		origin: 'microphone',
 		message: { id: 'error.micCapture', detail: 'Headset unplugged' }

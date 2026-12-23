@@ -17,6 +17,8 @@ import { IDLE_CORE, numberRuns, type CommandHandler } from './idleCore';
 export interface TauriMock {
 	/** Every command the window invoked, in order. Event plumbing is not included. */
 	readonly calls: readonly { cmd: string; args: Record<string, unknown> }[];
+	/** The newest run's number. */
+	readonly run: number;
 	/** The arguments of each call to `cmd`, in order. */
 	callsTo(cmd: string): Record<string, unknown>[];
 	/** Answer `cmd` with `handler` from now on. */
@@ -70,6 +72,9 @@ export function mockTauri(label = 'operator'): TauriMock {
 
 	return {
 		calls,
+		get run() {
+			return runs.newest;
+		},
 		callsTo: (cmd) => calls.filter((call) => call.cmd === cmd).map((call) => call.args),
 		handle(cmd, handler) {
 			handlers.set(cmd, handler);

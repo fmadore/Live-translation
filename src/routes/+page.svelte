@@ -59,6 +59,8 @@
 	import {
 		sessionState,
 		isRunning,
+		run,
+		inThisRun,
 		statusMessage,
 		applyStatus,
 		applyUsage,
@@ -206,7 +208,7 @@
 		usesSystem,
 		tracks,
 		tags: costTags
-	} = $derived(runStreams($isRunning ? launch.kind : 'live', $options));
+	} = $derived(runStreams($isRunning ? $run.kind : 'live', $options));
 	// The estimate so far, worked out once: the rail shows it and the spending guard warns by it.
 	const costUsd = $derived(
 		ledgerCost(tracks, $options.provider, $billingChanges, clock.elapsedMs, $reportedUsage)
@@ -263,17 +265,19 @@
 				// A notice on the overlay waits for this after a break; free while there is none.
 				overlay.noteCaption();
 			}),
-			on.usage(applyUsage),
+			on.usage(inThisRun(applyUsage)),
 			on.level((l) => {
 				preflight.noteLevel(l);
 				if (l.rms > 0.02 && $isRunning) noteActivity(l.source, 'audio');
 				if (l.silenced && $isRunning) noteActivity(l.source, 'silenced');
 			}),
-			on.status((s) => {
-				applyStatus(s);
-				device.noteStatus(s);
-				fallback.noteStatus(s);
-			}),
+			on.status(
+				inThisRun((s) => {
+					applyStatus(s);
+					device.noteStatus(s);
+					fallback.noteStatus(s);
+				})
+			),
 			// Here rather than in `WhisperActivity`, which is mounted only once a run uses Whisper:
 			// the engine is reported as the model loads, before the first status.
 			on.whisperProgress(noteWhisperProgress),

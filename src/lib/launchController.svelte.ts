@@ -5,12 +5,8 @@ import { aiConsent, grantAiConsent, needsAiConsent } from './aiConsent';
 import { buildDictationOptions } from './dictation';
 import type { EngineBlocker } from './preflightController.svelte';
 import { spokenLanguageFor } from './providers';
-import { isRunning, options, sessionStartedAt, statusMessage } from './stores';
+import { isRunning, options, run, statusMessage } from './stores';
 import type { Provider, StartOptions } from './types';
-
-/** What a run is for: captions from the room, the bundled sample recording instead of live
- *  audio, or a quick dictation to the clipboard. */
-export type RunKind = 'live' | 'rehearsal' | 'dictation';
 
 /** What a launch reads from the rest of the page: the session it starts, and the readiness
  *  answers other controllers own. */
@@ -47,7 +43,7 @@ export class LaunchController {
 	readonly #port: LaunchPort;
 	readonly #options = fromStore(options);
 	readonly #running = fromStore(isRunning);
-	readonly #startedAt = fromStore(sessionStartedAt);
+	readonly #last = fromStore(run);
 	readonly #messages = fromStore(t);
 	readonly #locale = fromStore(locale);
 	readonly #agreed = fromStore(aiConsent);
@@ -59,15 +55,6 @@ export class LaunchController {
 		this.#sessionBusy = fromStore(port.sessionBusy);
 	}
 
-	/** What the last launch was for. It only ever reaches the backend as extra fields on the
-	 *  start call: writing them into the options store would persist them, and the next launch
-	 *  would silently rehearse instead of captioning the room.
-	 *
-	 *  Set by every launch and never reset, so what it shows is read only together with a
-	 *  running session (`rehearsalRunning`, `dictationRunning`): nothing about how a run ends,
-	 *  or about the Idle a start receives from the session it replaces, can take the
-	 *  rehearsal's rail from it while it runs (review U1). */
-	kind = $state<RunKind>('live');
 	/** From a launch going ahead until its start call is settled, a failed one's cleanup
 	 *  included, so nothing takes that moment for a run that ended by itself. */
 	#starting = $state(false);
@@ -103,15 +90,15 @@ export class LaunchController {
 	 *  is while the start call is in flight, so it also keeps the focus it holds until Stop
 	 *  takes its place. */
 	get opening(): boolean {
-		return this.#starting || (this.#startedAt.current !== null && !this.#running.current);
+		return this.#starting || this.#last.current.phase === 'starting';
 	}
 
 	get rehearsalRunning(): boolean {
-		return this.kind === 'rehearsal' && this.#running.current;
+		return this.#last.current.kind === 'rehearsal' && this.#running.current;
 	}
 
 	get dictationRunning(): boolean {
-		return this.kind === 'dictation' && this.#running.current;
+		return this.#last.current.kind === 'dictation' && this.#running.current;
 	}
 
 	/** Which language the sample recording should be spoken in. Translation rehearses on the
@@ -187,7 +174,10 @@ export class LaunchController {
 		return !b.busy && !b.language && !b.engine && this.#options.current.provider !== 'ondevice';
 	}
 
-	/** Start and Rehearse share one launch path; a rehearsal differs only by the extra field.
+	/** Start and Rehearse share one launch path; a rehearsal differs only by the extra field,
+	 *  given to the start call alone: writing it into the options store would persist it, and the
+	 *  next launch would silently rehearse instead of captioning the room.
+	 *
 	 *  The buttons are already disabled for every blocker. The shortcut is not, so the two
 	 *  blockers an operator can act on from here say why rather than doing nothing — worded
 	 *  where the status line shows them, so a change of interface language re-words them too. */
@@ -200,9 +190,7 @@ export class LaunchController {
 			else if (rehearsal === undefined) statusMessage.set((m) => m.applications.missing);
 			return;
 		}
-		await this.#run(rehearsal === undefined ? 'live' : 'rehearsal', (setup) =>
-			rehearsal === undefined ? setup : { ...setup, rehearsal }
-		);
+		await this.#run((setup) => (rehearsal === undefined ? setup : { ...setup, rehearsal }));
 	};
 
 	/** Start a microphone-only quick dictation that copies to the clipboard on Stop. */
@@ -214,27 +202,27 @@ export class LaunchController {
 			if (blockers.language) statusMessage.set((m, tag) => captionLanguageError(setup, m, tag));
 			return;
 		}
-		await this.#run('dictation', buildDictationOptions);
+		await this.#run(buildDictationOptions);
 	};
 
 	/** Start the last run again with `setup`, after a capture device was lost: a dictation
 	 *  comes back as a dictation. A rehearsal has no device to lose. */
 	relaunch = (setup: StartOptions): Promise<void> =>
-		this.kind === 'dictation'
-			? this.#run('dictation', () => buildDictationOptions(setup), true)
-			: this.#run('live', () => setup);
+		this.#last.current.kind === 'dictation'
+			? this.#run(() => buildDictationOptions(setup), true)
+			: this.#run(() => setup);
 
 	/** The one way a run starts. `build` is given the setup once the operator has agreed to the
 	 *  provider: a rehearsal and a dictation send audio to it too, so they ask as well. */
-	async #run(kind: RunKind, build: (setup: StartOptions) => StartOptions, continued = false) {
+	async #run(build: (setup: StartOptions) => StartOptions, continued = false) {
 		if (!(await this.#consent(this.#options.current.provider))) return;
 		this.#starting = true;
 		try {
-			this.kind = kind;
 			this.#port.launching();
-			if (kind === 'dictation') this.#port.onDictateBegin?.(continued);
-			const started = await this.#port.start(build(this.#options.current));
-			if (!started && kind === 'dictation') this.#port.onDictateAbort?.();
+			const selected = build(this.#options.current);
+			if (selected.dictate) this.#port.onDictateBegin?.(continued);
+			const started = await this.#port.start(selected);
+			if (!started && selected.dictate) this.#port.onDictateAbort?.();
 		} finally {
 			this.#starting = false;
 		}

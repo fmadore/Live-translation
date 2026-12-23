@@ -59,9 +59,9 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
    operator-only `write_clipboard` command (`clipboard.rs`, backed by `arboard` with text-only
    features), keeping meeting transcripts, history and crash recovery untouched and requiring no
    synthetic input or Accessibility access.
-   In the interface, `launchController.svelte.ts` gives each run one kind (`live`, `rehearsal` or
-   `dictation`) from its start to its end, and everything that differs between them asks it: where
-   captions go, what a retry after a lost microphone restarts, and what quitting settles first.
+   In the interface each run has one kind (`live`, `rehearsal` or `dictation`, [below](#runs)), and
+   everything that differs between them asks it: where captions go, what a retry after a lost
+   microphone restarts, and what quitting settles first.
 
 Every caption carries an interval — `startMs`/`endMs`, milliseconds since the session started —
 stamped in the core by `timing::SessionClock` and shared by every source, so a document that
@@ -294,6 +294,14 @@ That is also where the lines the echo guard drops are left out, Zoom is offered 
 dictation is kept to the operator window. Levels and Whisper's backlog are not numbered: the next
 one replaces a late one.
 
+The operator window keeps one record of the run (`src/lib/run.ts`): its number, its kind, its start
+and its phase. It is starting until a source reports, then running, or held while another engine
+could continue it (below), then ending once every source has ended and only the core still holds
+the session. A run that is starting takes the first number above every earlier run's, from an event
+or from the answer to Start, and statuses and usage with any other number are ignored. Only the
+Idle the core sends for the run, or a start it refused, makes it over, and Stop lasts until the
+window has that Idle.
+
 ## Concurrency and shutdown
 
 `SessionManager` serializes start and stop operations with a lifecycle mutex. A parent
@@ -333,8 +341,8 @@ stops first. The old capture and clients are drained outside the session mutex. 
 its own model, so the source keeps the model it has only if that is the one chosen; otherwise
 the old one is freed and the chosen one loaded. Stop or Start cancel the shared `switching`
 token before they wait for the lock, so neither waits out a model load. The interface holds the
-run open while the banner offers the switch after the last source ended (`heldSince` in
-`sessionStatus.ts`), and a declined run's history record ends at the failure's time.
+run open while the banner offers the switch after the last source ended (the `held` phase in
+`run.ts`), and a declined run's history record ends at the failure's time.
 
 The built-in demo observes the same cancellation token on every short delay, so Stop remains
 responsive and cannot leave an audio or recognizer thread behind.
@@ -386,9 +394,9 @@ Preflight workers wait until the active event is published, so an immediate devi
 failure cannot be followed by a stale active event. With its receiver closed, preflight
 meters audio without resampling it or retaining a PCM buffer.
 
-The operator's `src/lib/sessionController.ts` serializes start and stop requests and resets a
-failed startup's clock. A Stop requested during startup waits for startup to settle before
-stopping the core; repeated Stop requests share that operation.
+The operator's `src/lib/sessionController.ts` serializes start and stop requests. A Stop requested
+during startup waits for startup to settle before stopping the core; repeated Stop requests share
+that operation.
 
 ## Operator window
 
@@ -408,7 +416,7 @@ question), `spendingGuard.svelte.ts` (the cloud spending guard, on the session c
 and `nativeSync.svelte.ts` (effects that mirror state to the core and the overlay). These
 controllers expose reactive getters and explicit actions; they do not subscribe globally when
 imported. Page teardown disposes the preflight timers and capture test.
-`launchController.svelte.ts` owns the run's kind (live, rehearsal or dictation) and the launch path: Start, Rehearse and
+`launchController.svelte.ts` owns the launch path: Start, Rehearse and
 Ctrl+Shift+Space read its one derived list of start blockers (busy, a run opening but not yet
 reporting, caption language, engine, application), so the three cannot disagree about whether
 a session can begin. `operatorContext.ts` hands the overlay and preflight controllers to the
@@ -453,9 +461,9 @@ The eight appearance settings have one schema in `appearance.ts`: `DEFAULT_APPEA
 reads each push through, keeping what is on screen for a field that is missing) and the
 reading `PRESETS`. They persist one key each through `persisted.ts`, which reads and writes
 localStorage without ever throwing, and `preferences.ts` exposes them together as `appearance`
-with `applyAppearance`. `stores.ts` re-exports the four store modules: `sessionStatus.ts`,
-`transcriptLog.ts`, `sourceActivity.ts` and `preferences.ts`. Every other module that reads
-storage as it loads (history, the interface language, meeting profiles and the
+with `applyAppearance`. `stores.ts` re-exports the five store modules: `run.ts`,
+`sessionStatus.ts`, `transcriptLog.ts`, `sourceActivity.ts` and `preferences.ts`. Every other
+module that reads storage as it loads (history, the interface language, meeting profiles and the
 export format in `exportFormat.ts`) goes through `persisted.ts` too, so blocked site data
 cannot throw at import and leave a window blank. Names shared with the core (commands, events
 and the string values of serde enums) are checked against the Rust source by

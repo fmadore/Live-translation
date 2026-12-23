@@ -195,31 +195,6 @@ describe('source failure lifecycle', () => {
 		expect(get(sessionStartedAt)).toBe(startedAt);
 		applyStatus({ state: 'idle' });
 	});
-
-	// Review U1: every source failed, so the core still holds that session, and the next start
-	// stops it first. Its whole-session Idle, with its failure, lands after `beginSession`.
-	it('leaves a new run alone when the session its start replaced reports Idle', () => {
-		const failure = { id: 'error.whisperSession', detail: 'decoder stalled' };
-		applyStatus({ state: 'idle' });
-		beginSession();
-		applyStatus({ state: 'running', origin: 'microphone' });
-		applyStatus({ state: 'error', origin: 'microphone', message: failure });
-		expect(get(statusMessage)).toEqual(failure);
-
-		statusMessage.set('');
-		beginSession();
-		const startedAt = get(sessionStartedAt);
-		applyStatus({ state: 'idle', message: failure });
-		expect(get(sessionStartedAt)).toBe(startedAt);
-		expect(get(statusMessage)).toBe('');
-		applyStatus({ state: 'running', origin: 'system' });
-		expect(get(isRunning)).toBe(true);
-
-		// Only one was due: the next whole-session Idle is this run's own end.
-		applyStatus({ state: 'idle' });
-		expect(get(isRunning)).toBe(false);
-		expect(get(sessionStartedAt)).toBeNull();
-	});
 });
 
 // Review U6: the wait for captions is measured from here.

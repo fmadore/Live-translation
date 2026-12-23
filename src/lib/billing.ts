@@ -3,8 +3,8 @@
 // stops adding to the estimate, and one continued by offline Whisper costs nothing from then on
 // (#248). Times are elapsed session milliseconds. Each paused track closes its own billed interval.
 
-import type { RunKind } from './launchController.svelte';
 import { PROVIDER_META, isLocalWhisper } from './providers';
+import type { RunKind } from './run';
 import { LANES, ORIGINS, laneCount, trackOf } from './types';
 import type { Provider, StartOptions, Track } from './types';
 

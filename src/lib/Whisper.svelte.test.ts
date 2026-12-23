@@ -4,7 +4,7 @@ import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import WhisperModels from './WhisperModels.svelte';
 import WhisperActivity from './WhisperActivity.svelte';
-import { options, whisperModels, statusMessage, originStates } from './stores';
+import { options, whisperModels, statusMessage, applyStatus } from './stores';
 import { DEFAULT_START_OPTIONS } from './startOptions';
 import type { WhisperModelInfo } from './types';
 import { setLocale } from './i18n';
@@ -46,7 +46,7 @@ beforeEach(() => {
 	options.set({ ...DEFAULT_START_OPTIONS });
 	whisperModels.set([]);
 	statusMessage.set('');
-	originStates.set({});
+	applyStatus({ state: 'idle' });
 	whisperProgress.set({});
 	whisperEngine.set(undefined);
 	mocks.models.mockResolvedValue([{ ...base }]);
@@ -89,7 +89,7 @@ it('prevents model changes in a running session and avoids native calls in a bro
 });
 
 it('requires a separate confirmation to discard pending audio and clears progress when finished', async () => {
-	originStates.set({ system: 'running' });
+	applyStatus({ state: 'running', origin: 'system' });
 	const view = render(WhisperActivity);
 	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: true });
 	await waitFor(() => expect(view.getByText(/Finishing the transcript.*30 s/)).toBeInTheDocument());
@@ -105,7 +105,7 @@ it('requires a separate confirmation to discard pending audio and clears progres
 	await fireEvent.click(view.getByRole('button', { name: 'Discard remaining audio' }));
 	await fireEvent.click(view.getAllByRole('button', { name: 'Discard remaining audio' })[1]);
 	expect(mocks.discard).toHaveBeenCalledOnce();
-	originStates.set({ system: 'idle' });
+	applyStatus({ state: 'idle', origin: 'system' });
 	await waitFor(() => expect(view.queryByText(/Finishing the transcript/)).not.toBeInTheDocument());
 	expect(get(whisperPendingSeconds)).toBe(0);
 	view.unmount();
@@ -114,7 +114,8 @@ it('requires a separate confirmation to discard pending audio and clears progres
 // One of two sources has ended — its device was unplugged, say — with audio left, and the other
 // captions on. Discarding ends the run, the other source with it.
 it('offers no Discard while another source runs on, and says what is finishing has left', async () => {
-	originStates.set({ microphone: 'running', system: 'running' });
+	applyStatus({ state: 'running', origin: 'microphone' });
+	applyStatus({ state: 'running', origin: 'system' });
 	const view = render(WhisperActivity);
 	const discard = () => view.queryByRole('button', { name: 'Discard remaining audio' });
 	noteWhisperProgress({ origin: 'microphone', pendingMs: 8000, finalizing: true });
@@ -128,7 +129,7 @@ it('offers no Discard while another source runs on, and says what is finishing h
 	expect(view.getByText(/Finishing the transcript.* 12 s/)).toBeInTheDocument();
 	// The one that finishes first leaves the question about the other standing.
 	await fireEvent.click(discard()!);
-	originStates.set({ microphone: 'idle', system: 'running' });
+	applyStatus({ state: 'idle', origin: 'microphone' });
 	await tick();
 	expect(view.getByRole('alert')).toBeInTheDocument();
 	noteWhisperProgress({ origin: 'microphone', pendingMs: 0, finalizing: false });
@@ -138,30 +139,32 @@ it('offers no Discard while another source runs on, and says what is finishing h
 });
 
 it('takes the finishing strip away once the source that ended has been transcribed', async () => {
-	originStates.set({ microphone: 'running', system: 'running' });
+	applyStatus({ state: 'running', origin: 'microphone' });
+	applyStatus({ state: 'running', origin: 'system' });
 	const view = render(WhisperActivity);
 	noteWhisperProgress({ origin: 'system', pendingMs: 12000, finalizing: false });
 	noteWhisperProgress({ origin: 'microphone', pendingMs: 8000, finalizing: true });
 	await waitFor(() => expect(view.getByText(/Finishing the transcript.* 8 s/)).toBeInTheDocument());
 	noteWhisperProgress({ origin: 'microphone', pendingMs: 0, finalizing: false });
-	originStates.set({ microphone: 'error', system: 'running' });
+	applyStatus({ state: 'error', origin: 'microphone' });
 	await waitFor(() => expect(view.queryByText(/Finishing the transcript/)).not.toBeInTheDocument());
 	expect(view.queryByRole('button')).not.toBeInTheDocument();
 	view.unmount();
 });
 
 it('waits for a cloud source before it offers Discard, and takes the question back', async () => {
-	originStates.set({ microphone: 'running', system: 'running' });
+	applyStatus({ state: 'running', origin: 'microphone' });
+	applyStatus({ state: 'running', origin: 'system' });
 	const view = render(WhisperActivity);
 	noteWhisperProgress({ origin: 'system', pendingMs: 30000, finalizing: true });
 	await waitFor(() => expect(view.getByText(/Finishing the transcript.*30 s/)).toBeInTheDocument());
 	expect(view.queryByRole('button')).not.toBeInTheDocument();
-	originStates.set({ microphone: 'idle', system: 'running' });
+	applyStatus({ state: 'idle', origin: 'microphone' });
 	await waitFor(() => expect(view.getByRole('button')).toBeInTheDocument());
 	await fireEvent.click(view.getByRole('button', { name: 'Discard remaining audio' }));
 	expect(view.getByRole('alert')).toBeInTheDocument();
 	// The operator continues the microphone with another engine meanwhile.
-	originStates.set({ microphone: 'connecting', system: 'running' });
+	applyStatus({ state: 'connecting', origin: 'microphone' });
 	await waitFor(() => expect(view.queryByRole('alert')).not.toBeInTheDocument());
 	expect(view.queryByRole('button')).not.toBeInTheDocument();
 	expect(mocks.discard).not.toHaveBeenCalled();
@@ -201,7 +204,7 @@ it('announces the download starting and the model ready, and never the percentag
 // being filled, so a status around the seconds spoke all session. The strip now appears only
 // once Whisper is behind, and nothing on it is live.
 it('shows the backlog only once Whisper falls behind, without announcing the count', async () => {
-	originStates.set({ system: 'running' });
+	applyStatus({ state: 'running', origin: 'system' });
 	const view = render(WhisperActivity);
 	const status = view.getByRole('status');
 	const changes = watchLiveRegion(status);
@@ -237,7 +240,7 @@ it('shows the backlog only once Whisper falls behind, without announcing the cou
 });
 
 it('announces finishing once and a confirmed discard once, not the seconds counting down', async () => {
-	originStates.set({ system: 'running' });
+	applyStatus({ state: 'running', origin: 'system' });
 	const view = render(WhisperActivity);
 	const status = view.getByRole('status');
 
@@ -261,7 +264,7 @@ it('announces finishing once and a confirmed discard once, not the seconds count
 	await waitFor(() => expect(status).toHaveTextContent('Discarding the remaining audio…'));
 
 	// The session's own status says how it ended; this region falls silent.
-	originStates.set({ system: 'idle' });
+	applyStatus({ state: 'idle', origin: 'system' });
 	await waitFor(() => expect(status.textContent).toBe(''));
 	view.unmount();
 });
@@ -285,7 +288,7 @@ it('says where the latest session decoded, and why not on the graphics processor
 });
 
 it('shows a graphics processor failure on the stage while the session runs', async () => {
-	originStates.set({ microphone: 'running' });
+	applyStatus({ state: 'running', origin: 'microphone' });
 	const view = render(WhisperActivity);
 	whisperEngine.set({ backend: 'cpu', gpuFailure: 'vk::Queue::submit: ErrorDeviceLost' });
 	await waitFor(() => expect(view.getByText('vk::Queue::submit: ErrorDeviceLost')).toBeTruthy());

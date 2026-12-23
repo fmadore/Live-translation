@@ -10,10 +10,10 @@ import {
 	billingChanges,
 	clearTranscript,
 	endHeldRun,
-	heldSince,
 	isRunning,
 	options,
 	pushCaption,
+	run,
 	sessionStartedAt
 } from './stores';
 import { ledgerCost } from './billing';
@@ -84,7 +84,7 @@ async function record() {
 
 it('holds a run whose last source ended on a failure Whisper can take over from', async () => {
 	applyStatus(quota);
-	expect(get(heldSince)).toBe(FAILED);
+	expect(get(run).heldSince).toBe(FAILED);
 	expect(get(isRunning)).toBe(true);
 	expect(get(sessionStartedAt)).toBe(STARTED);
 	expect((await record()).endedAt).toBeNull();
@@ -105,7 +105,7 @@ it('closes the record at the failure’s time when the operator stops the held r
 	applyStatus(quota);
 	vi.setSystemTime(FAILED + 5 * 60_000);
 	applyStatus({ state: 'idle' });
-	expect(get(heldSince)).toBeNull();
+	expect(get(run).heldSince).toBeNull();
 	expect((await record()).endedAt).toBe(new Date(FAILED).toISOString());
 });
 
@@ -131,7 +131,7 @@ it('resumes the run, clock and record, when the replacement reports', async () =
 	applyStatus(quota);
 	vi.setSystemTime(FAILED + 10_000);
 	applyStatus({ state: 'running', origin: 'system' });
-	expect(get(heldSince)).toBeNull();
+	expect(get(run).heldSince).toBeNull();
 	expect(get(isRunning)).toBe(true);
 	expect(get(sessionStartedAt)).toBe(STARTED);
 	expect((await record()).endedAt).toBeNull();
@@ -139,7 +139,7 @@ it('resumes the run, clock and record, when the replacement reports', async () =
 
 it('ends a run whose last source died some other way, as before', async () => {
 	applyStatus({ state: 'error', origin: 'system', message: { id: 'error.systemCapture' } });
-	expect(get(heldSince)).toBeNull();
+	expect(get(run).heldSince).toBeNull();
 	expect(get(isRunning)).toBe(false);
 	expect((await record()).endedAt).toBe(new Date(FAILED).toISOString());
 });

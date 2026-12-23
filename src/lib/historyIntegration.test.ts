@@ -30,8 +30,6 @@ it('archives each run independently of clear and the combined document timeline,
 	pushCaption(caption);
 	await sessionHistory.finish();
 	beginSession();
-	// The core stops the first run as the second starts: that Idle is the first run's.
-	applyStatus({ state: 'idle' });
 	pushCaption({ ...caption, text: 'Second', final: false });
 	applyStatus({ state: 'idle' });
 	await sessionHistory.finish();
@@ -120,36 +118,6 @@ it('closes the record on the whole-session idle', async () => {
 	await sessionHistory.flush();
 	const [[id, raw]] = [...files];
 	expect(decodeSession(raw, id)?.endedAt).not.toBeNull();
-});
-
-// The previous run's Idle, landing after the next Start, is taken for that run's and so
-// closes nothing: the new run's record stays open.
-it('does not close a new run on the previous session’s late whole-session idle', async () => {
-	const files = new Map<string, string>();
-	vi.spyOn(api, 'writeHistory').mockImplementation(async (id, raw) => {
-		files.set(id, raw);
-	});
-	historyEnabled.set(true);
-	beginSession();
-	applyStatus({ state: 'running', origin: 'system' });
-	beginSession();
-	applyStatus({ state: 'idle' });
-	applyStatus({ state: 'running', origin: 'system' });
-	pushCaption({
-		turnId: 1,
-		text: 'Still running',
-		sourceText: '',
-		origin: 'system',
-		final: true,
-		startMs: 0,
-		endMs: 1000
-	});
-	await sessionHistory.flush();
-	const running = [...files]
-		.map(([id, raw]) => decodeSession(raw, id))
-		.find((session) => session?.lines.some((line) => line.text === 'Still running'));
-	expect(running?.endedAt).toBeNull();
-	applyStatus({ state: 'idle' });
 });
 
 // A caption still in flight after the session stopped is committed by the next Start, into
