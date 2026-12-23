@@ -7,6 +7,7 @@
 		whisperEngine,
 		whisperPendingSeconds
 	} from '#lib/whisperProgress.js';
+	import { refreshWhisperModels } from '#lib/whisperDownload.js';
 	import { isLocalWhisper } from '#lib/providers.js';
 	import { ledgerCost, runTracks } from '#lib/billing.js';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -266,6 +267,7 @@
 		void preflight.refresh();
 		void preflight.refreshLocalReadiness();
 		void preflight.refreshWhisperCpu();
+		void refreshWhisperModels();
 		void recoveryOffer.load();
 		// A few seconds after launch, and not while a session runs.
 		void updates.load().then(() => updates.schedule(() => $isRunning));

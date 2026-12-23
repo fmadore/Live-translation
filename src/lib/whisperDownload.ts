@@ -1,6 +1,8 @@
 // The local Whisper models on this PC and the one download the core runs at a time. Shared by
 // the model step of the setup and the pre-flight checklist's Whisper row, so a download started
-// from either shows in both and neither can start a second one.
+// from either shows in both and neither can start a second one. The page reads the list once as
+// the window opens: with a cloud engine selected neither is shown, and whether offline Whisper can
+// take over when that engine fails is decided from it (`sourceFallback.svelte.ts`).
 
 import { derived, get, writable } from 'svelte/store';
 import { api } from './tauri';
@@ -23,7 +25,7 @@ let refreshAgain = false;
  *  read is under way reads once more after it, and resolves with that read: the answer in
  *  flight may predate what the caller just did, such as the end of a download or a removal,
  *  and the poll that stops then would leave the list as it was before. */
-function refreshWhisperModels(): Promise<void> {
+export function refreshWhisperModels(): Promise<void> {
 	if (refreshing) {
 		refreshAgain = true;
 		return refreshing;

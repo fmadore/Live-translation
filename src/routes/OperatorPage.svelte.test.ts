@@ -18,7 +18,9 @@ import type { Caption, StatusUpdate, WhisperModelInfo } from '#lib/types.js';
 // file, so the page is imported only once nothing is stored.
 localStorage.clear();
 const { default: Page } = await import('./+page.svelte');
-const { applyStatus, clearTranscript, options, stageView } = await import('#lib/stores.js');
+const { applyStatus, clearTranscript, options, stageView, whisperModels } =
+	await import('#lib/stores.js');
+const { aiConsent } = await import('#lib/aiConsent.js');
 const { DEFAULT_START_OPTIONS } = await import('#lib/startOptions.js');
 const { exportFormat } = await import('#lib/exportFormat.js');
 const { en, locale } = await import('#lib/i18n/index.js');
@@ -32,6 +34,8 @@ beforeEach(() => {
 	options.set({ ...DEFAULT_START_OPTIONS });
 	exportFormat.set('markdown');
 	stageView.set('live');
+	// What a window that has just opened knows: no list of the installed models yet.
+	whisperModels.set([]);
 	// jsdom has no canvas. The caption-face probe already treats a missing context as nothing
 	// to measure with; this only keeps jsdom from complaining about it.
 	vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
@@ -264,6 +268,33 @@ it('translates into English with local Whisper, with no original line and no sec
 	await screen.findByRole('button', { name: 'Start translating' });
 	// The saved setup still has the second language for the next cloud engine.
 	expect(get(options).secondTargetLanguage).toBe('de');
+});
+
+// The list of installed models used to be read only by the panels shown for a local engine. A
+// window that opened on a cloud engine had none, so a source that failed was never offered
+// offline Whisper, and the run ended instead of waiting for an answer.
+it('offers offline Whisper when a cloud engine fails in a window that opened on it', async () => {
+	aiConsent.set(['Mistral']);
+	core.handle('has_api_key', () => true);
+	core.handle('whisper_models', () => [BASE_INSTALLED]);
+	options.set({ ...DEFAULT_START_OPTIONS, provider: 'mistral' });
+	render(Page);
+	const start = await screen.findByRole('button', { name: 'Start subtitles' });
+	await waitFor(() => expect(start).toBeEnabled());
+	await fireEvent.click(start);
+	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(1));
+	await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
+	await screen.findByRole('button', { name: 'Stop captions' });
+	await core.emit('status', {
+		state: 'error',
+		origin: 'microphone',
+		message: { id: 'error.providerStopped', detail: 'Mistral — quota' }
+	} satisfies StatusUpdate);
+
+	expect(await screen.findByRole('region', { name: en.fallback.region })).toBeInTheDocument();
+	expect(screen.getByRole('button', { name: 'Stop captions' })).toBeInTheDocument();
+	// Read once: with nothing being downloaded there is nothing to follow.
+	expect(core.callsTo('whisper_models')).toHaveLength(1);
 });
 
 // U1: every source of a run fails, and the core keeps what is left of that session until the
