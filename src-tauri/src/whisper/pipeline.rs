@@ -389,7 +389,6 @@ pub(super) fn transcribe(
     mut emit: impl FnMut(&str, u64, u64, u64),
     mut report: impl FnMut(),
 ) -> Result<()> {
-    let mut state = None;
     let prompt = glossary_prompt(model, task.glossary);
     let mut reconciler = Reconciler::continuing(task.turns.clone());
     let mut languages = Languages::new(task.language);
@@ -416,7 +415,7 @@ pub(super) fn transcribe(
             // Whisper needs enough samples for its analysis window, including a final
             // phrase shorter than a second. Padding affects inference only, not timestamps.
             samples.resize(samples.len().max(16_000), 0.0);
-            let Some(decoded) = model.decode(&mut state, &decode, &samples, abort)? else {
+            let Some(decoded) = model.decode(&decode, &samples, abort)? else {
                 return Ok(());
             };
             let mut captioned = false;

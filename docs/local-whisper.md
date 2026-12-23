@@ -463,8 +463,12 @@ headers and `glslc` rather than LunarG's SDK, and builds in `src-tauri/target`
 
 The native Windows ARM64 backend requires Clang; plain MSVC cannot compile this version of
 GGML’s ARM CPU code. CI and release packaging use native Windows x64 and ARM64 runners with
-the same compiler setup. Real-time throughput is not guaranteed; Both sources runs two
-inference states and increases memory use.
+the same compiler setup. Real-time throughput is not guaranteed.
+
+Beside the model itself, whisper.cpp works in a state of about 230 MB with Base, 330 MB with Small
+and 410 MB with Large v3 Turbo. Both sources share one, in the app as in the graphics processor
+helper, because they take turns and no window is decoded with the text before it; the app gives
+it back when the session ends, while the model stays loaded for three minutes.
 
 ### Processor requirements
 

@@ -43,8 +43,9 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
    Transcribe's models run in another helper, `transcribe-helper` (`src-tauri/transcribe-helper/`),
    on the processor on every system: transcribe.cpp's ggml cannot share a program with
    whisper.cpp's, and both helpers share the framed protocol, the loop that answers it, file
-   verification and sentence rules in `src-tauri/helper-common/`. Each
-   source owns its inference state. Capture timestamps travel with the audio, so a slow
+   verification and sentence rules in `src-tauri/helper-common/`. The
+   sources share one inference state, since they take turns and every window is decoded without
+   the text before it. Capture timestamps travel with the audio, so a slow
    recogniser preserves meeting timing. ggml is compiled for AVX2 on x64 and for dot-product on
    ARM64, so `whisper/cpu.rs` refuses an older processor before any native code runs and the
    interface offers another engine. Where the windows are decoded, and why not on the graphics
