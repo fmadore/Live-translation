@@ -17,7 +17,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use helper_common::protocol::{Decode, RawSegment};
+use helper_common::protocol::{Decode, NO_USABLE_DEVICE, RawSegment};
 use helper_common::serve::{self, Engine};
 use helper_common::verify;
 use whisper_rs::{WhisperContext, WhisperContextParameters, WhisperState};
@@ -93,12 +93,16 @@ impl Engine for Loaded {
     }
 }
 
-/// The model at `path` on the chosen graphics processor.
+/// The model at `path` on the chosen graphics processor. The device comes first: listing them is
+/// quick, and on a computer with none to use the app then checks the model itself, so hashing
+/// hundreds of megabytes here as well only made every start slower.
 fn load(path: &Path, bytes: u64, sha256: &str, allow_software: bool) -> Result<Loaded, String> {
-    // Check size and stream-hash before listing devices or buffering the model, so an oversized
-    // or corrupt file (or a PC without a usable Vulkan device) never allocates a multi-hundred-MB
-    // heap buffer.
-    verify::verify_file(path, bytes, sha256, "Whisper")?;
+    let (index, device) = usable_device(allow_software)?;
+    load_on(index, device, path, bytes, sha256)
+}
+
+/// The graphics processor to run on: its place in ggml's list, and its name.
+fn usable_device(allow_software: bool) -> Result<(usize, String), String> {
     let devices: Vec<device::Device> = whisper_rs::vulkan::list_devices()
         .into_iter()
         .map(|d| device::Device {
@@ -108,10 +112,23 @@ fn load(path: &Path, bytes: u64, sha256: &str, allow_software: bool) -> Result<L
         .collect();
     let index = device::choose(&devices, allow_software).ok_or_else(|| {
         let names: Vec<&str> = devices.iter().map(|d| d.name.as_str()).collect();
-        format!("No usable graphics processor (found: {names:?})")
+        format!("{NO_USABLE_DEVICE} (found: {names:?})")
     })?;
+    Ok((index, devices[index].name.clone()))
+}
+
+fn load_on(
+    index: usize,
+    device: String,
+    path: &Path,
+    bytes: u64,
+    sha256: &str,
+) -> Result<Loaded, String> {
+    // Check size and stream-hash before buffering the model, so an oversized or corrupt file
+    // never allocates a multi-hundred-MB heap buffer.
+    verify::verify_file(path, bytes, sha256, "Whisper")?;
     // whisper.cpp numbers the graphics processors it can use in ggml's order, which for Vulkan,
-    // the only graphics backend built in here, is the order listed above.
+    // the only graphics backend built in here, is the order `usable_device` lists them in.
     let gpu_device = i32::try_from(index).map_err(|e| e.to_string())?;
     let mut params = WhisperContextParameters::default();
     params.use_gpu(true).flash_attn(true).gpu_device(gpu_device);
@@ -130,7 +147,7 @@ fn load(path: &Path, bytes: u64, sha256: &str, allow_software: bool) -> Result<L
     Ok(Loaded {
         context,
         state,
-        device: devices[index].name.clone(),
+        device,
     })
 }
 
@@ -154,9 +171,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("model.bin");
         std::fs::write(&path, b"not a model").unwrap();
-        let wrong_size = load(&path, 999, "0000", false).err().unwrap();
+        let wrong_size = load_on(0, String::new(), &path, 999, "0000").err().unwrap();
         assert!(wrong_size.contains("integrity"), "{wrong_size}");
-        let refused = load(&path, 11, "0000", false).err().unwrap();
+        let refused = load_on(0, String::new(), &path, 11, "0000").err().unwrap();
         assert!(refused.contains("integrity"), "{refused}");
         std::fs::remove_dir_all(&dir).unwrap();
     }

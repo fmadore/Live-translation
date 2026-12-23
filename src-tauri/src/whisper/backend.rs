@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
+use helper_common::protocol::NO_USABLE_DEVICE;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use tokio_util::sync::CancellationToken;
@@ -26,6 +27,8 @@ pub struct LoadedModel {
     id: ModelId,
     /// Whether this model was loaded with GPU acceleration (`Metal` or `whisper-vulkan`).
     graphics: bool,
+    /// The graphics processor was asked for, and the helper found none here it can use.
+    no_gpu: bool,
     /// File length + mtime at load time, so an edited or replaced model file misses the cache.
     stamp: Stamp,
     /// Where windows are decoded, one at a time across sources. With Both sources, two
@@ -141,7 +144,8 @@ impl ModelCache {
     }
 
     /// Parks `model` for reuse up to [`IDLE_UNLOAD`], releasing its file lease so Settings
-    /// does not report it as in use while idle. Models whose GPU helper failed are not kept.
+    /// does not report it as in use while idle. Models whose GPU helper failed are not kept, so
+    /// the next start tries it again; one on a computer with no graphics processor to use is.
     ///
     /// The lease goes only once the model is in the slot: `ModelManager` evicts after it has
     /// found no lease, so a file is never removed or replaced under a model about to be parked.
@@ -291,6 +295,7 @@ pub(super) fn load_lease(
     // Speech detection and the fallback run on this processor even when the helper decodes.
     cpu::ensure_supported()?;
     let mut gpu_failure = None;
+    let mut no_gpu = false;
     let helper = placement.helper.and_then(|program| {
         // The helper checks the file against the pinned digest before it loads it: once it
         // has, a fallback to the processor later in the session need not hash it again.
@@ -304,6 +309,7 @@ pub(super) fn load_lease(
             .inspect_err(|error| {
                 tracing::info!("Whisper stays on the processor: {error:#}");
                 gpu_failure = Some(failure_text(error));
+                no_gpu = says_no_gpu(error);
             })
             .ok()
     });
@@ -320,6 +326,7 @@ pub(super) fn load_lease(
     let model = LoadedModel {
         id,
         graphics: placement.metal || placement.helper.is_some(),
+        no_gpu,
         stamp,
         engine: Mutex::new(backend.engine(gpu_failure)),
         inference: Mutex::new(backend),
@@ -353,6 +360,7 @@ pub(super) fn load_cohere(
     let model = LoadedModel {
         id,
         graphics: false,
+        no_gpu: false,
         stamp,
         engine: Mutex::new(backend.engine(None)),
         inference: Mutex::new(backend),
@@ -399,6 +407,7 @@ impl LoadedModel {
         Arc::new(Self {
             id,
             graphics: false,
+            no_gpu: false,
             stamp: Stamp::default(),
             engine: Mutex::new(Backend::Dummy.engine(None)),
             inference: Mutex::new(Backend::Dummy),
@@ -422,7 +431,7 @@ impl LoadedModel {
     }
 
     fn is_healthy_for_cache(&self) -> bool {
-        if lock(&self.engine).gpu_failure.is_some() {
+        if !self.no_gpu && lock(&self.engine).gpu_failure.is_some() {
             return false;
         }
         match &mut *lock(&self.inference) {
@@ -605,6 +614,14 @@ impl LoadedModel {
             HelperVerdict::FallBack(again) => Err(again.context("The Cohere helper failed twice")),
         }
     }
+}
+
+/// Whether the helper refused because no graphics processor here can be used, rather than failed
+/// on one.
+fn says_no_gpu(error: &anyhow::Error) -> bool {
+    error
+        .chain()
+        .any(|cause| cause.to_string().contains(NO_USABLE_DEVICE))
 }
 
 /// What the helper's attempt at a window means for the session.
@@ -799,6 +816,9 @@ mod tests {
         Arc::new(LoadedModel {
             id,
             graphics,
+            no_gpu: gpu_failure
+                .as_ref()
+                .is_some_and(|failure| says_no_gpu(&anyhow::anyhow!(failure.clone()))),
             stamp,
             engine: Mutex::new(Backend::Dummy.engine(gpu_failure)),
             inference: Mutex::new(Backend::Dummy),
@@ -899,6 +919,19 @@ mod tests {
         );
         cache.park(failed);
         assert!(lock(&cache.0.slot).is_none());
+
+        // One on a computer with no graphics processor to use is: the next start would be
+        // refused the same way, after hashing and loading the model again.
+        let none_usable = helper_common::protocol::NO_USABLE_DEVICE;
+        let no_gpu = dummy_model(
+            ModelId::Tiny,
+            true,
+            stamp,
+            None,
+            Some(format!("{none_usable} (found: [\"Adreno\"])")),
+        );
+        cache.park(no_gpu);
+        assert!(cache.take_matching(ModelId::Tiny, true, stamp).is_some());
 
         // Healthy model expires once IDLE_UNLOAD has elapsed.
         let healthy = dummy_model(ModelId::Tiny, false, stamp, Some(lease), None);

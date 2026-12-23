@@ -17,6 +17,11 @@ use serde::{Deserialize, Serialize};
 /// broken stream, not a request.
 const MAX_FRAME: usize = 64 << 20;
 
+/// How the graphics helper's refusal begins when the computer has no graphics processor it can
+/// use. The app reads it: the next load would be refused the same way, unlike one that failed on
+/// a device, which is worth trying again.
+pub const NO_USABLE_DEVICE: &str = "No usable graphics processor";
+
 /// How one window is decoded. `language` is the language it was spoken in, or `None` to detect
 /// it; `translate` turns the task from transcription into translation into English; `prompt` is
 /// the session's names and terms as tokens, empty when there are none.
