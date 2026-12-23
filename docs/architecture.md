@@ -52,12 +52,13 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
 5. **Render/export.** Both windows receive caption events. Pending turns are keyed by
    `(origin, turnId)` and finalised lines remain available for plain-text or Markdown export.
 6. **Quick dictation to clipboard.** When a start carries `dictate: true`, `SessionManager`
-   validates microphone-only, single-language input with a real engine, marks the run non-live for
-   Zoom, and routes `events::CAPTION` only to the operator window (`emit_to("operator", …)`) until
-   drain finishes, so dictated speech never reaches the overlay or a Zoom share. On Stop, the
-   operator window writes clean plain text through the operator-only `write_clipboard` command
-   (`clipboard.rs`, backed by `arboard` with text-only features), keeping meeting transcripts,
-   history and crash recovery untouched and requiring no synthetic input or Accessibility access.
+   validates microphone-only, single-language input with a real engine and marks the run non-live
+   for Zoom. A dictation's run (`session/run.rs`) sends its captions to the operator window alone
+   (`emit_to("operator", …)`), to the last one drained, so dictated speech never reaches the
+   overlay or a Zoom share. On Stop, the operator window writes clean plain text through the
+   operator-only `write_clipboard` command (`clipboard.rs`, backed by `arboard` with text-only
+   features), keeping meeting transcripts, history and crash recovery untouched and requiring no
+   synthetic input or Accessibility access.
    In the interface, `launchController.svelte.ts` gives each run one kind (`live`, `rehearsal` or
    `dictation`) from its start to its end, and everything that differs between them asks it: where
    captions go, what a retry after a lost microphone restarts, and what quitting settles first.
@@ -78,18 +79,19 @@ is unit-tested without a socket or an `AppHandle` (`realtime::test_support`). Th
 is three parts: `realtime/mod.rs` holds the loop, `realtime/policy.rs` the reconnect decisions
 as pure functions (what to report, whether to drop or replay queued audio, how long to wait),
 and `realtime/socket.rs` one connection's open, pump and graceful close. It reports through an
-`Events` trait that `AppHandle` implements, so `realtime/tests.rs` drives the whole state
-machine against a loopback WebSocket server on a paused clock. Every status, from the runner,
-the demonstration, Whisper or the session itself, is built by a `StatusUpdate` constructor
-(`session`, `source` or `lane`, by what it addresses) and leaves through `Events::status`.
+`Events` trait, so `realtime/tests.rs` drives the whole state machine against a loopback
+WebSocket server on a paused clock. Every status, from the runner, the demonstration, Whisper or
+the session itself, is built by a `StatusUpdate` constructor (`session`, `source` or `lane`, by
+what it addresses) and leaves through its run's `Events::status` (`RunEvents`,
+`session/run.rs`; see [runs](#runs)).
 `SessionManager::start` (`session/mod.rs`) builds each source through `SessionBuilder`
 (`session/builder.rs`) into a `SourceSlot` of its own: a producer (the demo's own timeline, the
 rehearsal fixture or a `CaptureTarget` thread, `session/capture.rs`) and one client, spawned by
 `ProviderSettings::spawn_client` (`session/settings.rs`). The slot records its source's engine
 and token, so Pause and Stop treat each source by its own engine; the session keeps the start
-options, the clock and the loaded Whisper model the slots are built from. Validation and the choice of sources
-are in `session/options.rs`; the preflight test (`session/preflight.rs`) opens devices through
-the same `CaptureTarget`.
+options, its run and the loaded Whisper model the slots are built from. Validation and the
+choice of sources are in `session/options.rs`; the preflight test (`session/preflight.rs`) opens
+devices through the same `CaptureTarget`.
 
 ## The transcript document
 
@@ -271,6 +273,27 @@ provider that ends its session mid-stream (OpenAI's `session.closed`, Mistral's
 `transcription.done`, DeepL's `end_of_stream`) does not end the source either: its last caption
 is emitted and the runner hands over to a new session.
 
+## Runs
+
+A run is one start of the app, whatever its kind: a session, a rehearsal, a dictation or the
+demonstration. `SessionManager` gives each the next number once the run before it has been stopped
+and drained (`session/run.rs`). The number lasts as long as the app and is stored nowhere. Every
+caption, status and usage report carries it (`OfRun`), `start_session` answers with it, and
+`stop_session` with the number of the run it ended, or nothing. Continuing a source with Whisper
+keeps it.
+
+Events keep their order among themselves, but a command's answer can overtake them. Words can
+also come after the failure that ended their source, while the engine drains, and a capture thread
+that Stop gave up on can report after the next Start. The number says which run each belongs to,
+so a window need not work that out from what came first.
+
+A run holds its clock too (`timing::SessionClock`), and its statuses say how long it had lasted
+when they were sent (`elapsedMs`), so what a window times itself can agree with its captions.
+Each source is given its run as it is built, as its one way to send all of this (`RunEvents`).
+That is also where the lines the echo guard drops are left out, Zoom is offered the others, and a
+dictation is kept to the operator window. Levels and Whisper's backlog are not numbered: the next
+one replaces a late one.
+
 ## Concurrency and shutdown
 
 `SessionManager` serializes start and stop operations with a lifecycle mutex. A parent
@@ -301,7 +324,7 @@ limits and disk or overflow failures are covered in [local Whisper](local-whispe
 **Continuing a source with Whisper**
 ([#248](https://github.com/fmadore/Live-translation/issues/248)). `switch_source_engine`,
 granted to the operator window only, rebuilds one `SourceSlot` with offline Whisper inside the
-running session: same clock, pause channel and turn counters (`realtime::TurnCounter`, so turn
+running session: same run, pause channel and turn counters (`realtime::TurnCounter`, so turn
 ids keep increasing), while the other source runs on. It takes the lifecycle lock, and refuses
 (`error.sessionFallback`) unless the source is still on the engine the banner saw and has
 ended, or, when the banner saw it reconnecting for 30 seconds (spells of running shorter than
@@ -536,7 +559,7 @@ language.
 
 With Both sources, a meeting played through the room's loudspeakers reaches the room
 microphone too, and its remote speaker would be captioned twice. `echo.rs` sits where every
-caption leaves the core (`Events::caption` for `AppHandle`, before the Zoom tap and the windows)
+caption leaves the core (`RunEvents::caption`, before the Zoom tap and the windows)
 and drops the microphone's copy, judged on the text alone: a microphone caption is an echo when
 at least two of its word pairs, and three in five, are pairs a system caption of the same lane
 has within four seconds of session time (characters stand for words in scripts written without
@@ -577,7 +600,7 @@ off unless the operator turns on *Leave out the call heard by the room mic*, off
 
 `zoom.rs` sends one caption language to a Zoom meeting's third-party caption URL
 ([captions in Zoom](zoom-captions.md)). It taps the one place every engine's captions leave the
-core, `Events::caption` for `AppHandle`, so none of the providers, the demo or Whisper knows
+core, `RunEvents::deliver` (`session/run.rs`), so none of the providers, the demo or Whisper knows
 about it.
 The tap is cheap and cannot block: it filters by lane and origin, works out what is newly safe
 to publish, cuts it into captions of at most 120 characters and `try_send`s them into a queue of

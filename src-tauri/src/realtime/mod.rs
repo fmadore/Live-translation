@@ -24,7 +24,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::watch;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
@@ -33,7 +32,7 @@ use tokio_util::sync::CancellationToken;
 use crate::audio::AudioChunk;
 use crate::errors::{AppError, id};
 use crate::timing::SessionClock;
-use crate::types::{Caption, Origin, SessionState, StatusUpdate, UsageUpdate, events};
+use crate::types::{Caption, Origin, SessionState, StatusUpdate, UsageUpdate};
 pub(crate) use long_line::sentence_ends;
 pub(crate) use policy::parse_retry_after;
 use policy::{After, Reconnect, RunEnd};
@@ -50,58 +49,14 @@ pub use wire::{
 /// Whether the operator has paused the session. One sender per session, a receiver per client.
 pub type PauseRx = watch::Receiver<bool>;
 
-/// Where a client's captions and statuses go. The app's `AppHandle` in production; the runner
-/// tests record them instead, so the state machine runs without Tauri. The demonstration and
-/// Whisper report their statuses through it too, so a status is emitted in one place.
+/// Where a client's captions and statuses go. Its run in production (`session::run::RunEvents`),
+/// which numbers them and sends them to the windows; the runner tests record them instead, so
+/// the state machine runs without Tauri. The demonstration and Whisper report their statuses
+/// through it too, so a status is emitted in one place.
 pub trait Events: Send + Sync {
     fn caption(&self, caption: Caption<'_>);
     fn status(&self, update: StatusUpdate);
     fn usage(&self, _update: UsageUpdate) {}
-}
-
-impl Events for AppHandle {
-    fn caption(&self, caption: Caption<'_>) {
-        // Every engine's captions pass here, so this is where room-microphone lines repeating
-        // the system audio are dropped (`echo`), before anything sees them.
-        match self.try_state::<crate::echo::EchoGuard>() {
-            Some(guard) => guard.filter(self, &caption, deliver),
-            None => deliver(self, &caption),
-        }
-    }
-
-    fn status(&self, update: StatusUpdate) {
-        // The session is over: the lines still held for comparison go out before its Idle.
-        if update.state == SessionState::Idle
-            && update.origin.is_none()
-            && let Some(guard) = self.try_state::<crate::echo::EchoGuard>()
-        {
-            guard.finish(self, deliver);
-        }
-        let _ = self.emit(events::STATUS, update);
-    }
-
-    fn usage(&self, update: UsageUpdate) {
-        let _ = self.emit(events::USAGE, update);
-    }
-}
-
-/// A caption to the windows, and to a Zoom share. The Zoom tap only queues, so the windows
-/// never wait on Zoom; see `zoom::ZoomCaptions::offer`.
-///
-/// While quick dictation is running, captions go to the operator window alone so private
-/// dictation never flashes on the presentation overlay or leaks into a Zoom meeting.
-fn deliver(app: &AppHandle, caption: &Caption<'_>) {
-    if app
-        .try_state::<crate::session::SessionManager>()
-        .is_some_and(|session| session.is_dictating())
-    {
-        let _ = app.emit_to(crate::lifecycle::OPERATOR_LABEL, events::CAPTION, caption);
-        return;
-    }
-    if let Some(zoom) = app.try_state::<crate::zoom::ZoomCaptions>() {
-        zoom.offer(caption);
-    }
-    let _ = app.emit(events::CAPTION, caption);
 }
 
 /// Wait until the session is no longer paused. False when it ends first — stopped, or its

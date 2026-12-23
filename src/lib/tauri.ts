@@ -22,13 +22,14 @@ import type {
 	Provider,
 	StartOptions,
 	SourceSwitch,
-	StatusUpdate,
 	StoredRecovery,
 	SystemCapture,
 	GlobalShortcutStatus,
 	TrayCommand,
 	Lane,
+	OfRun,
 	Origin,
+	RunStatus,
 	TipCatalog,
 	TipPurchaseOutcome,
 	TipTier,
@@ -109,8 +110,10 @@ export const api = {
 	deeplVocabulary: () => invoke<DeepLVocabulary>('deepl_vocabulary'),
 	onDeviceReadiness: () => invoke<OnDeviceReadiness>('ondevice_readiness'),
 
-	startSession: (options: StartOptions) => invoke<void>('start_session', { options }),
-	stopSession: () => invoke<void>('stop_session'),
+	/** Answers with the number of the run it started; see `OfRun`. */
+	startSession: (options: StartOptions) => invoke<number>('start_session', { options }),
+	/** Answers with the number of the run it ended, or null when none was running. */
+	stopSession: () => invoke<number | null>('stop_session'),
 	/** Continue one source of the running session with another engine; see `SourceSwitch`. */
 	switchSourceEngine: (request: SourceSwitch) => invoke<void>('switch_source_engine', { request }),
 
@@ -269,10 +272,10 @@ export const on = {
 	/** Where local Whisper decodes, as each source starts and if the graphics processor fails. */
 	whisperEngine: (h: (e: WhisperEngine) => void) => listen<WhisperEngine>(EVT.whisperEngine, h),
 	devicesChanged: (h: () => void) => listen<null>(EVT.devicesChanged, h),
-	caption: (h: (c: Caption) => void) => listen<Caption>(EVT.caption, h),
-	usage: (h: (u: UsageUpdate) => void) => listen<UsageUpdate>(EVT.usage, h),
+	caption: (h: (c: Caption & OfRun) => void) => listen<Caption & OfRun>(EVT.caption, h),
+	usage: (h: (u: UsageUpdate & OfRun) => void) => listen<UsageUpdate & OfRun>(EVT.usage, h),
 	level: (h: (l: AudioLevel) => void) => listen<AudioLevel>(EVT.level, h),
-	status: (h: (s: StatusUpdate) => void) => listen<StatusUpdate>(EVT.status, h),
+	status: (h: (s: RunStatus) => void) => listen<RunStatus>(EVT.status, h),
 	audioTest: (h: (t: AudioTestUpdate) => void) => listen<AudioTestUpdate>(EVT.audioTest, h),
 	/** The operator tried to close the window and the core held it open for an answer. */
 	closeRequested: (h: () => void) => listen<null>(EVT.closeRequested, () => h()),

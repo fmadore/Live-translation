@@ -367,7 +367,7 @@ impl ProviderSettings {
                     language: target.try_into()?,
                 };
                 tauri::async_runtime::spawn(ondevice::run_session(
-                    io.app,
+                    io.events,
                     config,
                     io.audio_rx,
                     io.cancel,

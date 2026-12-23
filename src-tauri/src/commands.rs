@@ -94,7 +94,7 @@ pub async fn start_session(
     app: AppHandle,
     manager: State<'_, SessionManager>,
     options: StartOptions,
-) -> Result<(), AppError> {
+) -> Result<u64, AppError> {
     // Checked before anything is stopped or opened, and given its own sentence: "the session
     // could not be started" would not tell the operator that no retry can help on this PC.
     if options.provider.is_local_whisper() {
@@ -247,9 +247,8 @@ pub fn discard_whisper_pending(manager: State<'_, SessionManager>) {
 pub async fn stop_session(
     app: AppHandle,
     manager: State<'_, SessionManager>,
-) -> Result<(), AppError> {
-    manager.stop(&app).await;
-    Ok(())
+) -> Result<Option<u64>, AppError> {
+    Ok(manager.stop(&app).await)
 }
 
 /// Start level-only capture from the preflight so the operator can confirm a source is

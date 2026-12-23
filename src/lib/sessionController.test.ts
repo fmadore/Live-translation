@@ -289,7 +289,7 @@ describe('continuing a source with another engine', () => {
 	it('is refused while a start is under way, then runs alone in the queue', async () => {
 		let finishStart = () => {};
 		const startSession = vi.fn(
-			() => new Promise<void>((resolve) => (finishStart = () => resolve()))
+			() => new Promise<number>((resolve) => (finishStart = () => resolve(1)))
 		);
 		const switchSourceEngine = vi.fn(async () => {});
 		const controller = createSessionController({
@@ -309,7 +309,7 @@ describe('continuing a source with another engine', () => {
 
 	it('sends Stop while Whisper is loading and keeps Start locked until both settle', async () => {
 		let refuse!: (error: Error) => void;
-		const stopSession = vi.fn(async () => {});
+		const stopSession = vi.fn(async () => null);
 		const controller = createSessionController({
 			startSession: vi.fn(),
 			pauseSession: vi.fn(),

@@ -14,6 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::audio::AudioChunk;
 use crate::realtime::{Events, PauseRx, TurnAccumulator, emit_caption, wait_for_resume};
+use crate::session::RunEvents;
 use crate::timing::SessionClock;
 use crate::types::{AudioLevel, DemoLanguage, Origin, SessionState, StatusUpdate, events};
 
@@ -98,7 +99,7 @@ fn script(language: DemoLanguage) -> &'static [DemoLine] {
 /// Run the built-in demonstration on the ordinary caption event path. The audio receiver is
 /// intentionally unused: this provider owns a deterministic timeline and never opens a device.
 pub async fn run_session(
-    app: AppHandle,
+    run: RunEvents,
     config: OnDeviceConfig,
     _audio_rx: Receiver<AudioChunk>,
     cancel: CancellationToken,
@@ -106,10 +107,10 @@ pub async fn run_session(
     pause: PauseRx,
 ) {
     let origin = config.origin;
-    app.status(StatusUpdate::source(origin, SessionState::Connecting, None));
+    run.status(StatusUpdate::source(origin, SessionState::Connecting, None));
 
     let mut pacer = Pacer {
-        app: &app,
+        run: &run,
         origin,
         cancel: &cancel,
         pause,
@@ -117,7 +118,7 @@ pub async fn run_session(
     if pacer.delay(Duration::from_millis(250)).await {
         return;
     }
-    app.status(StatusUpdate::source(origin, SessionState::Running, None));
+    run.status(StatusUpdate::source(origin, SessionState::Running, None));
 
     // The demonstration captions in one language, so on the first lane.
     let mut acc = TurnAccumulator::new(clock, 0, crate::realtime::TurnCounter::default());
@@ -134,7 +135,7 @@ pub async fn run_session(
             }
 
             acc.text = line.partial.into();
-            emit_caption(&app, origin, &mut acc, false);
+            emit_caption(&run, origin, &mut acc, false);
 
             for _ in 0..7 {
                 if emit_pulse(&mut pacer, pulse_index).await {
@@ -144,7 +145,7 @@ pub async fn run_session(
             }
 
             acc.text = line.final_text.into();
-            emit_caption(&app, origin, &mut acc, true);
+            emit_caption(&run, origin, &mut acc, true);
             acc.next_turn();
 
             if pacer.delay(Duration::from_millis(350)).await {
@@ -158,15 +159,7 @@ pub async fn run_session(
         }
     }
 
-    let _ = app.emit(
-        events::LEVEL,
-        AudioLevel {
-            source: origin,
-            rms: 0.0,
-            peak: 0.0,
-            silenced: false,
-        },
-    );
+    pacer.level(0.0);
 }
 
 async fn emit_pulse(pacer: &mut Pacer<'_>, pulse_index: usize) -> bool {
@@ -179,7 +172,7 @@ async fn emit_pulse(pacer: &mut Pacer<'_>, pulse_index: usize) -> bool {
 /// The demonstration's clock: every step waits here, so Stop and Pause both take effect
 /// between steps, exactly as they do for a live provider between messages.
 struct Pacer<'a> {
-    app: &'a AppHandle,
+    run: &'a RunEvents,
     origin: Origin,
     cancel: &'a CancellationToken,
     pause: PauseRx,
@@ -187,7 +180,7 @@ struct Pacer<'a> {
 
 impl Pacer<'_> {
     fn level(&self, rms: f32) {
-        let _ = self.app.emit(
+        let _ = self.run.app.emit(
             events::LEVEL,
             AudioLevel {
                 source: self.origin,
@@ -207,7 +200,7 @@ impl Pacer<'_> {
         if *self.pause.borrow() {
             // A paused demonstration hears nothing, like a paused live source sends nothing.
             self.level(0.0);
-            self.app.status(StatusUpdate::source(
+            self.run.status(StatusUpdate::source(
                 self.origin,
                 SessionState::Paused,
                 None,
@@ -215,7 +208,7 @@ impl Pacer<'_> {
             if !wait_for_resume(&mut self.pause, self.cancel).await {
                 return true;
             }
-            self.app.status(StatusUpdate::source(
+            self.run.status(StatusUpdate::source(
                 self.origin,
                 SessionState::Running,
                 None,

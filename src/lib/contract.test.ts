@@ -15,7 +15,7 @@ import {
 	WHISPER_MODELS,
 	ZOOM_STATES
 } from './types';
-import type { AppPage, Provider, SourceSwitch } from './types';
+import type { AppPage, Provider, RunStatus, SourceSwitch, StatusUpdate } from './types';
 import { captureSettings } from './deviceFailure.svelte';
 import { en } from './i18n/en';
 import { DEMO_LANGUAGES } from './languages';
@@ -268,6 +268,31 @@ describe('SourceSwitch', () => {
 			/pub async fn switch_source_engine\([^)]*request: SourceSwitch/
 		);
 		expect(TAURI_TS).toMatch(/invoke<void>\('switch_source_engine', \{ request \}\)/);
+	});
+});
+
+// What the core adds to the events of a run. The window sorts them by it, and the answers of a
+// start and a stop name a run by the same number.
+describe('OfRun', () => {
+	it('has the same fields on both sides', () => {
+		const types = rust('types.rs');
+		const block = types.slice(types.indexOf('pub struct OfRun<T> {'));
+		const fields = [...block.slice(0, block.indexOf('\n}')).matchAll(/^\s+pub ([a-z_]+): (.+),$/gm)]
+			// The event itself, whose fields go beside these.
+			.filter(([, , type]) => type !== 'T')
+			.map(([, name]) => camelCase(name));
+		const added: Omit<RunStatus, keyof StatusUpdate> = { run: 1, elapsedMs: 0 };
+		expect(sorted(fields)).toEqual(sorted(Object.keys(added)));
+	});
+
+	it('is what a start and a stop answer with', () => {
+		const commands = rust('commands.rs');
+		const answer = (name: string) =>
+			new RegExp(`pub async fn ${name}\\([^)]*\\) -> Result<(.+), AppError>`).exec(commands)?.[1];
+		expect(answer('start_session')).toBe('u64');
+		expect(answer('stop_session')).toBe('Option<u64>');
+		expect(TAURI_TS).toContain("invoke<number>('start_session'");
+		expect(TAURI_TS).toContain("invoke<number | null>('stop_session'");
 	});
 });
 

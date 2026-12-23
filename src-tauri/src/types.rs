@@ -406,6 +406,20 @@ pub struct SourceSwitch {
     pub reconnecting: bool,
 }
 
+/// An event of a run as the windows get it: a caption, a status or a usage report, with the
+/// number of the run it belongs to (`session::run`).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OfRun<T> {
+    pub run: u64,
+    /// With a status: how long the run had lasted when it was sent, in ms, on the clock its
+    /// captions are timed by.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub elapsed_ms: Option<u64>,
+    #[serde(flatten)]
+    pub event: T,
+}
+
 /// Borrows the turn's text rather than owning it: a caption is serialized the moment it is
 /// emitted, and an interim is emitted for every delta, so an owned copy of the whole turn so
 /// far would be made and thrown away each time.

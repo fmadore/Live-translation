@@ -328,6 +328,13 @@ export interface SourceSwitch {
 	reconnecting?: boolean;
 }
 
+/** What the core adds to every caption, status and usage report: the run it belongs to. A run is
+ *  one start of the app, whatever its kind; see `src-tauri/src/session/run.rs`. */
+export interface OfRun {
+	/** The run's number, one above the run before it. It lasts as long as the app does. */
+	run: number;
+}
+
 /** A caption update streamed from the active translation or subtitle session. */
 export interface Caption {
 	/** Monotonic id for the current utterance of this origin; a new turn increments it.
@@ -399,6 +406,13 @@ export interface StatusUpdate {
 	/** Which caption language of that source; absent means all of them (a capture failure
 	 *  ends every language it fed). */
 	lane?: Lane;
+}
+
+/** A status as the core sends it. */
+export interface RunStatus extends StatusUpdate, OfRun {
+	/** How long the run had lasted when it was sent, in ms, on the clock its captions are timed
+	 *  by. */
+	elapsedMs: number;
 }
 
 /** Preflight level test. Deliberately not a `StatusUpdate`: a test is not a session and must

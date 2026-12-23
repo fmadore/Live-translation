@@ -13,7 +13,7 @@ use tokio_util::sync::CancellationToken;
 use super::capture::{report_source_failure, source_failure};
 use super::options::caption_languages;
 use super::settings::ProviderSettings;
-use super::{ActiveSession, SourceSlot};
+use super::{ActiveSession, RunEvents, SourceSlot};
 use crate::audio::AudioChunk;
 use crate::audio::fixture::run_rehearsal;
 use crate::audio::sink::{AudioSink, CaptureCompletion};
@@ -63,7 +63,7 @@ async fn relay_audio(
 
 /// The per-source plumbing every client gets, whichever provider it speaks.
 pub(super) struct ClientIo {
-    pub(super) app: AppHandle,
+    pub(super) events: RunEvents,
     pub(super) origin: Origin,
     /// Which of the session's caption languages this client produces; see `Caption::lane`.
     lane: u8,
@@ -81,7 +81,7 @@ impl ClientIo {
         proto: P,
     ) -> AsyncJoinHandle<()> {
         tauri::async_runtime::spawn(run_session(
-            self.app,
+            self.events,
             proto,
             self.audio_rx,
             self.cancel,
@@ -155,12 +155,12 @@ impl SessionBuilder<'_> {
         cancel: CancellationToken,
     ) -> Result<AsyncJoinHandle<()>> {
         let io = ClientIo {
-            app: self.app.clone(),
+            events: session.run.events(self.app),
             origin: slot.origin,
             lane,
             audio_rx,
             cancel,
-            clock: session.clock,
+            clock: session.run.clock(),
             pause: session.pause.subscribe(),
             turns: slot.turns[usize::from(lane)].clone(),
         };
@@ -177,7 +177,7 @@ impl SessionBuilder<'_> {
         let sink = AudioSink::Local {
             sender,
             spool: spool.clone(),
-            clock: session.clock,
+            clock: session.run.clock(),
             pause: session.pause.subscribe(),
             cancel: cancel.clone(),
         };
@@ -185,7 +185,7 @@ impl SessionBuilder<'_> {
         let model = slot.model.clone().context("Whisper model was not loaded")?;
         slot.clients
             .push(tauri::async_runtime::spawn(whisper::run(LocalSession {
-                app: self.app.clone(),
+                events: session.run.events(self.app),
                 model,
                 language: session.options.spoken_language.clone(),
                 // The only difference between the two Whisper providers.
@@ -220,7 +220,7 @@ fn spawn_producer(
         return Ok(());
     }
 
-    let app = app.clone();
+    let events = session.run.events(app);
     let origin = slot.origin;
     let mut capture_completion = audio_tx.completion_guard();
     let level_tx = session.level_tx.clone();
@@ -232,7 +232,7 @@ fn spawn_producer(
         Some(language) => {
             slot.fixture = Some(tauri::async_runtime::spawn(async move {
                 let result = run_rehearsal(
-                    &app,
+                    &events.app,
                     language,
                     target_rate,
                     level_tx,
@@ -240,7 +240,13 @@ fn spawn_producer(
                     cancel.clone(),
                 )
                 .await;
-                finish_producer(result, capture_completion.as_mut(), &app, origin, &cancel);
+                finish_producer(
+                    result,
+                    capture_completion.as_mut(),
+                    &events,
+                    origin,
+                    &cancel,
+                );
             }));
         }
         None => {
@@ -251,7 +257,7 @@ fn spawn_producer(
                     produce(
                         || capture.run(origin, target_rate, level_tx, audio_tx, &cancel),
                         capture_completion.as_mut(),
-                        &app,
+                        &events,
                         origin,
                         &cancel,
                     );

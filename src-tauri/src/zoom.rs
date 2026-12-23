@@ -7,7 +7,7 @@
 //! carries on across Stop and Start, and it ends with Stop sharing or when the app quits.
 //!
 //! Captions reach it through `ZoomCaptions::offer`, called where every engine's captions leave
-//! the core (`Events::caption` for `AppHandle`), so no provider, the demonstration or Whisper
+//! the core (`session::run::RunEvents`), so no provider, the demonstration or Whisper
 //! knows about Zoom. The tap must never hold a caption up: it decides what is newly settled
 //! (`publish`), cuts it into Zoom-sized captions and hands them to a bounded queue without
 //! waiting. A sender task (`sender`) owns the other end, the HTTP client and Zoom's `seq`

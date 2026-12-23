@@ -45,8 +45,8 @@ function runEnded(): Promise<void> {
  * startup waits for that startup; it must not silently return while capture comes alive. */
 export function createSessionController(
 	port: {
-		startSession: (options: StartOptions) => Promise<void>;
-		stopSession: () => Promise<void>;
+		startSession: typeof api.startSession;
+		stopSession: typeof api.stopSession;
 		pauseSession: (paused: boolean) => Promise<void>;
 		/** Optional: a port without it, the default's included, uses `api.switchSourceEngine`. */
 		switchSourceEngine?: (request: SourceSwitch) => Promise<void>;
@@ -57,7 +57,7 @@ export function createSessionController(
 	}
 ) {
 	const busy = writable(false);
-	let startup: Promise<void> | null = null;
+	let startup: Promise<unknown> | null = null;
 	let switching: Promise<void> | null = null;
 	let stopping: Promise<void> | null = null;
 

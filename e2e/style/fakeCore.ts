@@ -12,7 +12,7 @@
 // the way `src-tauri` does once the window is listening for them.
 
 import type { Page } from '@playwright/test';
-import { IDLE_CORE, type CommandHandler } from '../../src/lib/testing/idleCore';
+import { IDLE_CORE, numberRuns, type CommandHandler } from '../../src/lib/testing/idleCore';
 
 /** What the init script leaves on the window for the Node half. */
 interface CoreHandle {
@@ -100,6 +100,7 @@ export class FakeCore {
 	/** Every command the window invoked, in order. Event plumbing is not included. */
 	readonly calls: { cmd: string; args: Record<string, unknown> }[] = [];
 	private readonly handlers = new Map<string, CommandHandler>(Object.entries(IDLE_CORE));
+	private readonly runs = numberRuns();
 
 	private constructor(private readonly page: Page) {}
 
@@ -116,7 +117,7 @@ export class FakeCore {
 
 	private async answer(cmd: string, args: Record<string, unknown>): Promise<unknown> {
 		this.calls.push({ cmd, args });
-		return (await this.handlers.get(cmd)?.(args)) ?? null;
+		return (await this.runs.answer(cmd, () => this.handlers.get(cmd)?.(args))) ?? null;
 	}
 
 	/** Answer `cmd` with `handler` from now on. */
@@ -130,12 +131,13 @@ export class FakeCore {
 	}
 
 	/** Emit an event as the core does, once the window has subscribed to it: the page
-	 *  subscribes asynchronously, and an event sent before that is one nobody hears. */
+	 *  subscribes asynchronously, and an event sent before that is one nobody hears. What comes
+	 *  from a run carries the newest one's number, unless `payload` gives another. */
 	async emit(event: string, payload: unknown = null): Promise<void> {
 		await this.page.waitForFunction((name) => (window.__fakeCore?.listening(name) ?? 0) > 0, event);
 		await this.page.evaluate(([name, value]) => window.__fakeCore!.emit(name, value), [
 			event,
-			payload
+			this.runs.mark(event, payload)
 		] as const);
 	}
 }

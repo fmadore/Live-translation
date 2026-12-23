@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 use tokio::sync::mpsc::Receiver;
 use tokio_util::sync::CancellationToken;
 
@@ -21,6 +21,7 @@ use super::spool::{Next, Spool, TimedChunk};
 use super::validate_language;
 use crate::errors::{AppError, id};
 use crate::realtime::{Events, PauseRx, TurnCounter};
+use crate::session::RunEvents;
 use crate::sync::lock;
 use crate::types::{Caption, Origin, Provider, SessionState, StatusUpdate, events};
 
@@ -62,20 +63,20 @@ fn progress(events: &impl LocalEvents, origin: Origin, spool: &Spool) {
     });
 }
 
-/// Where a local source's captions, statuses and backlog progress go: the app in production,
+/// Where a local source's captions, statuses and backlog progress go: its run in production,
 /// a recorder in the tests, so the pipeline's endings are tested without Tauri or a model.
 pub(super) trait LocalEvents: Events + Clone + Send + 'static {
     fn progress(&self, progress: Progress);
 }
 
-impl LocalEvents for AppHandle {
+impl LocalEvents for RunEvents {
     fn progress(&self, progress: Progress) {
-        let _ = self.emit(events::WHISPER_PROGRESS, progress);
+        let _ = self.app.emit(events::WHISPER_PROGRESS, progress);
     }
 }
 
 pub struct LocalSession {
-    pub app: AppHandle,
+    pub events: RunEvents,
     pub model: Arc<LoadedModel>,
     pub language: Option<String>,
     /// Write English, whatever is spoken, rather than what was said in its own language.
@@ -99,7 +100,7 @@ pub struct LocalSession {
 
 pub async fn run(config: LocalSession) {
     let LocalSession {
-        app,
+        events: run,
         model,
         language,
         translate,
@@ -114,15 +115,15 @@ pub async fn run(config: LocalSession) {
         pause,
         turns,
     } = config;
+    let app = run.app.clone();
     let _ = app.emit(events::WHISPER_ENGINE, model.engine());
-    let engine_app = app.clone();
     let pipeline = Pipeline {
         engine: if translate {
             Provider::WhisperTranslate
         } else {
             Provider::Whisper
         },
-        events: app,
+        events: run,
         origin,
         input,
         spool,
@@ -149,7 +150,7 @@ pub async fn run(config: LocalSession) {
                 // The graphics processor failed on a window: say so once, whichever source
                 // decoded it. The other source's report finds the flag already cleared.
                 if model.engine_changed.swap(false, Ordering::Relaxed) {
-                    let _ = engine_app.emit(events::WHISPER_ENGINE, model.engine());
+                    let _ = app.emit(events::WHISPER_ENGINE, model.engine());
                 }
             },
         )
