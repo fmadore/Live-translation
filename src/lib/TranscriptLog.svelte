@@ -456,7 +456,10 @@
 	.origin-system .side {
 		color: var(--text-muted);
 	}
+	/* Lines short enough to find the start of the next one: in a wide window they ran to three
+	   hundred characters. */
 	.text {
+		max-width: 75ch;
 		font-size: var(--type-body);
 		line-height: var(--leading-body);
 		color: var(--text-muted);

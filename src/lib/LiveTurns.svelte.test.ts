@@ -117,7 +117,9 @@ it('gives each caption its language and direction, and leaves the original speec
 	expect(view.getByText('مرحبا بكم')).toHaveAttribute('dir', 'rtl');
 	expect(view.getByText('Bienvenue')).toHaveAttribute('lang', 'fr');
 	expect(view.getByText('Bienvenue')).toHaveAttribute('dir', 'ltr');
-	// One speaker, whatever the number of languages.
+	// One speaker, named once, whatever the number of languages.
+	expect(view.getAllByRole('article')).toHaveLength(1);
+	expect(view.getAllByText(en.stage.origin.system)).toHaveLength(1);
 	expect(view.getByText(en.stage.newestLast)).toBeInTheDocument();
 	expect(view.queryByText(en.stage.twoSpeakers)).toBeNull();
 	// The original speech is shown once, on the first language, in a language not known here.
@@ -129,6 +131,7 @@ it('gives each caption its language and direction, and leaves the original speec
 	}));
 	await tick();
 	expect(view.getByText(en.stage.twoSpeakers)).toBeInTheDocument();
+	expect(view.getAllByRole('article')).toHaveLength(2);
 	view.unmount();
 });
 

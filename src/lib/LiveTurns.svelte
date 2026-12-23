@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { CAPTION_TAIL_CHARS, tail } from './captionLayout';
 	import { locale, t } from './i18n';
-	import { captionDirection, languageName } from './languages';
+	import { captionDirection, displayLanguageName } from './languages';
 	import { currentCaptions, options, trackEngines, trackLanguage } from './stores';
 	import {
 		laneCount,
@@ -12,69 +12,73 @@
 		type Track
 	} from './types';
 
-	type Turn = {
+	/** One caption on screen: a speaker's, in one of the session's languages. */
+	interface Line {
 		track: Track;
-		origin: Origin;
 		caption: Caption;
 		text: string;
-		source: string;
 		/** The caption language, or undefined while a subtitle engine detects it. */
 		language: string | undefined;
-	};
+	}
+	interface Turn {
+		origin: Origin;
+		/** What was said, before translation. One text: both languages heard the same speech. */
+		source: string;
+		/** In the order of the session's languages. */
+		lines: Line[];
+	}
 
-	// The speakers currently on screen, least-recently-updated first (newest at the bottom).
+	// The speakers currently on screen, least-recently-updated first (newest at the bottom), and
+	// each once: captioned in two languages, a speaker has two captions under one name.
 	// A turn streams until it completes, which in continuous speech can be many minutes, and it
 	// is laid out again at display size on every interim. Only its newest part is shown, to the
 	// same bound the overlay keeps; the transcript below holds every word.
-	const liveTurns = $derived(
-		(Object.keys($currentCaptions) as Track[]).flatMap((track): Turn[] => {
+	const turns = $derived.by(() => {
+		const bySpeaker = new Map<Origin, Turn>();
+		for (const track of Object.keys($currentCaptions) as Track[]) {
 			const caption = $currentCaptions[track];
-			if (!caption) return [];
-			return [
-				{
-					track,
-					origin: trackOrigin(track),
-					caption,
-					text: tail(caption.text, CAPTION_TAIL_CHARS),
-					source: tail(caption.sourceText, CAPTION_TAIL_CHARS),
-					language: trackLanguage($options, track, $trackEngines) ?? caption.detectedLanguage
-				}
-			];
-		})
-	);
-	/** People, not blocks: one speaker captioned in two languages has two. */
-	const speakers = $derived(new Set(liveTurns.map((turn) => turn.origin)).size);
-	// With two caption languages each speaker appears twice, so each block says which language
-	// it is in; the original speech is shown once, on the first.
+			if (!caption) continue;
+			const origin = trackOrigin(track);
+			const turn = bySpeaker.get(origin) ?? { origin, source: '', lines: [] };
+			const line = {
+				track,
+				caption,
+				text: tail(caption.text, CAPTION_TAIL_CHARS),
+				language: trackLanguage($options, track, $trackEngines) ?? caption.detectedLanguage
+			};
+			if (trackLane(track) === 0) {
+				turn.source = tail(caption.sourceText, CAPTION_TAIL_CHARS);
+				turn.lines.unshift(line);
+			} else turn.lines.push(line);
+			// Taken out and put back, so the speaker stands where the later caption does.
+			bySpeaker.delete(origin);
+			bySpeaker.set(origin, turn);
+		}
+		return [...bySpeaker.values()];
+	});
+	const demo = $derived($options.provider === 'ondevice');
+	// With two caption languages, each caption says which it is.
 	const dual = $derived(laneCount($options) === 2);
-	function laneName(track: Track): string {
-		const language = trackLanguage($options, track, $trackEngines);
-		return language ? languageName(language, $locale) : '';
-	}
 </script>
 
 <div class="stage-head">
 	<h2 class="kicker">{$t.stage.onScreen}</h2>
 	<span class="stretch"></span>
 	<span class="stage-note">
-		{speakers > 1 ? $t.stage.twoSpeakers : $t.stage.newestLast}
+		{turns.length > 1 ? $t.stage.twoSpeakers : $t.stage.newestLast}
 	</span>
 </div>
 
-{#if liveTurns.length}
+{#if turns.length}
 	<div class="turns">
-		{#each liveTurns as turn (turn.track)}
+		{#each turns as turn (turn.origin)}
 			<article class="turn">
 				<div class="turn-who">
 					<span class="origin-chip {turn.origin}">
-						{$options.provider === 'ondevice' ? $t.stage.origin.demo : $t.stage.origin[turn.origin]}
+						{demo ? $t.stage.origin.demo : $t.stage.origin[turn.origin]}
 					</span>
 					<span class="origin-sub">
-						{dual
-							? laneName(turn.track)
-							: $options.provider === 'ondevice'
-								? $t.stage.originSub.demo
-								: $t.stage.originSub[turn.origin]}
+						{demo ? $t.stage.originSub.demo : $t.stage.originSub[turn.origin]}
 					</span>
 				</div>
 				<!-- Each caption carries its language, as the overlay's does (review U12): Narrator reads
@@ -82,17 +86,22 @@
 			     Unknown is `lang=""` with the direction taken from the text; so is the original
 			     speech, which is in a language this window is not told. -->
 				<div class="turn-text">
-					{#if turn.source && !(dual && trackLane(turn.track) === 1)}
+					{#if turn.source}
 						<p class="turn-source" lang="" dir="auto">{turn.source}</p>
 					{/if}
-					<p
-						class="turn-caption"
-						class:live={!turn.caption.final}
-						lang={turn.language ?? ''}
-						dir={captionDirection(turn.language)}
-					>
-						{turn.text}{#if !turn.caption.final}<span class="caret"></span>{/if}
-					</p>
+					{#each turn.lines as line (line.track)}
+						{#if dual && line.language}
+							<span class="turn-language">{displayLanguageName(line.language, $locale)}</span>
+						{/if}
+						<p
+							class="turn-caption"
+							class:live={!line.caption.final}
+							lang={line.language ?? ''}
+							dir={captionDirection(line.language)}
+						>
+							{line.text}{#if !line.caption.final}<span class="caret"></span>{/if}
+						</p>
+					{/each}
 				</div>
 			</article>
 		{/each}
@@ -101,7 +110,7 @@
 	<p class="hint stage-hint">
 		{$options.mode === 'translate'
 			? $t.stage.waitingTranslation
-			: $options.provider === 'ondevice'
+			: demo
 				? $t.stage.waitingDemo
 				: $t.stage.waitingSubtitles}
 	</p>
@@ -185,9 +194,18 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
-		max-width: 60ch;
 	}
+	.turn-language {
+		font-size: var(--type-caption);
+		line-height: 1;
+		color: var(--text-muted);
+	}
+	.turn-caption + .turn-language {
+		margin-top: var(--space-2);
+	}
+	/* Lines short enough to find the start of the next one, each text by its own letters. */
 	.turn-source {
+		max-width: 80ch;
 		margin: 0;
 		font-size: var(--type-body);
 		line-height: var(--leading-body);
@@ -195,6 +213,7 @@
 		text-wrap: pretty;
 	}
 	.turn-caption {
+		max-width: 60ch;
 		margin: 0;
 		font-size: var(--type-display);
 		font-weight: 600;
