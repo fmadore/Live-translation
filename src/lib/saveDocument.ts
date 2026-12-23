@@ -6,16 +6,25 @@ import { get } from 'svelte/store';
 
 import { locale, t } from './i18n';
 import { languageName } from './languages';
-import { exportOriginal, exportTimes, markers, markTranscriptSaved, transcript } from './stores';
+import {
+	exportOriginal,
+	exportTimes,
+	loggedLanguage,
+	markers,
+	markTranscriptSaved,
+	transcript
+} from './stores';
 import { api } from './tauri';
 import { recovery } from './recovery';
 import {
 	formatTranscript,
 	transcriptFilename,
 	type TranscriptFormat,
-	type TranscriptLabels
+	type TranscriptLabels,
+	type TranscriptOptions
 } from './transcript';
 import type { TranscriptLine, TranscriptMarker } from './types';
+import { wordDocument } from './wordDocument';
 
 /** What a document written now calls itself and its speakers, in the interface language. */
 function exportLabels(): TranscriptLabels {
@@ -24,6 +33,7 @@ function exportLabels(): TranscriptLabels {
 		title: messages.export.title,
 		origin: messages.export.origin,
 		original: messages.export.original,
+		translation: messages.export.translation,
 		language: (code) => languageName(code, get(locale)),
 		tag: messages.locale.tag,
 		section: messages.marker.section
@@ -31,18 +41,24 @@ function exportLabels(): TranscriptLabels {
 }
 
 /** A transcript as it is saved and copied: in the interface language, with what the operator
- *  chose to have in it (`ExportOptions.svelte`). */
+ *  chose to have in it (`ExportOptions.svelte`). `languageOf` is for lines this window did not
+ *  log itself, those of a saved session. */
 export function transcriptDocument(
 	lines: TranscriptLine[],
 	marks: readonly TranscriptMarker[],
 	format: TranscriptFormat,
-	createdAt: Date
+	createdAt: Date,
+	languageOf: TranscriptOptions['languageOf'] = loggedLanguage
 ): string {
-	return formatTranscript(lines, format, createdAt, exportLabels(), {
+	const options: TranscriptOptions = {
 		original: get(exportOriginal),
 		times: get(exportTimes),
-		markers: marks
-	});
+		markers: marks,
+		languageOf
+	};
+	return format === 'docx'
+		? wordDocument(lines, createdAt, exportLabels(), options)
+		: formatTranscript(lines, format, createdAt, exportLabels(), options);
 }
 
 /**

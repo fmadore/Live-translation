@@ -32,12 +32,23 @@ fn format_filter(filename: &str) -> Option<(&'static str, &str)> {
     let extension = Path::new(filename).extension()?.to_str()?;
     let label = match extension {
         "md" => "Markdown",
+        "docx" => "Word",
         "txt" => "TXT",
         "vtt" => "WebVTT",
         "srt" => "SubRip",
         _ => return None,
     };
     Some((label, extension))
+}
+
+/// What goes to disk for `text`, the file's contents as the interface writes them: the text
+/// itself, or for a Word document the file around it.
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
+fn file_bytes(filename: &str, text: String) -> io::Result<Vec<u8>> {
+    match format_filter(filename) {
+        Some((_, "docx")) => crate::word::package(&text),
+        _ => Ok(text.into_bytes()),
+    }
 }
 
 /// The folder the last successful export went to, from the preference file, when it still
@@ -115,9 +126,12 @@ pub fn save(
         let Some(path) = dialog.save_file() else {
             return Ok(None);
         };
-        write_export(&path, content.as_bytes()).map_err(|e| {
-            AppError::with(id::TRANSCRIPT_WRITE, format!("{} — {e}", path.display()))
-        })?;
+        // By the format that was chosen, whatever extension was typed in the dialog.
+        file_bytes(&filename, content)
+            .and_then(|bytes| write_export(&path, &bytes))
+            .map_err(|e| {
+                AppError::with(id::TRANSCRIPT_WRITE, format!("{} — {e}", path.display()))
+            })?;
         // Remember only successful saves.
         if let (Some(pref), Some(parent)) = (preference, path.parent()) {
             remember_directory(&pref, parent);
@@ -172,7 +186,7 @@ pub struct BatchExport {
     pub failed: Vec<crate::errors::ItemFailure>,
 }
 
-/// A name the renderer may ask for: a bare file name, not hidden, in one of the four formats.
+/// A name the renderer may ask for: a bare file name, not hidden, in one of the formats.
 /// Anything with a separator or a `..` would be a path, and is refused.
 #[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn plain_name(filename: &str) -> bool {
@@ -245,7 +259,7 @@ fn write_files(
             continue;
         }
         let path = free_name(dir, &file.filename, &mut taken);
-        match write(&path, file.content.as_bytes()) {
+        match file_bytes(&file.filename, file.content).and_then(|bytes| write(&path, &bytes)) {
             Ok(()) => outcome.written.push(
                 path.file_name()
                     .map(|n| n.to_string_lossy().into_owned())
@@ -332,8 +346,9 @@ mod tests {
     }
 
     #[test]
-    fn the_dialog_filter_follows_the_four_transcript_formats_only() {
+    fn the_dialog_filter_follows_the_transcript_formats_only() {
         assert_eq!(format_filter("captions.md"), Some(("Markdown", "md")));
+        assert_eq!(format_filter("captions.docx"), Some(("Word", "docx")));
         assert_eq!(format_filter("captions.txt"), Some(("TXT", "txt")));
         assert_eq!(
             format_filter("Réunion 2026-11-16.vtt"),
@@ -408,6 +423,7 @@ mod tests {
             file("../b.txt", "refused"),
             file("fail.srt", "locked"),
             file("c.md", "three"),
+            file("d.docx", "<w:document/>"),
         ];
         let outcome = write_files(dir.path(), files, |path, content| {
             if path.ends_with("fail.srt") {
@@ -416,7 +432,10 @@ mod tests {
                 atomic_write(path, content)
             }
         });
-        assert_eq!(outcome.written, ["a (2).txt", "A (3).txt", "c.md"]);
+        assert_eq!(
+            outcome.written,
+            ["a (2).txt", "A (3).txt", "c.md", "d.docx"]
+        );
         assert_eq!(
             outcome
                 .failed
@@ -430,6 +449,9 @@ mod tests {
         assert_eq!(read("a (2).txt"), "one");
         assert_eq!(read("A (3).txt"), "two");
         assert_eq!(read("c.md"), "three");
+        // Only a Word document is more than the text it was given.
+        let word = std::fs::read(dir.path().join("d.docx")).unwrap();
+        assert_eq!(word, crate::word::package("<w:document/>").unwrap());
     }
 
     #[test]

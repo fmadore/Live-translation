@@ -1,7 +1,7 @@
 # Transcript export
 
-Export your session transcript as plain text, Markdown, SubRip (SRT) or WebVTT, or copy recent
-minutes to the clipboard while a meeting is still under way.
+Export your session transcript as a Word document, Markdown, plain text, SubRip (SRT) or WebVTT,
+or copy recent minutes to the clipboard while a meeting is still under way.
 
 Choose a format in the transcript toolbar and click **Save as…**. While captions run, the toolbar
 keeps to **Add marker**, **Find** (on the Transcript tab) and **Copy**: **Export** opens the format,
@@ -20,8 +20,10 @@ the dialog is open stays unsaved and eligible for recovery. Writes go to a flush
 in the target folder before replacing the destination, so a failed write never truncates an
 existing file.
 
-Markdown and plain text preserve paragraph grouping and localised source labels: **Room** for the
-microphone and **Remote** for system audio, the same words the window and the overlay use. WebVTT
+Word, Markdown and plain text preserve paragraph grouping and localised source labels: **Room** for
+the microphone and **Remote** for system audio, the same words the window and the overlay use. The
+Word document (`.docx`) has a title, the date and real heading and paragraph styles, so its look can
+be changed in one place, and each text is marked with its language for Word's spelling check. WebVTT
 uses voice tags, and SRT prefixes each cue with its localised source name. Both keep every finalised line,
 order cues by start time, allow overlapping microphone and system cues, and support durations past
 24 hours. Single-frame turns get a minimum 1 ms duration.
@@ -32,8 +34,8 @@ forced speech alignment. Whisper maps segment offsets back to capture timestamps
 delays do not drift cues; wait for Stop to finish Whisper's backlog before exporting a complete
 transcript (discarding the backlog inserts an incomplete-transcript notice). Reconnects share the
 session clock, and separate sessions kept in one transcript are appended after the previous last
-cue without idle gaps. Older recovery files without timing remain exportable as Markdown or plain
-text, with timed formats disabled and explained rather than given guessed timestamps.
+cue without idle gaps. Older recovery files without timing remain exportable as Word, Markdown or
+plain text, with timed formats disabled and explained rather than given guessed timestamps.
 
 ## Reading back and copying during a session
 
@@ -60,8 +62,8 @@ Gemini Transcribe returns it word for word, fillers and false starts included. S
 
 ## Times
 
-**Include times** writes when each paragraph began beside its speaker, as `Room · 0:42:10` in plain
-text and `**Room** · 0:42:10` in Markdown: the times the Transcript tab and History show. It
+**Include times** writes when each paragraph began beside its speaker, as `Room · 0:42:10` in Word
+and plain text and `**Room** · 0:42:10` in Markdown: the times the Transcript tab and History show. It
 applies to Copy, Save, History and the quit prompt, and is off by default. WebVTT and SRT always
 time every line, so it changes nothing there. A recovered transcript without timing has none to
 write, and the choice is hidden.
@@ -70,16 +72,21 @@ write, and the choice is hidden.
 
 Translation keeps what was said before translating it. Whenever a transcript includes original
 speech, **Include original speech** appears beside the format selector (and in History), and the
-quit prompt follows the same choice. Plain text adds `Original: …` beneath each paragraph,
-Markdown uses a `> *Original:* …` blockquote, and WebVTT and SRT put the original on an italic
-second line (`<i>…</i>`). Subtitles have no separate original, so the toggle is hidden. It is off
-by default.
+quit prompt follows the same choice. Word sets the original and the translation side by side in a
+table. Plain text adds `Original: …` beneath each paragraph, Markdown uses a `> *Original:* …`
+blockquote, and WebVTT and SRT put the original on an italic second line (`<i>…</i>`). Subtitles
+have no separate original, so the toggle is hidden. It is off by default.
 
-Two-language sessions tag every line with its language. Paragraphs are grouped by language rather
-than alternating line by line: plain text and Markdown export one headed section per language,
-while WebVTT and SRT interleave cues by start time with source and language labels so subtitle
-players stack them cleanly. Original speech, when included, appears once under the first language.
-Single-language transcripts export as usual.
+A Word export of a two-language session sets the two languages side by side too, to compare them or
+check one against the other, with the original as a third column on a landscape page when it is
+included. The two engines end their sentences at different moments, so each line of the second
+language stands beside the paragraph of the first it was said with, by its time. Speech that only
+one language has, as when the speaker already used the other, keeps a row with one empty cell.
+
+The other formats group paragraphs by language rather than alternating line by line: plain text and
+Markdown export one headed section per language, while WebVTT and SRT interleave cues by start time
+with source and language labels so subtitle players stack them cleanly. Original speech, when
+included, appears once under the first language. Single-language transcripts export as usual.
 
 ## Markers
 
@@ -91,6 +98,8 @@ speech, and each marker cleanly ends the paragraph before it.
 
 ![The Transcript tab during a session: Add marker, Find, the time range, Copy and Export, whose row holds Include original speech, the export format, Save as and Clear, then two caption lines, a marker, Q&A — Questions from the room, at 0:01:54, and a line still being spoken.](assets/guides/transcript-marker.png)
 
+- **Word:** a heading, listed in Word's navigation pane. A table ends before it and starts again
+  after it.
 - **Plain text:** a divider line between paragraphs, `--- Talk 2 starts · 0:42:10 ---`.
 - **Markdown:** a heading, `## Talk 2 starts · 0:42:10` (or `###` under each language heading in
   a two-language export).
@@ -108,7 +117,10 @@ markers identically.
 
 Automated tests cover cancelled saves and quits, captions arriving while the dialog is open,
 atomic replacement and failed-write clean-up, format persistence, untimed recovery, overlapping
-sources, session restarts, escaping and durations past 24 hours.
+sources, session restarts, escaping and durations past 24 hours. For Word they cover the pairing of
+two languages, right-to-left text, characters the file format does not allow, and the package's
+parts. On 23 December 2026 sample documents in one, two and three columns also passed a check
+against the Word schema and opened correctly in LibreOffice; they have not been opened in Word.
 
 Native manual checks (issue #26, introduced in 1.2.3) remain part of release verification for
 development, NSIS and Store MSIX builds:

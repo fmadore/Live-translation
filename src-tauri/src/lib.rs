@@ -47,6 +47,7 @@ mod types;
 mod update;
 mod whisper;
 mod window_fit;
+mod word;
 mod zoom;
 
 use tauri::{Emitter, Manager};

@@ -164,6 +164,7 @@ describe('formatTranscript', () => {
 			title: 'Transcription des sous-titres',
 			origin: { microphone: 'Microphone', system: 'Audio du système' },
 			original: 'Original',
+			translation: 'Traduction',
 			tag: 'fr-FR'
 		});
 
@@ -177,6 +178,7 @@ describe('formatTranscript', () => {
 			title: 'Transcription des sous-titres',
 			origin: { microphone: 'Micro', system: 'Système' },
 			original: 'Original',
+			translation: 'Traduction',
 			tag: 'fr-FR'
 		});
 
@@ -233,6 +235,7 @@ describe('transcriptFilename', () => {
 		const date = new Date(2026, 8, 21, 9, 7, 5);
 		expect(transcriptFilename(date, 'text')).toBe('transcript-20260921-090705.txt');
 		expect(transcriptFilename(date, 'markdown')).toBe('transcript-20260921-090705.md');
+		expect(transcriptFilename(date, 'docx')).toBe('transcript-20260921-090705.docx');
 	});
 });
 
@@ -266,7 +269,8 @@ describe('bilingual export', () => {
 				text: 'We begin with the colonial archive.',
 				sourceText: 'Nous commençons par l’archive coloniale.',
 				lane: 0,
-				startMs: 0
+				startMs: 0,
+				endMs: 3000
 			}
 		]);
 		expect(hasOriginalSpeech(translated)).toBe(true);

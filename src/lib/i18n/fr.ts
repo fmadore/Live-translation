@@ -1126,6 +1126,7 @@ export const fr: Messages = {
 	export: {
 		title: 'Transcription des sous-titres en direct',
 		original: 'Original',
+		translation: 'Traduction',
 		origin: {
 			microphone: 'Salle',
 			system: 'Distant'

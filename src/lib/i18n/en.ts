@@ -1180,6 +1180,8 @@ export const en = {
 	export: {
 		title: 'Live captions transcript',
 		original: 'Original',
+		/** Heads the column beside it in a Word document. */
+		translation: 'Translation',
 		origin: {
 			microphone: 'Room',
 			system: 'Remote'

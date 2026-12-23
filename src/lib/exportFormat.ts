@@ -12,6 +12,7 @@ import type { TranscriptLine } from './types';
 
 export const TRANSCRIPT_FORMATS = [
 	'markdown',
+	'docx',
 	'text',
 	'vtt',
 	'srt'
@@ -32,7 +33,8 @@ function loadExportFormat(): TranscriptFormat {
 
 export const exportFormat = persisted<TranscriptFormat>(EXPORT_FORMAT_KEY, loadExportFormat);
 
-/** Text and Markdown accept any document. WebVTT can also carry markers alone as NOTE blocks. */
+/** Text, Markdown and Word accept any document. WebVTT can also carry markers alone as NOTE
+ *  blocks. */
 export function canExportFormat(
 	format: TranscriptFormat,
 	timed: boolean,

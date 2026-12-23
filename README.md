@@ -82,9 +82,10 @@ English, French and German interface · MIT licence**
   language — and copy clean plain text straight to the clipboard on **Stop & copy**, without
   showing anything on the overlay, sharing with Zoom or touching your meeting transcript.
 - **A transcript you can keep.** Follow the full transcript in its own tab during a session, copy
-  the last 5, 10 or 30 minutes as plain text, and export to text, Markdown, SRT or WebVTT. Optional
-  local history adds session titles, search and reopening; optional crash recovery protects unsaved
-  captions. Both are off by default.
+  the last 5, 10 or 30 minutes as plain text, and export to Word, Markdown, text, SRT or WebVTT,
+  with or without times. Word sets two languages side by side. Optional local history adds session
+  titles, search and reopening; optional crash recovery protects unsaved captions. Both are off by
+  default.
 - **Captions in Zoom.** Send one caption language directly to a Zoom meeting's
   built-in caption bar using the API token copied by the host, so attendees turn captions on
   in Zoom. Only caption text leaves the app, and only once you start sharing

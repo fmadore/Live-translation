@@ -1117,6 +1117,7 @@ export const de: Messages = {
 	export: {
 		title: 'Transkript der Live-Untertitel',
 		original: 'Original',
+		translation: 'Übersetzung',
 		origin: {
 			microphone: 'Raum',
 			system: 'Remote'

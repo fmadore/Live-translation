@@ -63,6 +63,8 @@ whisper-rs-sys = "=0.15.0"
 # model downloads follow the Windows proxy setting that university networks often require.
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
 sha2 = "0.11"
+# The checksums inside a Word export (`src/word.rs`). Tauri compiles it already, for its icons.
+crc32fast = "1.5"
 fs4 = "1.1.1"
 tempfile = "3"
 tracing = "0.1"

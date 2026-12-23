@@ -274,7 +274,8 @@
 			session.lines,
 			session.markers ?? [],
 			format,
-			new Date(session.startedAt)
+			new Date(session.startedAt),
+			(paragraph) => languageIn(session, paragraph)
 		);
 	}
 
@@ -325,11 +326,11 @@
 	/** The language a saved line was captioned in: recorded with it in a session with two
 	 *  languages, otherwise the session's own — the caption language, or the spoken one for
 	 *  subtitles when it was known. */
-	function rowLanguage({ language, lane = 0 }: RowSpeech) {
-		if (language || !selected) return language;
-		const captioned = lane === 1 ? selected.secondTargetLanguage : selected.targetLanguage;
+	function languageIn(session: SavedSession, { language, lane = 0 }: RowSpeech) {
+		if (language) return language;
+		const captioned = lane === 1 ? session.secondTargetLanguage : session.targetLanguage;
 		if (captioned) return captioned;
-		return lane === 0 && selected.sourceLanguage !== 'auto' ? selected.sourceLanguage : undefined;
+		return lane === 0 && session.sourceLanguage !== 'auto' ? session.sourceLanguage : undefined;
 	}
 </script>
 
@@ -518,7 +519,12 @@
 							{selected.lines.length ? $t.transcript.noTiming : $t.transcript.markersNeedFormat}
 						</p>{/if}
 					<div class="saved-text" role="region" aria-label={$t.history.fullTranscript}>
-						<TranscriptRows items={readerItems} reader showOriginal languageOf={rowLanguage} />
+						<TranscriptRows
+							items={readerItems}
+							reader
+							showOriginal
+							languageOf={(row) => selected && languageIn(selected, row)}
+						/>
 					</div>
 				{:else if selectedId}
 					<p class="hint">{$t.history.unreadable}</p>
