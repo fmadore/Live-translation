@@ -256,9 +256,6 @@ glossaries, live corrections and offline text translation are not planned.
   ([#250](https://github.com/fmadore/Live-translation/issues/250)) and one DeepL session for both languages ([#247](https://github.com/fmadore/Live-translation/issues/247)).
   The need itself, each utterance captioned once in the other language without switching
   direction, is tracked as a dialogue mode in [#390](https://github.com/fmadore/Live-translation/issues/390).
-- Show in the interface when each rate was last checked: `providers.ts` has the source and date of
-  each, and the home page shows them, but the app does not
-  ([6 October review](docs/app-review-2026-10-06.md#5-dependencies-and-provider-drift)).
 - The other feature candidates of the
   [6 October review](docs/app-review-2026-10-06.md#6-feature-candidates), beyond #12 (its F3):
   an OBS mode (F4; [#393](https://github.com/fmadore/Live-translation/issues/393)), only if livestreaming needs it; small provider adoptions (F6; [#249](https://github.com/fmadore/Live-translation/issues/249)); and an opt-in

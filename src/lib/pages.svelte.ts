@@ -10,8 +10,8 @@ import { PROVIDER_META } from './providers';
 import { api, isTauri } from './tauri';
 import type { AppPage } from './types';
 
-/** The addresses as the core has them; `contract.test.ts` keeps the two in step. The pages
- *  where API keys are made are in `PROVIDER_META`. */
+/** The addresses as the core has them; `contract.test.ts` keeps the two in step. Each
+ *  provider's own pages, for its keys and its prices, are in `PROVIDER_META`. */
 export const PAGES: Record<Extract<AppPage, string>, string> = {
 	support: 'https://buymeacoffee.com/fmadore',
 	zoomGuide: 'https://live-translation.frederickmadore.com/zoom-captions.html',
@@ -21,7 +21,8 @@ export const PAGES: Record<Extract<AppPage, string>, string> = {
 /** Where `page` is on the web, or null for one that is not. */
 export function pageAddress(page: AppPage): string | null {
 	if (typeof page === 'string') return PAGES[page];
-	return 'apiKeys' in page ? PROVIDER_META[page.apiKeys].keyUrl : null;
+	if ('apiKeys' in page) return PROVIDER_META[page.apiKeys].keyUrl;
+	return 'prices' in page ? PROVIDER_META[page.prices].priceUrl : null;
 }
 
 /** What a link to a page needs: its address, so that it reads as a link and shows on hover

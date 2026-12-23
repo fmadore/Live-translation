@@ -123,5 +123,14 @@ export function formatDateTime(value: number | string | Date, tag: string): stri
 	});
 }
 
+/** A day as the interface language writes it, from `YYYY-MM-DD`. Read and written in UTC, so
+ *  that it is the same day west of Greenwich. */
+export function formatDay(day: string, tag: string): string {
+	return new Date(`${day}T00:00:00Z`).toLocaleDateString(tag, {
+		dateStyle: 'long',
+		timeZone: 'UTC'
+	});
+}
+
 export { de, en, fr };
 export type { Messages };

@@ -139,6 +139,12 @@ export interface ProviderMeta {
 	hourlyRate: string | null;
 	/** Single figure used for the running meter; the midpoint where the rate is a range. */
 	hourlyEstimate: number;
+	/** The day `hourlyRate` was last compared with its source, as `YYYY-MM-DD`; null where there
+	 *  is no rate. Shown beside the rate, because the providers change theirs without notice. */
+	rateChecked: string | null;
+	/** Where the provider publishes the rate; null where there is none, and for DeepL, which
+	 *  does not publish it. */
+	priceUrl: string | null;
 	/** True when the rate is billed per open stream, so "Both" sources doubles it. */
 	perStream: boolean;
 	/** Where to get an API key; null for backends that need none. */
@@ -151,6 +157,8 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 		modelId: '',
 		hourlyRate: null,
 		hourlyEstimate: 0,
+		rateChecked: null,
+		priceUrl: null,
 		perStream: false,
 		keyUrl: null
 	},
@@ -159,14 +167,20 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 		modelId: '',
 		hourlyRate: null,
 		hourlyEstimate: 0,
+		rateChecked: null,
+		priceUrl: null,
 		perStream: false,
 		keyUrl: null
 	},
 	gemini: {
 		id: 'gemini',
 		modelId: 'gemini-4-live-translate',
+		// $0.0053 a minute of audio in, for as long as the stream is open, and $0.0315 a minute of
+		// audio out, only while it translates: the top of the range is speech without a pause.
 		hourlyRate: '$1.25–2.21',
 		hourlyEstimate: 1.73,
+		rateChecked: '2026-12-23',
+		priceUrl: 'https://aistudio.google.com/docs/pricing',
 		perStream: true,
 		keyUrl: 'https://aistudio.google.com/api-keys'
 	},
@@ -175,9 +189,11 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 		modelId: 'gemini-transcribe-live-1',
 		// $2.50 per million audio tokens in (about $0.0038 a minute) and $15.00 per million
 		// text tokens out (about $0.0026 a minute): the input alone through silence, both
-		// through non-stop speech (Google's pricing page, checked 2026-12-10).
+		// through non-stop speech.
 		hourlyRate: '$0.23–0.38',
 		hourlyEstimate: 0.31,
+		rateChecked: '2026-12-23',
+		priceUrl: 'https://aistudio.google.com/docs/pricing',
 		perStream: true,
 		keyUrl: 'https://aistudio.google.com/api-keys'
 	},
@@ -186,27 +202,33 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 		modelId: 'gpt-realtime-translate',
 		// $0.034 a minute for the translation and $0.017 for the `gpt-realtime-whisper` source
 		// transcription that feeds the operator's monitor, both billed for as long as the
-		// stream stays open (OpenAI's pricing page, checked 2026-11-23).
+		// stream stays open.
 		hourlyRate: '$3.06',
 		hourlyEstimate: 3.06,
+		rateChecked: '2026-12-23',
+		priceUrl: 'https://developers.openai.com/api/docs/pricing',
 		perStream: true,
 		keyUrl: 'https://platform.openai.com/api-keys'
 	},
 	'openai-transcribe': {
 		id: 'openai-transcribe',
 		modelId: 'gpt-live-transcribe',
-		// $0.017 per minute of realtime audio (OpenAI's model and pricing pages, checked
-		// 2026-11-23).
+		// $0.017 per minute of realtime audio.
 		hourlyRate: '$1.02',
 		hourlyEstimate: 1.02,
+		rateChecked: '2026-12-23',
+		priceUrl: 'https://developers.openai.com/api/docs/pricing',
 		perStream: true,
 		keyUrl: 'https://platform.openai.com/api-keys'
 	},
 	mistral: {
 		id: 'mistral',
 		modelId: 'voxtral-mini-transcribe-realtime-3-1',
+		// $0.008 per minute of audio, on the model's own page.
 		hourlyRate: '$0.48',
 		hourlyEstimate: 0.48,
+		rateChecked: '2026-12-23',
+		priceUrl: 'https://docs.mistral.ai/models/voxtral-mini-transcribe-realtime-3-1',
 		perStream: true,
 		keyUrl: 'https://console.mistral.ai/api-keys'
 	},
@@ -215,10 +237,12 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 		// DeepL publishes no model id for the Voice API: this is the endpoint it is reached at.
 		modelId: 'v3/voice/realtime',
 		// Not on DeepL's public pricing page, which sells speech hours inside its API plans: this
-		// is the overage price per hour of speech to text that third parties report (checked
-		// 2026-11-11). Billed per open stream, like the other cloud engines.
+		// is the overage price per hour of speech to text that third parties report. Billed per
+		// open stream, like the other cloud engines.
 		hourlyRate: '≈ $1.85',
 		hourlyEstimate: 1.85,
+		rateChecked: '2026-11-11',
+		priceUrl: null,
 		perStream: true,
 		keyUrl: 'https://www.deepl.com/your-account/keys'
 	},
@@ -226,11 +250,13 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 		id: 'qwen',
 		modelId: 'qwen3.8-livetranslate-flash-realtime',
 		// Alibaba Cloud Model Studio Singapore list prices: $7.50/M audio input tokens and $20/M
-		// text output tokens (checked 2026-12-03). Live probe on `rehearsal-fr.wav` (23.23 s)
+		// text output tokens. Live probe on `rehearsal-fr.wav` (23.23 s)
 		// measured 7.23 audio tokens/s ($0.20/hr) and 4.43 output text tokens/s ($0.32/hr) =
 		// $0.51/hr for continuous speech; server-side speech detection skips silence.
 		hourlyRate: '$0.30–0.51',
 		hourlyEstimate: 0.41,
+		rateChecked: '2026-12-23',
+		priceUrl: 'https://www.alibabacloud.com/help/en/model-studio/model-pricing',
 		perStream: true,
 		keyUrl: 'https://modelstudio.console.alibabacloud.com/ap-southeast-1/?tab=model#/api-key'
 	},
@@ -239,6 +265,8 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
 		modelId: '',
 		hourlyRate: null,
 		hourlyEstimate: 0,
+		rateChecked: null,
+		priceUrl: null,
 		perStream: false,
 		keyUrl: null
 	}

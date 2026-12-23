@@ -26,6 +26,8 @@ pub enum AppPage {
     PrivacyPolicy,
     /// Where the provider's API keys are made.
     ApiKeys(Provider),
+    /// Where the provider says what it charges today.
+    Prices(Provider),
     /// Where the system's settings put a failed capture right.
     SystemSettings(SettingsPage),
 }
@@ -53,6 +55,7 @@ impl AppPage {
                 Some("https://live-translation.frederickmadore.com/privacy.html")
             }
             AppPage::ApiKeys(provider) => key_page(provider),
+            AppPage::Prices(provider) => price_page(provider),
             AppPage::SystemSettings(page) => settings_page(page),
         }
     }
@@ -105,6 +108,26 @@ fn key_page(provider: Provider) -> Option<&'static str> {
             Some("https://modelstudio.console.alibabacloud.com/ap-southeast-1/?tab=model#/api-key")
         }
         Provider::OnDevice | Provider::Whisper | Provider::WhisperTranslate => None,
+    }
+}
+
+/// Where `provider` publishes the rate the app shows for it; `None` for an engine that costs
+/// nothing, and for DeepL, which does not publish the rate of its Voice API.
+fn price_page(provider: Provider) -> Option<&'static str> {
+    match provider {
+        Provider::Gemini | Provider::GeminiTranscribe => {
+            Some("https://aistudio.google.com/docs/pricing")
+        }
+        Provider::OpenAi | Provider::OpenAiTranscribe => {
+            Some("https://developers.openai.com/api/docs/pricing")
+        }
+        Provider::Mistral => {
+            Some("https://docs.mistral.ai/models/voxtral-mini-transcribe-realtime-3-1")
+        }
+        Provider::Qwen => Some("https://www.alibabacloud.com/help/en/model-studio/model-pricing"),
+        Provider::DeepL | Provider::OnDevice | Provider::Whisper | Provider::WhisperTranslate => {
+            None
+        }
     }
 }
 
@@ -216,7 +239,7 @@ pub(crate) fn open(url: &str) -> Result<(), AppError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{AppPage, SettingsPage, key_page};
+    use super::{AppPage, SettingsPage, key_page, price_page};
     use crate::types::Provider;
 
     #[test]
@@ -227,6 +250,10 @@ mod tests {
         assert_eq!(
             named(r#"{"apiKeys":"openai-transcribe"}"#),
             AppPage::ApiKeys(Provider::OpenAiTranscribe)
+        );
+        assert_eq!(
+            named(r#"{"prices":"mistral"}"#),
+            AppPage::Prices(Provider::Mistral)
         );
         assert_eq!(
             named(r#"{"systemSettings":"systemAudio"}"#),
@@ -252,10 +279,9 @@ mod tests {
         ] {
             let page = key_page(provider);
             assert_eq!(page.is_some(), provider.requires_api_key(), "{provider:?}");
-            assert!(
-                page.is_none_or(|p| p.starts_with("https://")),
-                "{provider:?}"
-            );
+            for page in [page, price_page(provider)].into_iter().flatten() {
+                assert!(page.starts_with("https://"), "{provider:?}");
+            }
         }
         for page in [AppPage::Support, AppPage::ZoomGuide, AppPage::PrivacyPolicy] {
             assert!(page.address().unwrap().starts_with("https://"), "{page:?}");

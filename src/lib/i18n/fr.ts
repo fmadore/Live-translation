@@ -995,7 +995,11 @@ export const fr: Messages = {
 		cost: {
 			title: 'Coût en cours',
 			billed: 'Facturé à la minute d’audio transmis, tant que la session reste ouverte',
-			free: 'Intégré à l’application — rien n’est facturé'
+			free: 'Intégré à l’application — rien n’est facturé',
+			checked: (date) => `Tarif vérifié le ${date}.`,
+			prices: 'Voir les prix actuels',
+			unpublished: (date) =>
+				`DeepL ne publie pas ce tarif. Le chiffre est celui que d’autres ont rapporté, vérifié le ${date}.`
 		},
 
 		start: {

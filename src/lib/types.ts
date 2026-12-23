@@ -602,6 +602,7 @@ export type AppPage =
 	| 'zoomGuide'
 	| 'privacyPolicy'
 	| { apiKeys: Provider }
+	| { prices: Provider }
 	| { systemSettings: SettingsPage };
 
 /** A page of the system's own settings (`SettingsPage` in `links.rs`). */

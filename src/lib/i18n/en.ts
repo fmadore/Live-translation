@@ -1048,7 +1048,12 @@ export const en = {
 		cost: {
 			title: 'Running cost',
 			billed: 'Billed per minute of streamed audio, for as long as the session is open',
-			free: 'Built into the app — nothing is billed'
+			free: 'Built into the app — nothing is billed',
+			/** When the rate was last compared with the provider's own page, then the link to it. */
+			checked: (date: string) => `Rate checked on ${date}.`,
+			prices: 'See current prices',
+			unpublished: (date: string) =>
+				`DeepL does not publish this rate. The figure is one that others reported, checked on ${date}.`
 		},
 
 		start: {

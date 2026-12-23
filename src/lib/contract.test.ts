@@ -88,21 +88,22 @@ describe('events', () => {
 describe('the pages the core opens', () => {
 	// One arm to a line, however rustfmt broke it.
 	const source = rust('links.rs').replace(/\s+/g, ' ');
-	/** The address each `match` arm of `kind` gives, by variant. */
-	const addresses = (kind: string) => {
+	/** The address each `match` arm of `kind` gives in the function `name`, by variant. */
+	const addresses = (kind: string, name: string) => {
 		const arm = new RegExp(
 			`((?:${kind}::\\w+(?: \\| )?)+) => (?:\\{ )?(?:Some\\( ?"([^"]+)"|None)`,
 			'g'
 		);
+		const body = source.split(`fn ${name}(`)[1].split(' fn ')[0];
 		return new Map(
-			[...source.matchAll(arm)].flatMap(([, variants, address]) =>
+			[...body.matchAll(arm)].flatMap(([, variants, address]) =>
 				variants.split(' | ').map((v) => [v.trim().slice(kind.length + 2), address ?? null])
 			)
 		);
 	};
 
 	it('are the ones the interface shows', () => {
-		const core = addresses('AppPage');
+		const core = addresses('AppPage', 'address');
 		expect(core.size).toBe(Object.keys(PAGES).length);
 		for (const [variant, address] of core) {
 			const page = (variant[0].toLowerCase() + variant.slice(1)) as Extract<AppPage, string>;
@@ -110,12 +111,15 @@ describe('the pages the core opens', () => {
 		}
 	});
 
-	it('include the page where each engine’s key is made', () => {
-		const core = addresses('Provider');
+	it.each([
+		['where each engine’s key is made', 'key_page', (p: Provider) => ({ apiKeys: p })],
+		['where each engine’s rate is published', 'price_page', (p: Provider) => ({ prices: p })]
+	])('include the page %s', (_, name, page) => {
+		const core = addresses('Provider', name);
 		const names = serdeNames(rust('types.rs'), 'Provider');
 		expect(sorted(core.keys())).toEqual(sorted(names.keys()));
-		for (const [variant, name] of names) {
-			expect(pageAddress({ apiKeys: name as Provider }), variant).toBe(core.get(variant));
+		for (const [variant, id] of names) {
+			expect(pageAddress(page(id as Provider)), variant).toBe(core.get(variant));
 		}
 	});
 

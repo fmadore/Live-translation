@@ -989,7 +989,11 @@ export const de: Messages = {
 		cost: {
 			title: 'Laufende Kosten',
 			billed: 'Abrechnung pro Minute übertragenem Audio, solange die Sitzung offen ist',
-			free: 'In der App enthalten – es wird nichts abgerechnet'
+			free: 'In der App enthalten – es wird nichts abgerechnet',
+			checked: (date) => `Preis geprüft am ${date}.`,
+			prices: 'Aktuelle Preise ansehen',
+			unpublished: (date) =>
+				`DeepL veröffentlicht diesen Preis nicht. Die Zahl stammt aus Angaben Dritter, geprüft am ${date}.`
 		},
 
 		start: {
