@@ -9,13 +9,14 @@ use anyhow::Context;
 use futures_util::{SinkExt, StreamExt, stream::SplitSink, stream::SplitStream};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc::Receiver;
-use tokio::time::{Instant, MissedTickBehavior, sleep, sleep_until, timeout};
+use tokio::time::{Instant, MissedTickBehavior, sleep, sleep_until, timeout, timeout_at};
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::{Bytes, Message};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async_with_config};
 use tokio_util::sync::CancellationToken;
 
 use super::policy::{RunEnd, unconfirmed_end};
+use super::send_timer::{Due, SendTimer};
 use super::turn_timer::TurnTimer;
 use super::wire::{Close, Verdict};
 use super::{
@@ -67,9 +68,38 @@ pub(super) struct SocketIo<'a, E> {
     pub backlog: &'a mut Backlog,
     /// Whether this connection takes over from a planned handover, whose source still says Running.
     pub handover: bool,
+    /// Whether the speech that goes on while this connection opens is held for it.
+    pub catch_up: bool,
 }
 
 impl<E: Events> SocketIo<'_, E> {
+    /// Wait for one `step` of opening a connection, which can take as long as a slow network or
+    /// provider does. Stop and Pause are obeyed meanwhile: `Err` is the end they bring, and the
+    /// step is abandoned.
+    async fn wait_for<T>(
+        &mut self,
+        step: impl Future<Output = T>,
+        origin: Origin,
+        lane: u8,
+    ) -> Result<T, RunEnd> {
+        tokio::pin!(step);
+        loop {
+            tokio::select! {
+                _ = self.cancel.cancelled() => return Err(RunEnd::Stopped),
+                Ok(()) = self.pause.changed() => {
+                    if *self.pause.borrow_and_update() {
+                        self.forget_audio();
+                        return Err(RunEnd::Paused);
+                    }
+                }
+                Some(chunk) = self.audio_rx.recv(), if self.catch_up => {
+                    self.hold(chunk, origin, lane);
+                }
+                done = &mut step => return Ok(done),
+            }
+        }
+    }
+
     /// Hold a chunk for the connection being opened.
     fn hold(&mut self, chunk: AudioChunk, origin: Origin, lane: u8) {
         if self.backlog.push(chunk) && self.handover {
@@ -195,9 +225,8 @@ pub(super) async fn connect_and_run<P: RealtimeProtocol, E: Events>(
     mut io: SocketIo<'_, E>,
     proto: &mut P,
     acc: &mut TurnAccumulator,
-    catch_up: bool,
 ) -> Ended {
-    let mut conn = match open(&mut io, proto, acc, catch_up).await {
+    let mut conn = match open(&mut io, proto, acc).await {
         Ok(conn) => conn,
         Err(end) => {
             return Ended {
@@ -208,7 +237,7 @@ pub(super) async fn connect_and_run<P: RealtimeProtocol, E: Events>(
         }
     };
     let opened = Instant::now();
-    let end = stream(io, proto, acc, &mut conn, catch_up).await;
+    let end = stream(io, proto, acc, &mut conn).await;
     let streamed = opened.elapsed();
     if proto.wait_for_setup_complete() {
         return Ended {
@@ -231,7 +260,6 @@ async fn stream<P: RealtimeProtocol, E: Events>(
     proto: &mut P,
     acc: &mut TurnAccumulator,
     conn: &mut Connection,
-    catch_up: bool,
 ) -> RunEnd {
     // Paused while this connection was being set up. Nothing has been streamed on it, so there
     // is nothing to flush, and reporting Running first would only make the status flicker.
@@ -270,19 +298,26 @@ async fn stream<P: RealtimeProtocol, E: Events>(
         (VecDeque::new(), had_chunks)
     };
 
-    pump(io, proto, acc, conn, catch_up, pending_backlog, replayed).await
+    pump(io, proto, acc, conn, pending_backlog, replayed).await
 }
 
-/// Connect and, where the provider asks for it, wait for its setup acknowledgement. Pause and
+/// The provider's own step before connecting (`RealtimeProtocol::prepare`), then the handshake
+/// and, where the provider asks for it, the wait for its setup acknowledgement. Pause and
 /// Stop are honoured throughout; a slow handshake must not hold either for up to 30 seconds.
 async fn open<P: RealtimeProtocol, E: Events>(
     io: &mut SocketIo<'_, E>,
     proto: &mut P,
     acc: &mut TurnAccumulator,
-    catch_up: bool,
 ) -> Result<Connection, RunEnd> {
     let (origin, lane) = (proto.origin(), acc.lane);
-    prepare(io, proto, lane, catch_up).await?;
+    let preparing = timeout(CONNECT_TIMEOUT, proto.prepare());
+    io.wait_for(preparing, origin, lane).await?.map_err(|_| {
+        RunEnd::Failed(anyhow::anyhow!(
+            "{} did not prepare the connection within {} seconds",
+            P::NAME,
+            CONNECT_TIMEOUT.as_secs()
+        ))
+    })??;
     // Both are built from the source's settings alone, so one that cannot be built now never
     // can: through the ordinary error path, a key with a space in it reconnected every 16
     // seconds for the rest of the event. Built before connecting, so failing costs no socket.
@@ -295,26 +330,12 @@ async fn open<P: RealtimeProtocol, E: Events>(
         CONNECT_TIMEOUT,
         connect_async_with_config(request, None, true),
     );
-    tokio::pin!(connecting);
-    let ws = loop {
-        tokio::select! {
-            _ = io.cancel.cancelled() => return Err(RunEnd::Stopped),
-            // Abandoning the handshake drops the half-open socket; there is no session to close.
-            Ok(()) = io.pause.changed() => {
-                if *io.pause.borrow_and_update() {
-                    io.forget_audio();
-                    return Err(RunEnd::Paused);
-                }
-            }
-            Some(chunk) = io.audio_rx.recv(), if catch_up => io.hold(chunk, origin, lane),
-            connected = &mut connecting => {
-                let (ws, _response) = connected
-                    .context("WebSocket connect timed out")?
-                    .context("WebSocket connect failed")?;
-                break ws;
-            }
-        }
-    };
+    // Abandoning the handshake drops the half-open socket; there is no session to close.
+    let (ws, _response) = io
+        .wait_for(connecting, origin, lane)
+        .await?
+        .context("WebSocket connect timed out")?
+        .context("WebSocket connect failed")?;
     let (write, read) = ws.split();
     let mut conn = Connection {
         write,
@@ -339,29 +360,14 @@ async fn open<P: RealtimeProtocol, E: Events>(
         return Ok(conn);
     }
 
-    let setup = sleep(SETUP_TIMEOUT);
-    tokio::pin!(setup);
+    let deadline = Instant::now() + SETUP_TIMEOUT;
     loop {
-        let message = tokio::select! {
-            _ = io.cancel.cancelled() => {
-                conn.close().await;
-                return Err(RunEnd::Stopped);
-            }
-            Ok(()) = io.pause.changed() => {
-                if *io.pause.borrow_and_update() {
-                    io.forget_audio();
-                    conn.close().await;
-                    return Err(RunEnd::Paused);
-                }
-                continue;
-            }
-            Some(chunk) = io.audio_rx.recv(), if catch_up => {
-                io.hold(chunk, origin, lane);
-                continue;
-            }
+        let answer = timeout_at(deadline, conn.read.next());
+        let message = match io.wait_for(answer, origin, lane).await {
+            Ok(Ok(message)) => message,
             // A slow setup is a provider having a bad moment as often as one refusing it, and
             // Gemini Transcribe goes through setup every ten minutes: retried, within a cap.
-            _ = &mut setup => {
+            Ok(Err(_)) => {
                 conn.close().await;
                 return Err(RunEnd::SetupFailed {
                     reason: format!(
@@ -372,7 +378,10 @@ async fn open<P: RealtimeProtocol, E: Events>(
                     close_code: None,
                 });
             }
-            message = conn.read.next() => message,
+            Err(end) => {
+                conn.close().await;
+                return Err(end);
+            }
         };
 
         // A socket dropped without a closing handshake is a read error, not the stream's end.
@@ -429,41 +438,6 @@ async fn open<P: RealtimeProtocol, E: Events>(
     }
 }
 
-/// The provider's own step before connecting (`RealtimeProtocol::prepare`), with Pause and Stop
-/// honoured and the audio of a handover's gap held meanwhile, as during the handshake.
-async fn prepare<P: RealtimeProtocol, E: Events>(
-    io: &mut SocketIo<'_, E>,
-    proto: &mut P,
-    lane: u8,
-    catch_up: bool,
-) -> Result<(), RunEnd> {
-    let origin = proto.origin();
-    let preparing = timeout(CONNECT_TIMEOUT, proto.prepare());
-    tokio::pin!(preparing);
-    loop {
-        tokio::select! {
-            _ = io.cancel.cancelled() => return Err(RunEnd::Stopped),
-            Ok(()) = io.pause.changed() => {
-                if *io.pause.borrow_and_update() {
-                    io.forget_audio();
-                    return Err(RunEnd::Paused);
-                }
-            }
-            Some(chunk) = io.audio_rx.recv(), if catch_up => io.hold(chunk, origin, lane),
-            prepared = &mut preparing => {
-                return match prepared {
-                    Ok(result) => result.map_err(RunEnd::from),
-                    Err(_) => Err(RunEnd::Failed(anyhow::anyhow!(
-                        "{} did not prepare the connection within {} seconds",
-                        P::NAME,
-                        CONNECT_TIMEOUT.as_secs()
-                    ))),
-                };
-            }
-        }
-    }
-}
-
 /// " (close code 1011: Internal error.)", or nothing for a Close that carried neither.
 fn close_detail(close: &Close) -> String {
     let described = close.describe();
@@ -510,7 +484,6 @@ async fn pump<P: RealtimeProtocol, E: Events>(
     proto: &mut P,
     acc: &mut TurnAccumulator,
     conn: &mut Connection,
-    mut catch_up: bool,
     mut pending_backlog: VecDeque<AudioChunk>,
     replayed: bool,
 ) -> RunEnd {
@@ -521,6 +494,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
         pause,
         backlog,
         handover: _,
+        mut catch_up,
     } = io;
     let origin = proto.origin();
     // When the open turn is finalized on a timer; `finalize` sleeps until its deadline.
@@ -535,25 +509,15 @@ async fn pump<P: RealtimeProtocol, E: Events>(
     // When this connection last changed a caption. Starts at the connection, not at "never":
     // audio sent in its first seconds may still be on its way back.
     let mut last_caption = Instant::now();
-    // When audio last went out, for the provider's keepalive; re-armed lazily, like `silence`.
+    // What goes out while no audio arrives; `quiet` sleeps until something may be due.
     let keepalive = proto.keepalive();
-    let mut last_audio = Instant::now();
-    let idle_audio = sleep_until(keepalive.as_ref().map_or_else(
-        || Instant::now() + super::turn_timer::IDLE,
-        |keepalive| last_audio + keepalive.after,
-    ));
-    tokio::pin!(idle_audio);
-    // One-shot post-speech idle hook (OpenAI Translate silence flush / OpenAI Subtitles commit
-    // when event-driven WASAPI loopback goes silent after speech). Re-armed lazily like
-    // `silence` and disabled once fired until the next live chunk arrives.
-    let audio_idle_after = proto.audio_idle_after();
-    let mut audio_since_idle = replayed;
-    let mut last_live_audio = Instant::now();
-    let audio_idle = sleep_until(match (audio_idle_after, audio_since_idle) {
-        (Some(after), true) => last_live_audio + after,
-        _ => Instant::now() + super::turn_timer::IDLE,
-    });
-    tokio::pin!(audio_idle);
+    let keepalive_after = keepalive.as_ref().map(|keepalive| keepalive.after);
+    let mut sends = SendTimer::new(proto.audio_idle_after(), keepalive_after, Instant::now());
+    if replayed {
+        sends.live(Instant::now());
+    }
+    let quiet = sleep_until(sends.deadline(Instant::now()));
+    tokio::pin!(quiet);
     // Paced replay of handover backlog (DeepL's 2× real-time cap). Ready immediately for the
     // first chunk, then spaced by `pace` while arriving live chunks append behind it.
     let backlog_pace = proto.backlog_pace();
@@ -604,13 +568,8 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                             return end;
                         }
                         let now = Instant::now();
-                        last_audio = now;
-                        let was_idle = !audio_since_idle;
-                        audio_since_idle = true;
-                        last_live_audio = now;
-                        if was_idle && let Some(after) = audio_idle_after {
-                            audio_idle.as_mut().reset(now + after);
-                        }
+                        sends.live(now);
+                        quiet.as_mut().reset(sends.deadline(now));
                     }
                     None => {
                         graceful_close(events, proto, conn, acc, last_caption, pending_backlog, None).await;
@@ -625,13 +584,8 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                         return end;
                     }
                     let now = Instant::now();
-                    last_audio = now;
-                    let was_idle = !audio_since_idle;
-                    audio_since_idle = true;
-                    last_live_audio = now;
-                    if was_idle && let Some(after) = audio_idle_after {
-                        audio_idle.as_mut().reset(now + after);
-                    }
+                    sends.live(now);
+                    quiet.as_mut().reset(sends.deadline(now));
                     if pending_backlog.is_empty() {
                         catch_up = false;
                         backlog_tick.as_mut().reset(now + super::turn_timer::IDLE);
@@ -737,42 +691,30 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                 }
             }
 
-            () = &mut idle_audio, if keepalive.is_some() => {
-                let Some(keepalive) = &keepalive else { continue };
-                let deadline = last_audio + keepalive.after;
-                if deadline <= Instant::now() {
-                    if let Err(end) = conn.send_chunk(proto, &keepalive.silence.pcm_le).await {
-                        return end;
+            () = &mut quiet => {
+                match (sends.due(Instant::now()), &keepalive) {
+                    (Due::AudioIdle, _) => {
+                        let frames = match proto.on_audio_idle() {
+                            Ok(frames) => frames,
+                            Err(error) => return error.into(),
+                        };
+                        for frame in frames {
+                            let frame = Message::Text(frame.into());
+                            if let Err(end) = conn.send(frame, "failed to send idle frame").await {
+                                return end;
+                            }
+                            sends.filler(Instant::now());
+                        }
                     }
-                    last_audio = Instant::now();
-                }
-                idle_audio.as_mut().reset(last_audio + keepalive.after);
-            }
-
-            () = &mut audio_idle, if audio_since_idle && audio_idle_after.is_some() => {
-                let Some(after) = audio_idle_after else { continue };
-                let deadline = last_live_audio + after;
-                if deadline > Instant::now() {
-                    audio_idle.as_mut().reset(deadline);
-                    continue;
-                }
-                audio_since_idle = false;
-                let frames = match proto.on_audio_idle() {
-                    Ok(frames) => frames,
-                    Err(error) => return error.into(),
-                };
-                let sent_any = !frames.is_empty();
-                for frame in frames {
-                    if let Err(end) = conn
-                        .send(Message::Text(frame.into()), "failed to send idle frame")
-                        .await
-                    {
-                        return end;
+                    (Due::Keepalive, Some(keepalive)) => {
+                        if let Err(end) = conn.send_chunk(proto, &keepalive.silence.pcm_le).await {
+                            return end;
+                        }
+                        sends.filler(Instant::now());
                     }
+                    _ => {}
                 }
-                if sent_any {
-                    last_audio = Instant::now();
-                }
+                quiet.as_mut().reset(sends.deadline(Instant::now()));
             }
 
             () = &mut finalize => {
@@ -1152,13 +1094,14 @@ mod tests {
             pause: &mut pause,
             backlog,
             handover: false,
+            catch_up: false,
         };
         let mut acc = TurnAccumulator::new(
             SessionClock::start(),
             0,
             crate::realtime::TurnCounter::default(),
         );
-        let end = stream(io, &mut NoAck, &mut acc, conn, false).await;
+        let end = stream(io, &mut NoAck, &mut acc, conn).await;
         (end, events.0.into_inner().unwrap())
     }
 
@@ -1313,8 +1256,9 @@ mod tests {
                 pause: &mut pause,
                 backlog: &mut backlog,
                 handover: false,
+                catch_up: false,
             };
-            let end = stream(io, &mut proto, &mut acc, &mut conn, false).await;
+            let end = stream(io, &mut proto, &mut acc, &mut conn).await;
             (end, proto.flushes)
         });
 
@@ -1411,8 +1355,9 @@ mod tests {
                 pause: &mut pause,
                 backlog: &mut backlog,
                 handover: false,
+                catch_up: true,
             };
-            stream(io, &mut proto, &mut acc, &mut conn, true).await
+            stream(io, &mut proto, &mut acc, &mut conn).await
         });
 
         // Push a live chunk while the 3-chunk backlog is still being replayed.

@@ -3,11 +3,13 @@
 //! turn bookkeeping, and reconnect backoff so provider modules only describe their wire format.
 //!
 //! `run_session` is the loop; `policy` decides what follows each connection (pure, so pause,
-//! handover and backoff are unit-tested), and `socket` opens, pumps and closes one connection,
-//! finalizing turns on the timer `turn_timer` decides (pure too).
+//! handover and backoff are unit-tested), and `socket` opens, pumps and closes one connection.
+//! `turn_timer` decides when it finalizes a turn, and `send_timer` what it sends while no audio
+//! arrives (both pure too).
 //! `wire` is for the providers: the pieces of a protocol more than one of them speaks.
 
 mod policy;
+mod send_timer;
 mod socket;
 #[cfg(test)]
 mod tests;
@@ -539,8 +541,9 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
             pause: &mut pause,
             backlog: &mut backlog,
             handover: plan.status.is_none(),
+            catch_up: plan.catch_up,
         };
-        let ended = socket::connect_and_run(io, &mut proto, &mut acc.acc, plan.catch_up).await;
+        let ended = socket::connect_and_run(io, &mut proto, &mut acc.acc).await;
         if ended.established {
             policy.established();
         }
