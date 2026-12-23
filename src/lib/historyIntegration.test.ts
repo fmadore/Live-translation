@@ -89,6 +89,54 @@ it('closes the record of a run that ended by itself at that moment, with its las
 	}
 });
 
+// Its captions are timed from when the run began, which a local model's load puts off.
+it('records a run from when it began, not from the press on Start', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	try {
+		const files = new Map<string, string>();
+		vi.spyOn(api, 'writeHistory').mockImplementation(async (id, raw) => {
+			files.set(id, raw);
+		});
+		vi.spyOn(api, 'appendHistory').mockImplementation(async (id, raw) => {
+			files.set(id, files.get(id) + raw);
+		});
+		historyEnabled.set(true);
+		options.set({ ...DEFAULT_START_OPTIONS, source: 'system' });
+		const began = Date.parse('2026-12-23T10:00:00Z');
+		vi.setSystemTime(began - 8000);
+		beginSession();
+		vi.setSystemTime(began + 200);
+		applyStatus({ state: 'running', origin: 'system', elapsedMs: 200 });
+		vi.setSystemTime(began + 60_000);
+		pushCaption({
+			turnId: 1,
+			text: 'A minute in',
+			sourceText: '',
+			origin: 'system',
+			final: true,
+			startMs: 58_000,
+			endMs: 60_000
+		});
+		applyStatus({ state: 'idle' });
+
+		// A dictation has no record, and leaves the last one's as it is.
+		vi.setSystemTime(began + 600_000);
+		beginSession({ ...DEFAULT_START_OPTIONS, dictate: true });
+		applyStatus({ state: 'running', origin: 'microphone', elapsedMs: 0 });
+		applyStatus({ state: 'idle' });
+		await sessionHistory.flush();
+		const [[id, raw]] = [...files];
+		expect(files.size).toBe(1);
+		expect(decodeSession(raw, id)).toMatchObject({
+			startedAt: '2026-12-23T10:00:00.000Z',
+			endedAt: '2026-12-23T10:01:00.000Z',
+			durationMs: 60_000
+		});
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
 // Starting a replacement drains the old session, and its Idle can arrive after the new run
 // has begun. That stale Idle must not close the new run's record.
 it('does not close a new run on the drained session’s late idle', async () => {

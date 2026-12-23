@@ -13,9 +13,10 @@ import {
 	type ReportedTrackUsage
 } from './billing';
 import { describeError, isAppError, type AppError } from './errors';
+import { sessionHistory } from './history';
 import type { Messages } from './i18n/en';
 import { options } from './preferences';
-import { beginRun, run, runSetup } from './run';
+import { beginRun, run, runElapsedMs, runSetup } from './run';
 import { activityTimes, micLevel, systemLevel } from './sourceActivity';
 import {
 	beginTranscriptRun,
@@ -25,7 +26,7 @@ import {
 	trackEngines
 } from './transcriptLog';
 import { LANES, trackOf, trackOrigin } from './types';
-import type { Origin, SessionState, StatusUpdate, Track, UsageUpdate } from './types';
+import type { Origin, RunStatus, SessionState, StatusUpdate, Track, UsageUpdate } from './types';
 
 // ---- Session status --------------------------------------------------------
 // Up to four backend tasks (two captures + two clients in "Both" mode) report status
@@ -111,12 +112,6 @@ export const reportedUsage = writable<Partial<Record<Track, ReportedTrackUsage>>
  *  account for starts there. Absent for the run's first connection, which started with it. */
 let connectedAt: Partial<Record<Track, number>> = {};
 
-/** How far into the run it is now. */
-function elapsedMs(): number {
-	const { startedAt } = get(run);
-	return startedAt === null ? 0 : Math.max(0, Date.now() - startedAt);
-}
-
 /** Note that `track` is on a new connection: back from a pause or an end, reconnected, or moved to
  *  a new one by the provider, which a source reports as Running again without having left it. */
 function noteConnection(track: Track, before: SessionState | undefined, now: SessionState) {
@@ -124,7 +119,7 @@ function noteConnection(track: Track, before: SessionState | undefined, now: Ses
 	const isStopped = now === 'paused' || now === 'error' || now === 'idle';
 	const resumed = wasStopped && !isStopped;
 	const connected = now === 'running' && (before === 'reconnecting' || before === 'running');
-	if (resumed || connected) connectedAt[track] = elapsedMs();
+	if (resumed || connected) connectedAt[track] = runElapsedMs();
 }
 
 /** Record one incremental usage update of the current run. Nothing is counted once its sources
@@ -133,7 +128,7 @@ export function applyUsage(u: UsageUpdate) {
 	if (!Number.isFinite(u.costUsd) || u.costUsd <= 0) return;
 	if (get(run).startedAt === null) return;
 	const track = trackOf(u.origin, u.lane);
-	const atMs = elapsedMs();
+	const atMs = runElapsedMs();
 	reportedUsage.update((current) => ({
 		...current,
 		[track]: addReport(current[track], u.costUsd, connectedAt[track] ?? 0, atMs)
@@ -144,7 +139,7 @@ export function applyUsage(u: UsageUpdate) {
 function noteBilling(tracks: Track[], state: SessionState) {
 	const setup = get(runSetup).provider;
 	const engines = get(trackEngines);
-	const atMs = elapsedMs();
+	const atMs = runElapsedMs();
 	const inactive =
 		state === 'error' || state === 'idle' || state === 'paused' || state === 'reconnecting';
 	billingChanges.update((changes) => {
@@ -193,8 +188,9 @@ export const runningSince = writable<Partial<Record<Origin, number>>>({});
 
 const isActive = (state: SessionState) => state !== 'idle' && state !== 'error';
 
-/** Apply one status of the current run (`inThisRun`). */
-export function applyStatus(u: StatusUpdate) {
+/** Apply one status of the current run (`inThisRun`). Every one of the core's says how long the
+ *  run has lasted, which sets the window's clock by the core's. */
+export function applyStatus(u: StatusUpdate & Partial<Pick<RunStatus, 'elapsedMs'>>) {
 	// The run's end, the one thing the core says of a session as a whole. Why its sources ended by
 	// themselves stays on the status line: the core repeats it here for Whisper, and has nothing to
 	// say of a lost device.
@@ -224,6 +220,21 @@ export function applyStatus(u: StatusUpdate) {
 			for (const track of tracks) next[track] = u.state;
 			return next;
 		});
+		// The first active source starts the run, and one continued by another engine resumes a
+		// held run.
+		if (isActive(u.state)) {
+			const { startedAt } = get(run);
+			const start =
+				u.elapsedMs === undefined ? (startedAt ?? Date.now()) : Date.now() - u.elapsedMs;
+			// The record was opened as Start was pressed.
+			if (startedAt === null) sessionHistory.started(new Date(start));
+			run.update((current) => ({
+				...current,
+				phase: 'running',
+				startedAt: start,
+				endedAt: null
+			}));
+		}
 		for (const track of tracks) noteConnection(track, known[track], u.state);
 		noteBilling(tracks, u.state);
 		// Per source, as the activity row reads it: a second caption language back from a
@@ -240,15 +251,6 @@ export function applyStatus(u: StatusUpdate) {
 				return next;
 			});
 			if (everySourceEnded()) sourcesEnded(u);
-		} else {
-			// The first of them starts the run, and one continued by another engine resumes a
-			// held run.
-			run.update((current) => ({
-				...current,
-				phase: 'running',
-				startedAt: current.startedAt ?? Date.now(),
-				endedAt: null
-			}));
 		}
 	}
 	if (u.message) {

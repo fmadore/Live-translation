@@ -12,7 +12,7 @@ import {
 	endHeldRun,
 	endsForFallback,
 	run,
-	sessionStartedAt,
+	runElapsedMs,
 	statusMessage,
 	trackEngines
 } from './stores';
@@ -265,13 +265,12 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 				trackEngines.update((engines) => ({ ...engines, [origin]: chosen.to }));
 				// Labelled in the interface language of the moment, as a marker typed then would be.
 				const m = get(t);
-				const started = get(sessionStartedAt);
 				addMarker(
 					m.fallback.marker(
 						m.source[origin],
 						m.fallback.offline(engineName(m, chosen.to, chosen.model))
 					),
-					started === null ? 0 : Date.now() - started
+					runElapsedMs()
 				);
 				statusMessage.set((words) =>
 					words.fallback.continued(

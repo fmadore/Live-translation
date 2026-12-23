@@ -10,6 +10,7 @@ import {
 	isRunning,
 	options,
 	pauseRequested,
+	run,
 	sessionStartedAt,
 	statusMessage
 } from './stores';
@@ -149,7 +150,7 @@ describe('session coordination', () => {
 				return ++newest;
 			});
 			expect(await controller.start(get(options))).toBe(true);
-			expect(get(sessionStartedAt)).not.toBeNull();
+			expect(get(run).phase).toBe('starting');
 			expect(get(statusMessage)).toBe('');
 			hear({ state: 'running', origin: 'microphone' });
 			expect(get(isRunning)).toBe(true);
@@ -161,11 +162,12 @@ describe('session coordination', () => {
 		it('is not taken for the new run ending when it arrives after the start call answered', async () => {
 			const { controller, hear, old } = await endedByItself();
 			expect(await controller.start(get(options))).toBe(true);
-			const startedAt = get(sessionStartedAt);
 			hear({ state: 'idle', message: failure }, old);
-			expect(get(sessionStartedAt)).toBe(startedAt);
+			expect(get(run).phase).toBe('starting');
 			expect(get(statusMessage)).toBe('');
 			hear({ state: 'connecting', origin: 'microphone' });
+			const startedAt = get(sessionStartedAt);
+			hear({ state: 'idle', message: failure }, old);
 			hear({ state: 'running', origin: 'microphone' });
 			expect(get(isRunning)).toBe(true);
 			expect(get(sessionStartedAt)).toBe(startedAt);

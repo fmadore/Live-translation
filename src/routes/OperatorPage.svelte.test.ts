@@ -18,13 +18,14 @@ import type { Caption, StartOptions, StatusUpdate, WhisperModelInfo } from '#lib
 // file, so the page is imported only once nothing is stored.
 localStorage.clear();
 const { default: Page } = await import('./+page.svelte');
-const { applyStatus, clearTranscript, options, stageView, transcript, whisperModels } =
+const { applyStatus, clearTranscript, markers, options, stageView, transcript, whisperModels } =
 	await import('#lib/stores.js');
 const { decodeSession, historyEnabled } = await import('#lib/history.js');
 const { idlePauseMinutes } = await import('#lib/spendingGuard.js');
 const { aiConsent } = await import('#lib/aiConsent.js');
 const { DEFAULT_START_OPTIONS } = await import('#lib/startOptions.js');
 const { exportFormat } = await import('#lib/exportFormat.js');
+const { formatTranscript } = await import('#lib/transcript.js');
 const { en, locale } = await import('#lib/i18n/index.js');
 
 let core: TauriMock;
@@ -1142,4 +1143,45 @@ it('leaves the window idle, with its lines, when the only source comes to its en
 	);
 	expect(screen.getByText(en.state.idle)).toBeInTheDocument();
 	expect(logged()).toEqual(['The whole sample.']);
+});
+
+// ---- One clock ----------------------------------------------------------------------------
+
+// The core loads a local model before it starts the clock its captions are timed by. A marker
+// was timed from the press on Start, and stood after the sentences that followed it.
+it('puts a marker before what was said after it, however long the model took to load', async () => {
+	core.handle('whisper_models', () => [BASE_INSTALLED]);
+	options.set({ ...DEFAULT_START_OPTIONS, provider: 'whisper', mode: 'transcribe' });
+	const pressed = Date.parse('2026-12-23T10:00:00Z');
+	vi.useFakeTimers({ toFake: ['Date'], now: pressed });
+	try {
+		core.handle('start_session', () => void vi.setSystemTime(pressed + 8000));
+		render(Page);
+		await pressButton('Start subtitles');
+		await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(1));
+		await core.emit('status', { state: 'running', origin: 'microphone', elapsedMs: 0 });
+		await screen.findByRole('button', { name: 'Stop captions' });
+		vi.setSystemTime(pressed + 68_000);
+		await fireEvent.keyDown(window, { key: 'M', code: 'KeyM', ctrlKey: true, shiftKey: true });
+		const field = await screen.findByLabelText(en.marker.field);
+		await fireEvent.input(field, { target: { value: 'Questions' } });
+		await fireEvent.submit(field.closest('form')!);
+		for (const [turn, seconds] of [60, 63, 69].entries())
+			await core.emit('caption', {
+				...said(turn, `Sentence ${turn}.`),
+				startMs: seconds * 1000 + 200,
+				endMs: seconds * 1000 + 2000
+			});
+		// Within half a second: the harness moves the clock on a little each time it waits.
+		expect(get(markers)[0].atMs / 1000).toBeCloseTo(60, 0);
+		const subtitles = formatTranscript(get(transcript), 'vtt', new Date(pressed), undefined, {
+			markers: get(markers)
+		});
+		expect(subtitles).toContain('Questions');
+		expect(subtitles.indexOf('Questions')).toBeLessThan(subtitles.indexOf('Sentence 0.'));
+		await fireEvent.click(screen.getByRole('button', { name: 'Stop captions' }));
+		await screen.findByRole('button', { name: 'Start subtitles' });
+	} finally {
+		vi.useRealTimers();
+	}
 });

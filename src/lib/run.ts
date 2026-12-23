@@ -42,8 +42,9 @@ export interface Run {
 	phase: RunPhase;
 	/** Null until the core has given it. */
 	number: number | null;
-	/** Its start by this computer's clock, for the elapsed time and the running cost. Null once
-	 *  its sources have ended. */
+	/** Its start by this computer's clock, as its statuses give it: what the window times agrees
+	 *  with the times the captions carry. Null until the first source is active, which a local
+	 *  model's load puts off, and once they have all ended. */
 	startedAt: number | null;
 	/** When its last source ended, which is when the run did, however long it is held or takes to
 	 *  be over. Null while a source is active. */
@@ -70,7 +71,7 @@ export function beginRun(setup: StartOptions) {
 			: setup.rehearsal
 				? 'rehearsal'
 				: 'live';
-	run.set({ ...NO_RUN, kind, setup, phase: 'starting', startedAt: Date.now() });
+	run.set({ ...NO_RUN, kind, setup, phase: 'starting' });
 }
 
 /** What the current run was started with, or the last: the saved setup, but for a recording, which
@@ -125,3 +126,9 @@ export const mayBringCaptions = derived(
 );
 
 export const sessionStartedAt = derived(run, ({ startedAt }) => startedAt);
+
+/** How far into the run it is now, in ms, on the clock its captions are timed by. */
+export function runElapsedMs(): number {
+	const { startedAt } = get(run);
+	return startedAt === null ? 0 : Math.max(0, Date.now() - startedAt);
+}

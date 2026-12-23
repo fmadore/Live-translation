@@ -462,6 +462,11 @@ export function createHistoryCoordinator(
 			};
 			recorded = !!options.recording;
 		},
+		/** The open record's session began at `at`: later than the press on Start that opened it, by
+		 *  as long as a model took to load. Before its first line, so nothing is written yet. */
+		started(at: Date) {
+			if (active?.endedAt === null) active.startedAt = active.savedAt = at.toISOString();
+		},
 		append(line: TranscriptLine, now = new Date()) {
 			if (!active || !enabled() || deleted.has(active.id)) return;
 			active.lines = [line, ...active.lines];

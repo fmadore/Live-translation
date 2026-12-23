@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { get } from 'svelte/store';
 	import { tick, untrack } from 'svelte';
 	import { t } from './i18n';
 	import { ariaKeyShortcut } from './shortcuts';
-	import { addMarker, sessionStartedAt } from './stores';
+	import { addMarker, runElapsedMs } from './stores';
 	import { MARKER_LABEL_MAX } from './document';
 	import { markerTime, markerTitle } from './transcript';
 	import ToolButton from './ui/ToolButton.svelte';
@@ -55,8 +54,7 @@
 	}
 
 	function add() {
-		const started = get(sessionStartedAt);
-		const marker = addMarker(label, started === null ? 0 : Date.now() - started);
+		const marker = addMarker(label, runElapsedMs());
 		announcement = $t.marker.added(
 			markerTitle(marker, count + 1, $t.marker.section),
 			markerTime(marker.atMs)

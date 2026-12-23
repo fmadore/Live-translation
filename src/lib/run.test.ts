@@ -6,17 +6,20 @@ import {
 	applyStatus,
 	applyUsage,
 	beginSession,
+	billingChanges,
 	inThisRun,
 	isRunning,
 	noteNumber,
 	options,
 	reportedUsage,
 	run,
+	runElapsedMs,
 	runOver,
+	sessionStartedAt,
 	statusMessage
 } from './stores';
 import { DEFAULT_START_OPTIONS } from './startOptions';
-import type { StatusUpdate } from './types';
+import type { RunStatus, StatusUpdate } from './types';
 
 /** The newest run's number: they go on from one test to the next, as from one run to the next. */
 let newest = 0;
@@ -26,7 +29,7 @@ const begin = () => {
 	return newest;
 };
 /** An event of run `number`, as the page hears it. */
-const hear = (number: number, status: StatusUpdate) =>
+const hear = (number: number, status: StatusUpdate & Partial<RunStatus>) =>
 	inThisRun(applyStatus)({ ...status, run: number });
 const usage = (number: number, costUsd: number) =>
 	inThisRun(applyUsage)({ origin: 'system', costUsd, run: number });
@@ -104,6 +107,31 @@ it('is ending once every source has ended, and says why until something else is 
 	expect(said).toEqual(['', failure]);
 	expect(get(statusMessage)).toBe(failure);
 	unsubscribe();
+});
+
+// The core's clock, which captions are timed by, starts once a local model has loaded.
+it('is timed as its captions are: from its first status, as long ago as that says', () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	try {
+		const pressed = Date.parse('2026-12-23T10:00:00Z');
+		vi.setSystemTime(pressed);
+		const number = begin();
+		vi.setSystemTime(pressed + 8050);
+		expect(runElapsedMs()).toBe(0);
+		hear(number, { ...RUNNING, elapsedMs: 50 });
+		expect(get(sessionStartedAt)).toBe(pressed + 8000);
+		vi.setSystemTime(pressed + 68_000);
+		expect(runElapsedMs()).toBe(60_000);
+
+		// A computer that slept for an hour: the core's clock stood still, this one did not.
+		vi.setSystemTime(pressed + 68_000 + 3_600_000);
+		hear(number, { state: 'reconnecting', origin: 'system', elapsedMs: 60_500 });
+		expect(runElapsedMs()).toBe(60_500);
+		// What it is billed counts to the same moment.
+		expect(get(billingChanges)).toEqual([{ track: 'system', provider: null, atMs: 60_500 }]);
+	} finally {
+		vi.useRealTimers();
+	}
 });
 
 it('has not ended while a source has yet to report', () => {

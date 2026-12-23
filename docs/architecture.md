@@ -315,8 +315,11 @@ also come after the failure that ended their source, while the engine drains, an
 that Stop gave up on can report after the next Start. The number says which run each belongs to,
 so a window need not work that out from what came first.
 
-A run holds its clock too (`timing::SessionClock`), and its statuses say how long it had lasted
-when they were sent (`elapsedMs`), so what a window times itself can agree with its captions.
+A run holds its clock too (`timing::SessionClock`), started once a local model has loaded, and its
+statuses say how long it had lasted when they were sent (`elapsedMs`). The operator window sets its
+own clock by them (`startedAt` in `run.ts`), so markers, the time shown, the cost and the start of
+the history record agree with the times the captions carry.
+
 Each source is given its run as it is built, as its one way to send all of this (`RunEvents`).
 That is also where the lines the echo guard drops are left out, Zoom is offered the others, and a
 dictation or a recording is kept to the operator window. Levels and Whisper's backlog are not
