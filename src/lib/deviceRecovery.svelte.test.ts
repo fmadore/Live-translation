@@ -104,7 +104,7 @@ it('reselecting an application stops capture without widening scope or discardin
 	await waitFor(() =>
 		expect(view.getByRole('button', { name: 'Stop and select an application' })).toBeInTheDocument()
 	);
-	expect(view.queryByRole('button', { name: 'Stop and retry with default device' })).toBeNull();
+	expect(view.queryByRole('button', { name: /default device/ })).toBeNull();
 	await fireEvent.click(view.getByRole('button', { name: 'Stop and select an application' }));
 	await waitFor(() =>
 		expect(get(options).systemCapture).toEqual({ kind: 'application', process: null })
@@ -154,10 +154,10 @@ it('keeps the failed endpoint until an explicit fallback and drains before resta
 		message: { id: 'error.systemCapture', detail: 'Dock unplugged' }
 	});
 	await waitFor(() =>
-		expect(view.getByRole('button', { name: 'Stop and retry with default device' })).toBeDefined()
+		expect(view.getByRole('button', { name: 'Stop and use the default device' })).toBeDefined()
 	);
 	expect(get(options).systemDeviceId).toBe('render-1');
-	await fireEvent.click(view.getByRole('button', { name: 'Stop and retry with default device' }));
+	await fireEvent.click(view.getByRole('button', { name: 'Stop and use the default device' }));
 	await waitFor(() => expect(native.startSession).toHaveBeenCalled());
 	expect(order).toEqual(['stop', 'start']);
 	expect(native.startSession).toHaveBeenCalledWith(
@@ -191,7 +191,7 @@ it('tests audio while the capture-failure banner is up', async () => {
 		message: { id: 'error.micCapture', detail: 'Headset unplugged' }
 	});
 	await waitFor(() =>
-		expect(view.getByRole('button', { name: 'Stop and retry with default device' })).toBeDefined()
+		expect(view.getByRole('button', { name: 'Use the default device' })).toBeDefined()
 	);
 	const test = view.getByRole('button', { name: 'Test audio' });
 	expect(test).toBeEnabled();

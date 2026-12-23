@@ -736,7 +736,7 @@ it('continues as a dictation when its microphone is retried', async () => {
 	} satisfies StatusUpdate);
 	await waitFor(() => expect(core.callsTo('write_clipboard')).toHaveLength(1));
 
-	await fireEvent.click(await screen.findByRole('button', { name: 'Stop and retry session' }));
+	await fireEvent.click(await screen.findByRole('button', { name: en.devices.alone.retry }));
 	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(2));
 	expect(core.callsTo('start_session')[1].options).toMatchObject({ dictate: true });
 	await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
@@ -819,7 +819,7 @@ it('keeps the dictated text when a retry does not start', async () => {
 	await core.emit('status', micLost);
 	await waitFor(() => expect(core.callsTo('write_clipboard')).toHaveLength(1));
 	core.handle('start_session', () => Promise.reject({ id: 'error.whisperSession' }));
-	await fireEvent.click(await screen.findByRole('button', { name: 'Stop and retry session' }));
+	await fireEvent.click(await screen.findByRole('button', { name: en.devices.alone.retry }));
 	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(2));
 	const panel = await screen.findByRole('region', { name: 'Dictation' });
 	await waitFor(() => expect(panel).toHaveTextContent('Before.'));

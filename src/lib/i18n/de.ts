@@ -3,8 +3,7 @@
 // Terminology is kept consistent with the German Windows shell, because the operator has to
 // find these things on their own screen: **Infobereich** for the tray (not "Tray"),
 // **Windows-Anmeldeinformationsverwaltung** for Credential Manager, and the settings paths
-// under **Windows-Einstellungen**. The `ms-settings:` URIs are not translated — they are
-// identifiers the operator types or clicks.
+// under **Windows-Einstellungen**.
 //
 // **Overlay** and **Engine** are kept as they are: both are current in German software and
 // both are what the Store listing will say. **Untertitel** covers captions and subtitles
@@ -408,7 +407,7 @@ export const de: Messages = {
 
 	applications: {
 		recovery:
-			'Die Aufnahme der ausgewählten Anwendung wurde beendet. Wählen Sie sie erneut aus, sobald sie geschlossen oder neu gestartet wurde. Anderes Systemaudio wird nie automatisch ausgewählt.',
+			'Wählen Sie die Anwendung erneut aus, sobald sie geöffnet ist. Anderes Systemaudio wird nie automatisch ausgewählt.',
 		mode: 'Systemaufnahme',
 		output: 'Gesamtes Audio der ausgewählten Ausgabe',
 		application: 'Eine Anwendung',
@@ -418,18 +417,28 @@ export const de: Messages = {
 		hint: 'Nimmt die ausgewählte Anwendung und ihre Unterprozesse auf, einschließlich ihrer Benachrichtigungen. Bei einem Browser können mehrere Tabs enthalten sein.',
 		missing: 'Anwendung nicht verfügbar – erneut auswählen',
 		empty:
-			'Keine zugänglichen Anwendungsfenster gefunden. Öffnen Sie die Anwendung und aktualisieren Sie.',
-		reselect: 'Beenden und Anwendung auswählen'
+			'Keine zugänglichen Anwendungsfenster gefunden. Öffnen Sie die Anwendung und aktualisieren Sie.'
 	},
 	devices: {
 		refresh: 'Geräte aktualisieren',
 		refreshing: 'Geräte werden aktualisiert…',
 		output: 'Systemaudio-Ausgabe',
 		missing: 'Ausgewähltes Gerät nicht verfügbar',
-		retry: 'Sitzung beenden und erneut versuchen',
-		fallback: 'Beenden und mit Standardgerät erneut versuchen',
-		recovery:
-			'Ein Aufnahmegerät ist ausgefallen. Ein erneuter Versuch beendet die laufende Sitzung einschließlich aller noch aktiven Quellen und startet eine neue. Ihr Transkript bleibt erhalten.',
+		lost: 'Audiogerät verloren',
+		alone: {
+			recovery: 'Ein erneuter Versuch startet eine neue Sitzung. Ihr Transkript bleibt erhalten.',
+			retry: 'Erneut versuchen',
+			fallback: 'Standardgerät verwenden',
+			reselect: 'Anwendung auswählen'
+		},
+		withOther: {
+			recovery:
+				'Die andere Quelle wird weiter untertitelt: Ein erneuter Versuch beendet sie und startet eine neue Sitzung. Ihr Transkript bleibt erhalten.',
+			retry: 'Beenden und erneut versuchen',
+			fallback: 'Beenden und Standardgerät verwenden',
+			reselect: 'Beenden und Anwendung auswählen'
+		},
+		systemSettings: 'Systemeinstellungen öffnen',
 		idleFallback:
 			'Ein gespeichertes Audiogerät ist nicht verfügbar. Die nächste Sitzung verwendet den Windows-Standard.'
 	},
@@ -1249,13 +1258,13 @@ export const de: Messages = {
 		openLink: 'Windows konnte die Seite nicht öffnen',
 		taskFailed: 'Eine Hintergrundaufgabe wurde unerwartet beendet',
 		micStream:
-			'Das Mikrofon sendet kein Audio mehr. Prüfen Sie die Verbindung unter Windows-Einstellungen > System > Sound (ms-settings:sound) und versuchen Sie es erneut',
+			'Das Mikrofon sendet kein Audio mehr. Prüfen Sie die Verbindung unter Windows-Einstellungen > System > Sound und versuchen Sie es erneut',
 		micCapture:
-			'Die Mikrofonaufnahme ist fehlgeschlagen. Falls der Zugriff blockiert ist, aktivieren Sie ihn unter Windows-Einstellungen > Datenschutz und Sicherheit > Mikrofon (ms-settings:privacy-microphone) und starten Sie erneut',
+			'Die Mikrofonaufnahme ist fehlgeschlagen. Falls der Zugriff blockiert ist, aktivieren Sie ihn unter Windows-Einstellungen > Datenschutz und Sicherheit > Mikrofon und starten Sie erneut',
 		micNone:
 			'An diesen PC ist kein Mikrofon angeschlossen. Schließen Sie eines an oder wählen Sie Systemaudio',
 		systemCapture:
-			'Die Aufnahme des Systemaudios ist fehlgeschlagen. Prüfen Sie die ausgewählte Ausgabe unter Windows-Einstellungen > System > Sound (ms-settings:sound) und versuchen Sie es erneut',
+			'Die Aufnahme des Systemaudios ist fehlgeschlagen. Prüfen Sie die ausgewählte Ausgabe unter Windows-Einstellungen > System > Sound und versuchen Sie es erneut',
 		applicationClosed:
 			'Die untertitelte Anwendung wurde geschlossen. Öffnen Sie sie, wählen Sie sie erneut aus und starten Sie erneut',
 		outputDisconnected:

@@ -30,9 +30,13 @@ A chosen endpoint stays pinned. On the system default, microphones and Windows s
 a new default in place; system audio on macOS and Linux stays on the output it started on
 ([#386](https://github.com/fmadore/Live-translation/issues/386)). A lost stream is reopened for
 about six seconds, except one application's capture, whose end is final. If that fails, the affected
-source ends with a microphone- or system-specific error, and the other source can continue. Stop and retry ends and drains the whole session before restarting; its
-fallback variant resets only the failed source to Default. Both actions keep the transcript
-and may start billable provider capture again.
+source ends with a microphone- or system-specific error, and the other source can continue. A
+banner under the toolbar gives the reason with **Try again**, **Use the default device** and, on
+Windows and macOS, **Open system settings**, at the page where that failure is put right. While
+the other source is still captioned the first two read **Stop and try again** and **Stop and use
+the default device**: both end and drain the whole session before restarting, and the second
+resets only the failed source to Default. Both keep the transcript and may start billable
+provider capture again.
 
 Notification callbacks only try-send to a bounded worker queue; enumeration and webview events
 happen away from callbacks. Device-change notifications trigger availability checks on the

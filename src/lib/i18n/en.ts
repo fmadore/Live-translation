@@ -438,7 +438,7 @@ export const en = {
 
 	applications: {
 		recovery:
-			'Capture of the selected application stopped. Select it again after it closes or restarts. Other system audio is never selected automatically.',
+			'Select the application again once it is open. Other system audio is never selected automatically.',
 		mode: 'System capture',
 		output: 'All audio on the selected output',
 		application: 'One application',
@@ -447,18 +447,30 @@ export const en = {
 			'Application capture requires Windows build 20348 or later. Choose all output audio explicitly to use that mode.',
 		hint: 'Captures the selected application and its child processes, including its notifications. A browser selection may include multiple tabs.',
 		missing: 'Application unavailable — select it again',
-		empty: 'No accessible application windows found. Open the application and refresh.',
-		reselect: 'Stop and select an application'
+		empty: 'No accessible application windows found. Open the application and refresh.'
 	},
 	devices: {
 		refresh: 'Refresh devices',
 		refreshing: 'Refreshing devices…',
 		output: 'System audio output',
 		missing: 'Selected device unavailable',
-		retry: 'Stop and retry session',
-		fallback: 'Stop and retry with default device',
-		recovery:
-			'A capture device failed. Retrying ends the current session, including any source still running, and starts a new session. Your transcript is kept.',
+		/** The banner when a session's device fails: what it is, and its ways back. */
+		lost: 'Audio device lost',
+		alone: {
+			recovery: 'Trying again starts a new session. Your transcript is kept.',
+			retry: 'Try again',
+			fallback: 'Use the default device',
+			reselect: 'Select an application'
+		},
+		/** The same while the session's other source is still captioned. */
+		withOther: {
+			recovery:
+				'The other source is still captioned: trying again stops it and starts a new session. Your transcript is kept.',
+			retry: 'Stop and try again',
+			fallback: 'Stop and use the default device',
+			reselect: 'Stop and select an application'
+		},
+		systemSettings: 'Open system settings',
 		idleFallback:
 			'A saved audio device is unavailable. The next session will use the Windows default.'
 	},
@@ -1311,12 +1323,12 @@ export const en = {
 		openLink: 'Windows could not open the page',
 		taskFailed: 'A background task stopped unexpectedly',
 		micStream:
-			'The microphone stopped sending audio. Check the connection in Windows Settings > System > Sound (ms-settings:sound), then retry',
+			'The microphone stopped sending audio. Check the connection in Windows Settings > System > Sound, then retry',
 		micCapture:
-			'Microphone capture failed. If access is blocked, enable it under Windows Settings > Privacy & security > Microphone (ms-settings:privacy-microphone), then start again',
+			'Microphone capture failed. If access is blocked, enable it under Windows Settings > Privacy & security > Microphone, then start again',
 		micNone: 'No microphone is connected to this PC. Connect one, or choose System audio',
 		systemCapture:
-			'System audio capture failed. Check the selected output in Windows Settings > System > Sound (ms-settings:sound), then retry',
+			'System audio capture failed. Check the selected output in Windows Settings > System > Sound, then retry',
 		applicationClosed:
 			'The application being captioned has closed. Open it, select it again, then start again',
 		outputDisconnected:

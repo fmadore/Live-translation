@@ -412,7 +412,7 @@ export const fr: Messages = {
 
 	applications: {
 		recovery:
-			'La capture de l’application sélectionnée s’est arrêtée. Sélectionnez-la à nouveau après sa fermeture ou son redémarrage. Les autres sons système ne sont jamais sélectionnés automatiquement.',
+			'Sélectionnez à nouveau l’application une fois qu’elle est ouverte. Les autres sons système ne sont jamais sélectionnés automatiquement.',
 		mode: 'Capture du son système',
 		output: 'Tout le son de la sortie sélectionnée',
 		application: 'Une application',
@@ -421,18 +421,28 @@ export const fr: Messages = {
 			'La capture par application nécessite Windows build 20348 ou ultérieur. Choisissez explicitement tout le son de la sortie pour utiliser ce mode.',
 		hint: 'Capture l’application sélectionnée et ses processus enfants, y compris ses notifications. Pour un navigateur, plusieurs onglets peuvent être inclus.',
 		missing: 'Application indisponible — sélectionnez-la à nouveau',
-		empty: 'Aucune fenêtre d’application accessible. Ouvrez l’application, puis actualisez.',
-		reselect: 'Arrêter et sélectionner une application'
+		empty: 'Aucune fenêtre d’application accessible. Ouvrez l’application, puis actualisez.'
 	},
 	devices: {
 		refresh: 'Actualiser les appareils',
 		refreshing: 'Actualisation des appareils…',
 		output: 'Sortie audio système',
 		missing: 'Appareil sélectionné indisponible',
-		retry: 'Arrêter et relancer la session',
-		fallback: 'Arrêter et relancer avec l’appareil par défaut',
-		recovery:
-			'Un appareil de capture a échoué. La relance termine la session en cours, y compris toute source encore active, puis démarre une nouvelle session. Votre transcription est conservée.',
+		lost: 'Appareil audio perdu',
+		alone: {
+			recovery: 'Réessayer démarre une nouvelle session. Votre transcription est conservée.',
+			retry: 'Réessayer',
+			fallback: 'Utiliser l’appareil par défaut',
+			reselect: 'Sélectionner une application'
+		},
+		withOther: {
+			recovery:
+				'L’autre source est toujours sous-titrée : réessayer l’arrête et démarre une nouvelle session. Votre transcription est conservée.',
+			retry: 'Arrêter et réessayer',
+			fallback: 'Arrêter et utiliser l’appareil par défaut',
+			reselect: 'Arrêter et sélectionner une application'
+		},
+		systemSettings: 'Ouvrir les réglages du système',
 		idleFallback:
 			'Un appareil audio mémorisé est indisponible. La prochaine session utilisera le choix par défaut de Windows.'
 	},
@@ -1260,12 +1270,12 @@ export const fr: Messages = {
 		openLink: 'Windows n’a pas pu ouvrir la page',
 		taskFailed: 'Une tâche en arrière-plan s’est arrêtée de façon inattendue',
 		micStream:
-			'Le microphone a cessé d’envoyer de l’audio. Vérifiez la connexion dans Paramètres Windows > Système > Son (ms-settings:sound), puis réessayez',
+			'Le microphone a cessé d’envoyer de l’audio. Vérifiez la connexion dans Paramètres Windows > Système > Son, puis réessayez',
 		micCapture:
-			'La capture du microphone a échoué. Si l’accès est bloqué, activez-le dans Paramètres Windows > Confidentialité et sécurité > Microphone (ms-settings:privacy-microphone), puis redémarrez',
+			'La capture du microphone a échoué. Si l’accès est bloqué, activez-le dans Paramètres Windows > Confidentialité et sécurité > Microphone, puis redémarrez',
 		micNone: 'Aucun microphone n’est connecté à ce PC. Branchez-en un ou choisissez Audio système',
 		systemCapture:
-			'La capture de l’audio système a échoué. Vérifiez la sortie sélectionnée dans Paramètres Windows > Système > Son (ms-settings:sound), puis réessayez',
+			'La capture de l’audio système a échoué. Vérifiez la sortie sélectionnée dans Paramètres Windows > Système > Son, puis réessayez',
 		applicationClosed:
 			'L’application sous-titrée a été fermée. Rouvrez-la, sélectionnez-la de nouveau, puis redémarrez',
 		outputDisconnected:

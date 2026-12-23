@@ -1,11 +1,15 @@
 <script lang="ts">
+	import { captureSettings } from './deviceFailure.svelte';
+	import { describeError, type AppError } from './errors';
 	import { t } from './i18n';
+	import SystemSettingsButton from './SystemSettingsButton.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
-	import { options } from './stores';
+	import { options, sourcesActive } from './stores';
 	import type { Origin } from './types';
 
 	let {
 		failed,
+		reason,
 		busy,
 		onRetry,
 		onFallback,
@@ -13,6 +17,8 @@
 	}: {
 		/** The source whose capture device failed. */
 		failed: Origin;
+		/** What the core said of it. */
+		reason: AppError | null;
 		busy: boolean;
 		/** Start again on the same device. */
 		onRetry: () => void;
@@ -25,9 +31,13 @@
 	const application = $derived(
 		failed === 'system' && $options.systemCapture?.kind === 'application'
 	);
+	const settings = $derived(captureSettings(reason));
+	// Retrying ends the session, which costs something only while another source is captioned.
+	const words = $derived($sourcesActive ? $t.devices.withOther : $t.devices.alone);
 </script>
 
-<section class="device-recovery" aria-label={$t.devices.retry}>
+<!-- The reason is read out by the page's status line, which is hidden while this shows it. -->
+<section class="device-recovery" aria-label={$t.devices.lost}>
 	<p class="message">
 		<svg
 			class="alert-icon"
@@ -46,15 +56,17 @@
 			/>
 		</svg>
 		<span>
-			<strong>{failed === 'microphone' ? $t.source.microphone : $t.source.system}</strong>: {application
-				? $t.applications.recovery
-				: $t.devices.recovery}
+			<strong>{failed === 'microphone' ? $t.source.microphone : $t.source.system}</strong>: {reason
+				? describeError(reason, $t)
+				: $t.devices.lost}.
+			{application ? $t.applications.recovery : words.recovery}
 		</span>
 	</p>
-	<ToolButton variant="primary" disabled={busy} onclick={onRetry}>{$t.devices.retry}</ToolButton>
+	<ToolButton variant="primary" disabled={busy} onclick={onRetry}>{words.retry}</ToolButton>
 	<ToolButton disabled={busy} onclick={application ? onReselect : onFallback}>
-		{application ? $t.applications.reselect : $t.devices.fallback}
+		{application ? words.reselect : words.fallback}
 	</ToolButton>
+	{#if settings}<SystemSettingsButton page={settings} />{/if}
 </section>
 
 <style>

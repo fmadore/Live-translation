@@ -15,10 +15,12 @@ import {
 	WHISPER_MODELS,
 	ZOOM_STATES
 } from './types';
-import type { SourceSwitch } from './types';
+import type { AppPage, Provider, SourceSwitch } from './types';
+import { captureSettings } from './deviceFailure.svelte';
 import { en } from './i18n/en';
 import { DEMO_LANGUAGES } from './languages';
 import { GLOBAL_SHORTCUT_KEYS } from './globalShortcuts';
+import { PAGES, pageAddress } from './pages.svelte';
 import { PROVIDER_META } from './providers';
 import {
 	glossaryEngineLimit,
@@ -83,8 +85,54 @@ describe('events', () => {
 	});
 });
 
-/** The JSON strings a serde enum accepts: an explicit `rename` wins, then `rename_all`. */
-function serdeVariants(source: string, name: string): string[] {
+describe('the pages the core opens', () => {
+	// One arm to a line, however rustfmt broke it.
+	const source = rust('links.rs').replace(/\s+/g, ' ');
+	/** The address each `match` arm of `kind` gives, by variant. */
+	const addresses = (kind: string) => {
+		const arm = new RegExp(
+			`((?:${kind}::\\w+(?: \\| )?)+) => (?:\\{ )?(?:Some\\( ?"([^"]+)"|None)`,
+			'g'
+		);
+		return new Map(
+			[...source.matchAll(arm)].flatMap(([, variants, address]) =>
+				variants.split(' | ').map((v) => [v.trim().slice(kind.length + 2), address ?? null])
+			)
+		);
+	};
+
+	it('are the ones the interface shows', () => {
+		const core = addresses('AppPage');
+		expect(core.size).toBe(Object.keys(PAGES).length);
+		for (const [variant, address] of core) {
+			const page = (variant[0].toLowerCase() + variant.slice(1)) as Extract<AppPage, string>;
+			expect(pageAddress(page), variant).toBe(address);
+		}
+	});
+
+	it('include the page where each engine’s key is made', () => {
+		const core = addresses('Provider');
+		const names = serdeNames(rust('types.rs'), 'Provider');
+		expect(sorted(core.keys())).toEqual(sorted(names.keys()));
+		for (const [variant, name] of names) {
+			expect(pageAddress({ apiKeys: name as Provider }), variant).toBe(core.get(variant));
+		}
+	});
+
+	it('include every page of the system’s settings a failed capture names', () => {
+		const named = ['micCapture', 'micStream', 'systemCapture']
+			.map((id) => captureSettings({ id: `error.${id}` }))
+			.sort();
+		expect(sorted(serdeVariants(rust('links.rs'), 'SettingsPage'))).toEqual(named);
+	});
+});
+
+/** The JSON strings a serde enum accepts. */
+const serdeVariants = (source: string, name: string) => [...serdeNames(source, name).values()];
+
+/** Each variant of a serde enum and its JSON string: an explicit `rename` wins, then
+ *  `rename_all`. */
+function serdeNames(source: string, name: string): Map<string, string> {
 	const start = source.indexOf(`pub enum ${name} {`);
 	expect(start, `pub enum ${name} not found`).toBeGreaterThan(-1);
 	// Everything since the previous item closed; the first item in a file has none.
@@ -92,7 +140,7 @@ function serdeVariants(source: string, name: string): string[] {
 	const renameAll = /#\[serde\(rename_all = "([a-z-]+|camelCase)"\)\]/.exec(attributes)?.[1];
 	const body = source.slice(start, source.indexOf('\n}', start)).split('\n').slice(1);
 
-	const variants: string[] = [];
+	const names = new Map<string, string>();
 	let rename: string | undefined;
 	for (const line of body) {
 		const explicit = /#\[serde\(rename = "([^"]+)"\)\]/.exec(line);
@@ -102,10 +150,10 @@ function serdeVariants(source: string, name: string): string[] {
 		}
 		const variant = /^\s+([A-Z][A-Za-z0-9]*),?\s*$/.exec(line);
 		if (!variant) continue;
-		variants.push(rename ?? applyRenameAll(variant[1], renameAll));
+		names.set(variant[1], rename ?? applyRenameAll(variant[1], renameAll));
 		rename = undefined;
 	}
-	return variants;
+	return names;
 }
 
 function applyRenameAll(variant: string, rule: string | undefined): string {

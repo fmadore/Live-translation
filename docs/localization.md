@@ -111,8 +111,6 @@ has to find on their own screen:
 | Credential Manager | **Windows-Anmeldeinformationsverwaltung** |
 | settings paths | **Windows-Einstellungen > System > Sound**, **> Datenschutz und Sicherheit > Mikrofon** |
 
-The `ms-settings:` URIs are left alone: they are identifiers, not prose.
-
 **Overlay** and **Engine** are kept as they are; both are current in German software. Otherwise:
 **Untertitel** covers captions and subtitles alike, **Transkript** the transcript,
 **Vorabprüfung** the pre-flight, **Probelauf** the rehearsal, **Raummikrofon** the room mic.

@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { captureSettings } from './deviceFailure.svelte';
 	import PreflightChecklist from './PreflightChecklist.svelte';
+	import SystemSettingsButton from './SystemSettingsButton.svelte';
 	import { t } from './i18n';
 	import { statusMessage } from './stores';
 
@@ -31,7 +33,11 @@
 <!-- The visible copy of the page's status region, surfaced at the top of the stage so a
      failed audio test or start error is immediately visible without scrolling. -->
 {#if $statusMessage && statusText}
-	<p class="status-msg" aria-hidden="true">{statusText}</p>
+	{@const settings = captureSettings($statusMessage)}
+	<div class="status-msg">
+		<p aria-hidden="true">{statusText}</p>
+		{#if settings}<SystemSettingsButton page={settings} size="sm" />{/if}
+	</div>
 {/if}
 
 <span class="kicker">{$t.preflight.kicker}</span>
@@ -50,6 +56,10 @@
 		flex: 0 0 auto;
 	}
 	.status-msg {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
 		margin: 0 0 var(--space-4);
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--warn-border);
@@ -58,6 +68,10 @@
 		font-size: var(--type-small);
 		line-height: var(--leading-body);
 		color: var(--warn-soft);
+	}
+	.status-msg p {
+		flex: 1 1 24em;
+		margin: 0;
 	}
 	.ready {
 		margin: var(--space-4) 0 0;

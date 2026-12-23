@@ -378,6 +378,13 @@
 	// the technical detail, a message of the window's own as the catalog words it. Derived
 	// rather than stored, so switching language re-words a message that is already on screen.
 	const statusText = $derived($statusMessage ? describeStatus($statusMessage, $t, $locale) : '');
+	// What the stage prints of it: nothing a banner above is already saying.
+	const stageStatus = $derived(
+		$statusMessage === device.reason ||
+			(fallback.offer && fallback.origins.some((o) => fallback.reason(o) === $statusMessage))
+			? ''
+			: statusText
+	);
 	// The quit prompt's failed save, likewise.
 	const closeErrorText = $derived(quit.closeError ? describeError(quit.closeError, $t) : '');
 
@@ -479,6 +486,7 @@
 	{#if device.failed}
 		<DeviceRecoveryBanner
 			failed={device.failed}
+			reason={device.reason}
 			busy={$sessionBusy || device.retrying}
 			onRetry={() => device.retry(false)}
 			onFallback={() => device.retry(true)}
@@ -576,12 +584,12 @@
 				aria-labelledby={$isRunning && !dictationRunning ? `stage-view-${$stageView}` : undefined}
 			>
 				{#if dictationRunning}
-					{#if $statusMessage && statusText}
-						<p class="status-msg" aria-hidden="true">{statusText}</p>
+					{#if stageStatus}
+						<p class="status-msg" aria-hidden="true">{stageStatus}</p>
 					{/if}
 					<DictationPanel {dictation} />
 				{:else if $isRunning}
-					<RunningStage {statusText} />
+					<RunningStage statusText={stageStatus} />
 				{:else}
 					<DictationPanel {dictation} />
 					<IdleStage
@@ -591,7 +599,7 @@
 						{usesSystem}
 						ready={launch.canStart}
 						languageError={launch.languageError}
-						{statusText}
+						statusText={stageStatus}
 					/>
 				{/if}
 
