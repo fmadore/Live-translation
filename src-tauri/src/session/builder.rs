@@ -10,7 +10,7 @@ use tauri::async_runtime::JoinHandle as AsyncJoinHandle;
 use tokio::sync::mpsc::{Receiver, Sender, channel, error::TrySendError};
 use tokio_util::sync::CancellationToken;
 
-use super::capture::{report_source_failure, source_failure};
+use super::capture::{report_source_failure, source_failure, unless_stopped};
 use super::options::caption_languages;
 use super::settings::spawn_client;
 use super::{ActiveSession, RunEvents, SourceSlot};
@@ -319,6 +319,7 @@ fn finish_producer(
     origin: Origin,
     cancel: &CancellationToken,
 ) {
+    let result = unless_stopped(result, origin, cancel);
     let local = completion.is_some();
     if let Some(completion) = completion {
         completion.finish(result.as_ref().err().map(|e| source_failure(origin, e)));
@@ -404,6 +405,53 @@ mod tests {
             message.detail.as_deref(),
             Some("the capture thread panicked: ReleaseBuffer failed: AUDCLNT_E_DEVICE_INVALIDATED")
         );
+    }
+
+    /// Stop during the last attempt at a lost device, or while a device is still being opened:
+    /// the attempt fails once the source has been told to stop. The operator was shown the error,
+    /// up to seconds after the Idle when Stop had given up on the thread, for a session they had
+    /// ended themselves.
+    #[test]
+    fn a_device_that_fails_after_stop_is_not_reported() {
+        use crate::session::tests::Statuses;
+
+        let events = Statuses::default();
+        let stopping = |cancel: &CancellationToken| {
+            cancel.cancel();
+            Err(anyhow::anyhow!("the device did not answer"))
+        };
+        let cloud = CancellationToken::new();
+        produce(
+            || stopping(&cloud),
+            None,
+            &events,
+            Origin::Microphone,
+            &cloud,
+        );
+        assert!(events.take().is_empty());
+
+        // A local source would have ended in that error too, once its audio was transcribed.
+        let (sender, _input) = channel(1);
+        let spool = Arc::new(Spool::new().unwrap());
+        let cancel = CancellationToken::new();
+        let sink = AudioSink::Local {
+            sender,
+            spool: spool.clone(),
+            clock: SessionClock::start(),
+            pause: tokio::sync::watch::channel(false).1,
+            cancel: cancel.clone(),
+        };
+        let mut completion = sink.completion_guard();
+        produce(
+            || stopping(&cancel),
+            completion.as_mut(),
+            &events,
+            Origin::Microphone,
+            &cancel,
+        );
+        drop(completion);
+        assert_eq!(*spool.capture_error.lock().unwrap(), None);
+        assert!(events.take().is_empty());
     }
 
     /// A local source's capture outcome goes on its spool, where the transcriber reports it

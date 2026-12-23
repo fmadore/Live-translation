@@ -64,6 +64,23 @@ pub(super) fn source_failure(origin: Origin, error: &anyhow::Error) -> AppError 
     }
 }
 
+/// How a source's capture ended, as the operator should hear of it. A device that fails once the
+/// source has been told to stop, because it was still being opened or is already unplugged, is
+/// for the log: the end was asked for, and may have been shown seconds before.
+pub(super) fn unless_stopped(
+    ended: Result<()>,
+    origin: Origin,
+    cancel: &CancellationToken,
+) -> Result<()> {
+    match ended {
+        Err(error) if cancel.is_cancelled() => {
+            tracing::warn!(?origin, "capture failed as it was being stopped: {error:#}");
+            Ok(())
+        }
+        ended => ended,
+    }
+}
+
 /// Report a failure on the audio side of one source: log it, tell the operator which source
 /// died, and stop that source's client. The other source, if any, stays live.
 pub(super) fn report_source_failure(

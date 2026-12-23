@@ -326,7 +326,8 @@ app keeps open, so it ends with the app however that ends. A capture failure can
 Stop cancels producers, lets live providers flush and drain briefly, joins capture threads, clears
 meters and current captions, and retains completed transcript lines.
 The join gives up after three seconds and leaves a thread wedged in a driver call behind, so an
-unplugged device cannot make the app impossible to quit. A start that fails part-way shuts down
+unplugged device cannot make the app impossible to quit. A device that fails once its source has
+been told to stop is only logged. A start that fails part-way shuts down
 what it had already started the same way (`SessionManager::shutdown`), without the Idle that
 would clear its error.
 
