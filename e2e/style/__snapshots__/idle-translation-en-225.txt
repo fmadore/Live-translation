@@ -4,28 +4,21 @@
 html { font-family: Archivo, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 36px; color: #ffffff; height: 100% }
 body { color: #e9ebef; height: 100%; margin: 0px; background-color: #0e1013 }
 body › div { display: contents }
-body › div › div.app { display: grid; grid-template-rows: auto 2px minmax(0px, 1fr); height: 820px; background-color: #0e1013 }
-header.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 27px; padding: 18px 54px; background-color: #111419 }
-header.toolbar › span.brand { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 54px; height: 54px; border: 1px solid #262b33; border-radius: 21.875%; background-image: linear-gradient(#191d23, #0e1013) }
-header.toolbar › span.brand › svg { display: block; width: 40.5px; height: 40.5px }
+body › div › div.app { display: grid; grid-template-rows: auto minmax(0px, 1fr); height: 820px; background-color: #0e1013 }
+header.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 27px; padding: 18px 54px; border-bottom: 2px solid #1f242b; background-color: #111419 }
 header.toolbar › h1.sr-only "Live Translation & Subtitles" { font-size: 72px; font-weight: 700; white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
 header.toolbar › div.session-controls { display: contents }
 header.toolbar › div.session-controls › button.ui-tool.primary.lg.start "Start translating" { font-size: 31.5px; font-weight: 600; line-height: 1; text-align: center; color: #8b93a1; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0px; max-width: 100%; padding: 18px 54px; border: 1px solid #262b33; border-radius: 4px; background-color: #0e1013 }
-header.toolbar … button.ui-tool.primary.lg.start "Start translating" › svg { display: block; width: 31.5px; height: 31.5px }
 header.toolbar › div.session-controls › button.ui-tool.ghost.lg "Rehearse" { font-size: 31.5px; font-weight: 600; line-height: 1; text-align: center; color: #c3c9d2; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0px; max-width: 100%; padding: 18px 54px; border: 1px solid #262b33; border-radius: 4px; background-color: rgba(0, 0, 0, 0); opacity: 0.5 }
-header.toolbar … button.ui-tool.ghost.lg "Rehearse" › svg { display: block; width: 31.5px; height: 31.5px }
 header.toolbar › div.session-controls › button.ui-tool.ghost.lg "Dictate" { font-size: 31.5px; font-weight: 600; line-height: 1; text-align: center; color: #c3c9d2; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0px; max-width: 100%; padding: 18px 54px; border: 1px solid #262b33; border-radius: 4px; background-color: rgba(0, 0, 0, 0); opacity: 0.5 }
-header.toolbar … button.ui-tool.ghost.lg "Dictate" › svg { display: block; width: 31.5px; height: 31.5px }
 header.toolbar › div.session-controls › p.reason { font-size: 27px; line-height: 1.4; color: #ffd39a; margin: 0px }
 header.toolbar › div.end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 27px; min-width: 0px; margin: 0px 0px 0px auto }
 header.toolbar › div.end › button.ui-tool.ghost.sm "Zoom captions" { font-size: 27px; font-weight: 500; line-height: 1; text-align: center; color: #c3c9d2; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0px; max-width: 100%; padding: 9px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: rgba(0, 0, 0, 0) }
-header.toolbar … button.ui-tool.ghost.sm "Zoom captions" › svg { display: block; width: 31.5px; height: 31.5px }
 header.toolbar › div.end › div.pill.neutral { display: flex; align-items: center; flex: 0 0 auto; gap: 18px; padding: 9px 18px; border: 1px solid #262b33; border-radius: 999px; background-color: #191d23 }
 header.toolbar › div.end › div.pill.neutral › span.pill-dot { display: block; width: 7px; height: 7px; border-radius: 50%; background-color: #6b7382 }
 header.toolbar › div.end › div.pill.neutral › span.pill-label { font-size: 24.75px; font-weight: 600; line-height: 1; letter-spacing: 2.97px; text-transform: uppercase; color: #8b93a1; display: block }
 header.toolbar › div.end › button.ui-tool.icon "Open settings" { font-size: 27px; font-weight: 500; line-height: 1; text-align: center; color: #8b93a1; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; gap: 18px; width: 72px; min-width: 0px; max-width: 100%; padding: 0px; border: 1px solid rgba(0, 0, 0, 0); border-radius: 4px; background-color: rgba(0, 0, 0, 0) }
 header.toolbar … button.ui-tool.icon "Open settings" › svg { display: block; width: 36px; height: 36px }
-body › div › div.app › div.rule { background-color: #1f242b }
 body › div › div.app › p.sr-only[role=status]:nth(1) { white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
 body › div › div.app › p.sr-only[role=status]:nth(2) { white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
 body › div › div.app › div.body { display: grid; grid-template-columns: minmax(0px, 1fr); overflow: auto }
@@ -58,6 +51,8 @@ aside.rail › section.rail-section:nth(2) { display: flex; flex-direction: colu
 aside.rail › section.rail-section:nth(2) › div.step-head { display: flex; align-items: center; gap: 18px }
 aside.rail › section.rail-section:nth(2) › div.step-head › span.step-no { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; font-weight: 500; line-height: 1; color: #5ad1a0; display: block }
 aside.rail › section.rail-section:nth(2) › div.step-head › h2.kicker "Where the audio comes from" { font-size: 24.75px; font-weight: 600; line-height: 1; letter-spacing: 2.97px; text-transform: uppercase; color: #8b93a1; flex: 0 0 auto; margin: 0px }
+aside.rail › section.rail-section:nth(2) › div.step-head › button.ui-tool.icon.refresh "Refresh devices" { font-size: 27px; font-weight: 500; line-height: 1; text-align: center; color: #8b93a1; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; gap: 18px; width: 72px; min-width: 0px; max-width: 100%; padding: 0px; margin: -8px 0px -8px auto; border: 1px solid rgba(0, 0, 0, 0); border-radius: 4px; background-color: rgba(0, 0, 0, 0) }
+aside.rail … button.ui-tool.icon.refresh "Refresh devices" › svg { display: block; width: 31.5px; height: 31.5px }
 aside.rail › section.rail-section:nth(2) › div.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px }
 aside.rail › section.rail-section:nth(2) › div.tiles › button.tile.ui-card "Room mic" { font-size: 27px; font-weight: 600; line-height: 1; text-align: left; color: #7fdcb6; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 27px 9px 18px; border: 1px solid rgba(90, 209, 160, 0.4); border-radius: 4px; background-color: rgba(90, 209, 160, 0.08) }
 aside.rail … button.tile.ui-card "Room mic" › svg { display: block; width: 40.5px; height: 40.5px }
@@ -73,7 +68,6 @@ aside.rail › section.rail-section:nth(2) › label.ui-field › span { display
 aside.rail › section.rail-section:nth(2) › label.ui-field › span.ui-select { display: flex; position: relative; width: 100%; min-width: 0px }
 aside.rail › section.rail-section:nth(2) › label.ui-field › span.ui-select › select "Microphone device" { white-space: preserve nowrap; display: block; width: 100%; min-width: 0px; padding: 18px 72px 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
 aside.rail › section.rail-section:nth(2) › label.ui-field › span.ui-select › svg { color: #8b93a1; display: block; position: absolute; width: 27px; height: 27px; transform: translate(0px, -50%) }
-aside.rail › section.rail-section:nth(2) › button.ui-tool "Refresh devices" { font-size: 27px; font-weight: 500; line-height: 1; text-align: center; color: #c3c9d2; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0px; max-width: 100%; padding: 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #191d23 }
 aside.rail › section.rail-section:nth(2) › div.meters { display: flex; flex-direction: column; gap: 18px; margin: 18px 0px 0px }
 aside.rail › section.rail-section:nth(2) › div.meters › div.meter { display: grid; align-items: center; grid-template-columns: 261px 1fr; gap: 18px }
 aside.rail › section.rail-section:nth(2) › div.meters › div.meter › span.label { font-size: 24.75px; font-weight: 500; line-height: 1; letter-spacing: 2.97px; text-transform: uppercase; overflow-wrap: break-word; color: #8b93a1; display: block }
@@ -89,10 +83,10 @@ aside.rail › section.rail-section:nth(3) › div.engines { display: flex; flex
 aside.rail › section.rail-section:nth(3) › div.engines › button.engine.ui-card "Google Gemini gemini-4- live- t…" { text-align: left; display: flex; align-items: center; gap: 27px; padding: 27px; border: 1px solid rgba(90, 209, 160, 0.4); border-radius: 4px; background-color: rgba(90, 209, 160, 0.08) }
 aside.rail … button.engine.ui-card "Google Gemini gemini-4- live- t…" › span.engine-body { display: flex; flex-direction: column; gap: 9px; min-width: 0px }
 aside.rail … button.engine.ui-card "Google Gemini gemini-4- live- t…" › span.engine-body › span.engine-name { font-size: 29.25px; font-weight: 600; line-height: 1; display: block }
-aside.rail … button.engine.ui-card "Google Gemini gemini-4- live- t…" › span.engine-body › span.engine-model { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
-aside.rail … button.engine.ui-card "Google Gemini gemini-4- live- t…" › span.engine-body › span.engine-model › span.model-part:nth(1) { white-space: collapse nowrap }
-aside.rail … button.engine.ui-card "Google Gemini gemini-4- live- t…" › span.engine-body › span.engine-model › span.model-part:nth(2) { white-space: collapse nowrap }
-aside.rail … button.engine.ui-card "Google Gemini gemini-4- live- t…" › span.engine-body › span.engine-model › span.model-part:nth(3) { white-space: collapse nowrap }
+aside.rail … button.engine.ui-card "Google Gemini gemini-4- live- t…" › span.engine-body › span.engine-model.id { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
+aside.rail … button.engine.ui-card "Google Gemini gemini-4- live- t…" › span.engine-body › span.engine-model.id › span.model-part:nth(1) { white-space: collapse nowrap }
+aside.rail … button.engine.ui-card "Google Gemini gemini-4- live- t…" › span.engine-body › span.engine-model.id › span.model-part:nth(2) { white-space: collapse nowrap }
+aside.rail … button.engine.ui-card "Google Gemini gemini-4- live- t…" › span.engine-body › span.engine-model.id › span.model-part:nth(3) { white-space: collapse nowrap }
 aside.rail … button.engine.ui-card "Google Gemini gemini-4- live- t…" › span.engine-rate { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 27px; font-weight: 500; line-height: 1; white-space: collapse nowrap; font-variant-numeric: tabular-nums; color: #7fdcb6; display: block; margin: 0px 0px 0px auto }
 aside.rail … button.engine.ui-card "Google Gemini gemini-4- live- t…" › span.engine-rate › span.unit { color: #8b93a1 }
 aside.rail › section.rail-section:nth(3) › div.engines › button.engine.ui-card "OpenAI $3.06 /hr" { text-align: left; display: flex; align-items: center; gap: 27px; padding: 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
@@ -111,7 +105,7 @@ aside.rail … button.engine.ui-card "Qwen LiveTranslate $0.30–0.51 /…" › 
 aside.rail › section.rail-section:nth(3) › div.engines › button.engine.ui-card "On this computer Whisper · into…" { text-align: left; display: flex; align-items: center; gap: 27px; padding: 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
 aside.rail … button.engine.ui-card "On this computer Whisper · into…" › span.engine-body { display: flex; flex-direction: column; gap: 9px; min-width: 0px }
 aside.rail … button.engine.ui-card "On this computer Whisper · into…" › span.engine-body › span.engine-name { font-size: 29.25px; font-weight: 500; line-height: 1; color: #c3c9d2; display: block }
-aside.rail … button.engine.ui-card "On this computer Whisper · into…" › span.engine-body › span.engine-model { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
+aside.rail … button.engine.ui-card "On this computer Whisper · into…" › span.engine-body › span.engine-model { font-size: 27px; line-height: 1.2; overflow-wrap: anywhere; color: #8b93a1; display: block }
 aside.rail … button.engine.ui-card "On this computer Whisper · into…" › span.engine-rate { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 27px; font-weight: 500; line-height: 1; white-space: collapse nowrap; font-variant-numeric: tabular-nums; color: #8b93a1; display: block; margin: 0px 0px 0px auto }
 aside.rail › div.divider:nth(3) { flex: 0 0 auto; max-width: 855px; height: 1px; background-color: #1f242b }
 aside.rail › section.rail-section:nth(4) { display: flex; flex-direction: column; flex: 0 0 auto; gap: 18px; max-width: 855px }
@@ -119,7 +113,9 @@ aside.rail › section.rail-section:nth(4) › div.step-head { display: flex; al
 aside.rail › section.rail-section:nth(4) › div.step-head › span.step-no { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; font-weight: 500; line-height: 1; color: #5ad1a0; display: block }
 aside.rail › section.rail-section:nth(4) › div.step-head › h2.kicker "The room reads" { font-size: 24.75px; font-weight: 600; line-height: 1; letter-spacing: 2.97px; text-transform: uppercase; color: #8b93a1; flex: 0 0 auto; margin: 0px }
 aside.rail › section.rail-section:nth(4) › div.language-picker { min-width: 0px }
-aside.rail › section.rail-section:nth(4) › div.language-picker › input[role=combobox][type=text] "Caption language" { font-size: 27px; color: #c3c9d2; width: 100%; min-width: 0px; padding: 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+aside.rail › section.rail-section:nth(4) › div.language-picker › span.ui-select { display: flex; position: relative; width: 100%; min-width: 0px }
+aside.rail › section.rail-section:nth(4) › div.language-picker › span.ui-select › input[role=combobox][type=text] "Caption language" { font-size: 27px; color: #c3c9d2; display: block; width: 100%; min-width: 0px; padding: 18px 72px 18px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+aside.rail › section.rail-section:nth(4) › div.language-picker › span.ui-select › svg { color: #8b93a1; display: block; position: absolute; width: 27px; height: 27px; transform: translate(0px, -50%) }
 aside.rail › section.rail-section:nth(4) › div.language-picker › p.hint.sr-only { font-size: 27px; white-space: collapse nowrap; overflow-wrap: anywhere; color: #8b93a1; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: 18px 0px }
 aside.rail › section.rail-section:nth(4) › div.language-picker › p.error.live-slot[role=status] { font-size: 27px; white-space: collapse nowrap; overflow-wrap: anywhere; color: #ffb454; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: 18px 0px }
 aside.rail › section.rail-section:nth(4) › p.hint.inline-hint { font-size: 27px; line-height: 1.4; color: #8b93a1; display: flex; align-items: center; gap: 18px; margin: 0px }
@@ -140,7 +136,7 @@ main.stage › div.stage-panel { display: flex; flex-direction: column; flex: 1 
 main.stage › div.stage-panel › p.sr-only[role=status] { white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
 main.stage › div.stage-panel › span.kicker { font-size: 24.75px; font-weight: 600; line-height: 1; letter-spacing: 2.97px; text-transform: uppercase; color: #8b93a1; display: block; flex: 0 0 auto }
 main.stage › div.stage-panel › h2.ready "Before you start" { font-size: 60.75px; font-weight: 600; line-height: 1.2; letter-spacing: -1.215px; flex: 0 0 auto; margin: 36px 0px 0px }
-main.stage › div.stage-panel › p.intro { font-size: 29.25px; line-height: 1.5; text-wrap-style: pretty; color: #8b93a1; flex: 0 0 auto; max-width: 804.492px; margin: 18px 0px 0px }
+main.stage › div.stage-panel › p.intro { font-size: 29.25px; line-height: 1.5; text-wrap-style: pretty; color: #8b93a1; flex: 0 0 auto; max-width: 804.5px; margin: 18px 0px 0px }
 main.stage › div.stage-panel › div.checklist { flex: 0 0 auto; margin: 54px 0px 0px; border-top: 1px solid #1f242b }
 main.stage › div.stage-panel › div.checklist › div.check-row.pending { display: grid; align-items: start; grid-template-columns: 54px 1fr fit-content(50%); gap: 27px; padding: 36px 0px; border-bottom: 1px solid #1f242b }
 main.stage › div.stage-panel › div.checklist › div.check-row.pending › span.mark.wait { color: #ffb454; display: flex; align-items: center; justify-content: center; width: 45px; height: 45px; margin: 3px 0px 0px; border-radius: 50%; background-color: rgba(255, 180, 84, 0.14) }
@@ -151,11 +147,11 @@ main.stage › div.stage-panel › div.checklist › div.check-row.pending › d
 main.stage › div.stage-panel › div.checklist › div.check-row.pending › div.check-body › span.check-head › span.check-required { font-size: 24.75px; font-weight: 600; line-height: 1; letter-spacing: 2.97px; text-transform: uppercase; color: #ffd39a; display: block; padding: 2px 9px; border-radius: 4px; background-color: rgba(255, 180, 84, 0.14) }
 main.stage › div.stage-panel › div.checklist › div.check-row.pending › div.check-body › span.check-desc { font-size: 27px; line-height: 1.4; overflow-wrap: anywhere; color: #8b93a1; display: block }
 main.stage › div.stage-panel › div.checklist › div.check-row.pending › div.check-body › span.check-desc › code { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; color: #c3c9d2 }
-main.stage › div.stage-panel › div.checklist › div.check-row.pending › div.check-body › span.check-desc › a "Get a key (opens in your browse…" { color: #7fdcb6 }
+main.stage › div.stage-panel › div.checklist › div.check-row.pending › div.check-body › span.check-desc › a "Get a key (opens in your browse…" { color: #7fdcb6; text-decoration-line: underline }
 main.stage … a "Get a key (opens in your browse…" › span.sr-only { white-space: collapse nowrap; display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
 main.stage › div.stage-panel › div.checklist › div.check-row.pending › div.check-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 9px 18px; min-width: 0px }
 main.stage › div.stage-panel › div.checklist › div.check-row.pending › div.check-action › div.actions { display: flex; align-items: center; gap: 18px }
-main.stage › div.stage-panel › div.checklist › div.check-row.pending › div.check-action › div.actions › input[type=password] "Gemini key" { font-size: 27px; display: block; width: 371.25px; max-width: 100%; padding: 18px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
+main.stage › div.stage-panel › div.checklist › div.check-row.pending › div.check-action › div.actions › input[type=password] "Gemini key" { font-size: 27px; display: block; width: 371.3px; max-width: 100%; padding: 18px; border: 1px solid #262b33; border-radius: 4px; background-color: #111419 }
 main.stage › div.stage-panel › div.checklist › div.check-row.pending › div.check-action › div.actions › button.ui-tool.primary.sm "Save" { font-size: 27px; font-weight: 600; line-height: 1; text-align: center; color: #8b93a1; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0px; max-width: 100%; padding: 9px 27px; border: 1px solid #262b33; border-radius: 4px; background-color: #0e1013 }
 main.stage › div.stage-panel › div.checklist › div.check-row:nth(1) { display: grid; align-items: center; grid-template-columns: 54px 1fr fit-content(50%); gap: 27px; padding: 36px 0px; border-bottom: 1px solid #1f242b }
 main.stage › div.stage-panel › div.checklist › div.check-row:nth(1) › span.mark.neutral.empty { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 24.75px; font-weight: 500; line-height: 1; color: #8b93a1; display: flex; align-items: center; justify-content: center; width: 45px; height: 45px; border: 1px solid #262b33; border-radius: 50% }
@@ -182,9 +178,9 @@ main.stage › div.stage-panel › div.checklist › div.check-row:nth(3) › di
 main.stage › div.stage-panel › div.checklist › div.check-row:nth(3) › div.check-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 9px 18px; min-width: 0px }
 main.stage › div.stage-panel › div.checklist › div.check-row:nth(3) › div.check-action › span.check-rate { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 29.25px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; color: #c3c9d2; display: block }
 main.stage › div.stage-panel › div.launch { display: flex; flex-direction: column; align-items: flex-start; flex: 0 0 auto; gap: 27px; margin: 72px 0px 0px }
-main.stage › div.stage-panel › div.launch › span.rehearse-hint { font-size: 27px; line-height: 1.5; text-wrap-style: pretty; color: #8b93a1; display: block; max-width: 1113.91px }
+main.stage › div.stage-panel › div.launch › span.rehearse-hint { font-size: 27px; line-height: 1.5; text-wrap-style: pretty; color: #8b93a1; display: block; max-width: 1113.9px }
 main.stage › div.stage-panel › div.launch › span.rehearse-hint › strong.lead { font-weight: 600; color: #c3c9d2 }
-main.stage › div.stage-panel › div.launch › span.privacy { font-size: 27px; line-height: 1.5; text-wrap-style: pretty; color: #8b93a1; display: block; max-width: 1113.91px }
+main.stage › div.stage-panel › div.launch › span.privacy { font-size: 27px; line-height: 1.5; text-wrap-style: pretty; color: #8b93a1; display: block; max-width: 1113.9px }
 footer.credit { font-size: 27px; line-height: 1.5; color: #8b93a1; display: flex; flex-wrap: wrap; align-items: center; flex: 0 0 auto; gap: 18px; padding: 72px 0px 0px; margin: auto 0px 0px }
 footer.credit › span { display: block }
 footer.credit › span.sep { display: block }

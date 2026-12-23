@@ -287,12 +287,16 @@ function installProbe(): void {
 	const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
 
 	/** `rgb()` as the hex the tokens are written in; numbers to three decimals, so a float
-	 *  that went through `calc()` prints the same on every machine. */
+	 *  that went through `calc()` prints the same on every machine. A length of 100 px or more
+	 *  that is not whole comes from `ch`, and the last digits of a character's width are the
+	 *  rasteriser's own (495.072 px in Edge on Windows, 495.076 px in Chromium on Linux): one
+	 *  decimal is what every system agrees on. */
 	function normalise(value: string): string {
 		return value
 			.replace(/rgb\((\d+), (\d+), (\d+)\)/g, (_, r: string, g: string, b: string) =>
 				[r, g, b].reduce((hex, c) => hex + Number(c).toString(16).padStart(2, '0'), '#')
 			)
+			.replace(/-?\d*\.\d+(?=px)/g, (n) => (Math.abs(Number(n)) >= 100 ? Number(n).toFixed(1) : n))
 			.replace(/-?\d*\.\d+/g, (n) => String(Number(Number(n).toFixed(3))));
 	}
 
@@ -400,6 +404,9 @@ function installProbe(): void {
 		blank.body.append(twin);
 		const read = reader(twin);
 		found = Object.fromEntries([...INHERITED, ...OWN].map((p) => [p, normalise(value(read, p))]));
+		// A select's own background is the system's, white on one and grey on another, so the
+		// app's is always listed.
+		if (el.tagName === 'SELECT') found['background-color'] = '';
 		twin.remove();
 		defaults.set(key, found);
 		return found;

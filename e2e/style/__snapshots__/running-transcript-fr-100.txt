@@ -4,18 +4,16 @@
 html { font-family: Archivo, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #ffffff; height: 100% }
 body { color: #e9ebef; height: 100%; margin: 0px; background-color: #0e1013 }
 body › div { display: contents }
-body › div › div.app { display: grid; grid-template-rows: auto 2px minmax(0px, 1fr); height: 820px; background-color: #0e1013 }
-header.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 24px; background-color: #111419 }
+body › div › div.app { display: grid; grid-template-rows: auto minmax(0px, 1fr); height: 820px; background-color: #0e1013 }
+header.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 24px; border-bottom: 2px solid #5ad1a0; background-color: #111419 }
 header.toolbar › span.brand { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 24px; height: 24px; border: 1px solid #262b33; border-radius: 21.875%; background-image: linear-gradient(#191d23, #0e1013) }
 header.toolbar › span.brand › svg { display: block; width: 18px; height: 18px }
 header.toolbar › h1.sr-only "Live Translation & Subtitles" { font-size: 32px; font-weight: 700; white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
 header.toolbar › div.session-controls { display: contents }
 header.toolbar › div.session-controls › button.ui-tool.danger.lg.stop "Arrêter les sous-titres" { font-size: 14px; font-weight: 600; line-height: 1; text-align: center; color: #ff8f8f; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0px; max-width: 100%; padding: 8px 24px; border: 1px solid rgba(255, 92, 92, 0.4); border-radius: 4px; background-color: rgba(255, 92, 92, 0.08) }
 header.toolbar … button.ui-tool.danger.lg.stop "Arrêter les sous-titres" › svg { display: block; width: 14px; height: 14px }
-header.toolbar … button.ui-tool.danger.lg.stop "Arrêter les sous-titres" › span.shortcut { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11px; font-weight: 500; white-space: collapse nowrap; display: block; padding: 0px 0px 0px 8px; margin: 0px 0px 0px 4px; border-left: 1px solid color(srgb 1 0.561 0.561 / 0.35) }
 header.toolbar › div.session-controls › button.ui-tool.ghost.lg "Pause" { font-size: 14px; font-weight: 600; line-height: 1; text-align: center; color: #c3c9d2; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0px; max-width: 100%; padding: 8px 24px; border: 1px solid #262b33; border-radius: 4px; background-color: rgba(0, 0, 0, 0) }
 header.toolbar … button.ui-tool.ghost.lg "Pause" › svg { display: block; width: 14px; height: 14px }
-header.toolbar … button.ui-tool.ghost.lg "Pause" › span.shortcut { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11px; font-weight: 500; white-space: collapse nowrap; display: block; padding: 0px 0px 0px 8px; margin: 0px 0px 0px 4px; border-left: 1px solid color(srgb 0.765 0.788 0.824 / 0.35) }
 header.toolbar › div.end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0px; margin: 0px 0px 0px auto }
 header.toolbar › div.end › button.ui-tool.ghost.sm "Sous-titres Zoom" { font-size: 12px; font-weight: 500; line-height: 1; text-align: center; color: #c3c9d2; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0px; max-width: 100%; padding: 4px 12px; border: 1px solid #262b33; border-radius: 4px; background-color: rgba(0, 0, 0, 0) }
 header.toolbar … button.ui-tool.ghost.sm "Sous-titres Zoom" › svg { display: block; width: 14px; height: 14px }
@@ -25,8 +23,6 @@ header.toolbar › div.end › div.pill.live › span.pill-label { font-size: 11
 header.toolbar › div.end › div.pill.live › span.pill-time { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: #7fdcb6; display: block }
 header.toolbar › div.end › button.ui-tool.icon "Ouvrir les paramètres" { font-size: 12px; font-weight: 500; line-height: 1; text-align: center; color: #8b93a1; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; gap: 8px; width: 32px; min-width: 0px; max-width: 100%; padding: 0px; border: 1px solid rgba(0, 0, 0, 0); border-radius: 4px; background-color: rgba(0, 0, 0, 0) }
 header.toolbar … button.ui-tool.icon "Ouvrir les paramètres" › svg { display: block; width: 16px; height: 16px }
-body › div › div.app › div.rule.live { position: relative; overflow: hidden; background-color: rgba(90, 209, 160, 0.14) }
-body › div › div.app › div.rule.live › span.sweep { display: block; position: absolute; background-image: linear-gradient(90deg, rgba(0, 0, 0, 0), #5ad1a0, rgba(0, 0, 0, 0)) }
 body › div › div.app › p.sr-only[role=status]:nth(1) { white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
 body › div › div.app › p.sr-only[role=status]:nth(2) { white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
 body › div › div.app › div.body.running { display: grid; grid-template-columns: 380px minmax(0px, 1fr); overflow: auto hidden }
@@ -97,8 +93,8 @@ aside.rail › div.rail-section:nth(2) › div.appearance-layout.compact › div
 aside.rail › div.rail-section:nth(2) › div.appearance-layout.compact › div.appearance-controls › div.overlay-actions { display: flex; gap: 8px }
 aside.rail › div.rail-section:nth(2) › div.appearance-layout.compact › div.appearance-controls › div.overlay-actions › button.ui-tool "Déplacer les sous-titres" { font-size: 12px; font-weight: 500; line-height: 1; text-align: center; color: #c3c9d2; display: flex; align-items: center; justify-content: center; flex: 1 1 0%; gap: 8px; min-width: 0px; max-width: 100%; padding: 8px 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #191d23 }
 aside.rail … button.ui-tool "Déplacer les sous-titres" › svg { display: block; width: 14px; height: 14px }
-aside.rail › div.rail-section:nth(2) › div.appearance-layout.compact › div.appearance-controls › div.overlay-actions › button.ui-tool "Masquer la surimpression" { font-size: 12px; font-weight: 500; line-height: 1; text-align: center; color: #c3c9d2; display: flex; align-items: center; justify-content: center; flex: 1 1 0%; gap: 8px; min-width: 0px; max-width: 100%; padding: 8px 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #191d23 }
-aside.rail … button.ui-tool "Masquer la surimpression" › svg { display: block; width: 14px; height: 14px }
+aside.rail › div.rail-section:nth(2) › div.appearance-layout.compact › div.appearance-controls › div.overlay-actions › button.ui-tool "Masquer les sous-titres" { font-size: 12px; font-weight: 500; line-height: 1; text-align: center; color: #c3c9d2; display: flex; align-items: center; justify-content: center; flex: 1 1 0%; gap: 8px; min-width: 0px; max-width: 100%; padding: 8px 12px; border: 1px solid #262b33; border-radius: 4px; background-color: #191d23 }
+aside.rail … button.ui-tool "Masquer les sous-titres" › svg { display: block; width: 14px; height: 14px }
 aside.rail › div.rail-section:nth(2) › div.appearance-layout.compact › div.appearance-controls › div.overlay-presets[role=group] "Positions enregistrées" { display: flex; flex-direction: column; gap: 8px; min-width: 0px }
 aside.rail … div.overlay-presets[role=group] "Positions enregistrées" › button.ui-tool.ghost.sm.wide "Enregistrer la position…" { font-size: 12px; font-weight: 500; line-height: 1; text-align: center; color: #c3c9d2; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-width: 0px; max-width: 100%; padding: 4px 12px; border: 1px solid #262b33; border-radius: 4px; background-color: rgba(0, 0, 0, 0) }
 aside.rail … div.overlay-presets[role=group] "Positions enregistrées" › p.sr-only[role=status] { white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px }
@@ -144,12 +140,12 @@ div.log-scroll.reader[role=region] "Transcription" { flex: 1 1 auto; overflow: a
 div.log-scroll.reader[role=region] "Transcription" › ul.log { display: flex; flex-direction: column; gap: 12px; padding: 0px; margin: 0px }
 div.log-scroll.reader[role=region] "Transcription" › ul.log › li.origin-system { display: grid; grid-template-columns: 68px 1fr; gap: 12px }
 div.log-scroll.reader[role=region] "Transcription" › ul.log › li.origin-system › span.side { font-size: 11px; font-weight: 500; line-height: 1.5; letter-spacing: 1.32px; text-transform: uppercase; color: #8b93a1; display: block; padding: 2px 0px 0px }
-div.log-scroll.reader[role=region] "Transcription" › ul.log › li.origin-system › span.text { font-size: 13px; line-height: 1.5; text-wrap-style: pretty; display: block }
+div.log-scroll.reader[role=region] "Transcription" › ul.log › li.origin-system › span.text { font-size: 13px; line-height: 1.5; text-wrap-style: pretty; display: block; max-width: 558.7px }
 div.log-scroll.reader[role=region] "Transcription" › ul.log › li.origin-microphone { display: grid; grid-template-columns: 68px 1fr; gap: 12px }
 div.log-scroll.reader[role=region] "Transcription" › ul.log › li.origin-microphone › span.side { font-size: 11px; font-weight: 500; line-height: 1.5; letter-spacing: 1.32px; text-transform: uppercase; color: #9db4e8; display: block; padding: 2px 0px 0px }
-div.log-scroll.reader[role=region] "Transcription" › ul.log › li.origin-microphone › span.text { font-size: 13px; line-height: 1.5; text-wrap-style: pretty; display: block }
+div.log-scroll.reader[role=region] "Transcription" › ul.log › li.origin-microphone › span.text { font-size: 13px; line-height: 1.5; text-wrap-style: pretty; display: block; max-width: 558.7px }
 div.log-scroll.reader[role=region] "Transcription" › ul.log › li.origin-system.pending { display: grid; grid-template-columns: 68px 1fr; gap: 12px }
 div.log-scroll.reader[role=region] "Transcription" › ul.log › li.origin-system.pending › span.side { font-size: 11px; font-weight: 500; line-height: 1.5; letter-spacing: 1.32px; text-transform: uppercase; color: #8b93a1; display: block; padding: 2px 0px 0px }
-div.log-scroll.reader[role=region] "Transcription" › ul.log › li.origin-system.pending › span.text { font-size: 13px; line-height: 1.5; text-wrap-style: pretty; display: block }
+div.log-scroll.reader[role=region] "Transcription" › ul.log › li.origin-system.pending › span.text { font-size: 13px; line-height: 1.5; text-wrap-style: pretty; display: block; max-width: 558.7px }
 div.log-scroll.reader[role=region] "Transcription" › ul.log › li.origin-system.pending › span.text › span.caret { display: inline-block; width: 3px; height: 11.7px; margin: 0px 0px 0px 8px; background-color: #5ad1a0 }
 body › div › div { white-space: collapse nowrap; position: absolute; width: 1px; height: 1px; overflow: hidden }
