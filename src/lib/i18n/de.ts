@@ -1110,6 +1110,8 @@ export const de: Messages = {
 	},
 
 	prompt: {
+		signOut:
+			'Untertitel oder diktierter Text gingen verloren. Abbrechen, um in der App zu entscheiden, was erhalten bleibt.',
 		unsaved: {
 			title: 'Dieses Transkript vor dem Schließen speichern?',
 			sessionEnded: 'Die Sitzung wurde beendet und die letzten Untertitel wurden erfasst.',

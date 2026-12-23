@@ -237,11 +237,14 @@ export type CloseChoice = 'save' | 'discard' | 'cancel';
  * which cannot happen if the window has already gone. When neither holds, close is left
  * alone entirely, so an unresponsive front-end can never make the window unclosable.
  *
+ * `dictated` is dictated text that is in this window only: it is in no transcript, so nothing
+ * else would hold the close for it.
+ *
  * The tray preference is guarded separately (`lifecycle::CloseGuard::set_close_to_tray`),
  * because it is a standing setting rather than something the session state decides.
  */
-export function shouldGuardClose(dirty: boolean, running: boolean): boolean {
-	return dirty || running;
+export function shouldGuardClose(dirty: boolean, running: boolean, dictated = false): boolean {
+	return dirty || running || dictated;
 }
 
 // ---- What clicking the X means ----------------------------------------------

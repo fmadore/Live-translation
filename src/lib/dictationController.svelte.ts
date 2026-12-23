@@ -46,6 +46,10 @@ export class DictationController {
 	#copiedTimer: ReturnType<typeof setTimeout> | undefined;
 	/** The finished run's text on its way to the clipboard. */
 	#finishing: Promise<DictationResult> | null = null;
+	/** The result a continued run took its text from, for a run that then does not start. */
+	#continued: DictationResult | null = null;
+	/** A quit was held once for text the clipboard refused; the next one goes ahead. */
+	#quitHeld = $state(false);
 
 	constructor(port: Partial<DictationPort> = {}) {
 		this.#port = {
@@ -78,17 +82,34 @@ export class DictationController {
 		return this.liveText.length > 0;
 	}
 
+	/** Whether dictated text is in this window only, so that closing it now would lose it: a run
+	 *  still collecting, a copy under way, or one the clipboard refused. Once a quit has been held
+	 *  for a refused copy, the operator has seen it and can leave. */
+	get holdsText(): boolean {
+		if (this.active || this.copying) return true;
+		return !!this.lastResult?.text && !this.lastResult.copied && !this.#quitHeld;
+	}
+
 	/** Start collecting a dictation run, clearing any previous result banner. `continued` keeps
 	 *  the text of the run whose microphone was lost, so the clipboard ends up with all of it. */
 	begin = (continued = false): void => {
 		clearTimeout(this.#copiedTimer);
 		this.#pendingTurnId = null;
-		const before = continued ? this.lastResult?.text : '';
+		this.#continued = continued ? this.lastResult : null;
+		this.#quitHeld = false;
+		const before = this.#continued?.text;
 		this.segments = before ? [before] : [];
 		this.interim = '';
 		this.lastResult = null;
 		this.copiedAgain = false;
 		this.active = true;
+	};
+
+	/** The run did not start. What it was to continue stays on screen, as it was. */
+	abort = (): void => {
+		void this.finish(false);
+		this.lastResult = this.#continued;
+		this.#continued = null;
 	};
 
 	/** Record one caption event from the active dictation run. */
@@ -158,15 +179,19 @@ export class DictationController {
 
 	/** Before a quit: what has to be waited for so that dictated words are not lost with the
 	 *  window, or null when there is nothing. It answers whether they still are only in this
-	 *  window — the clipboard refused them, or took too long. */
+	 *  window — the clipboard refused them, or took too long. A copy refused earlier is tried
+	 *  once more. */
 	settleForQuit = (): (() => Promise<boolean>) | null => {
-		if (!this.active && !this.#finishing) return null;
+		if (!this.holdsText) return null;
 		return async () => {
+			const refused = this.active || this.#finishing ? null : this.lastResult;
 			const result = await Promise.race([
-				this.finish(true),
+				refused ? this.#writeToClipboard(refused.text) : this.finish(true),
 				new Promise<undefined>((resolve) => setTimeout(resolve, CLIPBOARD_TIMEOUT_MS))
 			]);
-			return result === undefined || (!!result?.text && !result.copied);
+			const lost = result === undefined || (!!result?.text && !result.copied);
+			if (lost) this.#quitHeld = true;
+			return lost;
 		};
 	};
 

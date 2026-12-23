@@ -11,8 +11,9 @@ packages are built.
 
 ## Release 2.6.0 handoff
 
-**Prepared on 22 December 2026**: not tagged or submitted yet. The
-public pages of that day show **2.4.0.0** live in the Microsoft Store and **2.4.0** live in the Mac
+**Published on GitHub on 22 December 2026**, and its Mac build uploaded to App Store Connect the same
+day ([run 51012075895](https://github.com/fmadore/Live-translation/actions/runs/51012075895)). Whether
+it was submitted to either Store is not recorded here yet. The public pages of that day show **2.4.0.0** live in the Microsoft Store and **2.4.0** live in the Mac
 App Store. Target version: **2.6.0**, MSIX **2.6.0.0**, in `Live.Translation_2.6.0.msixbundle`, with
 `Live.Translation_2.6.0_aarch64.dmg` (and the Homebrew cask) for the Mac, a Mac App Store upload from
 tag `v2.6.0`, and Linux's `Live.Translation_2.6.0_amd64.deb`, `_x86_64.rpm` and `_amd64.AppImage`.
@@ -56,7 +57,7 @@ describes two behaviours it had left out; the app itself sends and keeps what it
 
 ### Release and Store acceptance
 
-- [ ] Tag `v2.6.0` (annotated: `"Live Translation & Subtitles v2.6.0"`) on the merged commit;
+- [x] Tag `v2.6.0` (annotated: `"Live Translation & Subtitles v2.6.0"`) on the merged commit;
   `release.yml` publishes the release with all nine assets and updates the Homebrew cask.
 - [ ] **Microsoft Store:** submit 2.6.0.0 with the
   [walkthrough](partner-center-walkthrough.md). Rollout **gradual**, starting at 10%.

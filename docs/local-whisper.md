@@ -116,7 +116,8 @@ the same messages as the [Vulkan helper](#graphics-processor). Audio goes throug
 [speech detection](#speech-detection), windows and reconciliation as Whisper's; the helper returns
 one caption a sentence from the model's word timings. Speech detection matters more here: given
 pure silence, Cohere Nano invents a sentence, and speech detection keeps silence from reaching it.
-If the helper fails, the app starts it again once before the source stops with an error.
+If the helper fails on a window of audio, the app starts it again and decodes that window once more;
+a second failure on the same window stops the source with an error.
 
 The models are the quantised GGUF conversions by the makers of transcribe.cpp, pinned by revision
 on Hugging Face (`handy-computer/cohere-transcribe-2.0-nano-gguf` at `e964315c`,
@@ -291,8 +292,8 @@ usable, or fails, Whisper runs on the processor exactly as before. Under the swi
 says where the latest session decoded (*Latest session: graphics processor (NVIDIA GeForce RTX
 4060)*), and, when the graphics processor could not be used, what it reported; during a
 session, that report is also on the stage. Each source sends it on `whisper-engine` as it
-starts, and again if the graphics processor fails mid-session. The log names the device too
-(`Whisper model loaded device=…`).
+starts, and again if the graphics processor fails mid-session. A debug build's output names the
+device too (`Whisper model loaded device=…`).
 
 - **macOS: Metal, in the app.** Every Apple silicon Mac has a graphics processor, and whisper.cpp
   runs on it with Metal, its shaders built into the app, as in Kalamu. `build.rs` links clang's
@@ -305,7 +306,10 @@ starts, and again if the graphics processor fails mid-session. The log names the
   starts it, sends it the model to load and each window to decode over standard input and
   output, and parks the loaded model in an idle cache for 180 seconds after Stop so a quick
   restart avoids reloading weights or respawning the helper (releasing the file lease while
-  parked and evicting immediately before re-download, removal or quit). On Windows a job object
+  parked and evicting immediately before re-download, removal or quit). A model that a failed
+  graphics processor moved to the processor is not parked, so the next start tries the graphics
+  processor again; one on a PC where the helper found none to use is, since trying again would
+  only repeat the search. On Windows a job object
   terminates the helper if the app dies; on Linux `PR_SET_PDEATHSIG` does the same (the signal
   follows the thread that started the helper, so one thread that lives as long as the app starts
   them all), and on Unix

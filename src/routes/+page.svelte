@@ -9,7 +9,7 @@
 	} from '#lib/whisperProgress.js';
 	import { isLocalWhisper } from '#lib/providers.js';
 	import { ledgerCost, runTracks } from '#lib/billing.js';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import MeetingProfiles from '#lib/MeetingProfiles.svelte';
 	import OperatorToolbar from '#lib/OperatorToolbar.svelte';
 	import SessionControls from '#lib/SessionControls.svelte';
@@ -92,8 +92,10 @@
 	const dictation = createDictationController();
 	onDestroy(() => dictation.dispose());
 	let stoppingDictation = $state(false);
-	async function stopDictation(copy: boolean) {
+	/** `ended` when the dictation ended by itself: its microphone or its engine failed. */
+	async function stopDictation(copy: boolean, ended = false) {
 		stoppingDictation = true;
+		const failure = $statusMessage;
 		try {
 			// On Cancel, drop dictation immediately so nothing flashes on the idle stage while
 			// capture drains; on Stop & copy, wait for the engine to drain final words first.
@@ -105,7 +107,10 @@
 			await session.stop();
 			// The core reports the audio it was told to drop as a failure.
 			if (discard) statusMessage.set('');
-			if (copy) await dictation.finish(true);
+			// The core's Idle can clear the reason, which nothing else on screen gives.
+			if (ended && !$statusMessage) statusMessage.set(failure);
+			// A failure that left no text has said why; "Nothing was heard" would contradict it.
+			if (copy) await dictation.finish(!ended || dictation.hasText);
 		} finally {
 			stoppingDictation = false;
 		}
@@ -186,16 +191,17 @@
 		applicationReady: (selected) => preflight.applicationReady(selected),
 		launching: () => device.clear(),
 		onDictateBegin: dictation.begin,
-		onDictateAbort: () => void dictation.finish(false)
+		onDictateAbort: dictation.abort
 	});
 	const rehearsalRunning = $derived(launch.rehearsalRunning);
 	const dictationRunning = $derived(launch.dictationRunning);
 
 	// If dictation ends unexpectedly (for instance a disconnected microphone or provider error),
-	// keep and copy whatever speech had already arrived rather than losing it silently.
+	// keep and copy the speech that had arrived rather than losing it silently. Through a Stop,
+	// which waits for the words the engine still had to send.
 	$effect(() => {
 		if (dictation.active && !stoppingDictation && !$isRunning && !$sessionBusy && !launch.opening) {
-			void dictation.finish(true);
+			void untrack(() => stopDictation(true, true));
 		}
 	});
 
@@ -345,7 +351,7 @@
 
 	// The close guard, tray state, recovery spool and the overlay's languages follow this
 	// window's state.
-	syncNative({ desktop: !browserMode, overlay, clock });
+	syncNative({ desktop: !browserMode, overlay, clock, dictation });
 
 	const cancelDictation = () => void stopDictation(false);
 	const togglePause = () => void session.pause(!$pauseRequested);

@@ -127,13 +127,14 @@ function elapsedMs(): number {
 	return startedAt === null ? 0 : Math.max(0, Date.now() - startedAt);
 }
 
-/** Note that `track` is on a new connection: back from a pause or an end, or reconnected. */
+/** Note that `track` is on a new connection: back from a pause or an end, reconnected, or moved to
+ *  a new one by the provider, which a source reports as Running again without having left it. */
 function noteConnection(track: Track, before: SessionState | undefined, now: SessionState) {
 	const wasStopped = before === 'paused' || before === 'error' || before === 'idle';
 	const isStopped = now === 'paused' || now === 'error' || now === 'idle';
 	const resumed = wasStopped && !isStopped;
-	const reconnected = before === 'reconnecting' && now === 'running';
-	if (resumed || reconnected) connectedAt[track] = elapsedMs();
+	const connected = now === 'running' && (before === 'reconnecting' || before === 'running');
+	if (resumed || connected) connectedAt[track] = elapsedMs();
 }
 
 /** Record one incremental usage update from the Rust core. One that arrives with no run on, or
@@ -149,12 +150,13 @@ export function applyUsage(u: UsageUpdate) {
 	}));
 }
 
-/** Note what `tracks` are billed at now that they report `state`. */
+/** Note what `tracks` are billed at now that they report `state`: nothing while no audio is sent. */
 function noteBilling(tracks: Track[], state: SessionState) {
 	const setup = get(options).provider;
 	const engines = get(trackEngines);
 	const atMs = elapsedMs();
-	const inactive = state === 'error' || state === 'idle' || state === 'paused';
+	const inactive =
+		state === 'error' || state === 'idle' || state === 'paused' || state === 'reconnecting';
 	billingChanges.update((changes) => {
 		let next = changes;
 		for (const track of tracks) {
@@ -203,7 +205,7 @@ let runHadActiveSource = false;
 /** Whether the core may still hold a session this window started: from `beginSession` until a
  *  whole-session Idle, or the controller's word that the start failed. The core sends that
  *  Idle only when it stops a session, by Stop or by the next start stopping it first. */
-let coreHoldsSession = false;
+export const coreHoldsSession = writable(false);
 
 /** The previous run's whole-session Idle is still due (review B4). A start stops the session
  *  the core still holds before it starts the new one, so that Idle is sent before anything of
@@ -292,7 +294,7 @@ export function applyStatus(u: StatusUpdate, { local = false }: { local?: boolea
 			staleIdleDue = false;
 			return;
 		}
-		coreHoldsSession = false;
+		coreHoldsSession.set(false);
 		// Whole-session stop: commit any in-flight caption so it can be saved, and close the
 		// run's record. Stop closes it as well, but only once its call to the core has
 		// answered, and not at all when that call fails; and the core also ends a session
@@ -338,8 +340,8 @@ export function beginSession(sessionOptions = get(options)) {
 	}
 	runHadActiveSource = false;
 	// A session the core may still hold is stopped by this start, with an Idle of its own.
-	staleIdleDue ||= coreHoldsSession;
-	coreHoldsSession = true;
+	staleIdleDue ||= get(coreHoldsSession);
+	coreHoldsSession.set(true);
 	originStates.set({});
 	runningSince.set({});
 	heldSince.set(null);

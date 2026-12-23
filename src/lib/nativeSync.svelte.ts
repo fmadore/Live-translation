@@ -23,6 +23,7 @@ import { api, on } from './tauri';
 import { listenAll } from './coreEvents';
 import { globalShortcutStatus } from './globalShortcuts';
 import { captionLanguageOf, secondCaptionLanguageOf } from './types';
+import type { DictationController } from './dictationController.svelte';
 import type { OverlayController } from './overlayController.svelte';
 import type { SessionClock } from './sessionClock.svelte';
 
@@ -31,11 +32,13 @@ import type { SessionClock } from './sessionClock.svelte';
 export function syncNative({
 	desktop,
 	overlay,
-	clock
+	clock,
+	dictation
 }: {
 	desktop: boolean;
 	overlay: OverlayController;
 	clock: SessionClock;
+	dictation: Pick<DictationController, 'holdsText'>;
 }) {
 	if (!desktop) return;
 	const running = fromStore(isRunning);
@@ -50,9 +53,11 @@ export function syncNative({
 	const engines = fromStore(trackEngines);
 
 	// The core's close guard. While it and the tray preference are both false a close is not
-	// intercepted at all, so a wedged renderer cannot produce an unclosable window.
+	// intercepted at all, so a wedged renderer cannot produce an unclosable window. With it goes
+	// the reason Windows shows while the guard holds up a sign-out.
 	$effect(() => {
-		void api.setCloseGuard(shouldGuardClose(dirty.current, running.current)).catch(() => {});
+		const guard = shouldGuardClose(dirty.current, running.current, dictation.holdsText);
+		void api.setCloseGuard(guard, messages.current.prompt.signOut).catch(() => {});
 	});
 
 	// The tray preference is a standing setting rather than something session state decides,

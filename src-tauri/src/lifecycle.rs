@@ -9,6 +9,7 @@
 //! are never dropped, as a side effect of a window closing — while the window itself can
 //! always still be closed, even if the front-end has stopped answering.
 
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -17,6 +18,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::errors::{AppError, id};
 use crate::overlay::OVERLAY_LABEL;
 use crate::session::SessionManager;
+use crate::sync::lock;
 
 /// Label of the window the operator drives. The overlay is a caption surface with no
 /// controls, so it is never the window an answer is wanted from.
@@ -36,10 +38,10 @@ pub enum OnClose {
     Hide,
 }
 
-/// What macOS is told when it asks the application to end: Quit in the Dock or from another
-/// application, a log-out, a restart, a shutdown.
+/// What the system is told when it asks the application to end: a log-out, a restart, a
+/// shutdown and, on macOS, Quit in the Dock or from another application.
 #[derive(Debug, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 pub enum OnTerminate {
     /// End now: nothing would be lost, or the operator has already answered.
     End,
@@ -62,6 +64,8 @@ pub const ACK_TIMEOUT: Duration = Duration::from_secs(3);
 pub struct CloseGuard {
     /// Something would be lost by quitting now: unsaved captions, or a live session.
     guard: AtomicBool,
+    /// Why, in the interface language: Windows shows it when the guard holds up a sign-out.
+    reason: Mutex<String>,
     /// The operator asked for closing the window to leave the app running in the tray.
     close_to_tray: AtomicBool,
     confirmed: AtomicBool,
@@ -74,6 +78,10 @@ pub struct CloseGuard {
 impl CloseGuard {
     pub fn set(&self, guard: bool) {
         self.guard.store(guard, Ordering::Relaxed);
+    }
+
+    fn set_reason(&self, reason: String) {
+        *lock(&self.reason) = reason;
     }
 
     pub fn set_close_to_tray(&self, enabled: bool) {
@@ -105,7 +113,7 @@ impl CloseGuard {
 
     /// What to answer when the system asks the application to end. Keeping the app in the tray
     /// is what closing the window means, never a reason to refuse a log-out.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     pub fn on_terminate_requested(&self) -> OnTerminate {
         if self.guard.load(Ordering::Relaxed) && !self.confirmed.load(Ordering::Relaxed) {
             OnTerminate::Ask
@@ -152,8 +160,116 @@ pub fn show_operator_window(app: &AppHandle) {
     let _ = window.set_focus();
 }
 
+/// Run the app's own quit for a system that asked it to end and was refused.
+#[cfg(any(windows, target_os = "macos"))]
+fn ask_before_ending(app: &AppHandle) {
+    // Off the system's callback, so it has its answer before any window is touched.
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        show_operator_window(&app);
+        crate::tray::request_quit(&app);
+    });
+}
+
 #[cfg(target_os = "macos")]
 pub use macos_impl::guard_termination;
+#[cfg(windows)]
+pub use windows_impl::guard_termination;
+
+#[cfg(windows)]
+mod windows_impl {
+    use std::sync::OnceLock;
+
+    use tauri::{AppHandle, Manager};
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows_sys::Win32::System::Shutdown::{
+        ShutdownBlockReasonCreate, ShutdownBlockReasonDestroy,
+    };
+    use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{WM_ENDSESSION, WM_QUERYENDSESSION};
+
+    use super::{CloseGuard, OPERATOR_LABEL, OnTerminate, ask_before_ending, lock};
+
+    /// The app, for a window procedure Windows gives nothing of ours to.
+    static APP: OnceLock<AppHandle> = OnceLock::new();
+    const SUBCLASS_ID: usize = 1;
+
+    /// Have Windows ask before a sign-out, a restart or a shutdown ends the application. Main
+    /// thread, which owns the window, from `setup`.
+    ///
+    /// Windows asks every top-level window `WM_QUERYENDSESSION`. Tao leaves it unanswered, which
+    /// agrees, and ends the process on the `WM_ENDSESSION` that follows, with an unsaved
+    /// transcript still in the window. The operator window's own procedure is asked first.
+    pub fn guard_termination(app: &AppHandle) {
+        let window = app
+            .get_webview_window(OPERATOR_LABEL)
+            .and_then(|window| window.hwnd().ok());
+        let Some(window) = window else {
+            tracing::warn!("signing out is not guarded: no operator window");
+            return;
+        };
+        let _ = APP.set(app.clone());
+        // SAFETY: `window` is a live window of this thread, and `on_message` has the signature
+        // `SetWindowSubclass` calls. Windows drops the subclass with the window.
+        let added = unsafe { SetWindowSubclass(window.0, Some(on_message), SUBCLASS_ID, 0) };
+        if added == 0 {
+            tracing::warn!("signing out is not guarded: the window procedure was not added");
+        }
+    }
+
+    unsafe extern "system" fn on_message(
+        window: HWND,
+        message: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+        _id: usize,
+        _data: usize,
+    ) -> LRESULT {
+        if let Some(app) = APP.get()
+            && matches!(message, WM_QUERYENDSESSION | WM_ENDSESSION)
+            && let Some(answer) = answer(window, message, &app.state::<CloseGuard>(), || {
+                ask_before_ending(app);
+            })
+        {
+            return answer;
+        }
+        // SAFETY: the arguments are the ones this procedure was called with.
+        unsafe { DefSubclassProc(window, message, wparam, lparam) }
+    }
+
+    /// What the window answers to one of the two messages, or `None` for the usual procedure.
+    ///
+    /// A refusal is final for this sign-out: Windows names the app and the reason, and the
+    /// operator either cancels, and finds the question in the window, or signs out anyway. The
+    /// question is asked behind that screen meanwhile, so a window that does not answer is given
+    /// up on after `ACK_TIMEOUT` and no longer holds anything up. Windows can still end the app
+    /// without asking: a forced shutdown, or a refusal while the window is hidden to the tray.
+    pub(super) fn answer(
+        window: HWND,
+        message: u32,
+        guard: &CloseGuard,
+        ask: impl FnOnce(),
+    ) -> Option<LRESULT> {
+        if message == WM_ENDSESSION {
+            // The sign-out goes ahead or was cancelled; either way nothing is held up any more.
+            // SAFETY: `window` is the live window this message was sent to, on its own thread.
+            unsafe { ShutdownBlockReasonDestroy(window) };
+            return None;
+        }
+        match guard.on_terminate_requested() {
+            OnTerminate::End => None,
+            OnTerminate::Ask => {
+                let reason: Vec<u16> = lock(&guard.reason).encode_utf16().chain([0]).collect();
+                // SAFETY: as above, and `reason` is a null-terminated string that Windows copies.
+                if unsafe { ShutdownBlockReasonCreate(window, reason.as_ptr()) } == 0 {
+                    tracing::warn!("Windows took no reason for holding up the sign-out");
+                }
+                ask();
+                Some(0)
+            }
+        }
+    }
+}
 
 #[cfg(target_os = "macos")]
 mod macos_impl {
@@ -164,7 +280,7 @@ mod macos_impl {
     use objc2_app_kit::{NSApplication, NSApplicationTerminateReply};
     use tauri::{AppHandle, Manager};
 
-    use super::{CloseGuard, OnTerminate, show_operator_window};
+    use super::{CloseGuard, OnTerminate, ask_before_ending};
 
     /// The app, for a callback AppKit gives nothing of ours to.
     static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -227,12 +343,7 @@ mod macos_impl {
         match app.state::<CloseGuard>().on_terminate_requested() {
             OnTerminate::End => NSApplicationTerminateReply::TerminateNow,
             OnTerminate::Ask => {
-                // Off this callback, so AppKit has its answer before any window is touched.
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    show_operator_window(&app);
-                    crate::tray::request_quit(&app);
-                });
+                ask_before_ending(app);
                 NSApplicationTerminateReply::TerminateCancel
             }
         }
@@ -281,7 +392,9 @@ pub async fn ack_close(close_guard: State<'_, CloseGuard>) -> Result<(), AppErro
 pub async fn set_close_guard(
     close_guard: State<'_, CloseGuard>,
     guard: bool,
+    reason: String,
 ) -> Result<(), AppError> {
+    close_guard.set_reason(reason);
     close_guard.set(guard);
     Ok(())
 }
@@ -395,6 +508,69 @@ mod tests {
 
         guard.release();
         assert_eq!(guard.on_terminate_requested(), OnTerminate::End);
+    }
+
+    /// A sign-out on Windows, played on a real window: refused with the reason while something
+    /// would be lost, let through otherwise, and the reason is gone once it is over.
+    #[cfg(windows)]
+    #[test]
+    fn a_windows_sign_out_is_refused_with_the_reason_while_something_would_be_lost() {
+        use windows_sys::Win32::System::Shutdown::ShutdownBlockReasonQuery;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, WM_ENDSESSION, WM_QUERYENDSESSION,
+        };
+
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        // SAFETY: a hidden window of a system class, destroyed below on this same thread.
+        let window = unsafe {
+            CreateWindowExW(
+                0,
+                class.as_ptr(),
+                class.as_ptr(),
+                0,
+                0,
+                0,
+                0,
+                0,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+            )
+        };
+        assert!(!window.is_null());
+        let shown = || {
+            let mut text = [0u16; 256];
+            let mut length = 256;
+            // SAFETY: `text` has the `length` characters it is said to have.
+            let found =
+                unsafe { ShutdownBlockReasonQuery(window, text.as_mut_ptr(), &raw mut length) };
+            (found != 0).then(|| {
+                String::from_utf16_lossy(&text)
+                    .trim_end_matches('\0')
+                    .to_owned()
+            })
+        };
+        let guard = CloseGuard::default();
+        guard.set_reason("Des sous-titres seraient perdus.".into());
+        let mut asked = 0;
+
+        let answer = windows_impl::answer(window, WM_QUERYENDSESSION, &guard, || asked += 1);
+        assert_eq!((answer, asked, shown()), (None, 0, None));
+
+        guard.set(true);
+        let answer = windows_impl::answer(window, WM_QUERYENDSESSION, &guard, || asked += 1);
+        assert_eq!((answer, asked), (Some(0), 1));
+        assert_eq!(shown().as_deref(), Some("Des sous-titres seraient perdus."));
+
+        let answer = windows_impl::answer(window, WM_ENDSESSION, &guard, || asked += 1);
+        assert_eq!((answer, asked, shown()), (None, 1, None));
+
+        guard.release();
+        let answer = windows_impl::answer(window, WM_QUERYENDSESSION, &guard, || asked += 1);
+        assert_eq!((answer, asked, shown()), (None, 1, None));
+        // SAFETY: created above, on this thread.
+        unsafe { DestroyWindow(window) };
     }
 
     /// The watchdog exists for a renderer that wedged while something was unsaved: nothing

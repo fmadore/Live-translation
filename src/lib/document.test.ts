@@ -209,6 +209,7 @@ describe('close guard', () => {
 		expect(shouldGuardClose(true, false)).toBe(true);
 		expect(shouldGuardClose(false, true)).toBe(true);
 		expect(shouldGuardClose(true, true)).toBe(true);
+		expect(shouldGuardClose(false, false, true)).toBe(true);
 	});
 });
 

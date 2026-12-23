@@ -23,7 +23,8 @@ use super::{
     TurnAccumulator, apply_caption, close_turn, emit_caption,
 };
 use crate::audio::AudioChunk;
-use crate::types::{SessionState, StatusUpdate};
+use crate::errors::{AppError, id};
+use crate::types::{Origin, SessionState, StatusUpdate};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 pub(super) const SETUP_TIMEOUT: Duration = Duration::from_secs(15);
@@ -62,8 +63,44 @@ pub(super) struct SocketIo<'a, E> {
     pub cancel: &'a CancellationToken,
     pub pause: &'a mut PauseRx,
     /// Outlives a connection: a handover fills it while the old socket drains, and the new
-    /// one sends it once set up.
+    /// one sends it once set up. A Pause that is resumed while the old socket drains fills it too.
     pub backlog: &'a mut Backlog,
+    /// Whether this connection takes over from a planned handover, whose source still says Running.
+    pub handover: bool,
+}
+
+impl<E: Events> SocketIo<'_, E> {
+    /// Hold a chunk for the connection being opened.
+    fn hold(&mut self, chunk: AudioChunk, origin: Origin, lane: u8) {
+        if self.backlog.push(chunk) && self.handover {
+            report_lost_audio(self.events, origin, lane);
+        }
+    }
+
+    /// Forget the audio not sent yet: what was said before a Pause is not sent after it.
+    fn forget_audio(&mut self) {
+        self.backlog.clear();
+        while self.audio_rx.try_recv().is_ok() {}
+    }
+}
+
+/// A handover has gone on for longer than its backlog holds, so speech is being lost: say so
+/// while it is, rather than leave the source Running. The next connection reports Running again.
+fn report_lost_audio(events: &impl Events, origin: Origin, lane: u8) {
+    let held = HANDOVER_BACKLOG / 10;
+    tracing::warn!(
+        ?origin,
+        "a handover is taking longer than {held} s; dropping the oldest audio"
+    );
+    events.status(StatusUpdate::lane(
+        origin,
+        lane,
+        SessionState::Reconnecting,
+        Some(AppError::with(
+            id::PROVIDER_RECONNECTING,
+            format!("moving to a new connection is taking longer than {held} seconds"),
+        )),
+    ));
 }
 
 struct Connection {
@@ -124,12 +161,15 @@ pub(super) struct Backlog {
 }
 
 impl Backlog {
-    fn push(&mut self, chunk: AudioChunk) {
-        if self.chunks.len() == HANDOVER_BACKLOG {
+    /// Hold `chunk`. True when it is the first that made the oldest go.
+    fn push(&mut self, chunk: AudioChunk) -> bool {
+        let full = self.chunks.len() == HANDOVER_BACKLOG;
+        if full {
             self.chunks.pop_front();
             self.dropped += 1;
         }
         self.chunks.push_back(chunk);
+        full && self.dropped == 1
     }
 
     /// Forget what is held: after a failure or a pause it is stale, not a handover's gap.
@@ -187,7 +227,7 @@ pub(super) async fn connect_and_run<P: RealtimeProtocol, E: Events>(
 
 /// Everything after setup: report Running, replay a handover's backlog, then pump.
 async fn stream<P: RealtimeProtocol, E: Events>(
-    io: SocketIo<'_, E>,
+    mut io: SocketIo<'_, E>,
     proto: &mut P,
     acc: &mut TurnAccumulator,
     conn: &mut Connection,
@@ -196,6 +236,7 @@ async fn stream<P: RealtimeProtocol, E: Events>(
     // Paused while this connection was being set up. Nothing has been streamed on it, so there
     // is nothing to flush, and reporting Running first would only make the status flicker.
     if *io.pause.borrow_and_update() {
+        io.forget_audio();
         conn.close().await;
         return RunEnd::Paused;
     }
@@ -213,7 +254,7 @@ async fn stream<P: RealtimeProtocol, E: Events>(
         tracing::warn!(
             ?origin,
             dropped = io.backlog.dropped,
-            "the handover took longer than its backlog holds; dropped the oldest audio"
+            "the connection took longer than its backlog holds; dropped the oldest audio"
         );
     }
     let backlog = std::mem::take(io.backlog);
@@ -240,7 +281,8 @@ async fn open<P: RealtimeProtocol, E: Events>(
     acc: &mut TurnAccumulator,
     catch_up: bool,
 ) -> Result<Connection, RunEnd> {
-    prepare(io, proto, catch_up).await?;
+    let (origin, lane) = (proto.origin(), acc.lane);
+    prepare(io, proto, lane, catch_up).await?;
     // Both are built from the source's settings alone, so one that cannot be built now never
     // can: through the ordinary error path, a key with a space in it reconnected every 16
     // seconds for the rest of the event. Built before connecting, so failing costs no socket.
@@ -260,10 +302,11 @@ async fn open<P: RealtimeProtocol, E: Events>(
             // Abandoning the handshake drops the half-open socket; there is no session to close.
             Ok(()) = io.pause.changed() => {
                 if *io.pause.borrow_and_update() {
+                    io.forget_audio();
                     return Err(RunEnd::Paused);
                 }
             }
-            Some(chunk) = io.audio_rx.recv(), if catch_up => io.backlog.push(chunk),
+            Some(chunk) = io.audio_rx.recv(), if catch_up => io.hold(chunk, origin, lane),
             connected = &mut connecting => {
                 let (ws, _response) = connected
                     .context("WebSocket connect timed out")?
@@ -291,7 +334,6 @@ async fn open<P: RealtimeProtocol, E: Events>(
             })?;
     }
 
-    let origin = proto.origin();
     tracing::info!(?origin, "connected to {}; waiting for setup", P::NAME);
     if !proto.wait_for_setup_complete() {
         return Ok(conn);
@@ -307,13 +349,14 @@ async fn open<P: RealtimeProtocol, E: Events>(
             }
             Ok(()) = io.pause.changed() => {
                 if *io.pause.borrow_and_update() {
+                    io.forget_audio();
                     conn.close().await;
                     return Err(RunEnd::Paused);
                 }
                 continue;
             }
             Some(chunk) = io.audio_rx.recv(), if catch_up => {
-                io.backlog.push(chunk);
+                io.hold(chunk, origin, lane);
                 continue;
             }
             // A slow setup is a provider having a bad moment as often as one refusing it, and
@@ -391,8 +434,10 @@ async fn open<P: RealtimeProtocol, E: Events>(
 async fn prepare<P: RealtimeProtocol, E: Events>(
     io: &mut SocketIo<'_, E>,
     proto: &mut P,
+    lane: u8,
     catch_up: bool,
 ) -> Result<(), RunEnd> {
+    let origin = proto.origin();
     let preparing = timeout(CONNECT_TIMEOUT, proto.prepare());
     tokio::pin!(preparing);
     loop {
@@ -400,10 +445,11 @@ async fn prepare<P: RealtimeProtocol, E: Events>(
             _ = io.cancel.cancelled() => return Err(RunEnd::Stopped),
             Ok(()) = io.pause.changed() => {
                 if *io.pause.borrow_and_update() {
+                    io.forget_audio();
                     return Err(RunEnd::Paused);
                 }
             }
-            Some(chunk) = io.audio_rx.recv(), if catch_up => io.backlog.push(chunk),
+            Some(chunk) = io.audio_rx.recv(), if catch_up => io.hold(chunk, origin, lane),
             prepared = &mut preparing => {
                 return match prepared {
                     Ok(result) => result.map_err(RunEnd::from),
@@ -474,6 +520,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
         cancel,
         pause,
         backlog,
+        handover: _,
     } = io;
     let origin = proto.origin();
     // When the open turn is finalized on a timer; `finalize` sleeps until its deadline.
@@ -520,7 +567,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
     loop {
         tokio::select! {
             _ = cancel.cancelled() => {
-                graceful_close(events, proto, conn, acc, last_caption, pending_backlog).await;
+                graceful_close(events, proto, conn, acc, last_caption, pending_backlog, None).await;
                 return RunEnd::Stopped;
             }
 
@@ -528,7 +575,15 @@ async fn pump<P: RealtimeProtocol, E: Events>(
             // drop one that goes quiet, and Gemini's session cap keeps counting.
             Ok(()) = pause.changed() => {
                 if *pause.borrow_and_update() {
-                    graceful_close(events, proto, conn, acc, last_caption, pending_backlog).await;
+                    let queue = Queue {
+                        audio_rx: &mut *audio_rx,
+                        backlog: &mut *backlog,
+                        closing_for: ClosingFor::Pause(&*pause),
+                    };
+                    graceful_close(
+                        events, proto, conn, acc, last_caption, pending_backlog, Some(queue),
+                    )
+                    .await;
                     return RunEnd::Paused;
                 }
             }
@@ -558,7 +613,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                         }
                     }
                     None => {
-                        graceful_close(events, proto, conn, acc, last_caption, pending_backlog).await;
+                        graceful_close(events, proto, conn, acc, last_caption, pending_backlog, None).await;
                         return RunEnd::Stopped;
                     }
                 }
@@ -638,7 +693,7 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                         let queue = Queue {
                             audio_rx: &mut *audio_rx,
                             backlog: &mut *backlog,
-                            cancel,
+                            closing_for: ClosingFor::Handover(cancel),
                         };
                         tracing::info!(?origin, ?limit, "{} draining before the handover", P::NAME);
                         drain(events, proto, conn, acc, last_caption, limit, Some(queue))
@@ -794,15 +849,41 @@ fn handle_socket_message<P: RealtimeProtocol, E: Events>(
     outcome
 }
 
-/// Where a handover's drain puts the audio that arrives while it runs: the next socket's. And
-/// the source's Stop, which ends a handover's drain at once.
+/// Where a drain puts the audio that arrives while it runs: the next socket's.
 struct Queue<'a> {
     audio_rx: &'a mut Receiver<AudioChunk>,
     backlog: &'a mut Backlog,
-    cancel: &'a CancellationToken,
+    closing_for: ClosingFor<'a>,
 }
 
-/// The next chunk for a draining handover to hold; never, for a Pause or Stop.
+/// Why a socket that another will follow is draining.
+#[derive(Clone, Copy)]
+enum ClosingFor<'a> {
+    /// The speaker goes on. The source's Stop ends the drain at once.
+    Handover(&'a CancellationToken),
+    /// The operator paused, and may resume before the drain is over: what is said from then on is
+    /// for the next socket. What was still queued as they paused is not.
+    Pause(&'a PauseRx),
+}
+
+impl Queue<'_> {
+    fn take(&mut self, chunk: AudioChunk, events: &impl Events, origin: Origin, lane: u8) {
+        match self.closing_for {
+            ClosingFor::Handover(_) => {
+                if self.backlog.push(chunk) {
+                    report_lost_audio(events, origin, lane);
+                }
+            }
+            ClosingFor::Pause(paused) => {
+                if !*paused.borrow() {
+                    self.backlog.push(chunk);
+                }
+            }
+        }
+    }
+}
+
+/// The next chunk that arrives while a socket drains; never, for a Stop.
 async fn next_queued(queue: &mut Option<Queue<'_>>) -> Option<AudioChunk> {
     match queue {
         Some(queue) => queue.audio_rx.recv().await,
@@ -829,13 +910,26 @@ async fn graceful_close<P: RealtimeProtocol, E: Events>(
     acc: &mut TurnAccumulator,
     mut last_caption: Instant,
     mut held: VecDeque<AudioChunk>,
+    mut queue: Option<Queue<'_>>,
 ) {
     let closing = Instant::now();
+    let (origin, lane) = (proto.origin(), acc.lane);
     if let Some(pace) = proto.backlog_pace() {
         while closing.elapsed() < CLOSE_DRAIN_TIMEOUT / 2
             && let Some(chunk) = held.pop_front()
         {
-            sleep(pace).await;
+            let paced = sleep(pace);
+            tokio::pin!(paced);
+            loop {
+                tokio::select! {
+                    () = &mut paced => break,
+                    Some(chunk) = next_queued(&mut queue) => {
+                        if let Some(queue) = &mut queue {
+                            queue.take(chunk, events, origin, lane);
+                        }
+                    }
+                }
+            }
             if conn.send_chunk(proto, &chunk.pcm_le).await.is_err() {
                 return;
             }
@@ -851,7 +945,7 @@ async fn graceful_close<P: RealtimeProtocol, E: Events>(
         );
     }
     let limit = CLOSE_DRAIN_TIMEOUT.saturating_sub(closing.elapsed());
-    drain(events, proto, conn, acc, last_caption, limit, None).await;
+    drain(events, proto, conn, acc, last_caption, limit, queue).await;
 }
 
 /// Flush what the provider still holds, then close. Ends on the provider's own signal that it
@@ -862,9 +956,9 @@ async fn graceful_close<P: RealtimeProtocol, E: Events>(
 /// `USAGE_DRAIN_TIMEOUT`.
 /// Whatever happens here is reported as the Pause, Stop or handover that started it: a provider
 /// that rejects a closing frame must not turn a clean stop into an
-/// error, and the accumulated turn is finalized by the runner either way. A handover passes a
-/// `queue`, so the speech that goes on meanwhile waits for the next socket rather than being
-/// sent to one that has stopped listening; a Stop then ends the drain at once.
+/// error, and the accumulated turn is finalized by the runner either way. A handover and a Pause
+/// pass a `queue`, so the speech that goes on or resumes meanwhile waits for the next socket
+/// rather than being sent to one that has stopped listening; a Stop ends a handover's drain at once.
 async fn drain<P: RealtimeProtocol, E: Events>(
     events: &E,
     proto: &mut P,
@@ -919,7 +1013,11 @@ async fn drain<P: RealtimeProtocol, E: Events>(
     let quiet_after = proto.drain_quiet_after();
     let flushed = sleep(super::turn_timer::IDLE);
     tokio::pin!(flushed);
-    let cancel = queue.as_ref().map(|queue| queue.cancel);
+    let cancel = queue.as_ref().and_then(|queue| match queue.closing_for {
+        ClosingFor::Handover(cancel) => Some(cancel),
+        ClosingFor::Pause(_) => None,
+    });
+    let (origin, lane) = (proto.origin(), acc.lane);
     loop {
         tokio::select! {
             _ = &mut deadline => break,
@@ -927,7 +1025,7 @@ async fn drain<P: RealtimeProtocol, E: Events>(
             () = stopped(cancel) => break,
             Some(chunk) = next_queued(&mut queue) => {
                 if let Some(queue) = &mut queue {
-                    queue.backlog.push(chunk);
+                    queue.take(chunk, events, origin, lane);
                 }
             }
             message = conn.read.next() => {
@@ -977,7 +1075,7 @@ mod tests {
 
     use super::*;
     use crate::timing::SessionClock;
-    use crate::types::{Caption, Origin};
+    use crate::types::Caption;
 
     /// The states a connection reported.
     #[derive(Default)]
@@ -1053,6 +1151,7 @@ mod tests {
             cancel: &cancel,
             pause: &mut pause,
             backlog,
+            handover: false,
         };
         let mut acc = TurnAccumulator::new(
             SessionClock::start(),
@@ -1213,6 +1312,7 @@ mod tests {
                 cancel: &cancel_driver,
                 pause: &mut pause,
                 backlog: &mut backlog,
+                handover: false,
             };
             let end = stream(io, &mut proto, &mut acc, &mut conn, false).await;
             (end, proto.flushes)
@@ -1310,6 +1410,7 @@ mod tests {
                 cancel: &cancel_driver,
                 pause: &mut pause,
                 backlog: &mut backlog,
+                handover: false,
             };
             stream(io, &mut proto, &mut acc, &mut conn, true).await
         });
