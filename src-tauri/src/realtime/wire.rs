@@ -123,7 +123,7 @@ impl Verdict {
 
 /// Wording that no reconnect fixes, whatever code it comes under: a 429 is also how an exhausted
 /// quota or plan limit is reported, and a "try again" close can carry a rejected key.
-const FATAL_WORDING: [&str; 9] = [
+pub const FATAL_WORDING: [&str; 9] = [
     "quota",
     "billing",
     "payment",

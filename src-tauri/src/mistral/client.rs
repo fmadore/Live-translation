@@ -9,9 +9,9 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{ServerEvent, SessionUpdate};
 use crate::realtime::{
-    AUDIO_IDLE_AFTER, CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol,
-    ReportedUsage, SILENCE_AFTER_AUDIO, Signal, TurnAccumulator, bearer_request, ends_sentence,
-    idle_keepalive, parse_or_log, provider_error, ws_url,
+    AUDIO_IDLE_AFTER, CaptionUpdate, FATAL_WORDING, Keepalive, MessageControl, MessageOutcome,
+    RealtimeProtocol, ReportedUsage, SILENCE_AFTER_AUDIO, Signal, TurnAccumulator, bearer_request,
+    ends_sentence, idle_keepalive, parse_or_log, provider_error, ws_url,
 };
 use crate::types::Origin;
 
@@ -308,17 +308,7 @@ impl RealtimeProtocol for MistralClient {
 /// billing, or auth failures, which stay fatal).
 fn is_context_window_error(error: &serde_json::Value) -> bool {
     let text = error.to_string().to_lowercase();
-    let blocked = [
-        "quota",
-        "billing",
-        "payment",
-        "credit",
-        "api key",
-        "api_key",
-        "unauthorized",
-        "unauthenticated",
-    ];
-    if blocked.iter().any(|word| text.contains(word)) {
+    if FATAL_WORDING.iter().any(|word| text.contains(word)) {
         return false;
     }
     [
@@ -735,9 +725,17 @@ mod tests {
             MessageControl::Handover { time_left: None }
         ));
 
-        // Quota/billing wording mentioning tokens stays fatal even mid-session.
-        let quota = r#"{"type":"error","error":{"code":429,"message":"Monthly token limit quota exceeded"}}"#;
-        assert!(matches!(h.send(quota).control, MessageControl::Fatal(_)));
+        // A limit that a fresh session would meet again stays fatal even mid-session.
+        for word in FATAL_WORDING {
+            let message = format!("Monthly token limit: {word}");
+            let error =
+                format!(r#"{{"type":"error","error":{{"code":429,"message":"{message}"}}}}"#);
+            let control = h.send(&error).control;
+            assert!(
+                matches!(control, MessageControl::Fatal(_)),
+                "{word}: {control:?}"
+            );
+        }
 
         // A fresh session resets `setup_done` so setup-time overflow is fatal again.
         h.send(r#"{"type":"session.created"}"#);

@@ -42,8 +42,9 @@ use socket::{Backlog, SocketIo};
 pub(crate) use turn_timer::MAX_HOLD;
 use untranslated::Untranslated;
 pub use wire::{
-    AUDIO_IDLE_AFTER, SILENCE_AFTER_AUDIO, Verdict, bearer_request, classify, ends_sentence,
-    idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log, provider_error, ws_url,
+    AUDIO_IDLE_AFTER, FATAL_WORDING, SILENCE_AFTER_AUDIO, Verdict, bearer_request, classify,
+    ends_sentence, idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log,
+    provider_error, ws_url,
 };
 use wire::{CLOSING_MARKS, SENTENCE_ENDERS};
 
