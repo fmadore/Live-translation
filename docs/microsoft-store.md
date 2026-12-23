@@ -3,7 +3,8 @@
 **Current Store release: 2.4.0 / MSIX 2.4.0.0**, read from the public Store page on 22 December
 2026; it was submitted on 21 December 2026 ([its handoff](store-updates.md#release-240-handoff)).
 The English, French and German listings are live. The page gives English as the only supported
-language, because the package's manifest declares `en-us` alone.
+language, because the package's manifest declared `en-us` alone up to 2.6.0; the next version
+declares the three.
 
 **Next submission: 2.6.0 / MSIX 2.6.0.0**, prepared on 22 December 2026
 ([handoff](store-updates.md#release-260-handoff), [listing copy](store-listing.md),

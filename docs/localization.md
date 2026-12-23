@@ -90,8 +90,13 @@ history bounds and clearing filters.
    with the exported `isLocale`, so there is no second list to update there. The Rust core
    has no locale of its own: it reports ids, never sentences.
 4. Add it to `TRANSLATIONS` in `i18n.test.ts` and to the `it.each` list in `errors.test.ts`.
-5. Run `npm run check` and `npm test`; both will name anything missing.
-6. Walk the operator window and the overlay at the minimum window size (980×660): a
+5. Declare it in both packages: a `<Resource>` in `src-tauri/gen/windows/AppxManifest.xml.template`
+   ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/design/globalizing/manage-language-and-region)),
+   with the region of its Store listing, and `CFBundleLocalizations` in `src-tauri/Info.plist`
+   ([Apple](https://developer.apple.com/library/archive/qa/qa1828/_index.html)). The stores list
+   what the packages declare.
+6. Run `npm run check` and `npm test`; both will name anything missing.
+7. Walk the operator window and the overlay at the minimum window size (980×660): a
    translation is routinely 20–30% longer than its English source, and this UI is dense.
    Look first at labels in fixed columns: a language that builds compound words has nowhere to
    wrap. German's `Raummikrofon` painted across the level meter until its label column was

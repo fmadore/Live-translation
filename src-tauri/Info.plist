@@ -4,6 +4,8 @@
      - The two usage descriptions are what macOS shows when it first asks for the microphone and
        for System Audio Recording (the Core Audio tap in src/audio/loopback.rs). Without them
        macOS refuses the capture outright.
+     - The interface's languages, which the app words itself: the App Store lists them, and macOS
+       words its own dialogs in one of them.
      - Only HTTPS and the system's own encryption are used, which is exempt: App Store Connect
        then asks no export compliance question. -->
 <plist version="1.0">
@@ -12,6 +14,12 @@
 	<string>Live Translation turns what is said into the microphone you choose into captions. Audio goes only to the caption engine you selected.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Live Translation turns the sound your Mac plays (a remote speaker, a video) into captions. It records no screen content, and audio goes only to the caption engine you selected.</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>fr</string>
+		<string>de</string>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

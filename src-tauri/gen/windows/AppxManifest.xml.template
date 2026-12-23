@@ -30,8 +30,13 @@
       MaxVersionTested="10.0.26226.0" />
   </Dependencies>
 
+  <!-- The interface's languages, which the Store page lists; the first is the default. With the
+       regions of the three Store listings, since Partner Center asks for a listing in each
+       language declared here. -->
   <Resources>
     <Resource Language="en-us" />
+    <Resource Language="fr-fr" />
+    <Resource Language="de-de" />
   </Resources>
 
   <Applications>

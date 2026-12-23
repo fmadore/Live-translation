@@ -134,8 +134,10 @@ paste from [store-listing.md](store-listing.md):
    language, unchanged since 24 November 2026. Leave the **Xbox images** slots empty: their hero art
    must carry the product title.
 
-The public Store page lists English as the only *supported language*. That comes from the package,
-whose manifest declares `en-us` alone, and not from these three listings.
+The *supported languages* on the public Store page come from the package, not from these three
+listings: English alone up to 2.6.0, whose manifest declares `en-us` only, then the three. When the
+first package that declares French and German is uploaded, both appear under **Languages supported in
+packages**, with the listings they already have.
 
 ## Submission options
 
