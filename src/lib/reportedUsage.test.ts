@@ -67,6 +67,23 @@ it('keeps the estimate of a connection that dropped before reporting', () => {
 	expect(cost(2)).toBeCloseTo(1.73 + 0.2);
 });
 
+it('keeps the estimate of a connection a planned handover ended without a report', () => {
+	at(1);
+	applyStatus({ state: 'running', origin: 'system', lane: 0 });
+	at(2);
+	usage(0.2);
+	expect(cost(2)).toBeCloseTo(1.73 + 0.2);
+});
+
+it('does not charge the time spent reconnecting', () => {
+	at(1);
+	applyStatus({ state: 'reconnecting', origin: 'system', lane: 0 });
+	expect(cost(2)).toBeCloseTo(1.73);
+	at(2);
+	applyStatus({ state: 'running', origin: 'system', lane: 0 });
+	expect(cost(3)).toBeCloseTo(2 * 1.73);
+});
+
 it('does not charge a new run for the previous one, still draining', () => {
 	beginSession();
 	usage(0.2);
