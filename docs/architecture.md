@@ -8,7 +8,8 @@ microphone / system / application audio
           resampling + PCM16
                   ├── cloud WebSocket client(s) ──────────────┐
                   └── temporary spool → speech detection → Whisper worker ─┤
-                                     (processor, Metal, or the Vulkan helper)
+                        │            (processor, Metal, or the Vulkan helper)
+audio or video file ────┘ (read as fast as it is transcribed)
 scripted demo ───────── deterministic caption timeline ──────┤
                                                              ▼
                                               operator + caption overlay
@@ -60,9 +61,26 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
    operator-only `write_clipboard` command (`clipboard.rs`, backed by `arboard` with text-only
    features), keeping meeting transcripts, history and crash recovery untouched and requiring no
    synthetic input or Accessibility access.
-   In the interface each run has one kind (`live`, `rehearsal` or `dictation`, [below](#runs)), and
-   everything that differs between them asks it: where captions go, what a retry after a lost
-   microphone restarts, and what quitting settles first.
+   In the interface each run has one kind (`live`, `rehearsal`, `dictation` or `recording`,
+   [below](#runs)), and everything that differs between them asks it: where captions go, what a
+   retry after a lost microphone restarts, and what quitting settles first.
+7. **Transcribing a recording.** A start that carries `recording` reads an audio or video file in
+   place of a device, with a local engine only (`session/options.rs`). `choose_recording` opens the
+   system's dialog, looks into the file and keeps it (`ChosenRecording`): the window is told its name
+   and length, never where it is, and no session reads any other file. The file may come from
+   anyone, so what takes the sound out of it (`audio/recording.rs`) is Rust throughout: Symphonia
+   unpacks it and decodes every format but Opus, which is ropus's. The sound then goes through the
+   same spool, speech detection and worker as a microphone's, with three differences:
+   - Captions are timed by their place in the file, not by the session's clock.
+   - The file is read at most 30 seconds ahead of the transcript (`AudioSink::feed`), so Pause takes
+     hold at once, Stop has little left to finish and the spool stays small.
+   - Nobody is waiting to read along, so each window holds up to 28 seconds, which Whisper decodes
+     in the time of a 10-second one, and ends where nobody speaks (`AtPauses`, `whisper/segment.rs`).
+     Where the language is detected, a window also ends at a pause of about a second: Whisper takes
+     a whole window for one language, and writes nonsense for what was said in another.
+
+   Its captions go to the operator window alone, as a dictation's do, but into the transcript, and
+   into the history under the file's name when that is on.
 
 Every caption carries an interval — `startMs`/`endMs`, milliseconds since the session started —
 stamped in the core by `timing::SessionClock` and shared by every source, so a document that
@@ -285,10 +303,10 @@ is emitted and the runner hands over to a new session.
 
 ## Runs
 
-A run is one start of the app, whatever its kind: a session, a rehearsal, a dictation or the
-demonstration. `SessionManager` gives each the next number once the run before it has been stopped
-and drained (`session/run.rs`). The number lasts as long as the app and is stored nowhere. Every
-caption, status and usage report carries it (`OfRun`), `start_session` answers with it, and
+A run is one start of the app, whatever its kind: a session, a rehearsal, a dictation, a recording
+or the demonstration. `SessionManager` gives each the next number once the run before it has been
+stopped and drained (`session/run.rs`). The number lasts as long as the app and is stored nowhere.
+Every caption, status and usage report carries it (`OfRun`), `start_session` answers with it, and
 `stop_session` with the number of the run it ended, or nothing. Continuing a source with Whisper
 keeps it.
 
@@ -301,8 +319,8 @@ A run holds its clock too (`timing::SessionClock`), and its statuses say how lon
 when they were sent (`elapsedMs`), so what a window times itself can agree with its captions.
 Each source is given its run as it is built, as its one way to send all of this (`RunEvents`).
 That is also where the lines the echo guard drops are left out, Zoom is offered the others, and a
-dictation is kept to the operator window. Levels and Whisper's backlog are not numbered: the next
-one replaces a late one.
+dictation or a recording is kept to the operator window. Levels and Whisper's backlog are not
+numbered: the next one replaces a late one.
 
 The operator window keeps one record of the run (`src/lib/run.ts`): its number, its kind, its
 phase, its start and when its last source ended. It is starting until a source reports, then

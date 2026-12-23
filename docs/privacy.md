@@ -2,10 +2,12 @@
 
 **Effective date:** 23 December 2026 (from the version after 2.6.0, the installed Windows app keeps a
 small log of its own problems on your computer, described under
-[Problem log](#problem-log-windows); it is never sent, and holds no captions, audio or keys. This
-version also says what Google and Mistral may do with the audio they receive, under
+[Problem log](#problem-log-windows); it is never sent, and holds no captions, audio or keys. The app
+can also transcribe an audio or video file you choose, which it reads on your computer and sends to
+nobody ([Audio](#audio)), and it sends DeepL the id of a glossary you choose in your account there.
+This version also says what Google and Mistral may do with the audio they receive, under
 [Third-party processing](#third-party-processing), and what a visit to [the website](#the-website)
-sends. What the app sends has not changed)
+sends)
 
 Previous version: 22 December 2026 (this version describes the app more completely; what it sends
 and keeps has not changed. It now says that Gemini subtitles also receive your chosen spoken
@@ -23,7 +25,7 @@ Live Translation & Subtitles is a desktop application for Windows, macOS and Lin
 with three modes of operation:
 
 - local multilingual speech transcription using Whisper or Cohere Transcribe on your computer,
-  or translation into English using Whisper;
+  or translation into English using Whisper, of live sound or of an audio or video file you choose;
 - optional cloud captioning or translation through a provider you choose and configure: Google
   Gemini, OpenAI, Mistral, DeepL or Alibaba Cloud (Qwen LiveTranslate); and
 - a scripted demonstration of the caption display, overlay, timer, level meter, transcript and
@@ -59,6 +61,14 @@ including when the app exits. It is neither an encrypted archive nor a recoverab
 Stopping a session finishes any remaining audio; discarding the backlog, or closing the app before
 it finishes, keeps captions already produced but leaves the transcript incomplete. Pausing
 excludes new audio from recognition and temporary storage while keeping input meters active.
+
+**A recording you choose to transcribe** is read on your computer by Whisper or Cohere Transcribe and
+is never uploaded, whatever engine you use for live captions. You pick the file in your system's own
+dialog, and the app opens that file alone: it reads it while it transcribes, and neither copies nor
+changes it. The part waiting to be transcribed passes through the temporary file described above.
+Nothing is captured from a microphone or from the computer's sound meanwhile. The transcript is
+treated as any other. With session history on, the name of the file becomes the title of its entry;
+nothing else about the file is kept.
 
 If a cloud source stops mid-session, you can continue it offline on your computer (with Whisper
 or Cohere Transcribe); from that point on, that source's audio stays on your computer.
@@ -142,8 +152,8 @@ finalised raw caption lines from that point onward, one file per session, under:
 Microsoft Store copy [has a folder of its own](#windows), and so have [macOS](#macos) and
 [Linux](#linux))
 
-Each file stores its optional title, start time, duration through the last save, output mode,
-known language details, raw translated and source text with cue timing, and any transcript markers
+Each file stores its optional title (for a recording, the name of its file until you change it),
+start time, duration through the last save, output mode, known language details, raw translated and source text with cue timing, and any transcript markers
 (text and timestamp). A session containing only markers is also saved. Auto-detected source
 languages are marked as such rather than guessed. No audio, credentials, application identity or
 device name is saved.

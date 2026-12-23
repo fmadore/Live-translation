@@ -139,6 +139,11 @@ The dated notes record the latest live checks rather than fresh endpoint probes.
   spoken language automatically among the languages it transcribes itself; spoken languages it
   transcribes through a partner are not auto-detected. Real speech through DeepL has not been
   tried yet; see the [DeepL Voice API notes](deepl-voice-api.md).
+- 2026-12-23: DeepL Voice completed to all 48 of its translation targets. New for DeepL: British
+  English, Canadian French, Filipino (which DeepL calls Tagalog), Irish, Latin American Spanish and
+  Maltese. Canadian French and Latin American Spanish left beta on 1 October, per
+  [DeepL's changelog](https://developers.deepl.com/docs/resources/roadmap-and-release-notes). None
+  of the six has been tried with a key.
 - 2026-11-23: OpenAI transcription (`gpt-live-transcribe`) added for subtitles. OpenAI
   publishes no language list for it. The spoken-language selector's choice goes as the one
   entry of `languages` (Whisper's `jw` as ISO `jv`); OpenAI rejects codes it does not support,
@@ -192,7 +197,10 @@ The dated notes record the latest live checks rather than fresh endpoint probes.
 
 Automated tests cover cancelled saves and quits, captions arriving while the dialog is open,
 atomic replacement and failed-write clean-up, format persistence, untimed recovery, overlapping
-sources, session restarts, escaping and durations past 24 hours.
+sources, session restarts, escaping and durations past 24 hours. For Word they cover the pairing of
+two languages, right-to-left text, characters the file format does not allow, and the package's
+parts. On 23 December 2026 sample documents in one, two and three columns also passed a check
+against the Word schema and opened correctly in LibreOffice; they have not been opened in Word.
 
 Native manual checks (issue #26, introduced in 1.2.3) remain part of release verification for
 development, NSIS and Store MSIX builds:
@@ -204,6 +212,7 @@ development, NSIS and Store MSIX builds:
   open.
 - Try an unwritable destination; confirm the previous file and unsaved indicator survive.
 - Open exported SRT and WebVTT files in a subtitle player and check two-source captions.
+- Open a Word export in Word, of one language and of two with the original speech.
 
 ## Transcript history
 

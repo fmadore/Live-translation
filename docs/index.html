@@ -325,7 +325,7 @@
 			.tour:has(#os-mac:checked) .steps a.shot-mac {
 				display: block;
 			}
-			.tour .small {
+			.small {
 				margin-top: 32px;
 				font-size: 0.875rem;
 				color: var(--text-muted);
@@ -681,7 +681,7 @@
 							<h3>Translation for your audience</h3>
 							<p>
 								Whisper translates into English offline. For other languages, connect your own API
-								key to translate with Gemini (78 languages), Qwen LiveTranslate (60), DeepL (42) or
+								key to translate with Gemini (78 languages), Qwen LiveTranslate (60), DeepL (48) or
 								OpenAI (13). Display two languages at once or show the original speech beneath the
 								translation. If a cloud engine drops out mid-event, one click switches that source
 								to offline Whisper or Cohere in the same session.
@@ -718,9 +718,18 @@
 							<h3>A transcript you keep</h3>
 							<p>
 								Search the live transcript and drop markers as talks change. Copy the last 5, 10 or
-								30 minutes, export to plain text, Markdown, SRT or WebVTT, turn on local history to
-								search and reopen past sessions, or use <strong>Dictate</strong> for a quick
-								voice-to-clipboard note that never touches your overlay or transcript.
+								30 minutes, export to Word, Markdown, plain text, SRT or WebVTT, turn on local
+								history to search and reopen past sessions, or use <strong>Dictate</strong> for a
+								quick voice-to-clipboard note that never touches your overlay or transcript.
+							</p>
+						</article>
+						<article class="card">
+							<span class="mark" aria-hidden="true"></span>
+							<h3>Recordings too</h3>
+							<p>
+								Turn a recorded interview, lecture or video into a transcript with times, on your
+								computer, with no key and nothing to pay. Save it as a Word document, or as
+								subtitles for the video.
 							</p>
 						</article>
 						<article class="card">
@@ -741,6 +750,9 @@
 							</p>
 						</article>
 					</div>
+					<p class="small">
+						Recordings, Word export and six of DeepL's languages come with the version after 2.6.0.
+					</p>
 				</div>
 			</section>
 
@@ -1044,8 +1056,9 @@
 								</th>
 								<td data-label="What it does">
 									<p>
-										Subtitles in the spoken language: 99 languages, or automatic detection.
-										Translation into English only, from any of them, with Whisper.
+										Subtitles in the spoken language, live or from a recording: 99 languages, or
+										automatic detection. Translation into English only, from any of them, with
+										Whisper.
 									</p>
 									<p>
 										Download Whisper's Tiny, Base, Small or Large v3 Turbo once (about 31, 57, 182
@@ -1125,8 +1138,9 @@
 								</th>
 								<td data-label="What it does">
 									<p>
-										Translation into 42 languages; the spoken language is detected. Needs a paid
-										DeepL API plan: free DeepL API keys are refused.
+										Translation into 48 languages; the spoken language is detected. Follows a
+										glossary and spoken terms from your DeepL account. Needs a paid DeepL API plan:
+										free DeepL API keys are refused.
 									</p>
 								</td>
 								<td data-label="Cost per hour"><span class="rate">≈ $1.85</span></td>
@@ -1187,49 +1201,43 @@
 					<div class="sources">
 						<h3>Where the rates come from</h3>
 						<p>
-							Providers change their prices: check theirs before a long session. The app shows a
-							running cost estimate, and an optional spending guard can warn you when it passes a
-							limit you set.
+							Providers change their prices: check theirs before a long session. The app shows the
+							rate, the day it was last checked and a running cost estimate, and an optional
+							spending guard can warn you when that passes a limit you set.
 						</p>
 						<ul>
 							<li>
-								Gemini: the
-								<a href="https://aistudio.google.com/docs/models/gemini-4-live-translate"
-									>Gemini 4 Live Translate</a
-								>
-								(checked 2 December 2026) and
-								<a href="https://aistudio.google.com/docs/models/gemini-transcribe-live-1"
-									>Gemini Transcribe Live 1</a
-								>
-								(checked 10 December 2026) model pages. Gemini is a range because its output is
-								billed only while it translates or transcribes.
+								Gemini:
+								<a href="https://aistudio.google.com/docs/pricing">Gemini API pricing</a> (checked
+								23 December 2026). Gemini is a range because its output is billed only while it
+								translates or transcribes.
 							</li>
 							<li>
 								OpenAI: the
 								<a href="https://developers.openai.com/api/docs/pricing">OpenAI API pricing</a>
-								page (checked 23 November 2026). OpenAI's translation figure includes the transcript
+								page (checked 23 December 2026). OpenAI's translation figure includes the transcript
 								of the original speech, billed on top of the translation, and OpenAI subtitles are
 								$0.017 per minute.
 							</li>
 							<li>
 								Mistral: the
-								<a
-									href="https://docs.mistral.ai/resources/release-notes/2026-12-21-voxtral-3-1-audio-family"
-									>Voxtral 3.1 release note</a
-								>, $0.008 per minute for Realtime 3.1, checked 21 December 2026. Mistral lists the
-								model as a public preview.
+								<a href="https://docs.mistral.ai/models/voxtral-mini-transcribe-realtime-3-1"
+									>Voxtral Realtime 3.1</a
+								>
+								page, $0.008 per minute (checked 23 December 2026). Mistral lists the model as a
+								public preview.
 							</li>
 							<li>
 								DeepL: not on DeepL's public pricing page, which sells speech hours inside its API
 								plans. The figure is the overage price per hour of speech to text that third parties
-								report, checked 11 November 2026.
+								report (checked 11 November 2026).
 							</li>
 							<li>
 								Qwen LiveTranslate:
 								<a href="https://www.alibabacloud.com/help/en/model-studio/model-pricing"
 									>Alibaba Cloud Model Studio pricing</a
 								>
-								(Singapore region, checked 3 December 2026): $7.50 per million audio input tokens
+								(Singapore region, checked 23 December 2026): $7.50 per million audio input tokens
 								and $20 per million text output tokens; silence is filtered out by server-side
 								speech detection.
 							</li>
@@ -1254,7 +1262,7 @@
 					<ul class="points">
 						<li>
 							<strong>Whisper and Cohere stay on your computer.</strong> Once a model is downloaded,
-							captions run offline without touching the network.
+							they caption, and transcribe your recordings, without touching the network.
 						</li>
 						<li>
 							<strong>Cloud engines talk straight to your provider.</strong> Before your first
@@ -1364,7 +1372,10 @@
 						<li>
 							<a href="transcript-export.html">
 								<strong>Transcript export</strong>
-								<span>Plain text, Markdown, SRT and WebVTT, with original speech and markers.</span>
+								<span
+									>Word, Markdown, plain text, SRT and WebVTT, with times, original speech and
+									markers.</span
+								>
 							</a>
 						</li>
 						<li>

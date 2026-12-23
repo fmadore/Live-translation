@@ -79,7 +79,8 @@ See [the overlay](#the-overlay).
 
 When a device disappears, the app tries for about six seconds to open it again. After that it stops
 this source and says why. The other source goes on, and the transcript is kept. The banner has a
-button to try again with the same device, and one to use the system's default device.
+button to try again with the same device, and one to use the system's default device. On Windows and
+macOS, **Open system settings** opens the page where that failure is put right.
 
 | The app says | What to do |
 | --- | --- |

@@ -33,7 +33,7 @@
   blurb: Supported spoken and target languages across every engine.
 - page: transcript-export.md
   title: Transcript export
-  blurb: Plain text, Markdown, SRT and WebVTT, with original speech and markers.
+  blurb: Word, Markdown, plain text, SRT and WebVTT, with times, original speech and markers.
 - page: transcript-history.md
   title: Transcript history
   blurb: Automatic local saving, search, bulk actions and reopening past sessions.

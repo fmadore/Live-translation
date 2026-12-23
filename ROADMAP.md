@@ -5,22 +5,23 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 2.6.0 prepared; 2.5.0 on GitHub; 2.4.0 live in both Stores
+## Current status — 2.6.0 on GitHub; 2.4.0 live in both Stores
 
-**2.6.0**, prepared on 22 December 2026 ([release notes](docs/release-2.6.0.md),
+**The next version** carries the [23 December review](docs/app-review-2026-12-23.md): its fixes, and
+new features such as transcribing a recording and exporting to Word
+([all of it](docs/store-listing-next.md#what-the-next-version-adds)). None of it has run on Windows, on
+a Mac or with a provider's key yet.
+
+**2.6.0** was published on GitHub on 22 December 2026 ([release notes](docs/release-2.6.0.md),
 [handoff](docs/store-updates.md#release-260-handoff),
-[Mac App Store notes](docs/mac-app-store.md)), carries the
+[Mac App Store notes](docs/mac-app-store.md)). It carries the
 [21 December review](docs/app-review-2026-12-21.md): a clearer window, dictation and reconnection
 that keep their words, Mistral subtitles on Voxtral Realtime 3.1, the overlay's two languages
 grouped by speaker, and new screenshots for both Stores in English, French and German
 ([#409](https://github.com/fmadore/Live-translation/pull/409), [#410](https://github.com/fmadore/Live-translation/pull/410), [#411](https://github.com/fmadore/Live-translation/pull/411), [#412](https://github.com/fmadore/Live-translation/pull/412)).
 
-**2.4.0 is live in the [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X)** (2.4.0.0)
-**and in the [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)**,
-read from their public pages on 22 December 2026. 2.5.0 is published on GitHub and its Mac build is
-uploaded; whether it was submitted to either Store is not recorded.
-
-What each earlier version brought is under [Shipped](#shipped).
+Which version each Store has is in [Releases](docs/release-notes.md#published-releases), and what each
+earlier version brought is under [Shipped](#shipped).
 
 Store copy leads with offline captions and optional cloud translation; the scripted demo stays
 available as a setup-free display check. Fresh installs select Whisper with Base and automatic
@@ -36,17 +37,37 @@ list, and every page credits the developer. Its guides still need the work liste
 
 The code for these has landed; what remains is evidence from Windows hardware, an installed
 package or a native speaker, kept distinct from unit and fixture tests. The
-[2.6.0 handoff](docs/store-updates.md#release-260-handoff) lists what to try first, and
-[1.16.0's](docs/store-updates.md#release-1160-handoff) carries older open checks, with
-[1.15.0's](docs/store-updates.md#release-1150-handoff),
-[1.14.0's](docs/store-updates.md#release-1140-handoff),
-[1.13.1's](docs/store-updates.md#release-1131-handoff) and
-[1.13.0's](docs/store-updates.md#release-1130-handoff).
+[2.6.0 handoff](docs/store-updates.md#release-260-handoff) lists what to try first.
 
+- **The next version**, before its tag:
+  - *On Windows:* a chosen output unplugged during a session, and one that is unplugged at Start; the
+    buttons that open the system's settings; F5 during a session; quitting and signing out with history
+    on; a recording from a phone, one from Zoom and a two-hour one; its Word file opened in Word, in one
+    language and in two.
+  - *On a Mac:* the same, with the sandboxed build for the file dialog; one application captured while
+    others start and stop playing; two sources with Whisper on Metal, and their memory.
+  - *On Linux:* a session longer than ten minutes on a real sound card and over Bluetooth; the overlay
+    over full-screen slides on KDE Plasma, GNOME and MATE; the `.rpm` on openSUSE.
+  - *With a key:* DeepL's glossary, spoken terms and six new languages; what Google and Alibaba bill
+    against the running cost; how soon each engine finishes a line when Windows' system audio goes
+    quiet.
+- **On Windows, in an installed build:** a Bluetooth headset connected during a session (#372), a USB
+  microphone and a projector unplugged during one; an application closed just before Start; the window
+  on a small display or at 150 % scaling; a first launch whose overlay opens along the bottom; a CSV
+  list of names saved by Excel; the system-wide keys over full-screen PowerPoint; four caption rows on
+  a projector; the spending guard's pause on an idle cloud session; the new-version question of an EXE
+  or MSI copy, which a Store copy never asks.
+- **On a Mac:** Quit in the Dock and a log-out with unsaved lines; the application menu in French or
+  German; AirPods connected during a session; the system-wide keys in the App Store build; a source
+  that goes on with Whisper after its cloud engine stopped.
+- **With a provider's key:** an engine that stops during a session (a spent quota or a revoked key) and
+  the click that goes on offline; an outage longer than 30 seconds; the first words after Start, with
+  each engine; OpenAI subtitles past 60 minutes, what they cost on a paid key, and after a few silent
+  minutes; Mistral paused in a quiet room (#370); Gemini subtitles in a real room; a second caption
+  language with Qwen; Stop in the middle of a sentence with Gemini translation.
 - **DeepL Voice** ([notes](docs/deepl-voice-api.md)): a first live session with a paid key, which
   confirms the line breaks, segment times, the target codes `en-US`, `zh-Hans` and `nb`, the
   keepalive and the token lifetime; until then the engine picker calls DeepL experimental.
-
 - **Local Whisper:** live hardware, language and Store-package checks
   ([local Whisper](docs/local-whisper.md)), now including Small translating real speech into
   English, the speed of the SIMD builds on x64 and ARM64, an x64 PC without AVX2, a model
@@ -74,7 +95,7 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   live endpoint and speech acceptance ([language coverage](docs/language-coverage.md)).
 - **Accessibility and tray** ([#24](https://github.com/fmadore/Live-translation/issues/24),
   [#22](https://github.com/fmadore/Live-translation/issues/22)): the Narrator, contrast-theme
-  and text-scaling walks in [accessibility](docs/accessibility.md#release-checklist-manual-on-windows),
+  and text-scaling walks in the [accessibility checks](docs/accessibility-checks.md#release-checklist-manual-on-windows),
   and keyboard and Narrator operation of the tray menu. Text scaling at the 980 × 660 minimum
   has been verified only in a browser preview at a forced factor, not with the Windows slider.
 - **French and German Store listings** (French:
@@ -88,20 +109,15 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   not been tried.
 - **Export and responsive captions** ([#26](https://github.com/fmadore/Live-translation/issues/26),
   [#77](https://github.com/fmadore/Live-translation/issues/77)): the remaining
-  [export checks](docs/transcript-export.md); user feedback, packaged Windows checks and fresh
-  screenshots for the [caption layout](docs/caption-layout.md), including the overlay's restore
+  [export checks](docs/release-checks.md#transcript-export); user feedback, packaged Windows checks and
+  fresh screenshots for the [caption layout](docs/caption-layout.md), including the overlay's restore
   across launches with a 150% laptop and a 100% projector and its recovery when a display is
   unplugged mid-session.
-
-- **Next test session: guides on the site.** The screenshots in the
-  [Store listings](docs/store-listing.md) and on the [home page](https://live-translation.frederickmadore.com/)
-  were retaken for 2.6.0 on 22 December 2026. The next hands-on session in the installed app
-  (Windows, Mac and Linux) is the occasion to enrich and improve the user guides the site links to
-  (local Whisper, application capture, Zoom, Qwen, meeting controls, caption layout, languages,
-  export, history, accessibility): task by task, with what to click, screenshots of each step and
-  what to do when it goes wrong, in place of today's mix of user steps, release notes and
-  developers' checks. Each guide's developer and verification notes move to the developers' pages
-  it links to.
+- **Next test session: guides on the site.** The guides the site links to now hold steps for users, with
+  [installing](docs/installing.md) and [troubleshooting](docs/troubleshooting.md) beside them, and the
+  developers' notes and checks are on pages of their own. What they say of Windows and of a Mac was
+  written without one: the next hands-on session in the installed app is the occasion to follow each
+  guide step by step, correct it and retake its pictures.
 
 ## Planning conventions
 
@@ -144,9 +160,10 @@ A whole-repository audit of v1.15.0 (`cd0289b`) was checked finding by finding a
 on 20 November 2026. Its fixes shipped in 1.16.0. Since then, on main: the release workflow builds
 the Whisper Vulkan helper once per architecture, in a `vulkan-helper` job whose artefact `build`
 and both `msix` packages take ([#245](https://github.com/fmadore/Live-translation/issues/245); its first tag run, for
-1.17.0, passed). Of [#246](https://github.com/fmadore/Live-translation/issues/246), two items are left on purpose: one
-`WhisperState` for both sources, which waits for a memory measurement, and the
-`ProcessGuard` check in the Windows loopback, which is cheap where it is. No structural change is needed; what it found is filed in the milestone
+1.17.0, passed). Of [#246](https://github.com/fmadore/Live-translation/issues/246), one item is left on purpose: the
+`ProcessGuard` check in the Windows loopback, which is cheap where it is. Both sources now decode
+with one `WhisperState`, which takes 170 to 400 MB less with two of them on a Mac or without a usable
+graphics processor. No structural change is needed; what it found is filed in the milestone
 [1.16 — Audit fixes](https://github.com/fmadore/Live-translation/milestone/4), each issue with
 its files, the fix and its acceptance criteria. All are closed. The order was:
 
@@ -205,7 +222,7 @@ glossaries, live corrections and offline text translation are not planned.
 - **DeepL Voice as a fourth cloud translation engine** (merged in
   [#220](https://github.com/fmadore/Live-translation/pull/220), in 1.14.0, marked experimental
   until a live session has run): DeepL's
-  realtime Voice API transcribes and translates in one stream, into 42 of the catalog's caption
+  realtime Voice API transcribes and translates in one stream, into 48 caption
   languages, from a company based in the EU ([DeepL notes](docs/deepl-voice-api.md)). Each
   session first requests a single-use token over HTTPS, then streams 16 kHz PCM over a WebSocket.
   It needs a paid DeepL API plan: on 11 November 2026 the Voice route answered 404 on the free
@@ -230,8 +247,8 @@ glossaries, live corrections and offline text translation are not planned.
   falling back to the processor; Large v3 Turbo is offered for subtitles
   ([Whisper notes](docs/local-whisper.md#speech-detection)). Speeds on real graphics
   processors are still to be measured.
-  Gemini and Qwen translation take the names-and-terms list too; OpenAI translation and DeepL do
-  not.
+  Gemini and Qwen translation take the names-and-terms list too; OpenAI translation does not, and
+  DeepL follows a glossary kept in the operator's account instead.
 
 - **One voice captioned once with Both sources:** with a switch under Both, off by default, a
   room-microphone line repeating what the system audio was captioned with at the same moment is

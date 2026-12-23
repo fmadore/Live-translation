@@ -26,7 +26,9 @@ or antivirus software, it is skipped and logged while the rest of the list loads
 
 Each row shows start date and time, duration and known language details (two-language sessions
 show both, such as `→ FR + DE`). A live session's source speech is always marked
-auto-detected, even when you chose a spoken language; rehearsals and the built-in demo record theirs. Unfinished sessions show duration up to the last save. Click any session
+auto-detected, even when you chose a spoken language; rehearsals and the built-in demo record theirs.
+[A recording](recordings.md) is listed under the name of its file, and its duration is how far into it
+the transcript goes. Unfinished sessions show duration up to the last save. Click any session
 to read its raw captions in paragraphs, each with the time it began, its speaker and the original
 speech under a translation; the list stays beside the text as you scroll. Copy the session, or
 export it as Word, Markdown, plain text, WebVTT or SRT via the normal Save As dialog (sharing the

@@ -31,8 +31,9 @@ existing file.
 | **WebVTT** (`.vtt`) | Subtitles for a video on a web page; it also keeps the markers |
 
 Word, Markdown and plain text preserve paragraph grouping and localised source labels: **Room** for
-the microphone and **Remote** for system audio, the same words the window and the overlay use. The
-Word document has a title, the date and real heading and paragraph styles, so its look can be changed
+the microphone and **Remote** for system audio, the same words the window and the overlay use. Lines
+of the built-in demonstration say **Demo**, and those of [a recording](recordings.md) name no speaker.
+The Word document has a title, the date and real heading and paragraph styles, so its look can be changed
 in one place, and each text is marked with its language for Word's spelling check. WebVTT
 uses voice tags, and SRT prefixes each cue with its localised source name. Both keep every finalised line,
 order cues by start time, allow overlapping microphone and system cues, and support durations past
@@ -48,8 +49,8 @@ applies to Copy, Save, History and the quit prompt, and is off by default. WebVT
 time every line, so it changes nothing there. A recovered transcript without timing has none to
 write, and the choice is hidden.
 
-Cue timing comes from the app's monotonic session clock rather than wall-clock timestamps or an
-audio recording. Cloud provider latency is included, so these are caption timings rather than
+Cue timing comes from the app's monotonic session clock rather than wall-clock timestamps; for
+[a recording](recordings.md) it is the place in the file. Cloud provider latency is included, so these are caption timings rather than
 forced speech alignment. Whisper maps segment offsets back to capture timestamps so processing
 delays do not drift cues; wait for Stop to finish Whisper's backlog before exporting a complete
 transcript (discarding the backlog inserts an incomplete-transcript notice). Reconnects share the

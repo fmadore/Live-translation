@@ -3,9 +3,9 @@
 Transcribe speech locally in 99 languages — or translate any of them into English — with no account,
 API key or internet connection once a model is downloaded. Whisper's models cover all 99 languages;
 [Cohere Transcribe 2](#cohere-transcribe)'s cover 14 of them, more accurately and faster on the
-processor. Either also provides a one-click
-offline fallback if a cloud engine stops mid-session
-([when a cloud engine stops](#when-a-cloud-engine-stops-continue-with-whisper)).
+processor. Either also provides a one-click offline fallback if a cloud engine stops mid-session
+([when a cloud engine stops](#when-a-cloud-engine-stops-continue-with-whisper)), and turns
+[a recording you already have](recordings.md) into a transcript.
 
 *Background: local transcription arrived in 1.6.0
 ([PR #99](https://github.com/fmadore/Live-translation/pull/99)), proposed by

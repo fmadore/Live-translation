@@ -167,8 +167,8 @@ in [caption languages](language-coverage.md); what has been tried in each langua
 provider memberships, source URLs and verification dates. After editing it, run
 `npm run generate:languages` to regenerate the TypeScript union and Rust enum checks;
 `npm run check:languages` (run by `npm run verify` and CI) catches drift. Norwegian uses `no`,
-with `nb` as a search alias rather than a duplicate row. Portuguese regional variants and Chinese
-script tags stay separate.
+with `nb` as a search alias rather than a duplicate row. Regional variants of English, French,
+Portuguese and Spanish stay separate, as do the Chinese script tags.
 
 Display names come from `Intl.DisplayNames` in the active interface locale, falling back to the
 catalogue's English name rather than a bare code. Search ignores combining accents and case,

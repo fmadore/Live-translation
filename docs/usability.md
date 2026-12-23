@@ -55,6 +55,13 @@ what you speak into another language when Translation mode is selected.
 - **Store-safe by design.** Dictation writes only plain text to the system clipboard; it never
   simulates keystrokes, hooks the keyboard or requests macOS Accessibility permissions.
 
+### A recording instead of live sound
+
+**Transcribe a recording…**, under *Where the audio comes from*, turns an audio or video file into a
+transcript on your computer, whatever engine is chosen for live captions. Nothing is captured
+meanwhile, and nothing is shown on the overlay or sent to Zoom. See
+[Transcribing a recording](recordings.md).
+
 A cloud engine's API key is pasted once, in its row of the pre-flight checklist, and kept in
 Windows Credential Manager (the Keychain on a Mac, or the desktop's keyring on Linux), never in a profile, export or log. **Remove**
 beside a saved key asks first: *Remove the … key?* names the engine and where the key is stored,

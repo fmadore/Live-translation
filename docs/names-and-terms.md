@@ -20,7 +20,7 @@ setup, asks the engine to favour your spellings for the whole session.
 
 OpenAI translation takes no list, and DeepL takes [its own](#with-deepl) instead. The list is
 saved with your setup and in meeting profiles, and kept when you switch engines, so one list
-serves every engine you use.
+serves every engine you use. Whisper reads it for [a recording](recordings.md) too.
 
 Gemini subtitles document up to 1,000 terms. Gemini translation shares a 16,384-token context
 window between its instructions and the audio, Mistral shares a 65,536-token window and refuses

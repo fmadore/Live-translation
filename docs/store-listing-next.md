@@ -1,12 +1,12 @@
-# Next Store submission — 2.6.0
+# Next Store submission
 
-**2.6.0 is prepared on 22 December 2026** for both Stores
+**2.6.0 goes first.** It is on GitHub since 22 December 2026, and its texts for both Stores are ready
 ([release notes](release-2.6.0.md), [handoff](store-updates.md#release-260-handoff)). On that day the
 public pages showed **2.4.0.0 live in the Microsoft Store** and **2.4.0 live in the Mac App Store**,
 so the texts say what changed since 2.4.0. What to replace in each is listed at the top of
 [store-listing.md](store-listing.md) for Windows, and under *Status* in
 [mac-app-store.md](mac-app-store.md) for the Mac, whose French and German listings are still to be
-added.
+added. What the version after it will have to say is [next on this page](#what-the-next-version-adds).
 
 2.5.0 was tagged on 21 December 2026 ([release notes](release-2.5.0.md)) and its Mac build uploaded;
 whether either Store received it as a submission is not recorded. Its optional StoreKit 2 tip jar was
@@ -67,6 +67,101 @@ overlay and optional cloud translation; the scripted demo is a secondary way to 
 controls. New installations open on Whisper / Base / automatic detection, and existing saved
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
+
+## What the next version adds
+
+From the [23 December review](app-review-2026-12-23.md): its fixes and its new features. Nothing here
+has run on Windows or on a Mac yet, nor with a provider's key.
+
+### New features
+
+These change the description and the feature lines as well as What's new.
+
+- **Transcribe a recording** ([guide](recordings.md)): an audio or video file becomes a transcript with
+  times, by Whisper or Cohere on the computer, with no key, no cost and nothing sent. Offline captions
+  stay the lead. The listing has twenty feature lines, the most Partner Center takes, so this one
+  needs two others joined: the two about offline models, say.
+- **Word export** ([guide](transcript-export.md)): a `.docx` file with headings and styles, in which a
+  session in two languages is a table with one beside the other. Word joins the formats in the
+  description, the fifteenth feature line and the captions of pictures 5 and 9.
+- **Times in the transcript:** each paragraph shows when it began, and Word, Markdown and text can
+  carry the times.
+- **DeepL** translates into 48 languages in place of 42, and follows a glossary and spoken terms kept
+  in the DeepL account. It is still marked experimental.
+- **A lost microphone or output** is named, with a button for the system's default device and, on
+  Windows and macOS, one that opens the right page of the system's settings.
+
+### Fixes people will notice
+
+One sentence each, for What's new (1,500 characters, so choose) and for the release notes.
+
+**Captions**
+
+- Captions stay readable over a white slide: the backing is even behind every row.
+- On the stage, live captions use the width of the window, and two languages stand under one speaker.
+- With Mistral and OpenAI, a speaker who does not pause gets a new line every two or three sentences.
+- On Windows, the last words before a call goes quiet are captioned at once with Gemini, Mistral,
+  DeepL and Qwen.
+- Gemini captions no longer repeat a line when Google's answer stalls for a few seconds.
+- With OpenAI translation, a sentence translated after speech already in the caption language is
+  timed when it was said, and shows only its own original.
+- A full stop that arrives late is no longer a line of its own.
+
+**Sessions**
+
+- F5 and Ctrl+R no longer reload the window, which lost the transcript.
+- A network that stands still for a moment delays the captions instead of losing words. If it stays
+  too slow, the source says so and reconnects.
+- If a cloud engine fails, the app offers to go on with offline Whisper even when it was opened on that
+  engine, and says once why it stopped.
+- A session whose sources have all ended is finished at once, last words included.
+- The running cost of a Gemini session is the published price times the time, instead of a figure that
+  could be far too low; that of a Qwen session uses what Alibaba reports.
+- The rates say on which day each was checked, with a link to today's.
+- The spending guard counts silence only while a cloud engine is running, and a dictation it has paused
+  can be resumed.
+- Two sources with Whisper on the processor, or on a Mac, take about half the memory.
+- Stop, Discard and quitting no longer hang when a graphics driver does.
+
+**Dictation, history and keys**
+
+- Dictated text the clipboard refused stays until it is copied or dismissed. Quitting a dictation in
+  which nothing was heard leaves the clipboard alone.
+- With session history on, the app quits, and lets the computer sign out, without asking once every
+  caption is in the history.
+- An API key saved while the keychain was slow to answer is no longer shown as missing.
+
+**The window**
+
+- The toolbar stays on one line, in German too. A model is downloaded in one place. Each caption layout
+  has a drawing and a sentence.
+- Two animations that kept the processor busy are gone.
+- *Get a key* and the other links open in the browser.
+- The overlay's move controls fit a small overlay.
+
+**Windows only:** the app says when the chosen output is unplugged. A small log of the app's own
+problems stays on the computer ([privacy](privacy.md#problem-log-windows)). **macOS only:** capturing one
+application no longer ends because another program began to play. **Linux only** (GitHub, not the
+Stores): captions no longer stop after about three minutes; on X11 they stay in front of a
+full-screen presentation; an idle app wakes the processor a third as often; the `.rpm` installs on
+openSUSE.
+
+### Certification, privacy and packages
+
+- **No new capability, entitlement, network recipient or price.** *Transcribe a recording* opens the
+  system's file dialog and reads the one file chosen, which the packages could already do for the list
+  of names. No file type is registered, so nothing opens the app from Explorer or the Finder.
+- **A test step** for the certification notes: under *Where the audio comes from*, click **Transcribe a
+  recording…**, choose any audio file, click **Download**, then **Transcribe**.
+- **Consent:** before the first session with Gemini or Mistral, the app now says what the company may do
+  with the audio beyond the captions. *Generative AI* in Partner Center can point to it.
+- **Privacy policy:** effective **23 December 2026**, for the problem log, what Google and Mistral may do
+  with the audio, recordings, and the DeepL glossary's id.
+- **Languages:** the packages now declare English, French and German. Partner Center then asks for a
+  listing in each, which all three have; the Mac App Store shows them under *Languages*.
+- **Screenshots:** the setup, the running rail, the transcript and *Settings → Captions* and *→ Reading*
+  look different from 2.6.0's, so all but the overlay are to be retaken with
+  `npm run screenshots:store`, once 2.6.0 has been submitted with its own.
 
 ## What 2.6.0 adds
 

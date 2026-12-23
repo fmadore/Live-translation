@@ -309,7 +309,10 @@ Until the live probe runs with a paid key:
 - whether a socket DeepL drops while it holds tentative text is resumed with that text: the
   client starts each connection afresh, so a tentative sentence start is captioned as it stood when
   the socket went;
-- the target codes in [languages](#languages), `en-US` and `zh-HANS` especially;
+- the target codes in [languages](#languages), `en-US` and `zh-HANS` especially, and the six added in
+  December;
+- [glossaries and spoken terms](#glossaries-and-spoken-terms): the two lists as a real account gives
+  them, whether a session follows the ones it names, and that a French glossary serves Canadian French;
 - the keepalive: that 100 ms of silence every 10 seconds keeps a quiet session open;
 - that three seconds of silence after system audio stops are enough for DeepL to conclude what it
   holds;
@@ -343,6 +346,7 @@ and move each confirmed item out of [what is unverified](#what-is-unverified).
 | `src-tauri/src/deepl/client.rs` | `DeepLClient`: session state, `prepare`, turn mapping |
 | `src-tauri/src/deepl/session.rs` | The REST requests and how their statuses end or retry |
 | `src-tauri/src/deepl/protocol.rs` | Wire types and `deepl_target_code` |
+| `src-tauri/src/deepl/vocabulary.rs` | The account's glossaries and spoken terms, by name and id |
 | `src-tauri/src/deepl/tests.rs` | Turn and error tests, loopback sessions, the live probe |
 | `src-tauri/src/realtime/` | `prepare`, the optional setup frame and `keepalive` in the shared runner |
 | `src-tauri/src/secrets.rs` | The `deepl-api-key` credential and `check_plan` |

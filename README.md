@@ -50,17 +50,21 @@ English, French and German interface · MIT licence**
 - **Offline translation into English.** Whisper translates speech from any of its 99 languages into
   English locally, with no API key (Large v3 Turbo only transcribes). Pick Small for translation,
   as Tiny and Base translate poorly.
+- **Recordings too** *(from the version after 2.6.0)*. Turn an audio or video file into a transcript
+  with times, with Whisper or Cohere on your computer: MP3, M4A, MP4, WAV, FLAC, Opus, WebM and more
+  ([guide](docs/recordings.md)).
 - **Cloud translation and subtitles.** Translate into 78 languages with Gemini, 60 with Qwen
-  LiveTranslate, 42 with DeepL or 13 with OpenAI using your own API key and internet connection
+  LiveTranslate, 48 with DeepL or 13 with OpenAI using your own API key and internet connection
   (provider usage charges apply). Qwen LiveTranslate, through Alibaba Cloud Model Studio's
   Singapore region, adds many Asian languages, including Chinese, Cantonese, Japanese, Korean,
   Thai, Vietnamese, Indonesian, Hindi, Bengali and Urdu, at about $0.30 to $0.51 an hour
   ([setup guide](docs/qwen-livetranslate.md)). DeepL requires a paid DeepL API plan and is marked
   experimental because it has not yet run in a live session. Gemini, Mistral and OpenAI also
   provide same-language subtitles, with OpenAI reusing its translation key. A custom list of names
-  and terms helps Gemini, Mistral, OpenAI, Qwen and Whisper spell speaker names, institutions and
-  jargon accurately. If a cloud engine stops
-  mid-session, you can switch to an offline local model (Whisper or Cohere) in one click without ending the session.
+  and terms helps Gemini, Mistral, OpenAI subtitles, Qwen and Whisper spell speaker names,
+  institutions and jargon accurately, and DeepL follows a glossary from your DeepL account. If a
+  cloud engine stops mid-session, you can switch to an offline local model (Whisper or Cohere) in
+  one click without ending the session.
 - **Flexible audio capture.** Capture a microphone, system audio, a single application (its process
   tree on Windows, or the app and its helpers on macOS; not yet on Linux), or microphone and system audio together.
   When capturing both, an echo filter suppresses the remote call picked up by the room microphone
@@ -116,7 +120,7 @@ When something does not work, look in [troubleshooting](docs/troubleshooting.md)
 
 ## Privacy and local processing
 
-With Whisper or Cohere Transcribe, audio never leaves your computer. Pending speech sits in a temporary file that is
+With Whisper or Cohere Transcribe, audio never leaves your computer, and neither does a recording. Pending speech sits in a temporary file that is
 deleted automatically when closed, never as a saved recording. Models download from Hugging Face
 only when you ask for them and are verified by SHA-256 before use. Cloud engines stream audio
 directly to the provider you choose, and API keys stay in Windows Credential Manager, the macOS
@@ -201,4 +205,5 @@ Originally created for the workshop *Digital Humanities and Artificial Intellige
 Studies*, STIAS, Stellenbosch, 21–24 September 2026. Thanks to
 [@valentinrabot](https://github.com/valentinrabot) for proposing local transcription in
 [issue #98](https://github.com/fmadore/Live-translation/issues/98) and for his meeting feedback.
-[Citation metadata](CITATION.cff) · [MIT licence](LICENSE).
+[Citation metadata](CITATION.cff) · [MIT licence](LICENSE) · the
+[licences](src-tauri/resources/licenses) of the engines, models and decoders the app contains.

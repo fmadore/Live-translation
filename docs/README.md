@@ -30,6 +30,8 @@ it holds. [Releases](release-notes.md) says what each version brought and which 
 - [Offline captions with Whisper and Cohere](local-whisper.md): models (Large v3 Turbo and
   Cohere Transcribe included), languages, offline setup, translation into English, speech
   detection, the graphics processor, pending audio and Stop.
+- [Transcribing a recording](recordings.md): an audio or video file read by a local engine, the kinds
+  of file it reads, and how long it takes.
 - [Caption languages](language-coverage.md): translation targets and spoken languages for each engine.
 - [Capturing one application](application-capture.md).
 - [Meeting controls and profiles](usability.md): Pause, two caption languages and shortcuts.
