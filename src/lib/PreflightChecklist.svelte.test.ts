@@ -123,7 +123,11 @@ describe('the running cost row', () => {
 	});
 
 	it('names neither multiplier for one source in one language', () => {
-		const view = mount({ ...translating, secondTargetLanguage: null }, true, false);
+		const view = mount(
+			{ ...translating, source: 'microphone', secondTargetLanguage: null },
+			true,
+			false
+		);
 		const cost = row(view, 'Running cost');
 		expect(cost).not.toHaveTextContent('×2');
 	});

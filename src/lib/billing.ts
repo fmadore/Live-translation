@@ -3,8 +3,9 @@
 // stops adding to the estimate, and one continued by offline Whisper costs nothing from then on
 // (#248). Times are elapsed session milliseconds. Each paused track closes its own billed interval.
 
-import { PROVIDER_META } from './providers';
-import { LANES, laneCount, trackOf } from './types';
+import type { RunKind } from './launchController.svelte';
+import { PROVIDER_META, isLocalWhisper } from './providers';
+import { LANES, ORIGINS, laneCount, trackOf } from './types';
 import type { Provider, StartOptions, Track } from './types';
 
 /** A stream changing what it is billed at, `atMs` into the run: another engine from
@@ -96,17 +97,37 @@ export function ledgerCost(
 	return usd;
 }
 
-/** The streams a run opens, as tracks: each source it captures, once per caption language.
- *  Counted as `streamCount` counts them, from the sources the page says the run uses. */
-export function runTracks(
-	usesMic: boolean,
-	usesSystem: boolean,
-	options: Pick<StartOptions, 'mode' | 'provider' | 'targetLanguage' | 'secondTargetLanguage'>
-): Track[] {
-	const origins = [
-		...(usesMic ? (['microphone'] as const) : []),
-		...(usesSystem ? (['system'] as const) : [])
-	];
-	const lanes = LANES.slice(0, laneCount(options));
-	return origins.flatMap((origin) => lanes.map((lane) => trackOf(origin, lane)));
+/** What a run streams. */
+export interface RunStreams {
+	usesMic: boolean;
+	usesSystem: boolean;
+	/** Every source once per caption language: each is a provider session of its own, and billed. */
+	tracks: Track[];
+	/** The multipliers worth printing beside a per-stream rate: a second source only where it is
+	 *  billed (not the demo's one virtual source, nor local Whisper), a second language wherever
+	 *  it is a second stream. */
+	tags: ('twoSources' | 'twoLanguages')[];
+}
+
+/** What a run of `kind` started from `setup` streams, which is not always what the setup says: a
+ *  rehearsal is one System-origin stream whatever source is saved, and a dictation is the
+ *  microphone alone, in one language. The meters, the running cost and its tags, the spending
+ *  guard and the pre-flight row all take it from here, so no two of them can disagree. */
+export function runStreams(kind: RunKind, setup: StartOptions): RunStreams {
+	const uses = {
+		microphone: kind === 'dictation' || (kind === 'live' && setup.source !== 'system'),
+		system: kind === 'rehearsal' || (kind === 'live' && setup.source !== 'microphone')
+	};
+	const origins = ORIGINS.filter((origin) => uses[origin]);
+	const lanes = LANES.slice(0, kind === 'dictation' ? 1 : laneCount(setup));
+	const billed = setup.provider !== 'ondevice';
+	const tags: RunStreams['tags'] = [];
+	if (billed && origins.length === 2 && !isLocalWhisper(setup.provider)) tags.push('twoSources');
+	if (billed && lanes.length === 2) tags.push('twoLanguages');
+	return {
+		usesMic: uses.microphone,
+		usesSystem: uses.system,
+		tracks: origins.flatMap((origin) => lanes.map((lane) => trackOf(origin, lane))),
+		tags
+	};
 }

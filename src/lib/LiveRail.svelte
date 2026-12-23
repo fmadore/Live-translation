@@ -7,14 +7,7 @@
 	import LiveActivity from './LiveActivity.svelte';
 	import { displayLanguageName, languageName } from './languages';
 	import { locale, localeTag, t } from './i18n';
-	import {
-		billingChanges,
-		detectedLanguages,
-		options,
-		pauseRequested,
-		reportedUsage
-	} from './stores';
-	import { ledgerCost, runTracks } from './billing';
+	import { detectedLanguages, options, pauseRequested } from './stores';
 	import {
 		PROVIDER_META,
 		engineName,
@@ -22,7 +15,8 @@
 		providerDetectsLanguage,
 		spokenLanguageFor
 	} from './providers';
-	import { secondCaptionLanguageOf, streamCount } from './types';
+	import { secondCaptionLanguageOf } from './types';
+	import type { RunStreams } from './billing';
 	import { overlayContext } from './operatorContext';
 	import type { SessionClock } from './sessionClock.svelte';
 
@@ -33,7 +27,9 @@
 		rehearsing,
 		dictating = false,
 		usesMic,
-		usesSystem
+		usesSystem,
+		costUsd,
+		costTags
 	}: {
 		clock: SessionClock;
 		/** The run is fed by the bundled sample recording rather than live audio. */
@@ -42,6 +38,9 @@
 		dictating?: boolean;
 		usesMic: boolean;
 		usesSystem: boolean;
+		/** The run's cost estimate so far, in US dollars, and what multiplies its rate. */
+		costUsd: number;
+		costTags: RunStreams['tags'];
 	} = $props();
 	const overlay = overlayContext();
 
@@ -49,9 +48,6 @@
 	// Whisper's, Gemini Transcribe's and OpenAI's subtitles are in the spoken language, when one
 	// was chosen; Whisper's translations are in English, the target, like any other translation.
 	const second = $derived(dictating ? null : secondCaptionLanguageOf($options));
-	const billedOptions = $derived(
-		dictating ? { ...$options, secondTargetLanguage: null } : $options
-	);
 	const spoken = $derived(
 		providerDetectsLanguage($options.provider)
 			? spokenLanguageFor($options.provider, $options.spokenLanguage, $options.whisperModel)
@@ -73,9 +69,6 @@
 						.map((code) => languageName(code, $locale))
 						.join(' + ')
 	);
-	// Every source streams once per caption language, and each stream is billed; shared with
-	// the pre-flight checklist's cost row (`streamCount`).
-	const billing = $derived(streamCount(usesMic, usesSystem, billedOptions));
 	const free = $derived(PROVIDER_META[$options.provider].hourlyRate === null);
 </script>
 
@@ -162,23 +155,12 @@
 			<div class="figure">
 				<span class="chip-label">{free ? $t.preflight.cost.title : $t.cost.estimate}</span>
 				<span class="figure-value mint">
-					{free
-						? $t.cost.free
-						: formatUsd(
-								ledgerCost(
-									runTracks(usesMic, usesSystem, billedOptions),
-									$options.provider,
-									$billingChanges,
-									clock.elapsedMs,
-									$reportedUsage
-								),
-								$localeTag
-							)}
+					{free ? $t.cost.free : formatUsd(costUsd, $localeTag)}
 				</span>
 			</div>
-			{#if !free}{#each billing.tags as tag (tag)}
-					<span class="cost-tag">{$t.cost[tag]}</span>
-				{/each}{/if}
+			{#each free ? [] : costTags as tag (tag)}
+				<span class="cost-tag">{$t.cost[tag]}</span>
+			{/each}
 		</div>
 		<p class="cost-note">{$t.provider.costNote[$options.provider]}</p>
 	</div>

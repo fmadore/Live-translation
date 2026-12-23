@@ -769,6 +769,32 @@ it('continues as a dictation when its microphone is retried', async () => {
 	expect(screen.queryByRole('region', { name: 'Transcript' })).toBeNull();
 });
 
+// What a run streams depends on its kind, and is worked out once for all that shows it
+// (`runStreams`). The setup's own count is the pre-flight row's.
+it('counts a dictation as the one stream it is, whatever the setup captures', async () => {
+	aiConsent.set(['Gemini']);
+	core.handle('has_api_key', () => true);
+	options.set({
+		...DEFAULT_START_OPTIONS,
+		mode: 'translate',
+		provider: 'gemini',
+		targetLanguage: 'fr',
+		secondTargetLanguage: 'de',
+		source: 'both'
+	});
+	render(Page);
+	const button = await screen.findByRole('button', { name: 'Dictate' });
+	await waitFor(() => expect(button).toBeEnabled());
+	expect(screen.getByText('×2 sources')).toBeInTheDocument();
+	expect(screen.getByText('×2 languages')).toBeInTheDocument();
+	await fireEvent.click(button);
+	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(1));
+	await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
+	expect(await screen.findByText(en.cost.estimate)).toBeInTheDocument();
+	expect(screen.queryByText(/^×2/)).toBeNull();
+	await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+});
+
 it('does not quit on a dictation the clipboard refused, and quits the next time', async () => {
 	core.handle('write_clipboard', () => Promise.reject({ id: 'error.clipboardWrite' }));
 	await dictate();

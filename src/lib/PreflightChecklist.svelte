@@ -7,7 +7,8 @@
 	import { tick } from 'svelte';
 	import { options, overlayPlaced, statusMessage, whisperModels } from './stores';
 	import { PROVIDER_META, isLocalWhisper, providerRequiresKey, rateText } from './providers';
-	import { describeReadiness, streamCount } from './types';
+	import { runStreams } from './billing';
+	import { describeReadiness } from './types';
 	import { preflightContext } from './operatorContext';
 	import {
 		cancelWhisperDownload,
@@ -80,7 +81,7 @@
 	// this re-words itself when the interface language changes rather than freezing whatever
 	// was true at check time.
 	const demoRowText = $derived(describeReadiness(preflight.localReadiness, $t));
-	const costTags = $derived(streamCount(usesMic, usesSystem, $options).tags);
+	const costTags = $derived(runStreams('live', $options).tags);
 
 	// The tick means "this source has been heard", not "we are listening now". The old check
 	// asked the second question from a screen where the answer was always no, because levels

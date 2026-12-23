@@ -9,23 +9,25 @@ import { DEFAULT_START_OPTIONS } from './startOptions';
 import type { SessionClock } from './sessionClock.svelte';
 import { operatorContextMap } from './operatorContext';
 
-// One hour streamed, so the estimate reads as the hourly figure times the streams.
 const clock = {
 	now: Date.now(),
 	elapsedMs: 3_600_000,
 	elapsed: '1:00:00'
 } as unknown as SessionClock;
 
-function rail(rehearsing: boolean, dictating = false) {
+// What the page works out for a live run on both sources, an hour in (`billing.test.ts`).
+const costs = { costUsd: 3.46, costTags: ['twoSources' as const] };
+
+function rail(dictating = false) {
 	return render(LiveRail, {
 		context: operatorContextMap({ overlay: createOverlayController() }),
 		props: {
 			clock,
-			rehearsing,
+			rehearsing: false,
 			dictating,
-			// As the page derives them: a rehearsal is one System stream whatever source is saved.
-			usesMic: !rehearsing,
-			usesSystem: true
+			usesMic: true,
+			usesSystem: !dictating,
+			...costs
 		}
 	});
 }
@@ -55,14 +57,14 @@ it('says which spoken language a Gemini Transcribe run was told', () => {
 			provider: 'gemini-transcribe',
 			spokenLanguage
 		});
-		const view = rail(false);
+		const view = rail();
 		expect(view.getByText(label)).toBeInTheDocument();
 		view.unmount();
 	}
 });
 
-it('bills a live run on both sources as two streams', () => {
-	const view = rail(false);
+it('shows the estimate, and what multiplies the rate', () => {
+	const view = rail();
 	expect(view.getByText('$3.46')).toBeInTheDocument();
 	expect(view.getByText('×2 sources')).toBeInTheDocument();
 	view.unmount();
@@ -70,29 +72,11 @@ it('bills a live run on both sources as two streams', () => {
 
 // Review U11: `$3.46` in a French rail, beside a contrast figure written `4,5`.
 it('writes the estimate the way the interface language writes money', async () => {
-	const view = rail(false);
+	const view = rail();
 	setLocale('fr');
 	// Testing Library folds the non-breaking space into a plain one; `formatUsd`'s own test
 	// checks which space it is.
 	await waitFor(() => expect(view.getByText('3,46 $')).toBeInTheDocument());
-	view.unmount();
-});
-
-// Review D17: the estimate and the tag followed the saved source, so a rehearsal with Both
-// saved showed twice what it was streaming.
-it('bills a rehearsal as the one System stream it is', () => {
-	const view = rail(true);
-	expect(view.getByText('$1.73')).toBeInTheDocument();
-	expect(view.queryByText('×2 sources')).toBeNull();
-	view.unmount();
-});
-
-it('counts each caption language of a rehearsal as its own stream', () => {
-	options.update((value) => ({ ...value, secondTargetLanguage: 'de' }));
-	const view = rail(true);
-	expect(view.getByText('$3.46')).toBeInTheDocument();
-	expect(view.getByText('×2 languages')).toBeInTheDocument();
-	expect(view.queryByText('×2 sources')).toBeNull();
 	view.unmount();
 });
 
@@ -103,13 +87,13 @@ it('says a free engine is free, and nothing at all of it in a dictation', () => 
 		provider: 'whisper',
 		source: 'both'
 	});
-	const running = rail(false);
+	const running = rail();
 	expect(running.getByText('Running cost').nextElementSibling).toHaveTextContent('Free');
-	expect(running.container).not.toHaveTextContent('$0.00');
+	expect(running.container).not.toHaveTextContent('$');
 	expect(running.queryByText('×2 sources')).toBeNull();
 	running.unmount();
 
-	const dictating = rail(false, true);
+	const dictating = rail(true);
 	expect(dictating.queryByText('Running cost')).toBeNull();
 	expect(dictating.queryByText('Room reads')).toBeNull();
 	expect(dictating.getByText('Spoken language').nextElementSibling).toHaveTextContent('Auto');
@@ -117,7 +101,7 @@ it('says a free engine is free, and nothing at all of it in a dictation', () => 
 });
 
 it('names the overlay’s button by the words on it', () => {
-	const view = rail(false);
+	const view = rail();
 	expect(view.getByRole('button', { name: 'Hide overlay' })).toHaveTextContent('Hide overlay');
 	view.unmount();
 });
@@ -132,7 +116,7 @@ it('names the move button by what a press does, without a pressed state', async 
 		setOverlayConfig: vi.fn().mockResolvedValue(undefined)
 	});
 	const view = render(LiveRail, {
-		props: { clock, rehearsing: false, usesMic: true, usesSystem: true },
+		props: { clock, rehearsing: false, usesMic: true, usesSystem: true, ...costs },
 		context: operatorContextMap({ overlay })
 	});
 	const move = view.getByRole('button', { name: 'Move overlay' });

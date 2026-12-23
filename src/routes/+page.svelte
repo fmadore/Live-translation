@@ -8,7 +8,7 @@
 	} from '#lib/whisperProgress.js';
 	import { refreshWhisperModels } from '#lib/whisperDownload.js';
 	import { isLocalWhisper } from '#lib/providers.js';
-	import { ledgerCost, runTracks } from '#lib/billing.js';
+	import { ledgerCost, runStreams } from '#lib/billing.js';
 	import { onDestroy, onMount } from 'svelte';
 	import MeetingProfiles from '#lib/MeetingProfiles.svelte';
 	import OperatorToolbar from '#lib/OperatorToolbar.svelte';
@@ -200,15 +200,16 @@
 			Object.values($trackEngines).some((engine) => engine && isLocalWhisper(engine))
 	);
 
-	// A rehearsal is a single System-origin stream no matter what source is saved, and quick
-	// dictation is a single Microphone-origin stream. Idle is unaffected (both flags are false
-	// there, so the pre-flight audio check keeps its semantics).
-	const usesMic = $derived(!rehearsalRunning && (dictationRunning || $options.source !== 'system'));
-	const usesSystem = $derived(
-		rehearsalRunning || (!dictationRunning && $options.source !== 'microphone')
-	);
-	const billedOptions = $derived(
-		dictationRunning ? { ...$options, secondTargetLanguage: null } : $options
+	// What the run streams, or a live start would: the meters, the cost and its tags follow it.
+	const {
+		usesMic,
+		usesSystem,
+		tracks,
+		tags: costTags
+	} = $derived(runStreams($isRunning ? launch.kind : 'live', $options));
+	// The estimate so far, worked out once: the rail shows it and the spending guard warns by it.
+	const costUsd = $derived(
+		ledgerCost(tracks, $options.provider, $billingChanges, clock.elapsedMs, $reportedUsage)
 	);
 
 	// The spending guard for cloud engines: pause a session nothing has been captioned in for a
@@ -216,14 +217,7 @@
 	// default). It reads the cost the live rail shows and pauses as the Pause button does.
 	const guard = createSpendingGuard({
 		clock,
-		cost: () =>
-			ledgerCost(
-				runTracks(usesMic, usesSystem, billedOptions),
-				$options.provider,
-				$billingChanges,
-				clock.elapsedMs,
-				$reportedUsage
-			),
+		cost: () => costUsd,
 		pause: () => session.pause(true)
 	});
 
@@ -496,6 +490,8 @@
 					dictating={dictationRunning}
 					{usesMic}
 					{usesSystem}
+					{costUsd}
+					{costTags}
 				/>
 			{:else}
 				<SetupSheet
