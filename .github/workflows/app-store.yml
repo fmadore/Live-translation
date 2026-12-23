@@ -196,7 +196,8 @@ jobs:
         run: echo "$APPLE_PROVISIONING_PROFILE" | base64 --decode > src-tauri/macos/embedded.provisionprofile
 
       # CFBundleVersion must rise with every upload, rejected ones included: this workflow's run
-      # number always does. Built unsigned; the next step signs it with the store's identity.
+      # number does, and the attempt after it does when a run is started again. Built unsigned; the
+      # next step signs it with the store's identity.
       - name: Build the Cohere helper
         run: node scripts/build-transcribe-helper.mjs aarch64-apple-darwin
 
@@ -205,7 +206,7 @@ jobs:
           npx tauri build --bundles app --no-sign
           --config src-tauri/tauri.appstore.conf.json
           --config src-tauri/tauri.cohere.conf.json
-          --config '{"bundle":{"macOS":{"bundleVersion":"${{ github.run_number }}","files":{"embedded.provisionprofile":"./macos/embedded.provisionprofile"}}}}'
+          --config '{"bundle":{"macOS":{"bundleVersion":"${{ github.run_number }}.${{ github.run_attempt }}","files":{"embedded.provisionprofile":"./macos/embedded.provisionprofile"}}}}'
 
       # After the builds, not before: npm and Cargo packages run their own code while they build,
       # and none of it should run beside an unlocked keychain that holds the store's identities.
@@ -259,7 +260,7 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_APP_ID: ${{ vars.APPLE_APP_ID }}
-          BUILD_NUMBER: ${{ github.run_number }}
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
         run: |
           set -o pipefail
           mkdir -p "$HOME/.appstoreconnect/private_keys"

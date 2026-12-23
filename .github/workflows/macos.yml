@@ -111,11 +111,15 @@ jobs:
       - name: Build the Cohere helper
         run: node scripts/build-transcribe-helper.mjs aarch64-apple-darwin
 
+      # Without the signing secrets, as in release.yml: build scripts could read them.
+      - name: Build the app
+        run: npx tauri build --no-bundle --config src-tauri/tauri.cohere.conf.json
+
       # `tauri.macos.conf.json` is merged on macOS: app and dmg bundles, the .icns icon, macOS
       # 15 and later, ad-hoc signing with the hardened runtime. The APPLE_* variables, set only
       # when signing was asked for and checked above, override the identity and notarise. The
       # bundler signs the helper the same way.
-      - name: Build the app and disk image
+      - name: Sign the app and make the disk image
         env:
           APPLE_CERTIFICATE: ${{ steps.signing.outcome == 'success' && secrets.APPLE_CERTIFICATE || '' }}
           APPLE_CERTIFICATE_PASSWORD: ${{ steps.signing.outcome == 'success' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
@@ -129,7 +133,7 @@ jobs:
             APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
             [ -n "${!name}" ] || unset "$name"
           done
-          npx tauri build --bundles app,dmg --config src-tauri/tauri.cohere.conf.json
+          npx tauri bundle --bundles app,dmg --config src-tauri/tauri.cohere.conf.json
 
       - name: Inspect the bundle
         id: bundle

@@ -443,7 +443,8 @@ Public AppKit overlay only (borderless transparent non-activating panel across e
 2. **Upload**: Actions → *Mac App Store* → *Run workflow*, on the tag (e.g. `v2.6.0`), with
    *upload* ticked. It builds the sandboxed app and `transcribe-helper` and checks that the app
    starts in its container, then signs the helper, app and package, validates and uploads. The
-   build number is the workflow's run number, which always rises, as App Store Connect requires.
+   build number is the workflow's run number and attempt (`40.1`, then `40.2` if that run is started
+   again), which always rises, as App Store Connect requires.
 3. **Wait for processing**: the build appears under TestFlight within about an hour, or App Store
    Connect emails the reason it was refused.
 4. **TestFlight on a real Mac** (recommended whenever sandboxed helpers, StoreKit or file/clipboard flows

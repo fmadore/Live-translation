@@ -474,19 +474,21 @@ jobs:
       - name: Build the Cohere helper
         run: node scripts/build-transcribe-helper.mjs aarch64-apple-darwin
 
-      - name: Build, sign, notarise and attach the disk image
-        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
+      # Without the signing secrets: every dependency's build script and the front end's tooling
+      # run here, and any of them could read the environment.
+      - name: Build the app
+        run: npx tauri build --no-bundle --config src-tauri/tauri.cohere.conf.json
+
+      # The bundler alone, on what was just built.
+      - name: Sign, notarise and make the disk image
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        with:
-          releaseId: ${{ needs.prepare.outputs.release_id }}
-          args: --bundles dmg --config src-tauri/tauri.cohere.conf.json
+        run: npx tauri bundle --bundles dmg --config src-tauri/tauri.cohere.conf.json
 
       # What the image holds, as a user gets it: the app signed with the Developer ID and the
       # hardened runtime, with the microphone entitlement, its ticket stapled and accepted by
@@ -517,6 +519,17 @@ jobs:
           xcrun stapler validate "$app"
           spctl --assess --type execute --verbose=4 "$app"
           ls -l src-tauri/target/release/bundle/dmg/
+
+      # Only once checked, and under a fixed name, as the Linux packages below.
+      - name: Attach the disk image to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          image="$RUNNER_TEMP/Live.Translation_${version}_aarch64.dmg"
+          cp "src-tauri/target/release/bundle/dmg/Live Translation_${version}_aarch64.dmg" "$image"
+          gh release upload "$TAG" "$image" --clobber
 
   # Linux: linux.yml builds, checks and starts the three packages for the tag, and
   # this job attaches them under fixed names (Tauri's carry the product name's space).
