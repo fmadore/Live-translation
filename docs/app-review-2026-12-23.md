@@ -34,7 +34,8 @@ The structure is sound and needs no rewrite. What matters most:
 6. **The Gemini cost meter may show 1% of the real cost** (E1). One session with a key would tell.
 7. **Two decorative animations** use most of the interface's processor time, even while paused (D1).
 
-A4 and G6 came with #414 and are not in a release yet.
+The code behind all seven is the same in the released 2.6.0. A4 and G6 came with #414 and are not in a
+release yet.
 
 ## Order of work
 
