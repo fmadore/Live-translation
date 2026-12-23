@@ -135,10 +135,10 @@ impl StreamError {
 /// enum spells it. `None` for a language it does not translate into (`supported_by` says the
 /// same, and start validation stops such a session first).
 ///
-/// Where the catalog and DeepL differ: English is sent as American English (`en-US`; DeepL
-/// distinguishes it from `en-GB` and the catalog has one English), Norwegian as Bokmål (`nb`,
-/// DeepL's only Norwegian), and the Chinese scripts as `zh-HANS` / `zh-HANT`, the enum's own
-/// casing. These four follow the documented enum and have not been through the live probe.
+/// Where the catalog and DeepL differ: English without a country is sent as American English
+/// (`en-US`), Norwegian as Bokmål (`nb`, DeepL's only Norwegian), Filipino as Tagalog (`tl`, the
+/// language it is the standard form of), and the Chinese scripts as `zh-HANS` / `zh-HANT`, the
+/// enum's own casing. These follow the documented enum and have not been through the live probe.
 pub fn deepl_target_code(language: TargetLanguage) -> Option<&'static str> {
     use TargetLanguage as L;
     Some(match language {
@@ -153,9 +153,12 @@ pub fn deepl_target_code(language: TargetLanguage) -> Option<&'static str> {
         L::Da => "da",
         L::Nl => "nl",
         L::En => "en-US",
+        L::EnGb => "en-GB",
         L::Et => "et",
+        L::Fil => "tl",
         L::Fi => "fi",
         L::Fr => "fr",
+        L::FrCa => "fr-CA",
         L::Gl => "gl",
         L::De => "de",
         L::El => "el",
@@ -163,12 +166,14 @@ pub fn deepl_target_code(language: TargetLanguage) -> Option<&'static str> {
         L::Hi => "hi",
         L::Hu => "hu",
         L::Id => "id",
+        L::Ga => "ga",
         L::It => "it",
         L::Ja => "ja",
         L::Ko => "ko",
         L::Lv => "lv",
         L::Lt => "lt",
         L::Ms => "ms",
+        L::Mt => "mt",
         L::No => "nb",
         L::Pl => "pl",
         L::PtBr => "pt-BR",
@@ -178,6 +183,7 @@ pub fn deepl_target_code(language: TargetLanguage) -> Option<&'static str> {
         L::Sk => "sk",
         L::Sl => "sl",
         L::Es => "es",
+        L::Es419 => "es-419",
         L::Sv => "sv",
         L::Ta => "ta",
         L::Th => "th",
@@ -193,7 +199,7 @@ mod tests {
     use super::*;
     use crate::types::Provider;
 
-    /// `target_languages` as DeepL's OpenAPI document lists it on 11 November 2026: the base
+    /// `target_languages` as DeepL's OpenAPI document lists it on 23 December 2026: the base
     /// codes, then the regional variants.
     const DOCUMENTED_TARGETS: [&str; 52] = [
         "ar", "bg", "bn", "ca", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "ga", "gl",
@@ -220,8 +226,9 @@ mod tests {
                 assert!(DOCUMENTED_TARGETS.contains(&code), "{language:?} -> {code}");
             }
         }
-        assert_eq!(served, 42);
+        assert_eq!(served, 48);
         assert_eq!(deepl_target_code(TargetLanguage::En), Some("en-US"));
+        assert_eq!(deepl_target_code(TargetLanguage::Fil), Some("tl"));
         assert_eq!(deepl_target_code(TargetLanguage::No), Some("nb"));
         assert_eq!(deepl_target_code(TargetLanguage::ZhHant), Some("zh-HANT"));
     }

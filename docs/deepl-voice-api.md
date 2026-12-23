@@ -225,20 +225,22 @@ the documentation gives no reason to expect.
 
 ## Languages
 
-Captions go into the 42 catalog languages DeepL translates into (`TargetLanguage::supported_by`;
+Captions go into all 48 languages DeepL translates speech into (`TargetLanguage::supported_by`;
 the list is in [language coverage](language-coverage.md)). `deepl_target_code` maps each to the
 spelling in DeepL's `target_languages` enum. Where the two differ:
 
 | Catalog | Sent | Why |
 | --- | --- | --- |
-| `en` | `en-US` | DeepL distinguishes American and British English; the catalog has one English, and American is the choice. |
+| `en` | `en-US` | English without a country is American. British English is the catalog's `en-GB`. |
+| `fil` | `tl` | DeepL calls it Tagalog, which Filipino is the standard form of. |
 | `no` | `nb` | DeepL's only Norwegian is Bokmål. |
 | `zh-Hans`, `zh-Hant` | `zh-HANS`, `zh-HANT` | The enum's own casing. BCP 47 is case-insensitive, but the enum may be matched exactly. |
-| `pt-BR`, `pt-PT` | `pt-BR`, `pt-PT` | Unchanged. |
+| `en-GB`, `es-419`, `fr-CA`, `pt-BR`, `pt-PT` | the same | Regional variants, which DeepL takes as targets only. |
 
-All four rows follow the documented enum and are **unverified** until the live probe sends them.
-DeepL also lists `ga`, `mt` and `tl` (Tagalog, the catalog's `fil`) as targets; the catalog does
-not offer them for DeepL in this version.
+All rows follow the documented enum and are **unverified** until the live probe sends them. The six
+languages that complete the list were added on 23 December 2026: British English, Canadian French,
+Filipino, Irish, Latin American Spanish and Maltese. Canadian French and Latin American Spanish had
+been in beta until 1 October 2026.
 
 On the spoken side, DeepL auto-detects among its source languages, but some of them are served
 by partners. Per DeepL's language table, partner-transcribed languages (Arabic among them) are

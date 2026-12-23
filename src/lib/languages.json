@@ -15,8 +15,8 @@
 		},
 		"deepl": {
 			"url": "https://developers.deepl.com/docs/voice/supported-voice-languages",
-			"verified": "2026-11-11",
-			"note": "42 of DeepL's 48 Voice translation targets. Not in the catalog yet: Irish, Maltese, Tagalog, and the Canadian French, Latin American Spanish and British English variants. Spoken languages that DeepL transcribes through a partner are not auto-detected."
+			"verified": "2026-12-23",
+			"note": "All 48 of DeepL's Voice translation targets. Filipino is listed as Tagalog (tl) on the wire and mapped from fil. Spoken languages that DeepL transcribes through a partner are not auto-detected."
 		},
 		"qwen": {
 			"url": "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-livetranslate-flash-realtime",
@@ -146,6 +146,12 @@
 			"providers": ["gemini", "openai", "ondevice", "whisper-translate", "deepl", "qwen"]
 		},
 		{
+			"code": "en-GB",
+			"english": "English (United Kingdom)",
+			"endonym": "British English",
+			"providers": ["deepl"]
+		},
+		{
 			"code": "et",
 			"english": "Estonian",
 			"endonym": "eesti",
@@ -155,7 +161,7 @@
 			"code": "fil",
 			"english": "Filipino",
 			"endonym": "Filipino",
-			"providers": ["gemini", "qwen"]
+			"providers": ["gemini", "deepl", "qwen"]
 		},
 		{
 			"code": "fi",
@@ -168,6 +174,12 @@
 			"english": "French",
 			"endonym": "français",
 			"providers": ["gemini", "openai", "ondevice", "deepl", "qwen"]
+		},
+		{
+			"code": "fr-CA",
+			"english": "French (Canada)",
+			"endonym": "français canadien",
+			"providers": ["deepl"]
 		},
 		{
 			"code": "gl",
@@ -234,6 +246,12 @@
 			"english": "Indonesian",
 			"endonym": "Indonesia",
 			"providers": ["gemini", "openai", "deepl", "qwen"]
+		},
+		{
+			"code": "ga",
+			"english": "Irish",
+			"endonym": "Gaeilge",
+			"providers": ["deepl"]
 		},
 		{
 			"code": "it",
@@ -318,6 +336,12 @@
 			"english": "Malayalam",
 			"endonym": "മലയാളം",
 			"providers": ["gemini", "qwen"]
+		},
+		{
+			"code": "mt",
+			"english": "Maltese",
+			"endonym": "Malti",
+			"providers": ["deepl"]
 		},
 		{
 			"code": "mr",
@@ -421,6 +445,12 @@
 			"english": "Spanish",
 			"endonym": "español",
 			"providers": ["gemini", "openai", "deepl", "qwen"]
+		},
+		{
+			"code": "es-419",
+			"english": "Spanish (Latin America)",
+			"endonym": "español latinoamericano",
+			"providers": ["deepl"]
 		},
 		{
 			"code": "su",

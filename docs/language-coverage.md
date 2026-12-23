@@ -7,7 +7,7 @@ verification notes below record the latest live checks rather than fresh endpoin
 | --- | --- |
 | Gemini Live Translate | 78 searchable translation targets |
 | OpenAI Realtime Translate | 13 searchable targets; endpoint code probe pending |
-| DeepL Voice | 42 searchable targets; spoken language detected automatically |
+| DeepL Voice | 48 searchable targets; spoken language detected automatically |
 | Qwen LiveTranslate | 60 searchable targets; spoken language detected automatically |
 | On this computer — Whisper (subtitles) | 99 spoken languages or automatic detection; same-language subtitles |
 | On this computer — Cohere Transcribe (subtitles) | 14 spoken languages or automatic detection; same-language subtitles |
@@ -45,8 +45,8 @@ French only.
 provider memberships, source URLs and verification dates. After editing it, run
 `npm run generate:languages` to regenerate the TypeScript union and Rust enum checks;
 `npm run check:languages` (run by `npm run verify` and CI) catches drift. Norwegian uses `no`,
-with `nb` as a search alias rather than a duplicate row. Portuguese regional variants and Chinese
-script tags stay separate.
+with `nb` as a search alias rather than a duplicate row. Regional variants of English, French,
+Portuguese and Spanish stay separate, as do the Chinese script tags.
 
 Display names come from `Intl.DisplayNames` in the active interface locale, falling back to the
 catalogue's English name rather than a bare code. Search ignores combining accents and case,
@@ -124,6 +124,11 @@ contrast/theme checks. Automated DOM assertions cannot establish what Narrator s
   Qwen detects the spoken language. A live check streamed the French rehearsal recording into
   English; no other target has been tried with real speech. See the
   [Qwen LiveTranslate API notes](qwen-livetranslate-api.md).
+- 2026-12-23: DeepL Voice completed to all 48 of its translation targets. New for DeepL: British
+  English, Canadian French, Filipino (which DeepL calls Tagalog), Irish, Latin American Spanish and
+  Maltese. Canadian French and Latin American Spanish left beta on 1 October, per
+  [DeepL's changelog](https://developers.deepl.com/docs/resources/roadmap-and-release-notes). None
+  of the six has been tried with a key.
 - **Pending:** real speech into a non-EN/FR target across the cloud translation engines, native
   Narrator announcements and final MSIX checks. Keep #78 open and complete the live code probe and
   real-speech checks before Store submission.

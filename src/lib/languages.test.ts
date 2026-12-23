@@ -26,7 +26,7 @@ afterEach(() => vi.unstubAllGlobals());
 it('offers each engine the languages of the provider catalog', () => {
 	expect(languageRows('gemini', [], '', 'en')).toHaveLength(78);
 	expect(languageRows('openai', [], '', 'en')).toHaveLength(13);
-	expect(languageRows('deepl', [], '', 'en')).toHaveLength(42);
+	expect(languageRows('deepl', [], '', 'en')).toHaveLength(48);
 	expect(languageRows('qwen', [], '', 'en')).toHaveLength(60);
 	expect(languageRows('ondevice', [], '', 'en').map((r) => r.code)).toEqual(['en', 'fr']);
 	expect(languageRows('whisper-translate', [], '', 'en').map((r) => r.code)).toEqual(['en']);
@@ -221,4 +221,18 @@ it('writes favourites separately and restores their pin order after reload', () 
 	} finally {
 		languageFavourites.set(previous);
 	}
+});
+
+it('offers DeepL’s regional variants beside the language they belong to', () => {
+	const found = (query: string) =>
+		languageRows('deepl', [], query, 'en')
+			.filter((row) => row.supported)
+			.map((row) => row.code);
+	expect(found('french')).toEqual(['fr', 'fr-CA']);
+	expect(found('spanish')).toEqual(['es', 'es-419']);
+	expect(found('english')).toEqual(['en', 'en-GB']);
+	// No other engine tells them apart.
+	for (const provider of ['gemini', 'openai', 'qwen'] as const)
+		for (const code of ['en-GB', 'fr-CA', 'es-419'] as const)
+			expect(supportsLanguage(provider, code)).toBe(false);
 });
