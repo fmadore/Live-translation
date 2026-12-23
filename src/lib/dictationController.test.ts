@@ -174,6 +174,25 @@ describe('text that has not reached the clipboard', () => {
 		expect(controller.holdsText).toBe(false);
 	});
 
+	// A quit stops the session first, and the stop finishes the run: what is left to settle is
+	// then a finished run with nothing to copy, or one whose text is on the clipboard already.
+	it('writes nothing over the clipboard when a quit ends a silent dictation, and words once', async () => {
+		const writeClipboard = vi.fn().mockResolvedValue(undefined);
+		const controller = createDictationController({ writeClipboard });
+		controller.begin();
+		const silent = controller.settleForQuit();
+		await controller.finish(true);
+		expect(await silent?.()).toBe(false);
+		expect(writeClipboard).not.toHaveBeenCalled();
+
+		controller.begin();
+		controller.noteCaption(caption(1, 'Said before leaving.', true));
+		const spoken = controller.settleForQuit();
+		await controller.finish(true);
+		expect(await spoken?.()).toBe(false);
+		expect(writeClipboard.mock.calls).toEqual([['Said before leaving.']]);
+	});
+
 	it('puts back the text of the run it was to continue when the new one does not start', async () => {
 		const controller = createDictationController({
 			writeClipboard: vi.fn().mockRejectedValue(new Error('clipboard busy'))

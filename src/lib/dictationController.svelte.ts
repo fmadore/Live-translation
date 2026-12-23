@@ -82,12 +82,18 @@ export class DictationController {
 		return this.liveText.length > 0;
 	}
 
+	/** The last result when the clipboard refused its text. A run in which nothing was heard has
+	 *  no text to refuse. */
+	get #refused(): DictationResult | null {
+		return this.lastResult?.text && !this.lastResult.copied ? this.lastResult : null;
+	}
+
 	/** Whether dictated text is in this window only, so that closing it now would lose it: a run
 	 *  still collecting, a copy under way, or one the clipboard refused. Once a quit has been held
 	 *  for a refused copy, the operator has seen it and can leave. */
 	get holdsText(): boolean {
 		if (this.active || this.copying) return true;
-		return !!this.lastResult?.text && !this.lastResult.copied && !this.#quitHeld;
+		return !!this.#refused && !this.#quitHeld;
 	}
 
 	/** Start collecting a dictation run, clearing any previous result banner. `continued` keeps
@@ -184,7 +190,7 @@ export class DictationController {
 	settleForQuit = (): (() => Promise<boolean>) | null => {
 		if (!this.holdsText) return null;
 		return async () => {
-			const refused = this.active || this.#finishing ? null : this.lastResult;
+			const refused = this.active || this.#finishing ? null : this.#refused;
 			const result = await Promise.race([
 				refused ? this.#writeToClipboard(refused.text) : this.finish(true),
 				new Promise<undefined>((resolve) => setTimeout(resolve, CLIPBOARD_TIMEOUT_MS))
