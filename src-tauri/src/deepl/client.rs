@@ -426,8 +426,8 @@ impl RealtimeProtocol for DeepLClient {
         SILENCE_AFTER_AUDIO
     }
 
-    /// DeepL caps input streaming at twice real time (50 ms per 100 ms chunk). Pace handover
-    /// backlog replay at 60 ms (~1.67× real time) so a reconnect never bursts past the cap while
+    /// DeepL caps input streaming at twice real time (50 ms per 100 ms chunk). Chunks that had to
+    /// wait go out 60 ms apart (~1.67× real time), so that they never burst past the cap while
     /// still catching up cleanly against 100 ms live capture.
     fn backlog_pace(&self) -> Option<Duration> {
         Some(Duration::from_millis(60))

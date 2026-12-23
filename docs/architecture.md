@@ -371,22 +371,32 @@ gone even if the operating system has not noticed, and the client reconnects. Wi
 Wi-Fi handoff or a dropped NAT entry left a source reporting Running while its sends blocked
 for minutes and Pause went unseen.
 
+**The backlog.** All audio on its way to a provider goes through one queue per client (`Backlog` in
+`realtime/socket.rs`), which holds up to 70 chunks, about seven seconds, and goes on filling while
+a send waits for the network. A stall shorter than the three seconds a send may take therefore
+delays the speech and loses none of it. Between two chunks the client still hears a Pause, a Stop
+and the provider, however much is waiting. A Pause or Stop first sends what waits, for up to two
+seconds, half of the time a close may take. When the backlog is full and the producer's own half
+second too, the network carries less than is said: the connection ends as a failure, so the source
+reports Reconnecting with that reason, and the next one starts from live audio. Through 2.6.0 a
+stall of half a second lost all that had queued but its last tenth of a second, and nothing said
+so.
+
 **Planned handovers.** Gemini's `goAway` returns `MessageControl::Handover`, and a provider
 ending its session mid-stream is treated the same way. After a connection that lasted at least
 `STABLE_CONNECTION`, the runner reconnects without backoff and keeps the source Running. First
 it drains the old socket like a Pause, within `min(timeLeft, 4 s)`: it sends the closing frames
 (`audioStreamEnd` for Gemini) and reads until the provider's flush is done, so the audio already
 sent still comes back as text. From the drain on, and while the new socket connects and sets
-up, it keeps reading the producer into a backlog of up to 70 chunks (about seven seconds; the
-oldest go first beyond that), sends it in order once setup completes, then whatever is still
-queued (`next_chunk`'s catch-up) rather than coalescing it as a stall's backlog. The gap becomes
-latency instead of lost speech. A handover that outlasts the backlog does lose speech, so from its
-first dropped chunk the source reports Reconnecting, until the new connection reports Running.
+up, it keeps reading the producer into the backlog (the oldest go first once it is full), and
+sends it in order once setup completes. The gap becomes latency instead of lost speech. A handover
+that outlasts the backlog does lose speech, so from its first dropped chunk the source reports
+Reconnecting, until the new connection reports Running.
 
 **A fresh start** (Start, or Resume after a pause) holds audio the same way: the speech that
-begins while the socket opens and the provider confirms its setup goes into the same bounded
-backlog and out in order once streaming, so the speaker's first words are not lost to the
-handshake. Only a recovery after a failure drops what queued meanwhile, as a stall's backlog.
+begins while the socket opens and the provider confirms its setup goes into the same backlog and
+out in order once streaming, so the speaker's first words are not lost to the handshake. Only a
+recovery after a failure drops what queued meanwhile, and starts from live audio.
 
 **Device presence.** Capture threads check that their endpoint still exists through
 `audio::devices::PresenceCheck`: at once when the device watcher reports a change, and

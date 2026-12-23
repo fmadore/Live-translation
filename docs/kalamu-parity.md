@@ -57,7 +57,7 @@ where they fit continuous live captioning.
 - **Quietest-100 ms window boundary search**: unmeasured against Live Translation's existing
   overlap reconciler and Silero `Speech::join`.
 - **Make-before-break Gemini socket handover at `goAway`**: current drain + 7 s handover backlog
-  (`HANDOVER_BACKLOG = 70`) already prevents lost words; dual-socket handover remains a future
+  (`BACKLOG = 70`) already prevents lost words; dual-socket handover remains a future
   option if handover latency becomes noticeable.
 - **Nemotron + Cohere dual-engine local stack**: Cohere Transcribe 2 (`transcribe-helper`) and
   Whisper already cover fast 14-language and broad 99-language offline transcription.

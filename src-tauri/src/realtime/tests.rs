@@ -903,7 +903,7 @@ async fn a_planned_handover_drains_then_reconnects_at_once_and_replays_the_gap_i
 }
 
 /// The speaker's first words, spoken while the session opens and the provider confirms its
-/// setup, go out in order once it streams, rather than being dropped as a stall's backlog.
+/// setup, go out in order once it streams.
 #[tokio::test(start_paused = true)]
 async fn speech_while_a_fresh_session_sets_up_is_sent_once_it_streams() {
     tick_clock();
@@ -964,6 +964,113 @@ async fn a_frame_after_a_chunk_follows_its_audio_live_and_in_a_replay() {
     assert_eq!(next.recv().await, Frame::Audio(3));
 
     drop(next);
+    client.cancel.cancel();
+    client.finished().await;
+}
+
+/// A chunk of `len` bytes, `tag` first. One larger than what the systems buffer for a socket makes
+/// its send wait until the server reads, as a network that stands still does.
+fn large(tag: u8, len: usize) -> AudioChunk {
+    AudioChunk {
+        pcm_le: vec![tag; len],
+    }
+}
+
+/// A network that stands still for less than `SEND_TIMEOUT` delays the speech and loses none of it.
+/// It used to lose all but the last tenth of a second, and nothing said so.
+#[tokio::test(start_paused = true)]
+async fn a_short_stall_of_the_network_delays_the_speech_and_loses_none() {
+    tick_clock();
+    let server = Server::bind().await;
+    let (client, mut peer, _) = running(&server).await;
+    client.audio.try_send(large(1, 6 << 20)).unwrap();
+    // Two seconds, four times what the producer queue holds, in which the server reads nothing.
+    for tag in 2..=21 {
+        sleep(Duration::from_millis(100)).await;
+        client.speak(tag);
+    }
+    assert_eq!(
+        peer.listen_for(Duration::from_secs(2)).await,
+        (1..=21).collect::<Vec<u8>>()
+    );
+
+    drop(peer);
+    client.cancel.cancel();
+    // Running throughout.
+    client.finished().await;
+}
+
+/// Hand over with four seconds of speech in the gap, in chunks too large for the systems to buffer:
+/// the client, the new connection, and when it began to stream.
+async fn replaying_large(server: &Server) -> (Client, Peer, Instant) {
+    let (mut client, mut peer, _) = running(server).await;
+    peer.listen_for(STABLE_CONNECTION).await;
+    peer.send("goaway").await;
+    let mut next = server.accept().await;
+    for tag in 1..=40 {
+        client.audio.try_send(large(tag, 600_000)).unwrap();
+        sleep(Duration::from_millis(100)).await;
+    }
+    next.ready().await;
+    let at = client.expect(status(SessionState::Running)).await;
+    (client, next, at)
+}
+
+/// What is said while a handover's gap is sent, however slowly, is sent after it: it used to be lost
+/// beyond the half second that the producer queue holds.
+#[tokio::test(start_paused = true)]
+async fn speech_during_a_slow_replay_is_kept() {
+    tick_clock();
+    let server = Server::bind().await;
+    let (client, mut peer, _) = replaying_large(&server).await;
+    let speaking = async {
+        for tag in 41..=70 {
+            client.speak(tag);
+            sleep(Duration::from_millis(100)).await;
+        }
+    };
+    let hearing = async {
+        let mut heard = Vec::new();
+        while heard.last() != Some(&70) {
+            let Frame::Audio(tag) = peer.recv().await else {
+                panic!("expected audio after {heard:?}");
+            };
+            heard.push(tag);
+            sleep(Duration::from_millis(80)).await;
+        }
+        heard
+    };
+    let ((), heard) = tokio::join!(speaking, hearing);
+    assert_eq!(heard, (1..=70).collect::<Vec<u8>>());
+
+    drop(peer);
+    client.cancel.cancel();
+    client.finished().await;
+}
+
+/// A Pause while a handover's gap is being sent takes no longer than any other: it used to wait
+/// until all of it was out.
+#[tokio::test(start_paused = true)]
+async fn a_pause_during_a_slow_replay_is_obeyed() {
+    tick_clock();
+    let server = Server::bind().await;
+    let (mut client, mut peer, _) = replaying_large(&server).await;
+    let paused_at = Instant::now();
+    client.pause.send_replace(true);
+    // Twelve seconds for all of it.
+    let listening = tokio::spawn(async move {
+        while let Frame::Audio(_) = peer.recv().await {
+            sleep(Duration::from_millis(300)).await;
+        }
+    });
+    let at = client.expect(status(SessionState::Paused)).await;
+    let waited = at - paused_at;
+    assert!(
+        waited < CLOSE_DRAIN_TIMEOUT + Duration::from_millis(500),
+        "paused after {waited:?}"
+    );
+
+    listening.await.unwrap();
     client.cancel.cancel();
     client.finished().await;
 }
@@ -1535,6 +1642,32 @@ async fn pause_during_a_slow_connect_takes_effect_at_once() {
     client.expect(status(SessionState::Running)).await;
 
     drop(peer);
+    client.cancel.cancel();
+    client.finished().await;
+}
+
+/// A recovery starts from live audio. The half second that the producer queue keeps of what was said
+/// while it opened is not that: what followed it is lost.
+#[tokio::test(start_paused = true)]
+async fn a_recovery_does_not_start_with_the_beginning_of_the_gap() {
+    tick_clock();
+    let server = Server::bind().await;
+    let (mut client, peer, _) = running(&server).await;
+    drop(peer);
+    let lost = Event::Status(SessionState::Reconnecting, Some(id::PROVIDER_RECONNECTING));
+    client.expect(lost).await;
+    client.expect(status(SessionState::Reconnecting)).await;
+    let mut next = server.accept().await;
+    for tag in 1..=10 {
+        let _ = client.audio.try_send(large(tag, 1));
+        sleep(Duration::from_millis(100)).await;
+    }
+    next.ready().await;
+    client.expect(status(SessionState::Running)).await;
+    client.speak(11);
+    assert_eq!(next.listen_for(Duration::from_secs(1)).await, [11]);
+
+    drop(next);
     client.cancel.cancel();
     client.finished().await;
 }

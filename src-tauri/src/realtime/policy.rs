@@ -143,7 +143,7 @@ pub(super) enum After {
 pub(super) struct Connect {
     /// What to report first. `None` keeps the source Running through a planned handover.
     pub status: Option<SessionState>,
-    /// Drop the audio that queued while disconnected: after a failure it is a stall's backlog.
+    /// Drop the audio that queued while disconnected: after a failure it is stale.
     pub drain_stale: bool,
     /// Buffer the audio that arrives while the new socket opens and sets up, and send it in
     /// order once streaming: after a planned handover it is live speech from the gap (replayed
@@ -208,7 +208,8 @@ impl Reconnect {
         }
         // A fresh start (Start, or Resume after a pause) holds the speech that begins while the
         // socket opens and the provider confirms its setup, and sends it once streaming: the
-        // operator presses Start and the speaker begins. A recovery drops it, as a stall's.
+        // operator presses Start and the speaker begins. A recovery drops it: an outage can be long,
+        // and the captions are to be live again after it.
         let fresh = std::mem::take(&mut self.fresh);
         Connect {
             status: Some(if fresh {

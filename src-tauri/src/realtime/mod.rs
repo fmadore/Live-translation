@@ -393,9 +393,9 @@ pub trait RealtimeProtocol {
         Duration::ZERO
     }
 
-    /// Minimum interval between chunks when replaying a handover backlog. `None` replays as
-    /// fast as the socket writes; DeepL caps input speed at twice real time and paces its
-    /// replay safely below that limit while buffering live chunks in order.
+    /// Minimum interval between two chunks, for when several are waiting: a handover's gap, or what
+    /// was said while the network stood still. `None` sends them as fast as the socket writes; DeepL
+    /// caps input speed at twice real time, and takes them safely below that limit.
     fn backlog_pace(&self) -> Option<Duration> {
         None
     }
@@ -467,7 +467,7 @@ pub trait RealtimeProtocol {
 pub async fn run_session<P: RealtimeProtocol, E: Events>(
     events: E,
     mut proto: P,
-    mut audio_rx: Receiver<AudioChunk>,
+    audio_rx: Receiver<AudioChunk>,
     cancel: CancellationToken,
     clock: SessionClock,
     mut pause: PauseRx,
@@ -488,7 +488,7 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
     };
     // Also outside it: a handover fills it while the old connection drains, the next one
     // replays it.
-    let mut backlog = Backlog::default();
+    let mut backlog = Backlog::new(audio_rx);
     let mut terminal_error = None;
     // Said as soon as a connection is lost, before the backoff, so the windows never show a
     // source Running while it waits to reconnect.
@@ -516,13 +516,18 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
             events.status(StatusUpdate::lane(origin, lane, state, None));
         }
         if plan.drain_stale {
-            drop_stale_audio(&mut audio_rx, origin);
-            backlog.clear();
+            let dropped = backlog.forget();
+            if dropped > 0 {
+                tracing::info!(
+                    ?origin,
+                    dropped,
+                    "dropped stale audio chunks before connect"
+                );
+            }
         }
 
         let io = SocketIo {
             events: &events,
-            audio_rx: &mut audio_rx,
             cancel: &cancel,
             pause: &mut pause,
             backlog: &mut backlog,
@@ -655,22 +660,6 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
         },
     );
     tracing::info!(?origin, "{} session loop ended", P::NAME);
-}
-
-/// Audio queued while disconnected after a failure is a stall's backlog, not speech worth
-/// replaying late: start the new connection from live audio.
-fn drop_stale_audio(audio_rx: &mut Receiver<AudioChunk>, origin: Origin) {
-    let mut dropped = 0usize;
-    while audio_rx.try_recv().is_ok() {
-        dropped += 1;
-    }
-    if dropped > 0 {
-        tracing::info!(
-            ?origin,
-            dropped,
-            "dropped stale audio chunks before connect"
-        );
-    }
 }
 
 /// A source's turn accumulator, finalized if the client is dropped with a turn still open.

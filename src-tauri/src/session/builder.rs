@@ -22,8 +22,8 @@ use crate::timing::SessionClock;
 use crate::types::{Origin, Provider, TargetLanguage};
 use crate::whisper::{self, LocalSession, spool::Spool};
 
-/// At most half a second of 100 ms chunks. The realtime consumer coalesces queued chunks
-/// to the newest one after a stall, favoring live latency over replaying stale speech.
+/// At most half a second of 100 ms chunks. A realtime client takes them as they come and holds what
+/// waits for the network itself, up to seven seconds (`Backlog` in `realtime/socket.rs`).
 pub(super) const AUDIO_CHANNEL_CAPACITY: usize = 5;
 
 /// Copy one source's audio to each of its caption-language clients. Never blocks on either:

@@ -23,7 +23,7 @@ use super::{
     CaptionUpdate, Events, MessageControl, MessageOutcome, PauseRx, RealtimeProtocol, Signal,
     TurnAccumulator, apply_caption, close_turn, emit_caption,
 };
-use crate::audio::AudioChunk;
+use crate::audio::{AudioChunk, CHUNK_MS};
 use crate::errors::{AppError, id};
 use crate::types::{Origin, SessionState, StatusUpdate};
 
@@ -48,19 +48,19 @@ const PING_INTERVAL: Duration = Duration::from_secs(15);
 /// Two unanswered pings: the path is gone (a Wi-Fi handoff, a dropped NAT entry) even though
 /// the operating system has not noticed yet.
 pub(super) const INBOUND_TIMEOUT: Duration = Duration::from_secs(30);
-/// Four queued 100 ms chunks means the five-slot producer queue was effectively full.
-const STALE_AUDIO_BACKLOG: usize = 4;
-/// About seven seconds of 100 ms chunks: a handover's drain of the old socket (at most
-/// `CLOSE_DRAIN_TIMEOUT`), then the new one's TLS handshake and setup round trip, with room to
-/// spare. Beyond it the oldest audio goes, so a stuck reconnect cannot grow it.
-const HANDOVER_BACKLOG: usize = 70;
+/// How many chunks a `Backlog` holds, about seven seconds: a handover's drain of the old socket (at
+/// most `CLOSE_DRAIN_TIMEOUT`), then the new one's TLS handshake and setup round trip, with room to
+/// spare. Beyond it the oldest audio goes while no socket takes any, so a stuck reconnect cannot
+/// grow it; a socket that falls this far behind is given up (`Backlog::overflows`).
+const BACKLOG: usize = 70;
+/// The same in seconds, for what the operator is told.
+const BACKLOG_SECONDS: usize = BACKLOG * CHUNK_MS / 1_000;
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 /// What one connection reads from and reports to, borrowed from `run_session` for its length.
 pub(super) struct SocketIo<'a, E> {
     pub events: &'a E,
-    pub audio_rx: &'a mut Receiver<AudioChunk>,
     pub cancel: &'a CancellationToken,
     pub pause: &'a mut PauseRx,
     /// Outlives a connection: a handover fills it while the old socket drains, and the new
@@ -88,11 +88,11 @@ impl<E: Events> SocketIo<'_, E> {
                 _ = self.cancel.cancelled() => return Err(RunEnd::Stopped),
                 Ok(()) = self.pause.changed() => {
                     if *self.pause.borrow_and_update() {
-                        self.forget_audio();
+                        self.backlog.forget();
                         return Err(RunEnd::Paused);
                     }
                 }
-                Some(chunk) = self.audio_rx.recv(), if self.catch_up => {
+                Some(chunk) = self.backlog.audio_rx.recv(), if self.catch_up => {
                     self.hold(chunk, origin, lane);
                 }
                 done = &mut step => return Ok(done),
@@ -106,21 +106,14 @@ impl<E: Events> SocketIo<'_, E> {
             report_lost_audio(self.events, origin, lane);
         }
     }
-
-    /// Forget the audio not sent yet: what was said before a Pause is not sent after it.
-    fn forget_audio(&mut self) {
-        self.backlog.clear();
-        while self.audio_rx.try_recv().is_ok() {}
-    }
 }
 
 /// A handover has gone on for longer than its backlog holds, so speech is being lost: say so
 /// while it is, rather than leave the source Running. The next connection reports Running again.
 fn report_lost_audio(events: &impl Events, origin: Origin, lane: u8) {
-    let held = HANDOVER_BACKLOG / 10;
     tracing::warn!(
         ?origin,
-        "a handover is taking longer than {held} s; dropping the oldest audio"
+        "a handover is taking longer than {BACKLOG_SECONDS} s; dropping the oldest audio"
     );
     events.status(StatusUpdate::lane(
         origin,
@@ -128,7 +121,7 @@ fn report_lost_audio(events: &impl Events, origin: Origin, lane: u8) {
         SessionState::Reconnecting,
         Some(AppError::with(
             id::PROVIDER_RECONNECTING,
-            format!("moving to a new connection is taking longer than {held} seconds"),
+            format!("moving to a new connection is taking longer than {BACKLOG_SECONDS} seconds"),
         )),
     ));
 }
@@ -181,19 +174,53 @@ impl Connection {
     }
 }
 
-/// Audio held through a handover: while the old socket drains, then while the new one connects
-/// and sets up. The five-slot producer queue alone keeps half a second and drops the rest, so
-/// the gap becomes latency instead.
-#[derive(Default)]
+/// One source's audio on its way to the provider: what the producer has queued, and what is held
+/// here until it can be sent, while a socket opens, the one before it drains, or the network keeps
+/// a send waiting. The producer's five slots alone keep half a second and drop the rest, so the
+/// gap becomes latency instead.
 pub(super) struct Backlog {
+    audio_rx: Receiver<AudioChunk>,
     chunks: VecDeque<AudioChunk>,
     dropped: usize,
 }
 
 impl Backlog {
+    pub(super) fn new(audio_rx: Receiver<AudioChunk>) -> Self {
+        Self {
+            audio_rx,
+            chunks: VecDeque::new(),
+            dropped: 0,
+        }
+    }
+
+    fn is_full(&self) -> bool {
+        self.chunks.len() == BACKLOG
+    }
+
+    /// Whether the producer has no room left either, so that what is said now is lost. The network
+    /// has then carried less than was said for a while, and the captions are as late as they may get.
+    fn overflows(&self) -> bool {
+        self.is_full() && self.audio_rx.capacity() == 0
+    }
+
+    /// Wait for a `send`, and hold what is said meanwhile. What finds no room stays with the
+    /// producer.
+    async fn hold_while<T>(&mut self, send: impl Future<Output = T>) -> T {
+        tokio::pin!(send);
+        loop {
+            tokio::select! {
+                biased;
+                sent = &mut send => return sent,
+                Some(chunk) = self.audio_rx.recv(), if !self.is_full() => {
+                    self.chunks.push_back(chunk);
+                }
+            }
+        }
+    }
+
     /// Hold `chunk`. True when it is the first that made the oldest go.
     fn push(&mut self, chunk: AudioChunk) -> bool {
-        let full = self.chunks.len() == HANDOVER_BACKLOG;
+        let full = self.is_full();
         if full {
             self.chunks.pop_front();
             self.dropped += 1;
@@ -202,10 +229,15 @@ impl Backlog {
         full && self.dropped == 1
     }
 
-    /// Forget what is held: after a failure or a pause it is stale, not a handover's gap.
-    pub(super) fn clear(&mut self) {
-        self.chunks.clear();
+    /// Forget all that was said up to now, and return how many chunks that was: after a failure or
+    /// a pause it is stale, not a handover's gap.
+    pub(super) fn forget(&mut self) -> usize {
+        let mut forgotten = std::mem::take(&mut self.chunks).len();
         self.dropped = 0;
+        while self.audio_rx.try_recv().is_ok() {
+            forgotten += 1;
+        }
+        forgotten
     }
 }
 
@@ -254,9 +286,9 @@ pub(super) async fn connect_and_run<P: RealtimeProtocol, E: Events>(
     }
 }
 
-/// Everything after setup: report Running, replay a handover's backlog, then pump.
+/// Everything after setup: report Running, then pump.
 async fn stream<P: RealtimeProtocol, E: Events>(
-    mut io: SocketIo<'_, E>,
+    io: SocketIo<'_, E>,
     proto: &mut P,
     acc: &mut TurnAccumulator,
     conn: &mut Connection,
@@ -264,7 +296,7 @@ async fn stream<P: RealtimeProtocol, E: Events>(
     // Paused while this connection was being set up. Nothing has been streamed on it, so there
     // is nothing to flush, and reporting Running first would only make the status flicker.
     if *io.pause.borrow_and_update() {
-        io.forget_audio();
+        io.backlog.forget();
         conn.close().await;
         return RunEnd::Paused;
     }
@@ -278,27 +310,21 @@ async fn stream<P: RealtimeProtocol, E: Events>(
         None,
     ));
 
-    if io.backlog.dropped > 0 {
+    let dropped = std::mem::take(&mut io.backlog.dropped);
+    if dropped > 0 {
         tracing::warn!(
             ?origin,
-            dropped = io.backlog.dropped,
+            dropped,
             "the connection took longer than its backlog holds; dropped the oldest audio"
         );
     }
-    let backlog = std::mem::take(io.backlog);
-    let (pending_backlog, replayed) = if proto.backlog_pace().is_some() {
-        (backlog.chunks, false)
-    } else {
-        let had_chunks = !backlog.chunks.is_empty();
-        for chunk in backlog.chunks {
-            if let Err(end) = conn.send_chunk(proto, &chunk.pcm_le).await {
-                return end;
-            }
-        }
-        (VecDeque::new(), had_chunks)
-    };
+    // A recovery starts from live audio, which a full producer queue is not: it holds the first half
+    // second of what was said while this connection opened, and the rest is lost.
+    if !io.catch_up && io.backlog.audio_rx.capacity() == 0 {
+        io.backlog.forget();
+    }
 
-    pump(io, proto, acc, conn, pending_backlog, replayed).await
+    pump(io, proto, acc, conn).await
 }
 
 /// The provider's own step before connecting (`RealtimeProtocol::prepare`), then the handshake
@@ -484,17 +510,14 @@ async fn pump<P: RealtimeProtocol, E: Events>(
     proto: &mut P,
     acc: &mut TurnAccumulator,
     conn: &mut Connection,
-    mut pending_backlog: VecDeque<AudioChunk>,
-    replayed: bool,
 ) -> RunEnd {
     let SocketIo {
         events,
-        audio_rx,
         cancel,
         pause,
         backlog,
         handover: _,
-        mut catch_up,
+        catch_up: _,
     } = io;
     let origin = proto.origin();
     // When the open turn is finalized on a timer; `finalize` sleeps until its deadline.
@@ -517,25 +540,22 @@ async fn pump<P: RealtimeProtocol, E: Events>(
         keepalive.as_ref().map(|keepalive| keepalive.after),
         Instant::now(),
     );
-    if replayed {
-        sends.live(Instant::now());
-    }
     let quiet = sleep_until(sends.deadline(Instant::now()));
     tokio::pin!(quiet);
-    // Paced replay of handover backlog (DeepL's 2× real-time cap). Ready immediately for the
-    // first chunk, then spaced by `pace` while arriving live chunks append behind it.
-    let backlog_pace = proto.backlog_pace();
-    let backlog_tick = sleep_until(if pending_backlog.is_empty() {
-        Instant::now() + super::turn_timer::IDLE
-    } else {
-        Instant::now()
-    });
-    tokio::pin!(backlog_tick);
+    // All audio goes through the backlog, the oldest first: what a handover's gap or a stalled
+    // network left there, then what is said now. A provider's pace keeps two chunks apart.
+    let pace = proto.backlog_pace();
+    let mut next_send = Instant::now();
 
     loop {
+        if backlog.overflows() {
+            return RunEnd::Failed(anyhow::anyhow!(
+                "the network is too slow for the audio, which is {BACKLOG_SECONDS} seconds behind"
+            ));
+        }
         tokio::select! {
             _ = cancel.cancelled() => {
-                graceful_close(events, proto, conn, acc, last_caption, pending_backlog, None).await;
+                graceful_close(events, proto, conn, acc, last_caption, backlog, None).await;
                 return RunEnd::Stopped;
             }
 
@@ -543,58 +563,32 @@ async fn pump<P: RealtimeProtocol, E: Events>(
             // drop one that goes quiet, and Gemini's session cap keeps counting.
             Ok(()) = pause.changed() => {
                 if *pause.borrow_and_update() {
-                    let queue = Queue {
-                        audio_rx: &mut *audio_rx,
-                        backlog: &mut *backlog,
-                        closing_for: ClosingFor::Pause(&*pause),
-                    };
-                    graceful_close(
-                        events, proto, conn, acc, last_caption, pending_backlog, Some(queue),
-                    )
-                    .await;
+                    let closing_for = Some(ClosingFor::Pause(&*pause));
+                    graceful_close(events, proto, conn, acc, last_caption, backlog, closing_for)
+                        .await;
                     return RunEnd::Paused;
                 }
             }
 
-            maybe_chunk = audio_rx.recv() => {
-                match maybe_chunk {
-                    Some(chunk) if !pending_backlog.is_empty() => {
-                        // A paced replay is still draining ahead of live audio: keep strict
-                        // chronological order and bound memory to the handover cap.
-                        if pending_backlog.len() == HANDOVER_BACKLOG {
-                            pending_backlog.pop_front();
-                        }
-                        pending_backlog.push_back(chunk);
-                    }
-                    Some(chunk) => {
-                        let chunk = next_chunk(chunk, audio_rx, &mut catch_up);
-                        if let Err(end) = conn.send_chunk(proto, &chunk.pcm_le).await {
-                            return end;
-                        }
-                        let now = Instant::now();
-                        sends.live(now);
-                        quiet.as_mut().reset(sends.deadline(now));
-                    }
-                    None => {
-                        graceful_close(events, proto, conn, acc, last_caption, pending_backlog, None).await;
-                        return RunEnd::Stopped;
-                    }
-                }
+            maybe_chunk = backlog.audio_rx.recv(), if !backlog.is_full() => {
+                let Some(chunk) = maybe_chunk else {
+                    graceful_close(events, proto, conn, acc, last_caption, backlog, None).await;
+                    return RunEnd::Stopped;
+                };
+                backlog.chunks.push_back(chunk);
             }
 
-            () = &mut backlog_tick, if !pending_backlog.is_empty() => {
-                if let Some(chunk) = pending_backlog.pop_front() {
-                    if let Err(end) = conn.send_chunk(proto, &chunk.pcm_le).await {
+            () = sleep_until(next_send), if !backlog.chunks.is_empty() => {
+                if let Some(chunk) = backlog.chunks.pop_front() {
+                    let sending = conn.send_chunk(proto, &chunk.pcm_le);
+                    if let Err(end) = backlog.hold_while(sending).await {
                         return end;
                     }
                     let now = Instant::now();
                     sends.live(now);
                     quiet.as_mut().reset(sends.deadline(now));
-                    if pending_backlog.is_empty() {
-                        catch_up = false;
-                        backlog_tick.as_mut().reset(now + super::turn_timer::IDLE);
-                    } else if let Some(pace) = backlog_pace {
-                        backlog_tick.as_mut().reset(now + pace);
+                    if let Some(pace) = pace {
+                        next_send = now + pace;
                     }
                 }
             }
@@ -645,14 +639,10 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                     // it first, within the time the provider says it has left, holding the
                     // speech that goes on meanwhile for the next socket.
                     MessageControl::Handover { time_left } => {
-                        backlog.chunks = pending_backlog;
                         let limit = time_left
                             .map_or(CLOSE_DRAIN_TIMEOUT, |left| left.min(CLOSE_DRAIN_TIMEOUT));
-                        let queue = Queue {
-                            audio_rx: &mut *audio_rx,
-                            backlog: &mut *backlog,
-                            closing_for: ClosingFor::Handover(cancel),
-                        };
+                        let closing_for = ClosingFor::Handover(cancel);
+                        let queue = Queue { backlog, closing_for };
                         tracing::info!(?origin, ?limit, "{} draining before the handover", P::NAME);
                         drain(events, proto, conn, acc, last_caption, limit, Some(queue))
                             .await;
@@ -667,17 +657,14 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                     // the source to a new session like `goAway` does, with nothing left to
                     // drain. The policy turns one straight after connecting into an ordinary
                     // backoff.
-                    MessageControl::Closed => {
-                        backlog.chunks = pending_backlog;
-                        return RunEnd::Handover;
-                    }
+                    MessageControl::Closed => return RunEnd::Handover,
                     MessageControl::Fatal(message) => return RunEnd::Fatal(message),
                 }
             }
 
             _ = ping.tick() => {
-                let ping = Message::Ping(Bytes::new());
-                if let Err(end) = conn.send(ping, "failed to send ping").await {
+                let sending = conn.send(Message::Ping(Bytes::new()), "failed to send ping");
+                if let Err(end) = backlog.hold_while(sending).await {
                     return end;
                 }
             }
@@ -704,14 +691,16 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                         };
                         for frame in frames {
                             let frame = Message::Text(frame.into());
-                            if let Err(end) = conn.send(frame, "failed to send idle frame").await {
+                            let sending = conn.send(frame, "failed to send idle frame");
+                            if let Err(end) = backlog.hold_while(sending).await {
                                 return end;
                             }
                             sends.filler(Instant::now());
                         }
                     }
                     (Due::Silence, Some(keepalive)) => {
-                        if let Err(end) = conn.send_chunk(proto, &keepalive.silence.pcm_le).await {
+                        let sending = conn.send_chunk(proto, &keepalive.silence.pcm_le);
+                        if let Err(end) = backlog.hold_while(sending).await {
                             return end;
                         }
                         sends.filler(Instant::now());
@@ -729,24 +718,6 @@ async fn pump<P: RealtimeProtocol, E: Events>(
             }
         }
     }
-}
-
-/// The chunk to send next, given the one just received. Normally a backlog that filled the
-/// queue is a network stall, so it is coalesced to the newest chunk rather than replayed late.
-/// While `catch_up` is set — straight after a planned handover — the queue is live speech from
-/// the gap, so it is sent in order until it is empty.
-fn next_chunk(
-    mut chunk: AudioChunk,
-    audio_rx: &mut Receiver<AudioChunk>,
-    catch_up: &mut bool,
-) -> AudioChunk {
-    if !*catch_up && audio_rx.len() >= STALE_AUDIO_BACKLOG {
-        while let Ok(newer) = audio_rx.try_recv() {
-            chunk = newer;
-        }
-    }
-    *catch_up &= !audio_rx.is_empty();
-    chunk
 }
 
 fn handle_socket_message<P: RealtimeProtocol, E: Events>(
@@ -797,7 +768,6 @@ fn handle_socket_message<P: RealtimeProtocol, E: Events>(
 
 /// Where a drain puts the audio that arrives while it runs: the next socket's.
 struct Queue<'a> {
-    audio_rx: &'a mut Receiver<AudioChunk>,
     backlog: &'a mut Backlog,
     closing_for: ClosingFor<'a>,
 }
@@ -832,8 +802,30 @@ impl Queue<'_> {
 /// The next chunk that arrives while a socket drains; never, for a Stop.
 async fn next_queued(queue: &mut Option<Queue<'_>>) -> Option<AudioChunk> {
     match queue {
-        Some(queue) => queue.audio_rx.recv().await,
+        Some(queue) => queue.backlog.audio_rx.recv().await,
         None => std::future::pending().await,
+    }
+}
+
+/// Wait for a `step` of a close, with the audio that arrives meanwhile put where `queue` says.
+async fn queueing<T>(
+    queue: &mut Option<Queue<'_>>,
+    events: &impl Events,
+    origin: Origin,
+    lane: u8,
+    step: impl Future<Output = T>,
+) -> T {
+    tokio::pin!(step);
+    loop {
+        tokio::select! {
+            biased;
+            done = &mut step => return done,
+            Some(chunk) = next_queued(queue) => {
+                if let Some(queue) = queue {
+                    queue.take(chunk, events, origin, lane);
+                }
+            }
+        }
     }
 }
 
@@ -846,48 +838,49 @@ async fn stopped(cancel: Option<&CancellationToken>) {
     }
 }
 
-/// Close on a Pause or Stop, within `CLOSE_DRAIN_TIMEOUT`. A paced replay still under way first
-/// sends what it holds, at the provider's pace, for up to half of that: the rest of the time is
-/// the provider's to caption it.
+/// Close on a Pause or Stop, within `CLOSE_DRAIN_TIMEOUT`. What the backlog still holds is sent
+/// first, at the provider's pace, for up to half of that: the rest of the time is the provider's
+/// to caption it. For a Pause, the backlog is then the next socket's; see `ClosingFor::Pause`.
 async fn graceful_close<P: RealtimeProtocol, E: Events>(
     events: &E,
     proto: &mut P,
     conn: &mut Connection,
     acc: &mut TurnAccumulator,
     mut last_caption: Instant,
-    mut held: VecDeque<AudioChunk>,
-    mut queue: Option<Queue<'_>>,
+    backlog: &mut Backlog,
+    closing_for: Option<ClosingFor<'_>>,
 ) {
     let closing = Instant::now();
     let (origin, lane) = (proto.origin(), acc.lane);
-    if let Some(pace) = proto.backlog_pace() {
-        while closing.elapsed() < CLOSE_DRAIN_TIMEOUT / 2
-            && let Some(chunk) = held.pop_front()
+    let pace = proto.backlog_pace();
+    let mut held = std::mem::take(&mut backlog.chunks);
+    let mut queue = closing_for.map(|closing_for| Queue {
+        backlog,
+        closing_for,
+    });
+    while closing.elapsed() < CLOSE_DRAIN_TIMEOUT / 2
+        && let Some(chunk) = held.pop_front()
+    {
+        let sending = async {
+            if let Some(pace) = pace {
+                sleep(pace).await;
+            }
+            conn.send_chunk(proto, &chunk.pcm_le).await
+        };
+        if queueing(&mut queue, events, origin, lane, sending)
+            .await
+            .is_err()
         {
-            let paced = sleep(pace);
-            tokio::pin!(paced);
-            loop {
-                tokio::select! {
-                    () = &mut paced => break,
-                    Some(chunk) = next_queued(&mut queue) => {
-                        if let Some(queue) = &mut queue {
-                            queue.take(chunk, events, origin, lane);
-                        }
-                    }
-                }
-            }
-            if conn.send_chunk(proto, &chunk.pcm_le).await.is_err() {
-                return;
-            }
-            // Its caption is still to come, however quiet the connection has been.
-            last_caption = Instant::now();
+            return;
         }
+        // Its caption is still to come, however quiet the connection has been.
+        last_caption = Instant::now();
     }
     if !held.is_empty() {
         tracing::warn!(
             provider = P::NAME,
             dropped = held.len(),
-            "closed before a handover's backlog was all sent"
+            "closed before all the audio held for it was sent"
         );
     }
     let limit = CLOSE_DRAIN_TIMEOUT.saturating_sub(closing.elapsed());
@@ -932,9 +925,10 @@ async fn drain<P: RealtimeProtocol, E: Events>(
         conn.close().await;
         return;
     }
+    let (origin, lane) = (proto.origin(), acc.lane);
     for frame in frames {
-        if conn
-            .send(Message::Text(frame.into()), "failed to send closing frame")
+        let sending = conn.send(Message::Text(frame.into()), "failed to send closing frame");
+        if queueing(&mut queue, events, origin, lane, sending)
             .await
             .is_err()
         {
@@ -963,7 +957,6 @@ async fn drain<P: RealtimeProtocol, E: Events>(
         ClosingFor::Handover(cancel) => Some(cancel),
         ClosingFor::Pause(_) => None,
     });
-    let (origin, lane) = (proto.origin(), acc.lane);
     loop {
         tokio::select! {
             _ = &mut deadline => break,
@@ -1092,17 +1085,15 @@ mod tests {
         paused: bool,
     ) -> (RunEnd, Vec<SessionState>) {
         let events = States::default();
-        let (_audio, mut audio_rx) = mpsc::channel(5);
         let cancel = CancellationToken::new();
         let (_pause_tx, mut pause) = watch::channel(paused);
         let io = SocketIo {
             events: &events,
-            audio_rx: &mut audio_rx,
             cancel: &cancel,
             pause: &mut pause,
             backlog,
             handover: false,
-            catch_up: false,
+            catch_up: true,
         };
         let mut acc = TurnAccumulator::new(
             SessionClock::start(),
@@ -1119,8 +1110,7 @@ mod tests {
     #[tokio::test]
     async fn a_pause_as_the_socket_opens_closes_it_before_running() {
         let (mut conn, mut server) = connected().await;
-        let mut backlog = Backlog::default();
-        backlog.push(chunk(1));
+        let (_audio, mut backlog) = holding(1);
         let (end, states) = stream_with(&mut conn, &mut backlog, true).await;
         assert!(matches!(end, RunEnd::Paused), "{end:?}");
         assert!(states.is_empty(), "reported {states:?}");
@@ -1133,68 +1123,56 @@ mod tests {
     async fn a_failure_in_the_backlog_replay_ends_the_connection() {
         let (mut conn, _server) = connected().await;
         conn.write.close().await.unwrap();
-        let mut backlog = Backlog::default();
-        backlog.push(chunk(1));
-        backlog.push(chunk(2));
+        let (_audio, mut backlog) = holding(2);
         let (end, states) = stream_with(&mut conn, &mut backlog, false).await;
         let RunEnd::Failed(error) = end else {
             panic!("expected a failure, got {end:?}");
         };
         assert_eq!(error.to_string(), "failed to send audio chunk");
         assert_eq!(states, [SessionState::Running]);
-        assert!(backlog.chunks.is_empty(), "the replay took the backlog");
+    }
+
+    /// With seven seconds behind it and the producer dropping what is said now, a connection has
+    /// lost speech and will lose more: it ends, so that the source says so and the next one starts
+    /// from live audio.
+    #[tokio::test]
+    async fn a_connection_slower_than_the_speech_ends() {
+        let (mut conn, _server) = connected().await;
+        let (audio, mut backlog) = holding(70);
+        while audio.try_send(chunk(0)).is_ok() {}
+        let (end, _) = stream_with(&mut conn, &mut backlog, false).await;
+        let RunEnd::Failed(error) = end else {
+            panic!("expected a failure, got {end:?}");
+        };
+        assert_eq!(
+            error.to_string(),
+            "the network is too slow for the audio, which is 7 seconds behind"
+        );
     }
 
     fn chunk(tag: u8) -> AudioChunk {
         AudioChunk { pcm_le: vec![tag] }
     }
 
-    #[test]
-    fn a_stall_backlog_is_coalesced_to_the_newest_chunk() {
-        let (tx, mut rx) = tokio::sync::mpsc::channel(8);
-        for tag in 1..=5 {
-            tx.try_send(chunk(tag)).unwrap();
-        }
-        let first = rx.try_recv().unwrap();
-        let mut catch_up = false;
-        assert_eq!(next_chunk(first, &mut rx, &mut catch_up).pcm_le, [5]);
-        assert!(rx.is_empty());
-    }
-
-    /// After a planned handover the queue is live speech from while the socket reopened, so
-    /// every chunk goes out in order — and once it drains, a later stall coalesces again.
-    #[test]
-    fn a_handover_backlog_is_sent_in_order_then_coalescing_resumes() {
-        let (tx, mut rx) = tokio::sync::mpsc::channel(8);
-        for tag in 1..=5 {
-            tx.try_send(chunk(tag)).unwrap();
-        }
-        let mut catch_up = true;
-        let mut sent = Vec::new();
-        while let Ok(first) = rx.try_recv() {
-            sent.push(next_chunk(first, &mut rx, &mut catch_up).pcm_le[0]);
-        }
-        assert_eq!(sent, [1, 2, 3, 4, 5]);
-        assert!(!catch_up);
-
-        for tag in 6..=10 {
-            tx.try_send(chunk(tag)).unwrap();
-        }
-        let first = rx.try_recv().unwrap();
-        assert_eq!(next_chunk(first, &mut rx, &mut catch_up).pcm_le, [10]);
-    }
-
-    #[test]
-    fn the_handover_backlog_keeps_the_newest_seven_seconds() {
-        let mut backlog = Backlog::default();
-        for tag in 1..=75 {
+    /// A backlog that holds chunks 1 to `last`, and its producer's end.
+    fn holding(last: u8) -> (mpsc::Sender<AudioChunk>, Backlog) {
+        let (audio, audio_rx) = mpsc::channel(5);
+        let mut backlog = Backlog::new(audio_rx);
+        for tag in 1..=last {
             backlog.push(chunk(tag));
         }
+        (audio, backlog)
+    }
+
+    #[test]
+    fn the_backlog_keeps_the_newest_seven_seconds() {
+        let (audio, mut backlog) = holding(75);
         assert_eq!(backlog.dropped, 5);
         let kept: Vec<u8> = backlog.chunks.iter().map(|c| c.pcm_le[0]).collect();
         assert_eq!(kept, (6..=75).collect::<Vec<u8>>());
 
-        backlog.clear();
+        audio.try_send(chunk(76)).unwrap();
+        assert_eq!(backlog.forget(), 71);
         assert!(backlog.chunks.is_empty());
         assert_eq!(backlog.dropped, 0);
     }
@@ -1242,10 +1220,9 @@ mod tests {
     async fn audio_idle_fires_once_after_audio_stops_and_rearms_on_next_chunk() {
         let (mut conn, mut server) = connected().await;
         let events = States::default();
-        let (audio_tx, mut audio_rx) = mpsc::channel(8);
+        let (audio_tx, mut backlog) = holding(0);
         let cancel = CancellationToken::new();
         let (_pause_tx, mut pause) = watch::channel(false);
-        let mut backlog = Backlog::default();
         let mut proto = IdleFlush {
             after: Duration::from_millis(60),
             flushes: 0,
@@ -1259,7 +1236,6 @@ mod tests {
         let runner = tokio::spawn(async move {
             let io = SocketIo {
                 events: &events,
-                audio_rx: &mut audio_rx,
                 cancel: &cancel_driver,
                 pause: &mut pause,
                 backlog: &mut backlog,
@@ -1345,13 +1321,9 @@ mod tests {
     async fn paced_backlog_spaces_chunks_and_keeps_live_audio_in_order() {
         let (mut conn, mut server) = connected().await;
         let events = States::default();
-        let (audio_tx, mut audio_rx) = mpsc::channel(8);
+        let (audio_tx, mut backlog) = holding(3);
         let cancel = CancellationToken::new();
         let (_pause_tx, mut pause) = watch::channel(false);
-        let mut backlog = Backlog::default();
-        for tag in [1u8, 2, 3] {
-            backlog.push(chunk(tag));
-        }
         let mut proto = Paced(Duration::from_millis(45));
         let mut acc = TurnAccumulator::new(
             SessionClock::start(),
@@ -1362,7 +1334,6 @@ mod tests {
         let runner = tokio::spawn(async move {
             let io = SocketIo {
                 events: &events,
-                audio_rx: &mut audio_rx,
                 cancel: &cancel_driver,
                 pause: &mut pause,
                 backlog: &mut backlog,
