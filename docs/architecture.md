@@ -718,7 +718,17 @@ them is a cheap path that skips a step:
 or the tray preference. Two rules stop it from ever producing a window that refuses to close:
 it is off by default, and an interception that nothing acknowledges within `ACK_TIMEOUT` is
 released. On macOS the same guard answers Quit in the Dock and a log-out, which no window or menu
-sees ([macOS](macos.md)).
+sees ([macOS](macos.md)). On Windows it answers a sign-out, restart or shutdown the same way: the
+operator window refuses `WM_QUERYENDSESSION` with a sentence that Windows shows on its own screen
+(`ShutdownBlockReasonCreate`), and the tray's Quit asks. **Shut down anyway** there still ends the
+app at once.
+
+**The problem log.** A released Windows build has no output to read, so `log_file.rs` keeps this
+app's own warnings and errors, and the place of any panic, in `logs\live-translation.log` under its
+local data folder: at most 512 KB, with one earlier file. Other crates' events stay out of it, and a
+panic message built at run time is left out too, since it can quote the text it was handling. A
+warning must therefore never carry caption text, a key or an address that holds one. A crash in
+native code ends the process without passing through it.
 `WindowEvent::Destroyed` on the operator window exits the process, so the undecorated
 always-on-top overlay cannot outlive its controls. Hiding to the tray never reaches it: that
 window is hidden, never destroyed. Closing the overlay itself (Alt+F4 in move mode, Task View's

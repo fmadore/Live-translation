@@ -188,11 +188,15 @@ pub fn set_api_key(provider: Provider, key: &str) -> Result<()> {
 /// Remove the provider's key from the keychain (no-op if absent).
 pub fn clear_api_key(provider: Provider) -> Result<()> {
     // The legacy entry too, and first: a Remove that left it behind would be undone by the
-    // migration on the next launch, which reads as the app refusing to forget a key.
-    if let Ok(legacy) = entry_in(LEGACY_SERVICE, provider) {
-        let _ = legacy.delete_credential();
-    }
-    match entry(provider)?.delete_credential() {
+    // migration on the next launch, which reads as the app refusing to forget a key. If it
+    // cannot be deleted, the current one still is, and the failure is reported.
+    let legacy = entry_in(LEGACY_SERVICE, provider).and_then(|entry| delete(&entry));
+    delete(&entry(provider)?)?;
+    legacy
+}
+
+fn delete(entry: &keyring::Entry) -> Result<()> {
+    match entry.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(e) => Err(e).context("failed to delete key from keychain"),
     }

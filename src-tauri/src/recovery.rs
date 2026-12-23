@@ -8,7 +8,8 @@
 //! looks inside it — the snapshot format lives in `src/lib/document.ts`, and the front-end
 //! puts only finalized caption lines in it. There is no key material and no audio anywhere
 //! near this path: keys live in Windows Credential Manager and are never sent to the
-//! renderer, and captured audio is never written to disk at all.
+//! renderer. The only audio ever written to disk is a local engine's backlog, in an unnamed
+//! temporary file of its own (`whisper/spool.rs`).
 
 use std::fmt::Display;
 use std::path::{Path, PathBuf};

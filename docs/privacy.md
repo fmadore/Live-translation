@@ -1,6 +1,10 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 22 December 2026 (this version describes the app more completely; what it sends
+**Effective date:** 23 December 2026 (from the version after 2.6.0, the installed Windows app keeps a
+small log of its own problems on your computer, described under
+[Problem log](#problem-log-windows); it is never sent, and holds no captions, audio or keys)
+
+Previous version: 22 December 2026 (this version describes the app more completely; what it sends
 and keeps has not changed. It now says that Gemini subtitles also receive your chosen spoken
 language and that Dictate copies your dictated text to the clipboard, lists more of the saved
 preferences, and counts the Mac App Store build's request for the tip prices among those the app
@@ -98,7 +102,8 @@ enabled in Windows Settings, Windows keeps or syncs it like any copied text; on 
 Clipboard may offer it to your nearby Apple devices. The app writes to the clipboard but never
 reads from it.
 
-Closing the app with unsaved captions asks whether to save or discard them first.
+Closing the app with unsaved captions asks whether to save or discard them first. Signing out,
+restarting or shutting down the computer with unsaved captions asks too, on Windows and macOS.
 
 ## Optional local recovery copy
 
@@ -145,6 +150,25 @@ the recovery copy does not affect history.
 *Hide filler words* is an optional overlay display filter. Its word list is edited by you and
 stored only on this device. Raw text in the transcript, history, recovery copy and exports stays
 untouched, and the filter makes no network requests.
+
+## Problem log (Windows)
+
+When something goes wrong, the installed Windows app writes a line about it to a small text file in
+its local application-data folder, so that you have something to look at, or to attach to a bug
+report if you choose to:
+
+`%LOCALAPPDATA%\io.github.fmadore.live-translation\logs\live-translation.log`
+
+- It holds the app's own warnings and errors with their time: for example a lost connection and what
+  the provider answered, a microphone that stopped, or where in its code the app crashed. A line can
+  name an audio device or a file on your computer, whose path may include your Windows user name.
+- It never holds captions, transcripts, dictated text, audio, API keys or Zoom caption links.
+- It is never uploaded or sent by the app; nobody receives it unless you send it yourself.
+- Nothing is written while all goes well. The file is limited to 512 KB; when it is full, one earlier
+  file (`live-translation.previous.log`) is kept beside it and older lines are gone.
+
+You can delete both files at any time without affecting the app. The macOS and Linux versions keep
+no such file.
 
 ## Optional captions in Zoom
 

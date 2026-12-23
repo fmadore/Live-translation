@@ -25,6 +25,7 @@ mod glossary;
 mod history;
 mod hotkeys;
 mod lifecycle;
+mod log_file;
 mod mistral;
 mod ondevice;
 mod openai;
@@ -124,6 +125,32 @@ fn may_log(target: &str, level: tracing::Level) -> bool {
         })
 }
 
+/// Log to standard output, and an installed Windows app's problems to a file as well
+/// (`log_file.rs`): it has no output to read. `RUST_LOG` changes only the first.
+fn start_logging(identifier: &str) {
+    let printed = tracing_subscriber::fmt::layer()
+        .with_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| DEFAULT_LOG_FILTER.into()),
+        )
+        .with_filter(tracing_subscriber::filter::filter_fn(|event| {
+            may_log(event.target(), *event.level())
+        }));
+    let kept = log_file::LogFile::for_app(identifier).map(|file| {
+        log_file::record_panics();
+        tracing_subscriber::fmt::layer()
+            .with_ansi(false)
+            .with_writer(std::sync::Arc::new(file))
+            .with_filter(tracing_subscriber::filter::filter_fn(|event| {
+                log_file::records(event.target(), *event.level())
+            }))
+    });
+    tracing_subscriber::registry()
+        .with(printed)
+        .with(kept)
+        .init();
+}
+
 /// The WebKitGTK variable that turns off its accelerated compositing.
 #[cfg(target_os = "linux")]
 pub(crate) const WEBKIT_COMPOSITING_VAR: &str = "WEBKIT_DISABLE_COMPOSITING_MODE";
@@ -168,16 +195,8 @@ pub fn run() {
     #[cfg(debug_assertions)]
     let _ = dotenvy::dotenv();
 
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| DEFAULT_LOG_FILTER.into()),
-        )
-        .finish()
-        .with(tracing_subscriber::filter::filter_fn(|event| {
-            may_log(event.target(), *event.level())
-        }))
-        .init();
+    let context = tauri::generate_context!();
+    start_logging(&context.config().identifier);
 
     assert_webview_runtime();
 
@@ -384,7 +403,7 @@ pub fn run() {
             textscale::watch(app.handle());
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building the Live Translation app")
         .run(|app, event| {
             lifecycle::on_run_event(app, &event);

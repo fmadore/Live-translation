@@ -585,17 +585,15 @@ capabilities are unchanged (`runFullTrust` and `microphone`); `AppxManifest.xml.
 
 ## The copy
 
-[store-listing.md](store-listing.md) holds the **2.4.0** Microsoft Store copy in English, French
-and German: What's new (rolling in 2.3.1 and 2.3.2), the sixth description paragraph, the fourteenth
-feature line and the certification notes' first paragraph updated for 2.4.0; the short descriptions,
-keywords and 10 screenshot captions stay as 2.2.0 left them.
-[mac-app-store.md](mac-app-store.md) holds the **2.4.0** Mac App Store listing, What's new (from
-1.16.0 to 2.4.0) and App Review notes.
+[store-listing.md](store-listing.md) holds the **2.6.0** Microsoft Store copy in English, French
+and German; its top lists what to replace in Partner Center.
+[mac-app-store.md](mac-app-store.md) holds the **2.6.0** Mac App Store listing, What's new and App
+Review notes.
 
 - [EN/FR/DE Microsoft Store descriptions, What's new, screenshot captions and certification notes](store-listing.md)
 - [Mac App Store listing, What's new and App Review notes](mac-app-store.md)
-- [Release notes](release-2.4.0.md)
-- [Build evidence and acceptance checklist](store-updates.md#release-240-handoff)
+- [Release notes](release-2.6.0.md)
+- [Build evidence and acceptance checklist](store-updates.md#release-260-handoff)
 - [Names and terms guide](names-and-terms.md)
 - [Captions in Zoom guide](zoom-captions.md), which the app's dialog opens
 - [Screenshot plan](store-screenshots/README.md)

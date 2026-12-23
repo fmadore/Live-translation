@@ -89,7 +89,7 @@ encoded straight into its `source_media_chunk` frame (`RealtimeProtocol::audio_f
 
 With no setup acknowledgement, an open socket is all the acceptance DeepL gives. One that DeepL
 closes within five seconds without having sent a message counts as a failed setup, with the
-detail `DeepL closed the connection as soon as it opened`, and the fifth in a row ends the
+detail `DeepL ended the session as soon as it opened`, and the fifth in a row ends the
 source, as for every provider without an acknowledgement
 ([architecture](architecture.md#provider-contracts)). Before this, such a socket counted as
 established, and a DeepL that kept closing them was retried every 16 seconds for the rest of

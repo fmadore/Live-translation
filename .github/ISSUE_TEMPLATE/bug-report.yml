@@ -78,7 +78,10 @@ body:
     id: diagnostics
     attributes:
       label: Relevant diagnostics
-      description: Paste sanitized errors or logs. Remove keys, private transcript text, and personal data.
+      description: >-
+        Paste sanitized errors or logs. After version 2.6.0, an installed Windows app keeps its problems in
+        %LOCALAPPDATA%\io.github.fmadore.live-translation\logs\live-translation.log. Remove personal data,
+        such as your user name in a file path.
       render: text
   - type: checkboxes
     id: checks
