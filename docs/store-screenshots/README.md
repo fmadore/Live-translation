@@ -97,8 +97,8 @@ npm run screenshots:store
 
 It opens the production interface in Edge, the engine WebView2 embeds, over the stand-in core of
 the style tests, plays the sample talk and writes over nine Microsoft Store files and ten Mac
-App Store ones in each language. With each English one it writes the copy the home page's tour
-shows, in `docs/assets/tour/`: WebP, in well under half the bytes. Nothing is captured, sent or
+App Store ones in each language. With each it writes the copy the home page's tour shows in that
+language, in `docs/assets/tour/`: WebP, in well under half the bytes. Nothing is captured, sent or
 billed: the meters, captions, saved sessions and cost come from `e2e/store/`, where the talk is in
 `content.ts` and each image is one test in `screenshots.spec.ts`. Each set has the user agent of
 its own system on any machine, and with it that system's wording. `-- --project mac` takes one
@@ -113,9 +113,9 @@ Check the current Microsoft
 [screenshot requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images)
 and the [Store rules](../store-updates.md#screenshots) first.
 
-The home page shows that one twice. `npm run screenshots:store -- --project windows -g "en 2-overlay"`
-writes the tour's copy of the file you took. The hero, `docs/assets/hero.webp`, is the same picture
-at 1600×900 (WebP, quality 86): export it by hand.
+The home page shows that one twice, at its top and in its tour, in each of its three languages.
+`npm run screenshots:store -- --project windows -g "2-overlay"` writes its copies of the files you
+took.
 
 The guides have pictures of their own, in `docs/assets/guides/`. No store asks for them, so they
 are kept as WebP alone, at the same quality.

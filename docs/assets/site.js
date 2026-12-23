@@ -1,6 +1,40 @@
 // Links to headings, the sticky page bar and the table of contents, on the home page and on every
 // page docs/_layouts/default.html renders. Without script the pages read the same, with no #
 // links, no "On this page" list and the page title alone in the bar.
+
+// What this script says, in the language of the page: the guides are in English, the home page in
+// three languages.
+const WORDS = {
+	en: {
+		copied: 'Link copied',
+		linkTo: (heading) => `Link to “${heading}”`,
+		preview: 'Screenshot preview',
+		openImage: 'Open full image',
+		close: 'Close screenshot',
+		previous: 'Previous screenshot',
+		next: 'Next screenshot'
+	},
+	fr: {
+		copied: 'Lien copié',
+		linkTo: (heading) => `Lien vers «\u00a0${heading}\u00a0»`,
+		preview: 'Aperçu de la capture d’écran',
+		openImage: 'Ouvrir l’image entière',
+		close: 'Fermer la capture d’écran',
+		previous: 'Capture d’écran précédente',
+		next: 'Capture d’écran suivante'
+	},
+	de: {
+		copied: 'Link kopiert',
+		linkTo: (heading) => `Link zu „${heading}“`,
+		preview: 'Vorschau des Bildschirmfotos',
+		openImage: 'Ganzes Bild öffnen',
+		close: 'Bildschirmfoto schließen',
+		previous: 'Vorheriges Bildschirmfoto',
+		next: 'Nächstes Bildschirmfoto'
+	}
+};
+const words = WORDS[document.documentElement.lang] ?? WORDS.en;
+
 (() => {
 	const root = document.documentElement;
 	const masthead = document.querySelector('.sticky-top');
@@ -35,7 +69,7 @@
 	const copy = async (id) => {
 		try {
 			await navigator.clipboard.writeText(addressOf(id));
-			announce('Link copied');
+			announce(words.copied);
 		} catch {
 			// The address bar already shows the link: copying is a convenience.
 		}
@@ -58,7 +92,7 @@
 		anchor.className = 'anchor';
 		anchor.href = `#${id}`;
 		anchor.textContent = '#';
-		anchor.setAttribute('aria-label', `Link to “${heading.textContent.trim()}”`);
+		anchor.setAttribute('aria-label', words.linkTo(heading.textContent.trim()));
 		anchor.addEventListener('click', () => copy(id));
 		heading.append(anchor);
 	}
@@ -198,7 +232,7 @@
 
 	const dialog = document.createElement('dialog');
 	dialog.className = 'lightbox';
-	dialog.setAttribute('aria-label', 'Screenshot preview');
+	dialog.setAttribute('aria-label', words.preview);
 
 	const bar = document.createElement('div');
 	bar.className = 'lightbox-bar';
@@ -234,7 +268,7 @@
 	openLink.target = '_blank';
 	openLink.rel = 'noopener noreferrer';
 	openLink.append(
-		document.createTextNode('Open full image'),
+		document.createTextNode(words.openImage),
 		svgIcon(
 			['M15 3h6v6', 'M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
 			15
@@ -244,7 +278,7 @@
 	const closeBtn = document.createElement('button');
 	closeBtn.type = 'button';
 	closeBtn.className = 'lightbox-btn lightbox-close';
-	closeBtn.setAttribute('aria-label', 'Close screenshot');
+	closeBtn.setAttribute('aria-label', words.close);
 	closeBtn.append(svgIcon(['M18 6 6 18', 'M6 6 18 18'], 20));
 
 	actions.append(openLink, closeBtn);
@@ -256,7 +290,7 @@
 	const prevBtn = document.createElement('button');
 	prevBtn.type = 'button';
 	prevBtn.className = 'lightbox-btn lightbox-nav lightbox-prev';
-	prevBtn.setAttribute('aria-label', 'Previous screenshot');
+	prevBtn.setAttribute('aria-label', words.previous);
 	prevBtn.append(svgIcon(['M15 18l-6-6 6-6'], 22));
 
 	const preview = document.createElement('img');
@@ -265,7 +299,7 @@
 	const nextBtn = document.createElement('button');
 	nextBtn.type = 'button';
 	nextBtn.className = 'lightbox-btn lightbox-nav lightbox-next';
-	nextBtn.setAttribute('aria-label', 'Next screenshot');
+	nextBtn.setAttribute('aria-label', words.next);
 	nextBtn.append(svgIcon(['M9 18l6-6-6-6'], 22));
 
 	stage.append(prevBtn, preview, nextBtn);

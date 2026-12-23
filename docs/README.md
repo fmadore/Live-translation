@@ -2,7 +2,8 @@
 
 The developers' index. The public home page on GitHub Pages,
 <https://live-translation.frederickmadore.com/>, is [`index.html`](index.html) in this folder
-([#252](https://github.com/fmadore/Live-translation/issues/252)); it links here as *Developer
+([#252](https://github.com/fmadore/Live-translation/issues/252)), with the same page in
+[French](fr/index.html) and in [German](de/index.html); it links here as *Developer
 documentation*, through GitHub, because Pages publishes this file only as raw Markdown once an
 `index.html` exists. Pages publishes `docs/` and nothing above it, so a link from these guides to
 a file elsewhere in the repository uses its GitHub URL; `src/lib/docsLinks.test.ts` fails on a

@@ -27,11 +27,11 @@ Store copy leads with offline captions and optional cloud translation; the scrip
 available as a setup-free display check. Fresh installs select Whisper with Base and automatic
 detection, while upgrades preserve saved setups.
 
-The public site, <https://live-translation.frederickmadore.com/>, has a home page
-([#252](https://github.com/fmadore/Live-translation/issues/252)); since 24 November 2026 the
-user guides and the privacy policy share its look, with a link to each section and a contents
-list, and every page credits the developer. Its guides still need the work listed under
-[Open verification](#open-verification).
+The public site, <https://live-translation.frederickmadore.com/>, has a home page in English, French
+and German ([#252](https://github.com/fmadore/Live-translation/issues/252)); the user guides and the
+privacy policy, in English, share its look, with a link to each section and a contents list, and
+every page credits the developer. What the guides say of Windows and of a Mac is still to be
+followed on one ([Open verification](#open-verification)).
 
 ## Open verification
 

@@ -4,8 +4,9 @@
 // hand once; this keeps them from coming back. A file outside `docs/` is linked by its GitHub
 // URL instead (`https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md`).
 //
-// The public home page, `docs/index.html`, is held to more: every relative link and image in it
-// must resolve to a file in `docs/`, and every in-page anchor to an id on the page.
+// The public home page, `docs/index.html` and its French and German versions, is held to more:
+// every relative link and image in it must resolve to a file in `docs/`, and every in-page anchor
+// to an id on the page. `homePages.test.ts` holds the three to each other.
 
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -134,8 +135,9 @@ describe('Markdown links in docs/', () => {
 	});
 });
 
-describe('the public home page, docs/index.html', () => {
-	const page = read('index.html');
+describe.each(['index.html', 'fr/index.html', 'de/index.html'])('the home page %s', (name) => {
+	const folder = join(DOCS, dirname(name));
+	const page = read(name);
 	// Attributes only, so the comment at the top of the file, which names paths, is not read.
 	const body = page.replace(/<!--[\s\S]*?-->/g, '');
 	const targets = [
@@ -147,7 +149,7 @@ describe('the public home page, docs/index.html', () => {
 	/** What Pages serves for a relative link: the file itself, the Markdown page Jekyll renders
 	 *  as `name.html`, or a folder's index. */
 	function served(target: string): boolean {
-		const path = resolve(DOCS, pathOf(target));
+		const path = resolve(folder, pathOf(target));
 		if (existsSync(path) && statSync(path).isFile()) return true;
 		if (path.endsWith('.html') && existsSync(path.replace(/\.html$/, '.md'))) return true;
 		return ['index.html', 'README.md'].some((index) => existsSync(join(path, index)));
@@ -156,9 +158,7 @@ describe('the public home page, docs/index.html', () => {
 	it('links to files that are published with it', () => {
 		const relativeTargets = targets.filter((target) => !isExternal(target) && pathOf(target));
 		expect(relativeTargets.length).toBeGreaterThan(10);
-		expect(
-			relativeTargets.filter((target) => leavesDocs(join(DOCS, 'index.html'), target))
-		).toEqual([]);
+		expect(relativeTargets.filter((target) => leavesDocs(join(DOCS, name), target))).toEqual([]);
 		expect(relativeTargets.filter((target) => !served(target))).toEqual([]);
 	});
 
@@ -168,15 +168,16 @@ describe('the public home page, docs/index.html', () => {
 		expect(anchors.filter((anchor) => !ids.has(anchor.slice(1)))).toEqual([]);
 	});
 
-	it('lists the guides as the pages do, in the same words', () => {
+	it('lists the guides the site has, and in English as the pages name them', () => {
 		const guides = /<section id="guides"[\s\S]*?<\/section>/.exec(body)?.[0] ?? '';
 		const shown = [
 			...guides.matchAll(
-				/<a href="(.+?)\.html">\s*<strong>(.+?)<\/strong>\s*<span\s*>([\s\S]+?)<\/span\s*>/g
+				/<a href="(?:\.\.\/)?([a-z-]+)\.html"[^>]*>\s*<strong>(.+?)<\/strong>\s*<span\s*>([\s\S]+?)<\/span\s*>/g
 			)
 		].map(([, name, title, blurb]) => ({ name, title, blurb: blurb.replace(/\s+/g, ' ') }));
 		expect(GUIDES.length).toBeGreaterThan(10);
-		expect(shown).toEqual(GUIDES);
+		expect(shown.map((guide) => guide.name)).toEqual(GUIDES.map((guide) => guide.name));
+		if (name === 'index.html') expect(shown).toEqual(GUIDES);
 	});
 
 	// A screenshot as the Stores want it, in PNG, is more than twice the size.
@@ -186,9 +187,9 @@ describe('the public home page, docs/index.html', () => {
 			...GUIDES.flatMap(({ name }) => markdownTargets(read(`${name}.md`)))
 		].filter((target) => !isExternal(target) && /\.(png|jpe?g|gif|webp)$/.test(target));
 		expect(pictures.length).toBeGreaterThan(30);
-		expect(pictures.filter((picture) => !picture.endsWith('.webp'))).toEqual([
-			'apple-touch-icon.png'
-		]);
+		expect(
+			pictures.filter((picture) => !/\.webp$|(^|\/)apple-touch-icon\.png$/.test(picture))
+		).toEqual([]);
 	});
 
 	it('describes every image', () => {
@@ -215,6 +216,8 @@ describe('what the site tells search engines', () => {
 		);
 		expect([...read('sitemap.xml').matchAll(/<loc>\{\{ (\S+)/g)].map((m) => m[1])).toEqual([
 			"'/'",
+			"'/fr/'",
+			"'/de/'",
 			'guide.page',
 			"'/privacy.html'"
 		]);

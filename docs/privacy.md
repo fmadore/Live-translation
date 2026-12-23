@@ -371,8 +371,8 @@ prices.
 ## The website
 
 This policy and the guides are at <https://live-translation.frederickmadore.com/>, on GitHub Pages,
-and GitHub logs the IP address of everyone who opens a page there, for security. The home page also
-loads two badges, from Microsoft (`get.microsoft.com`) and Apple
+and GitHub logs the IP address of everyone who opens a page there, for security. The home page, in
+each of its languages, also loads two badges, from Microsoft (`get.microsoft.com`) and Apple
 (`toolbox.marketingtools.apple.com`), and asks GitHub (`api.github.com`) which files the latest
 release has, so that its download buttons lead straight to them.
 

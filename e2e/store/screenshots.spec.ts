@@ -137,13 +137,9 @@ const scrollToTop = (page: Page, heading: string, margin = 12) =>
 const file = (locale: Locale, name: string) =>
 	`docs/store-screenshots/${onMac() ? 'mac/' : ''}${locale}/${name}.png`;
 
-/** The languages the website's home page is in. */
-const WEBSITE: Locale[] = ['en'];
-
-/** Write the website's copy of a picture as WebP, which takes well under half the bytes: the
- *  Stores want PNG. */
+/** Write the copy of a picture that the website's home page shows in that language, as WebP, which
+ *  takes well under half the bytes: the Stores want PNG. */
 async function copyForWebsite(page: Page, locale: Locale, name: string) {
-	if (!WEBSITE.includes(locale)) return;
 	const png = file(locale, name);
 	const blank = await page.context().newPage();
 	const webp = await blank.evaluate(

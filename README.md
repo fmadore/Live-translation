@@ -15,7 +15,9 @@ and into dozens of other languages with your own **Google Gemini**, **OpenAI**, 
 Free, with every feature included. If the app is useful to you, you can
 [support its development](#support-development).
 
-[Website](https://live-translation.frederickmadore.com/) ·
+[Website](https://live-translation.frederickmadore.com/), also in
+[French](https://live-translation.frederickmadore.com/fr/) and
+[German](https://live-translation.frederickmadore.com/de/) ·
 [Download](#download) ·
 [GitHub releases](https://github.com/fmadore/Live-translation/releases) ·
 [Privacy](docs/privacy.md) · [Documentation](docs/README.md)
