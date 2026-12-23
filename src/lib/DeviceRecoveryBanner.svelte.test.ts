@@ -34,7 +34,10 @@ it('says what failed, why, and that nothing is lost by trying again', async () =
 	expect(region).toHaveTextContent('Trying again starts a new session. Your transcript is kept.');
 	// The settings are a button, not an address to type.
 	expect(region).not.toHaveTextContent('ms-settings');
-	await fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+	// Start, in the toolbar above, is the green button of a window with nothing running.
+	const retry = view.getByRole('button', { name: 'Try again' });
+	expect(retry).not.toHaveClass('primary');
+	await fireEvent.click(retry);
 	expect(actions.onRetry).toHaveBeenCalledOnce();
 	await fireEvent.click(view.getByRole('button', { name: 'Use the default device' }));
 	expect(actions.onFallback).toHaveBeenCalledOnce();
@@ -45,7 +48,7 @@ it('warns that the source still captioned stops too', () => {
 	applyStatus({ state: 'running', origin: 'system' });
 	const { view } = banner('microphone', 'error.micStream');
 	expect(view.getByRole('region')).toHaveTextContent('The other source is still captioned');
-	expect(view.getByRole('button', { name: 'Stop and try again' })).toBeEnabled();
+	expect(view.getByRole('button', { name: 'Stop and try again' })).toHaveClass('primary');
 	expect(view.getByRole('button', { name: 'Stop and use the default device' })).toBeEnabled();
 	view.unmount();
 });

@@ -62,7 +62,10 @@
 			{application ? $t.applications.recovery : words.recovery}
 		</span>
 	</p>
-	<ToolButton variant="primary" disabled={busy} onclick={onRetry}>{words.retry}</ToolButton>
+	<!-- With nothing else running, Start does the same and is the one green button. -->
+	<ToolButton variant={$sourcesActive ? 'primary' : undefined} disabled={busy} onclick={onRetry}>
+		{words.retry}
+	</ToolButton>
 	<ToolButton disabled={busy} onclick={application ? onReselect : onFallback}>
 		{application ? words.reselect : words.fallback}
 	</ToolButton>
