@@ -62,7 +62,8 @@ pub const ACK_TIMEOUT: Duration = Duration::from_secs(3);
 /// the operator three seconds, not Task Manager.
 #[derive(Default)]
 pub struct CloseGuard {
-    /// Something would be lost by quitting now: unsaved captions, or a live session.
+    /// Something would be lost by quitting now: captions that are in no file and not in the
+    /// history, dictated text, or a live session.
     guard: AtomicBool,
     /// Why, in the interface language: Windows shows it when the guard holds up a sign-out.
     reason: Mutex<String>,
@@ -80,6 +81,10 @@ impl CloseGuard {
         self.guard.store(guard, Ordering::Relaxed);
     }
 
+    fn something_to_lose(&self) -> bool {
+        self.guard.load(Ordering::Relaxed)
+    }
+
     fn set_reason(&self, reason: String) {
         *lock(&self.reason) = reason;
     }
@@ -92,7 +97,7 @@ impl CloseGuard {
     /// Once the operator has answered, this stays false so the quit goes straight through.
     pub fn should_intercept(&self) -> bool {
         !self.confirmed.load(Ordering::Relaxed)
-            && (self.guard.load(Ordering::Relaxed) || self.close_to_tray.load(Ordering::Relaxed))
+            && (self.something_to_lose() || self.close_to_tray.load(Ordering::Relaxed))
     }
 
     /// What a close request on the window labelled `label` should do.
@@ -115,7 +120,7 @@ impl CloseGuard {
     /// is what closing the window means, never a reason to refuse a log-out.
     #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     pub fn on_terminate_requested(&self) -> OnTerminate {
-        if self.guard.load(Ordering::Relaxed) && !self.confirmed.load(Ordering::Relaxed) {
+        if self.something_to_lose() && !self.confirmed.load(Ordering::Relaxed) {
             OnTerminate::Ask
         } else {
             OnTerminate::End
@@ -363,8 +368,11 @@ pub fn on_run_event(app: &AppHandle, event: &tauri::RunEvent) {
 }
 
 /// Give back what outlives the windows or holds a device, whichever way the app ends: every one
-/// of them, `app.exit` included, comes through `RunEvent::Exit`.
+/// of them, `app.exit` and a sign-out included, comes through `RunEvent::Exit`.
 fn release_everything(app: &AppHandle) {
+    if !app.state::<CloseGuard>().something_to_lose() {
+        crate::recovery::retire(app);
+    }
     crate::hotkeys::release(app);
     let manager = app.state::<SessionManager>();
     manager.discard_local_pending();

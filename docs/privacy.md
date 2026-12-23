@@ -103,7 +103,8 @@ Clipboard may offer it to your nearby Apple devices. The app writes to the clipb
 reads from it.
 
 Closing the app with unsaved captions asks whether to save or discard them first. Signing out,
-restarting or shutting down the computer with unsaved captions asks too, on Windows and macOS.
+restarting or shutting down the computer with unsaved captions asks too, on Windows and macOS. With
+session history on, the app does not ask once every caption is in the history, where it stays.
 
 ## Optional local recovery copy
 
@@ -121,7 +122,8 @@ local application-data folder:
   it.
 - Only one file exists, with no history: each write replaces the previous one.
 - It is deleted automatically as soon as you save the transcript, clear the log, answer the
-  unsaved-transcript prompt, turn recovery off, or restore or decline it at the next launch.
+  unsaved-transcript prompt, close the app with every caption in the session history, turn recovery
+  off, or restore or decline it at the next launch.
 - After a clean exit, no recovery file remains. It appears at startup only after a crash or power
   cut, when the app asks whether to restore or delete it.
 

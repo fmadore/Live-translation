@@ -1,35 +1,33 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 
 const mocks = vi.hoisted(() => ({
 	saveTranscript: vi.fn(),
 	clearRecovery: vi.fn(),
 	ackClose: vi.fn(),
-	confirmClose: vi.fn()
+	confirmClose: vi.fn(),
+	writeHistory: vi.fn(),
+	appendHistory: vi.fn(),
+	deleteHistory: vi.fn()
 }));
 
-vi.mock('./tauri', () => ({
-	isTauri: () => true,
-	api: {
-		saveTranscript: mocks.saveTranscript,
-		clearRecovery: mocks.clearRecovery,
-		ackClose: mocks.ackClose,
-		confirmClose: mocks.confirmClose
-	}
-}));
+vi.mock('./tauri', () => ({ isTauri: () => true, api: mocks }));
 
 const { endsLiveSession, prepareClose, resolveClose } = await import('./quit');
 const {
 	addMarker,
 	applyStatus,
+	beginSession,
 	clearTranscript,
 	pushCaption,
 	restoreTranscript,
 	savedPath,
 	transcript,
+	transcriptAtRisk,
 	transcriptDirty
 } = await import('./stores');
 const { exportFormat } = await import('./exportFormat');
+const { historyEnabled, sessionHistory } = await import('./history');
 import type { Caption } from './types';
 
 function caption(turnId: number, text: string, final = true): Caption {
@@ -164,6 +162,157 @@ describe('preparing to close', () => {
 
 		await expect(prepareClose(stop, 50)).resolves.toEqual({ endedSession: true, prompt: false });
 		expect(mocks.confirmClose).toHaveBeenCalledTimes(1);
+	});
+});
+
+// The history keeps what it has written, so closing loses none of it. Only what the core has
+// answered for counts: a line still waiting is written first, and a failure is asked about.
+describe('with History on', () => {
+	const failure = { id: 'error.historyWrite', detail: 'the disk is full' };
+	let files: Map<string, string>;
+	const stop = async () => applyStatus({ state: 'idle' });
+	const onDisk = () => [...files.values()].join('');
+
+	beforeEach(() => {
+		files = new Map();
+		mocks.writeHistory.mockImplementation(async (id: string, raw: string) => {
+			files.set(id, raw);
+		});
+		mocks.appendHistory.mockImplementation(async (id: string, raw: string) => {
+			files.set(id, files.get(id) + raw);
+		});
+		mocks.deleteHistory.mockImplementation(async (id: string) => {
+			files.delete(id);
+		});
+		historyEnabled.set(true);
+		beginSession();
+		startRunning();
+	});
+
+	afterEach(async () => {
+		applyStatus({ state: 'idle' });
+		// A write that failed is reported until it is made good.
+		mocks.writeHistory.mockResolvedValue(undefined);
+		mocks.appendHistory.mockResolvedValue(undefined);
+		await sessionHistory.retry();
+		historyEnabled.set(false);
+	});
+
+	it('writes what is still waiting, then quits without a question', async () => {
+		pushCaption(caption(1, 'written at once'));
+		addMarker('Second talk', 1500);
+		pushCaption(caption(2, 'waiting for the next write'));
+		pushCaption(caption(3, 'still being spoken', false));
+		expect(get(transcriptAtRisk)).toBe(true);
+
+		await expect(prepareClose(stop)).resolves.toEqual({ endedSession: true, prompt: false });
+
+		expect(onDisk()).toContain('written at once');
+		expect(onDisk()).toContain('Second talk');
+		expect(onDisk()).toContain('waiting for the next write');
+		expect(onDisk()).toContain('still being spoken');
+		expect(mocks.confirmClose).toHaveBeenCalledOnce();
+		// The copy kept against a crash is deleted, as every clean exit deletes it.
+		expect(mocks.clearRecovery).toHaveBeenCalledOnce();
+		// Whether the operator has a file of their own is another question.
+		expect(get(transcriptDirty)).toBe(true);
+	});
+
+	it('asks when a write failed', async () => {
+		pushCaption(caption(1, 'written'));
+		await sessionHistory.flush();
+		mocks.appendHistory.mockRejectedValue(failure);
+		mocks.writeHistory.mockRejectedValue(failure);
+		pushCaption(caption(2, 'not written'));
+
+		await expect(prepareClose(stop)).resolves.toEqual({ endedSession: true, prompt: true });
+		expect(mocks.confirmClose).not.toHaveBeenCalled();
+		expect(mocks.clearRecovery).not.toHaveBeenCalled();
+	});
+
+	it('asks when only the record of the end failed: the file is then in doubt', async () => {
+		pushCaption(caption(1, 'written'));
+		await sessionHistory.flush();
+		expect(get(transcriptAtRisk)).toBe(false);
+		mocks.appendHistory.mockRejectedValue(failure);
+
+		await expect(prepareClose(stop)).resolves.toMatchObject({ prompt: true });
+	});
+
+	it('quits without a question once a failed write has been made good', async () => {
+		mocks.writeHistory.mockRejectedValueOnce(failure);
+		pushCaption(caption(1, 'refused at first'));
+		await sessionHistory.flush();
+		expect(get(transcriptAtRisk)).toBe(true);
+
+		await expect(prepareClose(stop)).resolves.toMatchObject({ prompt: false });
+		expect(onDisk()).toContain('refused at first');
+	});
+
+	// The window goes on saying that History could not save, so it does not leave without a word.
+	it('asks while the write of an earlier session is still failing', async () => {
+		mocks.writeHistory.mockRejectedValueOnce(failure);
+		pushCaption(caption(1, 'refused'));
+		await sessionHistory.flush();
+		clearTranscript();
+		mocks.writeHistory.mockRejectedValueOnce(failure);
+		beginSession();
+		pushCaption(caption(1, 'written'));
+		await sessionHistory.flush();
+		expect(onDisk()).toContain('written');
+
+		await expect(prepareClose(stop)).resolves.toMatchObject({ prompt: true });
+	});
+
+	it('asks about lines from before History was on', async () => {
+		historyEnabled.set(false);
+		pushCaption(caption(1, 'before'));
+		historyEnabled.set(true);
+		pushCaption(caption(2, 'after'));
+
+		await expect(prepareClose(stop)).resolves.toMatchObject({ prompt: true });
+	});
+
+	it('asks once History is switched off', async () => {
+		pushCaption(caption(1, 'written'));
+		await sessionHistory.flush();
+		historyEnabled.set(false);
+
+		await expect(prepareClose(stop)).resolves.toMatchObject({ prompt: true });
+	});
+
+	it('asks about a session deleted from the history, even while it was being written', async () => {
+		let written!: () => void;
+		mocks.writeHistory.mockImplementation(() => new Promise<void>((done) => (written = done)));
+		pushCaption(caption(1, 'deleted'));
+		await vi.waitFor(() => expect(mocks.writeHistory).toHaveBeenCalled());
+		const deletion = sessionHistory.delete(mocks.writeHistory.mock.calls[0][0]);
+		written();
+		await deletion;
+
+		await expect(prepareClose(stop)).resolves.toMatchObject({ prompt: true });
+	});
+
+	// A restored document numbers its lines as the run that crashed did, so an id the history
+	// knows can be another line's.
+	it('asks about a transcript restored from the recovery copy', async () => {
+		pushCaption(caption(1, 'written'));
+		await sessionHistory.flush();
+		const { id } = get(transcript)[0];
+		restoreTranscript([{ id, text: 'recovered', sourceText: '', origin: 'microphone' }]);
+
+		await expect(prepareClose(stop)).resolves.toMatchObject({ prompt: true });
+	});
+
+	it('has every run of the transcript to vouch for', async () => {
+		pushCaption(caption(1, 'first run'));
+		applyStatus({ state: 'idle' });
+		beginSession();
+		startRunning();
+		pushCaption(caption(1, 'second run'));
+
+		await expect(prepareClose(stop)).resolves.toMatchObject({ prompt: false });
+		expect(files.size).toBe(2);
 	});
 });
 

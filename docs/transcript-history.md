@@ -45,6 +45,12 @@ avoid overwriting existing files. Unreadable sessions — and untimed sessions w
 selected — are skipped and counted. If any file fails, the rest still complete, the summary reports
 what failed and why, and failed deletions stay ticked so you can retry.
 
+With History on, quitting, signing out or shutting down does not ask about a transcript you have
+not saved, because it is already here: the app only writes the lines still waiting. It does ask
+when some of the transcript is not in the history: lines from before you turned it on, a transcript
+restored after a crash, a session you deleted here, or a write that failed. The transcript's
+**Unsaved** label is about a file of your own, so it stays until you save one.
+
 Files are local, unencrypted text with no automatic expiry and no upload. No audio, API keys,
 device names or application identities are saved. History and the single crash-recovery copy are
 independent; see the [privacy policy](privacy.md).

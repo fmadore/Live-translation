@@ -354,8 +354,8 @@ export function createHistoryCoordinator(
 	const deleted = new Set<string>();
 	const failed = new Map<string, SavedSession>();
 	const titles = new Map<string, string>();
-	/** How many of each session's lines and markers its file is known to hold. */
-	const written = new Map<string, { lines: number; markers: number }>();
+	/** How many of each session's lines and markers its file is known to hold, and their ids. */
+	const written = new Map<string, { lines: number; markers: number; ids: Set<number> }>();
 	async function write(snapshot: SavedSession) {
 		if (deleted.has(snapshot.id)) return;
 		const onDisk = written.get(snapshot.id);
@@ -374,7 +374,8 @@ export function createHistoryCoordinator(
 					encodeSessionAppend(snapshot, onDisk.lines, onDisk.markers)
 				);
 			}
-			written.set(snapshot.id, { lines: snapshot.lines.length, markers });
+			const ids = [...snapshot.lines, ...(snapshot.markers ?? [])].map(({ id }) => id);
+			written.set(snapshot.id, { lines: snapshot.lines.length, markers, ids: new Set(ids) });
 			failed.delete(snapshot.id);
 			onSaved(failed.size > 0);
 		} catch (error) {
@@ -496,6 +497,11 @@ export function createHistoryCoordinator(
 		flush() {
 			if (cancelScheduled()) persist();
 			return queue;
+		},
+		/** Whether a session's file holds the line or marker with this id: the core has answered
+		 *  for the write, and nothing has failed on that file or deleted it since. */
+		holds(id: number): boolean {
+			return [...written].some(([session, { ids }]) => !deleted.has(session) && ids.has(id));
 		},
 		rename(session: SavedSession, value: string) {
 			const title = value.trim().slice(0, 120);

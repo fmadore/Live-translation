@@ -3,7 +3,7 @@
 
 import { derived, get, writable } from 'svelte/store';
 import { cleanMarkerLabel, isDirty, newestDocumentId, NOTHING_SAVED } from './document';
-import { sessionHistory } from './history';
+import { historyEnabled, historyError, historyRevision, sessionHistory } from './history';
 import { options } from './preferences';
 import { noteActivity } from './sourceActivity';
 import { providerDetectsLanguage } from './providers';
@@ -72,6 +72,23 @@ export const savedPath = writable<string>('');
 export const transcriptDirty = derived(
 	[transcript, markers, savedLineId],
 	([lines, marks, saved]) => isDirty(lines, saved, marks)
+);
+
+/** Highest id restored from a recovery copy. A restored document keeps the ids of the run that
+ *  crashed, which this run may have given to lines of its own: what the history says of them is
+ *  not about these. */
+let restoredId = NOTHING_SAVED;
+
+/** True while closing would lose text: something in the log is neither in a file the operator
+ *  saved nor, with History on and none of its writes failing, in the history. The save badge and
+ *  Clear go by `transcriptDirty` all the same, as the operator may want a file elsewhere. */
+export const transcriptAtRisk = derived(
+	[transcript, markers, savedLineId, historyEnabled, historyError, historyRevision],
+	([lines, marks, saved, keeping, failure]) => {
+		const kept = ({ id }: { id: number }) =>
+			id <= saved || (keeping && !failure && id > restoredId && sessionHistory.holds(id));
+		return !(lines.every(kept) && marks.every(kept));
+	}
 );
 
 /** Record a successful write: everything logged up to now — the lines, and the markers that
@@ -266,9 +283,10 @@ export function clearTranscript() {
  *  above the snapshot so a later run cannot collide with them. */
 export function restoreTranscript(lines: TranscriptLine[], restored: TranscriptMarker[] = []) {
 	lineLanguages.clear();
+	restoredId = newestDocumentId(lines, restored);
 	transcript.set(lines);
 	markers.set(restored);
 	savedLineId.set(NOTHING_SAVED);
 	savedPath.set('');
-	nextLineId = Math.max(nextLineId, newestDocumentId(lines, restored) + 1);
+	nextLineId = Math.max(nextLineId, restoredId + 1);
 }

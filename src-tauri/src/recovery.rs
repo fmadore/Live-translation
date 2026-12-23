@@ -31,7 +31,10 @@ const RECOVERY_FILE: &str = "transcript.json";
 
 // The renderer orders operations; the core also excludes concurrent filesystem access,
 // including during shutdown. Hold this only on blocking threads, never across an await.
-static RECOVERY_IO: Mutex<()> = Mutex::new(());
+//
+// What it guards is whether the spool on disk is of the transcript now in the window. One that
+// has been read is not: it is on offer, and only the operator's answer may delete it.
+static RECOVERY_IO: Mutex<bool> = Mutex::new(false);
 
 /// A spool found on disk. `contents` is handed over verbatim for the front-end to parse;
 /// `path` is shown to the operator so they know exactly which file to delete.
@@ -83,23 +86,31 @@ fn legacy_recovery_path(app: &AppHandle) -> Option<PathBuf> {
 #[tauri::command]
 pub async fn write_recovery(app: AppHandle, contents: String) -> Result<String, AppError> {
     let path = recovery_path(&app, id::RECOVERY_WRITE)?;
-    blocking::run(move || {
-        let _io = lock(&RECOVERY_IO);
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| file_error(id::RECOVERY_WRITE, dir, e))?;
-        }
-        atomic_file::replace(&path, contents.as_bytes())
-            .map_err(|e| file_error(id::RECOVERY_WRITE, &path, e))?;
-        Ok(path.to_string_lossy().into_owned())
-    })
-    .await?
+    blocking::run(move || write_spool(&mut lock(&RECOVERY_IO), &path, &contents)).await?
+}
+
+/// What `write_recovery` does on its blocking thread. `ours` is what `RECOVERY_IO` guards, here
+/// and below.
+fn write_spool(ours: &mut bool, path: &Path, contents: &str) -> Result<String, AppError> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| file_error(id::RECOVERY_WRITE, dir, e))?;
+    }
+    atomic_file::replace(path, contents.as_bytes())
+        .map_err(|e| file_error(id::RECOVERY_WRITE, path, e))?;
+    *ours = true;
+    Ok(path.to_string_lossy().into_owned())
 }
 
 /// What `read_recovery` does on its blocking thread, given the two paths: discard an
 /// interrupted replacement, then read the current spool, and the legacy one only when the
 /// current one is absent. A spool that is not UTF-8 is not the renderer's, and fails as
 /// `error.recoveryRead` naming the file, which the operator can then delete.
-fn read_spool(path: &Path, legacy: Option<&Path>) -> Result<Option<StoredRecovery>, AppError> {
+fn read_spool(
+    ours: &mut bool,
+    path: &Path,
+    legacy: Option<&Path>,
+) -> Result<Option<StoredRecovery>, AppError> {
+    *ours = false;
     // An interrupted replacement never supersedes the last committed snapshot.
     atomic_file::discard_staging(path)
         .map_err(|error| file_error(id::RECOVERY_READ, &atomic_file::staging_path(path), error))?;
@@ -133,11 +144,7 @@ pub async fn read_recovery(app: AppHandle) -> Result<Option<StoredRecovery>, App
     // 1.2.0 to no prompt at all — the transcript still on disk, under a directory the app no
     // longer looks at.
     let legacy = legacy_recovery_path(&app);
-    blocking::run(move || {
-        let _io = lock(&RECOVERY_IO);
-        read_spool(&path, legacy.as_deref())
-    })
-    .await?
+    blocking::run(move || read_spool(&mut lock(&RECOVERY_IO), &path, legacy.as_deref())).await?
 }
 
 /// Delete the spool: on save, on clear, on discard, when recovery is switched off, and once
@@ -149,15 +156,34 @@ pub async fn clear_recovery(app: AppHandle) -> Result<(), AppError> {
     // deletable from it too. Clearing only the current path would leave the recovered
     // transcript on disk and offer it again at every launch.
     let legacy = legacy_recovery_path(&app);
-    blocking::run(move || {
-        let _io = lock(&RECOVERY_IO);
-        if let Some(legacy) = legacy {
-            atomic_file::remove(&legacy)
-                .map_err(|error| file_error(id::RECOVERY_DELETE, &legacy, error))?;
-        }
-        atomic_file::remove(&path).map_err(|error| file_error(id::RECOVERY_DELETE, &path, error))
-    })
-    .await?
+    blocking::run(move || clear_spool(&mut lock(&RECOVERY_IO), &path, legacy.as_deref())).await?
+}
+
+fn clear_spool(ours: &mut bool, path: &Path, legacy: Option<&Path>) -> Result<(), AppError> {
+    for path in legacy.into_iter().chain([path]) {
+        atomic_file::remove(path).map_err(|error| file_error(id::RECOVERY_DELETE, path, error))?;
+    }
+    *ours = false;
+    Ok(())
+}
+
+/// Delete the spool on a way out that loses nothing. With the transcript in the history the app
+/// closes without a question, so no answer has deleted it, and the next launch would offer to
+/// recover text that was never lost.
+pub fn retire(app: &AppHandle) {
+    let retired = recovery_path(app, id::RECOVERY_DELETE)
+        .and_then(|path| retire_spool(&mut lock(&RECOVERY_IO), &path));
+    if let Err(error) = retired {
+        tracing::warn!("the recovery copy stays, and will be offered: {error}");
+    }
+}
+
+fn retire_spool(ours: &mut bool, path: &Path) -> Result<(), AppError> {
+    if *ours {
+        clear_spool(ours, path, None)
+    } else {
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -204,7 +230,7 @@ mod tests {
         }
 
         fn read(&self) -> Result<Option<StoredRecovery>, AppError> {
-            read_spool(&self.current, Some(&self.legacy))
+            read_spool(&mut false, &self.current, Some(&self.legacy))
         }
     }
 
@@ -230,12 +256,41 @@ mod tests {
     fn the_legacy_spool_is_read_only_when_the_current_one_is_absent() {
         let scratch = Scratch::new("legacy");
         assert!(scratch.read().unwrap().is_none());
-        assert!(read_spool(&scratch.current, None).unwrap().is_none());
+        assert!(
+            read_spool(&mut false, &scratch.current, None)
+                .unwrap()
+                .is_none()
+        );
         std::fs::write(&scratch.legacy, "from 1.1.0").unwrap();
         let found = scratch.read().unwrap().unwrap();
         assert_eq!(found.contents, "from 1.1.0");
         // The prompt names the file the transcript came from, so Delete removes that one.
         assert_eq!(found.path, scratch.legacy.to_string_lossy());
+    }
+
+    /// Leaving with nothing to lose deletes the copy of the transcript in the window. One that an
+    /// earlier run left, or this window before it was reloaded, is on offer: closing on the
+    /// question must not answer it.
+    #[test]
+    fn leaving_deletes_the_windows_own_copy_and_never_one_on_offer() {
+        let scratch = Scratch::new("retire");
+        let path = &scratch.current;
+        let mut ours = false;
+        std::fs::write(path, "from a crash").unwrap();
+        retire_spool(&mut ours, path).unwrap();
+        assert!(path.exists(), "nobody has read it yet");
+
+        write_spool(&mut ours, path, "of this run").unwrap();
+        retire_spool(&mut ours, path).unwrap();
+        assert!(!path.exists());
+
+        write_spool(&mut ours, path, "of this run").unwrap();
+        assert!(read_spool(&mut ours, path, None).unwrap().is_some());
+        retire_spool(&mut ours, path).unwrap();
+        assert!(path.exists(), "it is on offer");
+
+        clear_spool(&mut ours, path, None).unwrap();
+        assert!(!path.exists() && !ours);
     }
 
     /// An interrupted replacement leaves a staging file beside the spool: it is removed before
@@ -252,7 +307,11 @@ mod tests {
         // A staging file alone is no spool.
         std::fs::remove_file(&scratch.current).unwrap();
         std::fs::write(&staging, "half-writ").unwrap();
-        assert!(read_spool(&scratch.current, None).unwrap().is_none());
+        assert!(
+            read_spool(&mut false, &scratch.current, None)
+                .unwrap()
+                .is_none()
+        );
         assert!(!staging.exists());
     }
 

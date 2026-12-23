@@ -100,8 +100,9 @@ those runs, not a real meeting.
   menu: AppKit asks the application delegate `applicationShouldTerminate:`, which tao does not
   implement, so the app ended at once and an unsaved transcript went with it.
   `lifecycle::guard_termination` adds the method to tao's delegate. With nothing to lose, or once
-  the operator has answered, the app ends straight away. With a live session or unsaved lines the
-  request is refused and the tray's Quit runs instead: the window comes to the front and asks.
+  the operator has answered, the app ends straight away. With a live session, or lines that are
+  neither saved nor in the history, the request is refused and the tray's Quit runs instead: the
+  window comes to the front and asks.
   For a **log-out, restart or shutdown** that means macOS stops it and says that Live Translation
   interrupted it, as it does for any application with an unsaved document; once the question is
   answered the app quits by itself, and the log-out has to be asked for again. A window that has
@@ -273,12 +274,14 @@ The speech samples ship inside the app:
       remembers the folder, asks before replacing an existing file, and writes a folder and file
       name with accents (`~/Documents/Données Frédérick/transcription.md`).
 - [ ] **Links:** the support link and the Zoom guide open in Safari.
-- [ ] **Quit:** with unsaved lines, ⌘Q asks about them; with a live session, it stops it first.
+- [ ] **Quit:** with unsaved lines and History off, ⌘Q asks about them; with a live session, it
+      stops it first.
       With *Keep running in the menu bar when I close this window* on, the red button hides the
       window; the menu-bar icon and the Dock icon bring it back.
 - [ ] **Quit from outside the app:** Quit in the Dock icon's menu, `osascript -e 'quit app "Live
-      Translation"'` and Apple menu → Log Out, each with nothing to lose (the app ends at once),
-      with unsaved lines and with a live session (the window comes forward and asks; macOS says
+      Translation"'` and Apple menu → Log Out, each with nothing to lose (the app ends at once; with
+      History on, unsaved lines count as nothing to lose), with unsaved lines and History off, and
+      with a live session (the window comes forward and asks; macOS says
       the log-out was interrupted). After Save or Discard the app quits, and the log-out then
       goes through. Cancel keeps the app and its transcript.
 - [ ] **Sleep:** with a session running, sleep the Mac (Apple menu → Sleep) and wake it over

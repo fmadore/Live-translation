@@ -101,12 +101,17 @@ The transcript is an explicit document with a saved state, not a scrolling side 
   save of an unchanged document stays saved while one further line makes it unsaved again.
   `clearTranscript` resets the marker with the text, because line ids keep climbing and a
   stale marker would make a later run's first lines look as if they were already saved.
+- **Unsaved vs at risk.** Quitting, the close guard and a sign-out go by `transcriptAtRisk`: a line
+  or marker that is in no file the operator saved and that the history does not hold. History
+  counts only while it is on and none of its writes is failing, and only for what the core has
+  answered for (`holds` in `src/lib/history.ts`): not for a line still queued, a session deleted
+  since, or a restored recovery copy. The save badge, Clear and the spool go by `transcriptDirty`.
 - **Optional recovery spool.** Off by default. When enabled, `src/lib/recovery.ts` writes the
   finalised lines to one file in the app's local data directory every few seconds while the
   document is unsaved; `recovery.rs` treats it as opaque UTF-8, and the format (caption fields
   only, intervals validated but optional) lives in `src/lib/document.ts`. It is deleted on
-  save, clear, discard, disable, and once a startup recovery offer is answered; a malformed or
-  truncated spool is deleted rather than shown. Save, Clear, Disable, Restore and Quit share
+  save, clear, discard, disable, once a startup recovery offer is answered, and on a way out with
+  nothing at risk; a malformed or truncated spool is deleted rather than shown. Save, Clear, Disable, Restore and Quit share
   one renderer queue: deletion invalidates queued snapshots and waits for an active write. The
   core serializes filesystem access, and writes and flushes a sibling staging file before
   replacing the committed snapshot, so a failed write preserves the previous one; startup and
@@ -738,15 +743,17 @@ them is a cheap path that skips a step:
    a decision rather than a mis-aimed click.
 4. **Stop and drain.** `stop_session` cancels capture and gives the providers a bounded window
    to hand over their last turn; `prepareClose` bounds the wait on that.
-5. **Finalize.** The in-flight turn is committed, then unsaved text gets Save / Discard /
-   Cancel. A save that fails keeps the app open.
+5. **Finalize.** The in-flight turn is committed and the history's last write awaited, then text
+   that would be lost gets Save / Discard / Cancel. A save that fails keeps the app open.
 6. **Exit.** `confirm_close` stops the session again, so releasing the capture devices does not
    depend on the renderer having got that far, then calls `app.exit(0)`. Every way out reaches
    `RunEvent::Exit`, where `lifecycle::release_everything` gives back the rest: the system-wide
-   keys, the loaded models and helpers, the keep-awake request and, on Linux, the clipboard.
+   keys, the loaded models and helpers, the keep-awake request and, on Linux, the clipboard. With
+   nothing to lose, the window closes without passing through the steps above, so the recovery copy
+   this run wrote is deleted there too.
 
-`CloseGuard` intercepts a close only while the front-end reports unsaved text, a live session,
-or the tray preference. Two rules stop it from ever producing a window that refuses to close:
+`CloseGuard` intercepts a close only while the front-end reports text that would be lost, a live
+session, or the tray preference. Two rules stop it from ever producing a window that refuses to close:
 it is off by default, and an interception that nothing acknowledges within `ACK_TIMEOUT` is
 released. On macOS the same guard answers Quit in the Dock and a log-out, which no window or menu
 sees ([macOS](macos.md)). On Windows it answers a sign-out, restart or shutdown the same way: the
