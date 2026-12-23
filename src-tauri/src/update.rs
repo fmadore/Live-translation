@@ -425,16 +425,11 @@ impl std::fmt::Display for Failure {
 /// a bounded request, no redirect, and a User-Agent that is the app's name and version and
 /// nothing else. GitHub refuses a request without one.
 fn client(timeout: Duration) -> reqwest::Result<Client> {
-    let builder = Client::builder()
-        // Plain HTTP exists only for the tests' loopback server.
-        .https_only(cfg!(not(test)))
+    crate::http::builder()
         .timeout(timeout)
         .redirect(reqwest::redirect::Policy::none())
-        .user_agent(concat!("LiveTranslation/", env!("CARGO_PKG_VERSION")));
-    // A developer's own proxy setting must not intercept the tests' loopback server.
-    #[cfg(test)]
-    let builder = builder.no_proxy();
-    builder.build()
+        .user_agent(concat!("LiveTranslation/", env!("CARGO_PKG_VERSION")))
+        .build()
 }
 
 /// The fields of GitHub's release object that matter here.
@@ -495,12 +490,6 @@ pub(crate) fn installed_from_github() -> bool {
 #[cfg(target_os = "linux")]
 pub(crate) fn installed_from_github() -> bool {
     !Path::new("/.flatpak-info").exists()
-}
-
-/// No other system has a release to be told about.
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-pub(crate) fn installed_from_github() -> bool {
-    false
 }
 
 #[cfg(windows)]

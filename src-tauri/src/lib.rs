@@ -24,6 +24,7 @@ mod gemini;
 mod glossary;
 mod history;
 mod hotkeys;
+mod http;
 mod lifecycle;
 mod links;
 mod log_file;

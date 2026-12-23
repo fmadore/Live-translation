@@ -8,12 +8,6 @@ use crate::types::AudioDevice;
 /// Bumped each time Windows reports an endpoint change, after the watcher's debounce.
 static CHANGES: AtomicU64 = AtomicU64::new(0);
 
-// Only the Windows, macOS and Linux watchers report changes; elsewhere the fallback interval
-// does the work.
-#[cfg_attr(
-    not(any(windows, target_os = "macos", target_os = "linux")),
-    allow(dead_code)
-)]
 fn note_change() {
     CHANGES.fetch_add(1, Ordering::Relaxed);
 }
@@ -68,15 +62,6 @@ pub fn park_while_present(
         }
     }
     Ok(())
-}
-
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-#[allow(
-    clippy::unnecessary_wraps,
-    reason = "the Windows build's signature, which can fail"
-)]
-pub fn list_outputs() -> anyhow::Result<Vec<AudioDevice>> {
-    Ok(Vec::new())
 }
 
 #[cfg(target_os = "linux")]
@@ -338,9 +323,6 @@ mod tests {
         .unwrap();
     }
 }
-
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-pub fn watch(_app: tauri::AppHandle) {}
 
 /// Linux: cpal's PulseAudio host does not pass the server's change events on, so a worker
 /// lists the devices every couple of seconds and, when what the lists show has changed (a

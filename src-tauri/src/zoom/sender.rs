@@ -49,17 +49,12 @@ impl Default for Timing {
 
 /// The client every request of a share goes through.
 pub(super) fn client(timing: &Timing) -> reqwest::Result<Client> {
-    let client = Client::builder()
-        // Plain HTTP exists only for the tests' loopback server.
-        .https_only(cfg!(not(test)))
+    crate::http::builder()
         .connect_timeout(timing.request)
         // Zoom answers a caption itself. A redirect would turn the POST into a GET elsewhere,
         // taking the token along in the URL, and lose the caption on the way.
-        .redirect(reqwest::redirect::Policy::none());
-    // A developer's own proxy setting must not intercept the tests' loopback server.
-    #[cfg(test)]
-    let client = client.no_proxy();
-    client.build()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
 }
 
 /// One caption waiting for the sender.

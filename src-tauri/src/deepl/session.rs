@@ -100,16 +100,11 @@ fn describe(status: u16, message: &str) -> String {
 
 /// The client every session request of one source goes through.
 pub fn client() -> reqwest::Result<Client> {
-    let client = Client::builder()
-        // Plain HTTP exists only for the tests' loopback server.
-        .https_only(cfg!(not(test)))
+    crate::http::builder()
         .connect_timeout(CONNECT_TIMEOUT)
         // A redirect would carry the request somewhere DeepL did not answer from.
-        .redirect(reqwest::redirect::Policy::none());
-    // A developer's own proxy setting must not intercept the tests' loopback server.
-    #[cfg(test)]
-    let client = client.no_proxy();
-    client.build()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
 }
 
 /// `Authorization: DeepL-Auth-Key <key>`, marked sensitive so no `Debug` prints it.

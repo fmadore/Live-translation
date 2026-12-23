@@ -226,11 +226,6 @@ pub fn set_no_activate(window: &WebviewWindow, enabled: bool) {
             tracing::warn!("could not change who stacks the overlay: {error}");
         }
     }
-
-    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-    {
-        let _ = (window, enabled);
-    }
 }
 
 #[cfg(target_os = "macos")]

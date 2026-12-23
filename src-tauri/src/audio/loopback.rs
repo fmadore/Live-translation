@@ -64,18 +64,6 @@ impl TapFormat {
     }
 }
 
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-pub fn run_system_loopback(
-    _device_id: Option<String>,
-    _capture: super::applications::SystemCapture,
-    _target_rate: u32,
-    _level_tx: Sender<AudioLevel>,
-    _chunk_tx: crate::audio::sink::AudioSink,
-    _cancel: &CancellationToken,
-) -> Result<()> {
-    anyhow::bail!("System (loopback) capture is only supported on Windows, macOS and Linux")
-}
-
 #[cfg(target_os = "linux")]
 #[allow(
     clippy::needless_pass_by_value,
