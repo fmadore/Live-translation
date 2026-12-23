@@ -63,6 +63,7 @@ impl AppPage {
 
 /// `page` as Windows Settings is asked for it.
 #[cfg(windows)]
+#[expect(clippy::unnecessary_wraps, reason = "Linux has no such address")]
 fn settings_page(page: SettingsPage) -> Option<&'static str> {
     Some(match page {
         SettingsPage::Sound | SettingsPage::SystemAudio => "ms-settings:sound",
@@ -73,6 +74,7 @@ fn settings_page(page: SettingsPage) -> Option<&'static str> {
 /// `page` as System Settings is asked for it. Apple does not document these addresses; one it
 /// no longer knows opens System Settings where it was last left.
 #[cfg(target_os = "macos")]
+#[expect(clippy::unnecessary_wraps, reason = "Linux has no such address")]
 fn settings_page(page: SettingsPage) -> Option<&'static str> {
     Some(match page {
         SettingsPage::Sound => "x-apple.systempreferences:com.apple.preference.sound",
