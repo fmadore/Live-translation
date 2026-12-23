@@ -124,7 +124,8 @@ export const fr: Messages = {
 		shortcutDictate: 'Dicter dans le presse-papiers / arrêter et copier',
 		shortcutOverlay: 'Afficher / masquer la surimpression',
 		shortcutSize: 'Agrandir / réduire les sous-titres',
-		shortcutDirection: 'Permuter les deux premiers favoris avant de démarrer avec F2',
+		shortcutDirection:
+			'Basculer la langue des sous-titres entre vos deux premiers favoris, avant de démarrer',
 		shortcutPause: 'Mettre en pause / reprendre les sous-titres',
 		shortcutMarker: 'Ajouter un repère à la transcription pendant le sous-titrage',
 		shortcutFind: 'Rechercher dans la transcription, dans l’onglet Transcription',
@@ -524,7 +525,7 @@ export const fr: Messages = {
 
 		geminiLanguageHint:
 			'Gemini écrit les sous-titres dans la langue parlée. Choisissez-la si vous la connaissez, pour fiabiliser les phrases courtes. La détection automatique suit un orateur qui change de langue.',
-		flipHint: 'Permuter les deux premiers favoris avant de démarrer avec',
+		flipHint: 'Avant de démarrer, basculez entre vos deux premiers favoris avec',
 		demoLanguageHint:
 			'Choisissez la langue de la démonstration intégrée. Ce mode illustre la surimpression et l’export ; il n’écoute pas la salle.',
 
@@ -1022,10 +1023,10 @@ export const fr: Messages = {
 	key: {
 		title: (name: string) => `Clé ${name}`,
 		saved:
-			'Enregistrée dans le Gestionnaire d’informations d’identification Windows · lue uniquement par le cœur Rust',
+			'Enregistrée dans le Gestionnaire d’informations d’identification Windows · transmise uniquement au fournisseur',
 		desc: {
 			before:
-				'Enregistrée dans le Gestionnaire d’informations d’identification Windows, utilisée uniquement depuis le cœur Rust. Nécessite l’accès à',
+				'Enregistrée dans le Gestionnaire d’informations d’identification Windows et transmise uniquement au fournisseur. Nécessite l’accès à',
 			after: '.'
 		},
 		/** Under the DeepL key field: Voice is not on DeepL's free API. */

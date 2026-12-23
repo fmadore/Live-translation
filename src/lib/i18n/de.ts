@@ -122,7 +122,8 @@ export const de: Messages = {
 		shortcutDictate: 'In die Zwischenablage diktieren / stoppen und kopieren',
 		shortcutOverlay: 'Overlay ein- / ausblenden',
 		shortcutSize: 'Untertitel vergrößern / verkleinern',
-		shortcutDirection: 'Vor dem Start die ersten beiden Favoriten tauschen mit F2',
+		shortcutDirection:
+			'Untertitelsprache zwischen Ihren ersten beiden Favoriten wechseln, vor dem Start',
 		shortcutPause: 'Untertitel pausieren / fortsetzen',
 		shortcutMarker: 'Während der Untertitelung eine Marke ins Transkript setzen',
 		shortcutFind: 'Im Transkript suchen, auf dem Reiter Transkript',
@@ -520,7 +521,7 @@ export const de: Messages = {
 
 		geminiLanguageHint:
 			'Gemini schreibt Untertitel in der gesprochenen Sprache. Wählen Sie sie, wenn Sie sie kennen: Kurze Sätze werden dann sicherer erkannt. Die automatische Erkennung folgt Sprechenden, die die Sprache wechseln.',
-		flipHint: 'Vor dem Start die ersten beiden Favoriten tauschen mit',
+		flipHint: 'Vor dem Start zwischen Ihren ersten beiden Favoriten wechseln mit',
 		demoLanguageHint:
 			'Wählen Sie die Sprache der integrierten Demonstration. Dieser Modus führt Overlay und Export vor; er hört den Raum nicht ab.',
 
@@ -1015,10 +1016,11 @@ export const de: Messages = {
 
 	key: {
 		title: (name: string) => `${name}-Schlüssel`,
-		saved: 'In der Windows-Anmeldeinformationsverwaltung gespeichert · nur vom Rust-Kern gelesen',
+		saved:
+			'In der Windows-Anmeldeinformationsverwaltung gespeichert · nur an den Anbieter gesendet',
 		desc: {
 			before:
-				'In der Windows-Anmeldeinformationsverwaltung gespeichert, nur vom Rust-Kern verwendet. Benötigt Zugriff auf',
+				'In der Windows-Anmeldeinformationsverwaltung gespeichert und nur an den Anbieter gesendet. Benötigt Zugriff auf',
 			after: '.'
 		},
 		/** Under the DeepL key field: Voice is not on DeepL's free API. */

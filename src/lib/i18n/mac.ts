@@ -71,9 +71,9 @@ export const macEn: MacMessages = {
 		privacy: 'Sharing sends caption text to Zoom, even when captions are made on this Mac.'
 	},
 	key: {
-		saved: 'Saved in the macOS Keychain · read only by the Rust core',
+		saved: 'Saved in the macOS Keychain · sent only to the provider',
 		desc: {
-			before: 'Stored in the macOS Keychain, used only from the Rust core. Needs access to'
+			before: 'Stored in the macOS Keychain and sent only to the provider. Needs access to'
 		},
 		removePrompt: {
 			body: (name: string) =>
@@ -139,7 +139,7 @@ export const macFr: MacMessages = {
 			'Un périphérique audio est absent ; celui par défaut de macOS est sélectionné. Vérifiez-le avant de démarrer.'
 	},
 	theme: {
-		note: '« Système » suit l’apparence claire ou sombre de macOS. La surimpression des sous-titres garde ses propres couleurs.'
+		note: '« Système » suit l’apparence claire ou sombre de macOS. La surimpression des sous-titres garde ses propres couleurs.'
 	},
 	textSize: {
 		note: 'Agrandit ou réduit le texte de cette fenêtre. La surimpression des sous-titres garde sa propre taille.'
@@ -173,10 +173,10 @@ export const macFr: MacMessages = {
 			'Le partage envoie le texte des sous-titres à Zoom, même quand ils sont produits sur ce Mac.'
 	},
 	key: {
-		saved: 'Enregistrée dans le trousseau macOS · lue uniquement par le cœur Rust',
+		saved: 'Enregistrée dans le trousseau macOS · transmise uniquement au fournisseur',
 		desc: {
 			before:
-				'Enregistrée dans le trousseau macOS, utilisée uniquement depuis le cœur Rust. Nécessite l’accès à'
+				'Enregistrée dans le trousseau macOS et transmise uniquement au fournisseur. Nécessite l’accès à'
 		},
 		removePrompt: {
 			body: (name: string) =>
@@ -276,10 +276,10 @@ export const macDe: MacMessages = {
 			'Beim Teilen wird Untertiteltext an Zoom gesendet, auch wenn die Untertitel auf diesem Mac entstehen.'
 	},
 	key: {
-		saved: 'Im macOS-Schlüsselbund gespeichert · nur vom Rust-Kern gelesen',
+		saved: 'Im macOS-Schlüsselbund gespeichert · nur an den Anbieter gesendet',
 		desc: {
 			before:
-				'Im macOS-Schlüsselbund gespeichert, nur vom Rust-Kern verwendet. Benötigt Zugriff auf'
+				'Im macOS-Schlüsselbund gespeichert und nur an den Anbieter gesendet. Benötigt Zugriff auf'
 		},
 		removePrompt: {
 			body: (name: string) =>

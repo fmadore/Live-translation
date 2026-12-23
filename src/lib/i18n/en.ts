@@ -120,7 +120,8 @@ export const en = {
 		shortcutDictate: 'Dictate to clipboard / stop and copy',
 		shortcutOverlay: 'Show / hide overlay',
 		shortcutSize: 'Increase / decrease caption size',
-		shortcutDirection: 'Swap the first two favourites before starting with F2',
+		shortcutDirection:
+			'Switch the caption language between your first two favourites, before starting',
 		shortcutPause: 'Pause / resume captions',
 		shortcutMarker: 'Add a marker to the transcript while captioning',
 		shortcutFind: 'Find in the transcript, on the Transcript tab',
@@ -558,7 +559,7 @@ export const en = {
 		/** Step 04 with Gemini Transcribe, under its spoken-language picker. */
 		geminiLanguageHint:
 			'Gemini writes subtitles in the language being spoken. Choose it when you know it, to steady short sentences. Automatic detection follows a speaker who changes language.',
-		flipHint: 'Swap the first two favourites before starting with',
+		flipHint: 'Before starting, switch between your first two favourites with',
 		demoLanguageHint:
 			'Choose the bundled demonstration language. This mode demonstrates the overlay and export; it does not listen to the room.',
 
@@ -1073,9 +1074,9 @@ export const en = {
 
 	key: {
 		title: (name: string) => `${name} key`,
-		saved: 'Saved in Windows Credential Manager · read only by the Rust core',
+		saved: 'Saved in Windows Credential Manager · sent only to the provider',
 		desc: {
-			before: 'Stored in Windows Credential Manager, used only from the Rust core. Needs access to',
+			before: 'Stored in Windows Credential Manager and sent only to the provider. Needs access to',
 			after: '.'
 		},
 		/** Under the DeepL key field: Voice is not on DeepL's free API. */

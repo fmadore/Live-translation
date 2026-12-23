@@ -179,10 +179,10 @@ describe('French typography', () => {
 		]);
 	});
 
-	it('uses a non-breaking space before its double punctuation', () => {
+	it('uses a non-breaking space before its double punctuation and inside its quotation marks', () => {
 		for (const message of [...strings(fr), ...strings(macFr), ...strings(linuxFr)]) {
-			expect(message, `"${message}" has an ordinary space before its punctuation`).not.toMatch(
-				/ [:;?!]/
+			expect(message, `"${message}" has an ordinary space beside its punctuation`).not.toMatch(
+				/ [:;?!»]|« /
 			);
 		}
 	});

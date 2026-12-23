@@ -52,9 +52,9 @@ export const linuxEn: LinuxMessages = {
 		privacy: 'Sharing sends caption text to Zoom, even when captions are made on this computer.'
 	},
 	key: {
-		saved: 'Saved in the system keyring · read only by the Rust core',
+		saved: 'Saved in the system keyring · sent only to the provider',
 		desc: {
-			before: 'Stored in the system keyring, used only from the Rust core. Needs access to'
+			before: 'Stored in the system keyring and sent only to the provider. Needs access to'
 		},
 		removePrompt: {
 			body: (name: string) =>
@@ -110,7 +110,7 @@ export const linuxFr: LinuxMessages = {
 			'Un périphérique audio est absent ; celui par défaut du système est sélectionné. Vérifiez-le avant de démarrer.'
 	},
 	theme: {
-		note: '« Système » suit le style clair ou sombre de votre bureau. La surimpression des sous-titres garde ses propres couleurs.'
+		note: '« Système » suit le style clair ou sombre de votre bureau. La surimpression des sous-titres garde ses propres couleurs.'
 	},
 	textSize: {
 		note: 'Agrandit ou réduit le texte de cette fenêtre. La surimpression des sous-titres garde sa propre taille.'
@@ -136,10 +136,10 @@ export const linuxFr: LinuxMessages = {
 			'Le partage envoie le texte des sous-titres à Zoom, même quand ils sont produits sur cet ordinateur.'
 	},
 	key: {
-		saved: 'Enregistrée dans le trousseau du système · lue uniquement par le cœur Rust',
+		saved: 'Enregistrée dans le trousseau du système · transmise uniquement au fournisseur',
 		desc: {
 			before:
-				'Enregistrée dans le trousseau du système, utilisée uniquement depuis le cœur Rust. Nécessite l’accès à'
+				'Enregistrée dans le trousseau du système et transmise uniquement au fournisseur. Nécessite l’accès à'
 		},
 		removePrompt: {
 			body: (name: string) =>
@@ -220,10 +220,10 @@ export const linuxDe: LinuxMessages = {
 			'Beim Teilen wird Untertiteltext an Zoom gesendet, auch wenn die Untertitel auf diesem Computer entstehen.'
 	},
 	key: {
-		saved: 'Im Schlüsselbund des Systems gespeichert · nur vom Rust-Kern gelesen',
+		saved: 'Im Schlüsselbund des Systems gespeichert · nur an den Anbieter gesendet',
 		desc: {
 			before:
-				'Im Schlüsselbund des Systems gespeichert, nur vom Rust-Kern verwendet. Benötigt Zugriff auf'
+				'Im Schlüsselbund des Systems gespeichert und nur an den Anbieter gesendet. Benötigt Zugriff auf'
 		},
 		removePrompt: {
 			body: (name: string) =>
