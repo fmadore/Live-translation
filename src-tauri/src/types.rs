@@ -342,6 +342,12 @@ pub struct StartOptions {
     /// the engine, so switching away and back does not lose it.
     #[serde(default)]
     pub glossary: Vec<String>,
+    /// DeepL's own answer to that list: a glossary and spoken terms in the operator's account,
+    /// chosen by name (`deepl::vocabulary`). Kept whatever the engine, like `glossary`.
+    #[serde(default)]
+    pub deepl_glossary: Option<DeepLGlossary>,
+    #[serde(default)]
+    pub deepl_spoken_terms: Option<DeepLSpokenTerms>,
     /// Quick dictation to clipboard: captures the microphone alone, skips the caption overlay
     /// and Zoom sharing, and never alters the meeting transcript or history. Per-launch only.
     #[serde(default)]
@@ -350,6 +356,32 @@ pub struct StartOptions {
 
 fn graphics_by_default() -> bool {
     true
+}
+
+/// A glossary in the operator's DeepL account.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeepLGlossary {
+    pub id: String,
+    pub name: String,
+    /// The caption languages it has entries for. DeepL applies it to those alone.
+    pub into: Vec<TargetLanguage>,
+}
+
+/// A collection of spoken terms there: names that DeepL then hears as they are written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeepLSpokenTerms {
+    pub id: String,
+    pub name: String,
+}
+
+/// What the account holds, by name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeepLVocabulary {
+    pub glossaries: Vec<DeepLGlossary>,
+    pub spoken_terms: Vec<DeepLSpokenTerms>,
 }
 
 /// Continue one source of the running session with another engine, from the operator's

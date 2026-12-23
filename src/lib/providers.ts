@@ -116,7 +116,8 @@ export function engineName(
 /** Whether the engine takes the setup's names and terms: Gemini Live Translate's
  *  `systemInstruction`, Voxtral's `context_bias`, Gemini Transcribe's `customVocabulary`,
  *  OpenAI's `keywords`, Qwen's `translation.corpus.phrases` and Whisper's decoder prompt.
- *  OpenAI translation and DeepL document no vocabulary field.
+ *  OpenAI translation documents no vocabulary field, and DeepL takes what the operator keeps in
+ *  their account instead (`DeepLVocabulary.svelte`).
  *  Mirrors `Provider::takes_glossary`. */
 export function providerTakesGlossary(provider: Provider): boolean {
 	return (

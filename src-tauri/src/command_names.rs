@@ -20,6 +20,7 @@ pub const COMMANDS: &[&str] = &[
     "has_api_key",
     "set_api_key",
     "clear_api_key",
+    "deepl_vocabulary",
     "ondevice_readiness",
     "whisper_cpu_support",
     "whisper_models",

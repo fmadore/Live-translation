@@ -30,6 +30,15 @@ function oneOf<T extends string>(allowed: readonly T[], value: unknown, fallback
 		: fallback;
 }
 
+const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+/** What names something in the operator's DeepL account, or null for anything else. The core
+ *  checks the id again at Start (`deepl::validate_vocabulary`). */
+function inDeepLAccount(value: unknown): { id: string; name: string } | null {
+	const { id, name } = (value ?? {}) as { id?: unknown; name?: unknown };
+	return typeof id === 'string' && id && typeof name === 'string' ? { id, name } : null;
+}
+
 /** Read the persisted setup. Absent, unparseable or non-object storage yields the first-run
  *  defaults; otherwise each field falls back to its own default when missing or outside its
  *  union. A stored mode/provider pair that violates `providerCanTranslate` discards the whole
@@ -60,6 +69,8 @@ export function normalizeStartOptions(parsed: unknown): StartOptions {
 	// Voxtral's names and terms come back whatever the engine, so a detour through another one
 	// keeps them. Absent when empty: no list and an emptied one mean the same thing.
 	const glossary = normalizeGlossary(stored.glossary);
+	const deeplGlossary = inDeepLAccount(stored.deeplGlossary);
+	const deeplSpokenTerms = inDeepLAccount(stored.deeplSpokenTerms);
 	// The spoken language, from Whisper's list, comes back with Whisper's choices, and with
 	// every engine that takes a spoken-language hint (Gemini Transcribe, OpenAI subtitles).
 	const spokenLanguage =
@@ -94,6 +105,17 @@ export function normalizeStartOptions(parsed: unknown): StartOptions {
 				? (stored.secondTargetLanguage as TargetLanguage)
 				: null,
 		...(glossary.length ? { glossary } : {}),
+		...(deeplGlossary
+			? {
+					deeplGlossary: {
+						...deeplGlossary,
+						into: TARGET_LANGUAGES.filter((code) =>
+							listOf((stored.deeplGlossary as { into?: unknown }).into).includes(code)
+						)
+					}
+				}
+			: {}),
+		...(deeplSpokenTerms ? { deeplSpokenTerms } : {}),
 		...(stored.dropMicEcho === true ? { dropMicEcho: true } : {}),
 		// Remember the privacy choice, never restore a PID across app launches.
 		...((stored.systemCapture as { kind?: string } | null)?.kind === 'application'

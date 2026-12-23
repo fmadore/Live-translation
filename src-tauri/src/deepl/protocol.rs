@@ -22,6 +22,12 @@ pub struct SessionRequest<'a> {
     /// One code: one session per caption language, like every other engine's lanes. DeepL
     /// takes up to five, so a later version could share one session between both lanes.
     pub target_languages: [&'a str; 1],
+    /// The glossary its translations follow, by id. DeepL takes up to ten.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub glossary_ids: Option<[&'a str; 1]>,
+    /// The spoken terms its transcription spells as written, by id.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spoken_terms_id: Option<&'a str>,
 }
 
 impl<'a> SessionRequest<'a> {
@@ -31,6 +37,8 @@ impl<'a> SessionRequest<'a> {
             message_format: "json",
             source_language_mode: "auto",
             target_languages: [target],
+            glossary_ids: None,
+            spoken_terms_id: None,
         }
     }
 }

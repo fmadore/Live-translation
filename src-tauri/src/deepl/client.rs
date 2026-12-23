@@ -66,6 +66,9 @@ pub struct DeepLConfig {
     /// `https://api.deepl.com`, or a loopback server in the tests.
     pub api_base: String,
     pub target: TargetLanguage,
+    /// The ids of the glossary and the spoken terms in the operator's account, if any.
+    pub glossary_id: Option<String>,
+    pub spoken_terms_id: Option<String>,
     pub origin: Origin,
 }
 
@@ -378,7 +381,12 @@ impl RealtimeProtocol for DeepLClient {
             }
         }
         self.session_over();
-        let ticket = session::request(&http, &api_base, &auth, &SessionRequest::translate(target))
+        let request = SessionRequest {
+            glossary_ids: self.config.glossary_id.as_deref().map(|id| [id]),
+            spoken_terms_id: self.config.spoken_terms_id.as_deref(),
+            ..SessionRequest::translate(target)
+        };
+        let ticket = session::request(&http, &api_base, &auth, &request)
             .await
             .map_err(Refusal::into_prepare_error)?;
         self.accept(ticket);

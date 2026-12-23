@@ -36,6 +36,12 @@ pub(super) fn validate_start(options: &StartOptions) -> Result<()> {
     if options.provider.takes_glossary() {
         glossary::validate(&options.glossary)?;
     }
+    if options.provider == Provider::DeepL {
+        crate::deepl::validate_vocabulary(
+            options.deepl_glossary.as_ref(),
+            options.deepl_spoken_terms.as_ref(),
+        )?;
+    }
     anyhow::ensure!(
         options.target_language.supported_by(options.provider),
         "{:?} does not support caption language {}",
@@ -360,6 +366,25 @@ mod tests {
         assert!(translate(serde_json::json!(["Voxtral", " "])).is_err());
         // Kept with the setup for when such an engine is chosen again, not sent anywhere else.
         assert!(start("ondevice", serde_json::json!([" "])).is_ok());
+    }
+
+    #[test]
+    fn the_deepl_vocabulary_is_checked_for_deepl_alone() {
+        let start = |provider: &str, id: &str| {
+            let options: StartOptions = serde_json::from_value(serde_json::json!({
+                "source": "microphone",
+                "targetLanguage": "fr",
+                "provider": provider,
+                "mode": "translate",
+                "deeplGlossary": { "id": id, "name": "Board", "into": ["fr"] },
+            }))
+            .unwrap();
+            validate_start(&options)
+        };
+        assert!(start("deepl", "def3a26b-3e84-45b3-84ae-0c0aaf3525f7").is_ok());
+        let error = start("deepl", "../usage").unwrap_err().to_string();
+        assert!(error.contains("choose them again"), "{error}");
+        assert!(start("openai", "../usage").is_ok());
     }
 
     #[test]

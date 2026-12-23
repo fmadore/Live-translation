@@ -21,7 +21,7 @@ use crate::openai::{
     DEFAULT_OPENAI_TRANSLATE_MODEL, OpenAiConfig, OpenAiTranscribeConfig,
 };
 use crate::qwen::{DEFAULT_QWEN_HOST, DEFAULT_QWEN_MODEL, QwenConfig};
-use crate::types::{Provider, TargetLanguage};
+use crate::types::{DeepLGlossary, Provider, StartOptions, TargetLanguage};
 
 /// The selected provider's endpoint and model, with any environment overrides applied.
 ///
@@ -67,6 +67,9 @@ pub(super) enum ProviderSettings {
     },
     DeepL {
         host: String,
+        /// The glossary and spoken terms in the operator's account; see `with_deepl_vocabulary`.
+        glossary: Option<DeepLGlossary>,
+        spoken_terms_id: Option<String>,
     },
     Qwen {
         host: String,
@@ -78,6 +81,31 @@ pub(super) enum ProviderSettings {
     Whisper,
 }
 
+/// Pointing a client at another server is a development tool. In a release build a stray
+/// variable, or a `.env` in some parent directory, would otherwise be enough to send the
+/// operator's API key somewhere else.
+fn server(name: &str, default: &str, var: impl Fn(&str) -> Option<String>) -> String {
+    var(name)
+        .filter(|_| cfg!(debug_assertions))
+        .unwrap_or_else(|| default.to_string())
+}
+
+/// Where DeepL is asked for sessions, and for what the operator's account holds.
+pub fn deepl_api_base() -> String {
+    let host = server("DEEPL_API_HOST", DEFAULT_DEEPL_HOST, |name| {
+        std::env::var(name).ok()
+    });
+    format!("https://{host}")
+}
+
+/// The id of the glossary for a session that captions into `target`: of two caption languages,
+/// only the one it has entries for gets it.
+fn glossary_into(glossary: Option<&DeepLGlossary>, target: TargetLanguage) -> Option<String> {
+    glossary
+        .filter(|glossary| glossary.into.contains(&target))
+        .map(|glossary| glossary.id.clone())
+}
+
 impl ProviderSettings {
     pub(super) fn resolve(provider: Provider) -> Result<Self> {
         Self::resolve_with(provider, |name| std::env::var(name).ok())
@@ -85,16 +113,7 @@ impl ProviderSettings {
 
     fn resolve_with(provider: Provider, var: impl Fn(&str) -> Option<String>) -> Result<Self> {
         let value = |name: &str, default: &str| var(name).unwrap_or_else(|| default.to_string());
-        // Pointing a client at another server is a development tool. In a release build a
-        // stray variable, or a `.env` in some parent directory, would otherwise be enough to
-        // send the operator's API key somewhere else.
-        let host = |name: &str, default: &str| {
-            if cfg!(debug_assertions) {
-                value(name, default)
-            } else {
-                default.to_string()
-            }
-        };
+        let host = |name: &str, default: &str| server(name, default, &var);
         Ok(match provider {
             Provider::Gemini => Self::Gemini {
                 host: host("GEMINI_WS_HOST", DEFAULT_HOST),
@@ -136,6 +155,8 @@ impl ProviderSettings {
             // refused before a session starts (`secrets::check_plan`).
             Provider::DeepL => Self::DeepL {
                 host: host("DEEPL_API_HOST", DEFAULT_DEEPL_HOST),
+                glossary: None,
+                spoken_terms_id: None,
             },
             Provider::Qwen => Self::Qwen {
                 host: host("QWEN_WS_HOST", DEFAULT_QWEN_HOST),
@@ -174,6 +195,24 @@ impl ProviderSettings {
                 glossary: terms, ..
             } => *terms = first(Provider::Qwen),
             Self::OpenAi { .. } | Self::DeepL { .. } | Self::OnDevice | Self::Whisper => {}
+        }
+        self
+    }
+
+    /// Add the glossary and the spoken terms chosen from the operator's DeepL account, which
+    /// `options::validate_start` has checked. No other engine has them.
+    pub(super) fn with_deepl_vocabulary(mut self, options: &StartOptions) -> Self {
+        if let Self::DeepL {
+            glossary,
+            spoken_terms_id,
+            ..
+        } = &mut self
+        {
+            glossary.clone_from(&options.deepl_glossary);
+            *spoken_terms_id = options
+                .deepl_spoken_terms
+                .as_ref()
+                .map(|terms| terms.id.clone());
         }
         self
     }
@@ -292,11 +331,17 @@ impl ProviderSettings {
                 }
                 .into_client(),
             ),
-            Self::DeepL { host } => io.spawn_realtime(
+            Self::DeepL {
+                host,
+                glossary,
+                spoken_terms_id,
+            } => io.spawn_realtime(
                 DeepLConfig {
                     api_key,
                     api_base: format!("https://{host}"),
                     target,
+                    glossary_id: glossary_into(glossary.as_ref(), target),
+                    spoken_terms_id: spoken_terms_id.clone(),
                     origin,
                 }
                 .into_client(),
@@ -379,16 +424,54 @@ mod tests {
     }
 
     #[test]
+    fn deepl_gets_the_vocabulary_chosen_from_the_account_and_no_other_engine_does() {
+        let options: StartOptions = serde_json::from_value(serde_json::json!({
+            "source": "microphone",
+            "targetLanguage": "fr",
+            "secondTargetLanguage": "de",
+            "provider": "deepl",
+            "mode": "translate",
+            "deeplGlossary": { "id": "g-1", "name": "Board", "into": ["fr", "fr-CA"] },
+            "deeplSpokenTerms": { "id": "t-1", "name": "Speakers" },
+        }))
+        .unwrap();
+        let settings = |provider| {
+            ProviderSettings::resolve_with(provider, |_| None)
+                .unwrap()
+                .with_deepl_vocabulary(&options)
+        };
+        let ProviderSettings::DeepL {
+            glossary,
+            spoken_terms_id,
+            ..
+        } = settings(Provider::DeepL)
+        else {
+            panic!("wrong provider settings")
+        };
+        assert_eq!(spoken_terms_id.as_deref(), Some("t-1"));
+        let into = |target| glossary_into(glossary.as_ref(), target);
+        assert_eq!(into(TargetLanguage::Fr).as_deref(), Some("g-1"));
+        assert_eq!(into(TargetLanguage::FrCa).as_deref(), Some("g-1"));
+        assert_eq!(into(TargetLanguage::De), None);
+        assert_eq!(
+            settings(Provider::Qwen),
+            ProviderSettings::resolve_with(Provider::Qwen, |_| None).unwrap()
+        );
+    }
+
+    #[test]
     fn deepl_uses_the_paid_host_unless_a_debug_build_points_it_elsewhere() {
         let none = |_: &str| None;
         assert_eq!(
             ProviderSettings::resolve_with(Provider::DeepL, none).unwrap(),
             ProviderSettings::DeepL {
-                host: "api.deepl.com".into()
+                host: "api.deepl.com".into(),
+                glossary: None,
+                spoken_terms_id: None,
             }
         );
         let env = |name: &str| (name == "DEEPL_API_HOST").then(|| "localhost:9000".to_string());
-        let ProviderSettings::DeepL { host } =
+        let ProviderSettings::DeepL { host, .. } =
             ProviderSettings::resolve_with(Provider::DeepL, env).unwrap()
         else {
             panic!("wrong provider settings")

@@ -563,6 +563,22 @@ export const en = {
 		demoLanguageHint:
 			'Choose the bundled demonstration language. This mode demonstrates the overlay and export; it does not listen to the room.',
 
+		/** Step 04, with DeepL: what the operator keeps in their DeepL account. */
+		deepl: {
+			heading: 'Glossary and spoken terms',
+			glossary: 'Glossary',
+			spokenTerms: 'Spoken terms',
+			none: 'None',
+			refresh: 'Read my DeepL account',
+			asking: 'Asking DeepL…',
+			empty: 'Your DeepL account has none yet.',
+			gone: (name: string) => `“${name}” is no longer in your DeepL account.`,
+			/** `languages`: caption languages of the session, by name. */
+			notInto: (name: string, languages: string) =>
+				`“${name}” has no entries for: ${languages}. It is not used there.`,
+			hint: 'Made on DeepL’s website, in your account. A glossary sets how a term is translated, spoken terms how a name is heard. Applies from the next Start.'
+		},
+
 		/** Step 04: the names and terms the engine is asked to favour for the session. */
 		glossary: {
 			heading: 'Names and terms',
@@ -1349,6 +1365,8 @@ export const en = {
 		providerRejected: 'The provider rejected the connection — check the API key and model access',
 		deeplPaidPlan:
 			'DeepL Voice needs a paid DeepL API plan; free API keys, which end in :fx, cannot open a voice session',
+		deeplVocabulary: 'DeepL did not list the glossaries and spoken terms of your account',
+		deeplNoKey: 'Save your DeepL API key first: the lists come from your account',
 		providerStopped: 'The provider ended the session',
 		providerReconnecting: 'The connection dropped; reconnecting',
 		zoomLink:

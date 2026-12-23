@@ -28,8 +28,9 @@ DeepL Voice transcribes speech and translates it in one session. The app uses it
 the spoken language (`source_language_mode: "auto"`, no `source_language`), so the operator
 picks no spoken language, and the caption is the translation. The source transcript goes to the
 operator's monitor as `source`. There is no DeepL subtitle (same-language) variant in this
-version, and the engine takes no glossary (`takes_glossary` is false): DeepL's glossaries and
-spoken terms are account objects referenced by id, not a word list sent with the session.
+version. The engine takes no list of names and terms (`takes_glossary` is false): DeepL's
+[glossaries and spoken terms](#glossaries-and-spoken-terms) are kept in the account and named by
+id, not sent with the session.
 
 - **Audio:** 16 kHz mono PCM16 little-endian, `audio/pcm;encoding=s16le;rate=16000`, in the
   100 ms chunks every capture path produces (3,200 bytes, inside DeepL's 50–250 ms
@@ -77,6 +78,33 @@ The answer is `{ streaming_url, token, session_id }`: for example
 `wss://api.deepl.com/v3/voice/realtime/connect` and a one-time token. `formality` is not sent
 (the app has no setting for it, and DeepL's default applies). `X-DeepL-Reporting-Tag` is not
 sent.
+
+### Glossaries and spoken terms
+
+DeepL's two kinds of vocabulary live in the operator's account, where its website and its API see
+the same ones ([glossaries](https://developers.deepl.com/docs/customize/managing-glossaries),
+[spoken terms](https://developers.deepl.com/docs/customize/improving-transcription-with-spoken-terms)).
+A session names them by id, in two more fields of the request above:
+
+```json
+{"glossary_ids":["def3a26b-3e84-45b3-84ae-0c0aaf3525f7"],"spoken_terms_id":"0b1f9d3c-…"}
+```
+
+The setup offers them by name (`src/lib/DeepLVocabulary.svelte`). The `deepl_vocabulary` command
+asks for both lists at once, 15 seconds at most, when the operator opens that part of step 04 or
+presses its button, and never on its own (`deepl/vocabulary.rs`):
+
+- `GET /v3/glossaries`: of each, the id, the name and the languages its dictionaries translate
+  into. A dictionary has a root code (`FR`, `ZH`) and serves every variant of it, so the core
+  works out which caption languages of the app that is.
+- `GET /v3/spoken-terms`: of each, the id and the name. A 403 or 404 means a plan without them,
+  and lists none.
+
+The setup saves the choice with its name, so that it can be shown without asking DeepL again. A
+session gets the glossary only if it captions into a language the glossary has entries for; one
+that has none from the language DeepL then hears is not applied, in DeepL's words. DeepL takes up
+to ten glossaries, highest priority first; the app sends one. Neither list, nor a session with
+either field, has been tried with a real key.
 
 ### Open the socket
 

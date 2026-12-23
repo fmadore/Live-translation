@@ -44,6 +44,7 @@ use capture::{CaptureTarget, join_threads, spawn_level_forwarder};
 use options::{caption_languages, is_live, session_origins, validate_start};
 use preflight::ActiveTest;
 use settings::ProviderSettings;
+pub use settings::deepl_api_base;
 
 const CLIENT_DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -333,6 +334,7 @@ impl SessionManager {
         };
         let settings = ProviderSettings::resolve(provider)?
             .with_glossary(&options.glossary)
+            .with_deepl_vocabulary(&options)
             .with_spoken_language(options.spoken_language.as_deref());
         // Made before the model loads, so discarding (and quitting) also ends a load that hangs.
         let abort = CancellationToken::new();

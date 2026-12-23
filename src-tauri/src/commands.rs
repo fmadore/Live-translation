@@ -12,13 +12,16 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::audio::list_input_devices;
 use crate::blocking;
+use crate::deepl;
 use crate::errors::{AppError, id};
 use crate::ondevice::{self, OnDeviceReadiness};
 use crate::overlay::{self, OVERLAY_LABEL};
 use crate::secrets;
-use crate::session::{SessionManager, capture_lost};
+use crate::session::{SessionManager, capture_lost, deepl_api_base};
 use crate::textscale;
-use crate::types::{AudioDevice, AudioSource, Provider, SourceSwitch, StartOptions, events};
+use crate::types::{
+    AudioDevice, AudioSource, DeepLVocabulary, Provider, SourceSwitch, StartOptions, events,
+};
 
 #[tauri::command]
 pub async fn list_microphones() -> Result<Vec<AudioDevice>, AppError> {
@@ -33,6 +36,22 @@ pub async fn list_outputs() -> Result<Vec<AudioDevice>, AppError> {
 #[tauri::command]
 pub async fn has_api_key(provider: Provider) -> Result<bool, AppError> {
     blocking::run_as(id::KEYCHAIN, move || secrets::has_api_key(provider)).await
+}
+
+/// The glossaries and spoken terms in the operator's DeepL account, for the setup to offer.
+#[tauri::command]
+pub async fn deepl_vocabulary() -> Result<DeepLVocabulary, AppError> {
+    let key = blocking::run_as(id::KEYCHAIN, || {
+        secrets::has_api_key(Provider::DeepL)?
+            .then(|| secrets::resolve_api_key(Provider::DeepL))
+            .transpose()
+    })
+    .await?
+    .ok_or_else(|| AppError::complete(id::DEEPL_NO_KEY))?;
+    secrets::check_plan(Provider::DeepL, &key).map_err(|_| paid_plan_required())?;
+    deepl::vocabulary(&deepl_api_base(), &key)
+        .await
+        .map_err(|error| AppError::with(id::DEEPL_VOCABULARY, error))
 }
 
 #[tauri::command]

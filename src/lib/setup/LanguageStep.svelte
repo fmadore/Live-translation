@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DeepLVocabulary from '../DeepLVocabulary.svelte';
 	import GlossaryList from '../GlossaryList.svelte';
 	import LanguagePicker from '../LanguagePicker.svelte';
 	import whisperLanguages from '../whisperLanguages.json';
@@ -72,6 +73,12 @@
 	let glossaryToggled = $state<boolean | null>(null);
 	const glossaryCount = $derived(($options.glossary ?? []).length);
 	const glossaryOpen = $derived(glossaryToggled ?? glossaryCount > 0);
+
+	let deeplToggled = $state<boolean | null>(null);
+	const deeplChoices = $derived(
+		[$options.deeplGlossary?.name, $options.deeplSpokenTerms?.name].filter(Boolean)
+	);
+	const deeplOpen = $derived(deeplToggled ?? deeplChoices.length > 0);
 </script>
 
 <section class="rail-section">
@@ -179,6 +186,17 @@
 			ontoggle={(next) => (glossaryToggled = next)}
 		>
 			<GlossaryList {locked} />
+		</Disclosure>
+	{:else if $options.provider === 'deepl'}
+		<Disclosure
+			title={$t.rail.deepl.heading}
+			summary={deeplChoices.join(' · ') || $t.rail.deepl.none}
+			open={deeplOpen}
+			ontoggle={(next) => (deeplToggled = next)}
+		>
+			<!-- Opened by the operator, it asks DeepL. Open from the start, because something was
+			     chosen before, it waits to be asked. -->
+			<DeepLVocabulary {locked} ask={deeplToggled === true} />
 		</Disclosure>
 	{/if}
 </section>

@@ -17,6 +17,24 @@ it('keeps the echo filter only when it was turned on', () => {
 	expect(normalizeStartOptions(saved)).not.toHaveProperty('dropMicEcho');
 });
 
+// The core refuses to start with a language it does not know, or an id that is not one.
+it('keeps what was chosen from the DeepL account, whatever the engine, if it can be used', () => {
+	const saved = { source: 'both', mode: 'translate', provider: 'gemini', targetLanguage: 'fr' };
+	const deeplGlossary = { id: 'g-1', name: 'Board', into: ['fr', 'xx', 7, 'de'] };
+	const deeplSpokenTerms = { id: 't-1', name: 'Speakers', extra: true };
+	const kept = normalizeStartOptions({ ...saved, deeplGlossary, deeplSpokenTerms });
+	expect(kept.deeplGlossary).toEqual({ id: 'g-1', name: 'Board', into: ['fr', 'de'] });
+	expect(kept.deeplSpokenTerms).toEqual({ id: 't-1', name: 'Speakers' });
+	for (const odd of [null, 'g-1', [], { id: '', name: 'Board' }, { id: 'g-1' }]) {
+		const read = normalizeStartOptions({ ...saved, deeplGlossary: odd, deeplSpokenTerms: odd });
+		expect(read).not.toHaveProperty('deeplGlossary');
+		expect(read).not.toHaveProperty('deeplSpokenTerms');
+	}
+	expect(
+		normalizeStartOptions({ ...saved, deeplGlossary: { id: 'g-1', name: 'Board' } })
+	).toHaveProperty('deeplGlossary.into', []);
+});
+
 it('restores application scope without restoring an old process identity', () => {
 	storing({
 		source: 'both',

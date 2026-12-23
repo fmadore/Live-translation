@@ -525,6 +525,20 @@ export const de: Messages = {
 		demoLanguageHint:
 			'Wählen Sie die Sprache der integrierten Demonstration. Dieser Modus führt Overlay und Export vor; er hört den Raum nicht ab.',
 
+		deepl: {
+			heading: 'Glossar und gesprochene Begriffe',
+			glossary: 'Glossar',
+			spokenTerms: 'Gesprochene Begriffe',
+			none: 'Keine',
+			refresh: 'Mein DeepL-Konto lesen',
+			asking: 'DeepL wird gefragt …',
+			empty: 'In Ihrem DeepL-Konto gibt es noch keine.',
+			gone: (name) => `„${name}“ ist nicht mehr in Ihrem DeepL-Konto.`,
+			notInto: (name, languages) =>
+				`„${name}“ hat keine Einträge für: ${languages}. Dort wird es nicht verwendet.`,
+			hint: 'Anzulegen auf der Website von DeepL, in Ihrem Konto. Ein Glossar legt fest, wie ein Begriff übersetzt wird, gesprochene Begriffe, wie ein Name gehört wird. Gilt ab dem nächsten Start.'
+		},
+
 		/** Step 04: the names and terms the engine is asked to favour for the session. */
 		glossary: {
 			heading: 'Namen und Begriffe',
@@ -1284,6 +1298,9 @@ export const de: Messages = {
 			'Der Anbieter hat die Verbindung abgelehnt – prüfen Sie den API-Schlüssel und den Modellzugriff',
 		deeplPaidPlan:
 			'DeepL Voice erfordert einen kostenpflichtigen DeepL-API-Tarif; kostenlose API-Schlüssel, die auf :fx enden, können keine Sprachsitzung öffnen',
+		deeplVocabulary:
+			'DeepL hat die Glossare und gesprochenen Begriffe Ihres Kontos nicht aufgelistet',
+		deeplNoKey: 'Speichern Sie zuerst Ihren DeepL-API-Schlüssel: Die Listen kommen aus Ihrem Konto',
 		providerStopped: 'Der Anbieter hat die Sitzung beendet',
 		providerReconnecting: 'Die Verbindung wurde unterbrochen; Neuverbindung läuft',
 		zoomLink:

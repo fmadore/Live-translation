@@ -282,11 +282,35 @@ export interface StartOptions {
 	 *  Absent or empty means none. Within the limits in `glossary.ts`, which the core checks
 	 *  again at Start. */
 	glossary?: string[];
+	/** DeepL's own answer to that list: a glossary and spoken terms in the operator's account,
+	 *  chosen by name (`DeepLVocabulary.svelte`). Kept whatever the engine, like `glossary`. */
+	deeplGlossary?: DeepLGlossary | null;
+	deeplSpokenTerms?: DeepLSpokenTerms | null;
 	/** Quick dictation to clipboard: captures the microphone alone, skips the caption overlay
 	 *  and Zoom sharing, and leaves the meeting transcript untouched. Per-launch only: never
 	 *  persisted into the options store. Keep in sync with `StartOptions` in
 	 *  `src-tauri/src/types.rs`. */
 	dictate?: boolean;
+}
+
+/** A glossary in the operator's DeepL account. */
+interface DeepLGlossary {
+	id: string;
+	name: string;
+	/** The caption languages it has entries for. DeepL applies it to those alone. */
+	into: TargetLanguage[];
+}
+
+/** A collection of spoken terms there: names that DeepL then hears as they are written. */
+interface DeepLSpokenTerms {
+	id: string;
+	name: string;
+}
+
+/** What the account holds, by name (`deepl_vocabulary`). */
+export interface DeepLVocabulary {
+	glossaries: DeepLGlossary[];
+	spokenTerms: DeepLSpokenTerms[];
 }
 
 /** Continue one source of the running session with another engine, from the fallback banner

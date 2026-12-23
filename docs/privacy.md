@@ -357,7 +357,10 @@ With **DeepL** (translation only), audio from your chosen sources and the target
 are streamed to DeepL SE (Cologne, Germany) while the session runs, and DeepL returns the source
 transcript and translation. Your DeepL key stays in Windows Credential Manager, the macOS
 Keychain or your Linux desktop's keyring and goes only to DeepL. DeepL Voice requires a paid DeepL API plan; the app refuses
-free-plan keys without sending audio.
+free-plan keys without sending audio. When you open **Glossary and spoken terms** in the setup, the
+app asks DeepL, with your key, for those in your account, and reads their names and languages, not
+their entries. The one you choose is saved with your setup by its name and DeepL's id for it, and
+each session sends DeepL that id.
 
 With **Qwen LiveTranslate** (translation only), audio from your chosen sources, the target caption
 language and any names and terms you entered are streamed to Alibaba Cloud Model Studio in the

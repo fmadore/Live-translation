@@ -13,6 +13,7 @@
     "allow-has-api-key",
     "allow-set-api-key",
     "allow-clear-api-key",
+    "allow-deepl-vocabulary",
     "allow-ondevice-readiness",
     "allow-whisper-cpu-support",
     "allow-whisper-models",

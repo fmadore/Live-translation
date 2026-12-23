@@ -14,18 +14,21 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{WebSocketStream, accept_hdr_async};
 use tokio_util::sync::CancellationToken;
 
+use super::super::vocabulary;
 use super::*;
 use crate::audio::AudioChunk;
 use crate::errors::id;
 use crate::realtime::Signal;
 use crate::realtime::test_support::{Emitted, Harness, handshake};
-use crate::types::{Caption, SessionState, StatusUpdate};
+use crate::types::{Caption, DeepLVocabulary, SessionState, StatusUpdate};
 
 fn config(api_base: &str) -> DeepLConfig {
     DeepLConfig {
         api_key: "deepl-test".into(),
         api_base: api_base.into(),
         target: TargetLanguage::Es,
+        glossary_id: None,
+        spoken_terms_id: None,
         origin: Origin::Microphone,
     }
 }
@@ -632,7 +635,12 @@ impl Rest {
 
     /// Answer the next request with `status` and a JSON `body`.
     async fn answer(&self, status: &str, body: &str) -> Request {
-        let (mut stream, request) = self.receive().await;
+        let (stream, request) = self.receive().await;
+        Self::respond(stream, status, body).await;
+        request
+    }
+
+    async fn respond(mut stream: TcpStream, status: &str, body: &str) {
         let response = format!(
             "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\
              X-Trace-ID: trace-test\r\nConnection: close\r\n\r\n{body}",
@@ -640,7 +648,6 @@ impl Rest {
         );
         stream.write_all(response.as_bytes()).await.unwrap();
         let _ = stream.shutdown().await;
-        request
     }
 
     /// Read the next request and close the connection without answering it.
@@ -839,6 +846,99 @@ async fn a_session_is_requested_resumed_after_a_drop_and_drained_on_stop() {
     client.expect(Event::Caption("Adiós.".into(), true)).await;
     assert_eq!(peer.recv().await, "<close>");
     client.finished().await;
+}
+
+/// DeepL's own example answers, one glossary more, and what the setup is offered of them: names
+/// and ids, by name. The two lists are asked for at once, so they arrive in either order.
+#[tokio::test]
+async fn the_accounts_glossaries_and_spoken_terms_are_listed_by_name() {
+    const GLOSSARIES: &str = r#"{"glossaries":[
+        {"glossary_id":"def3a26b-3e84-45b3-84ae-0c0aaf3525f7","name":"My Glossary",
+         "dictionaries":[{"source_lang":"EN","target_lang":"DE","entry_count":1},
+                         {"source_lang":"DE","target_lang":"EN","entry_count":2}],
+         "creation_time":"2021-08-03T14:16:18.329Z"},
+        {"glossary_id":"7c4f1080-cfe2-41d4-8269-0e6ec15a0354","name":"budget",
+         "dictionaries":[{"source_lang":"en","target_lang":"fr","entry_count":40}]}]}"#;
+    const TERMS: &str = r#"{"spoken_terms":[
+        {"spoken_terms_id":"0b1f9d3c-2f5e-4d0f-9f39-6f8f2b7f9a11","name":"Technical Terms",
+         "term_lists":[{"lang":"en","entry_count":3}],
+         "creation_time":"2025-08-03T14:16:18.329Z"}]}"#;
+    async fn listed(terms: (&str, &str)) -> anyhow::Result<DeepLVocabulary> {
+        let rest = Rest::bind().await;
+        let base = rest.base.clone();
+        let asking = tokio::spawn(async move { vocabulary(&base, "deepl-test").await });
+        for _ in 0..2 {
+            let (stream, request) = rest.receive().await;
+            assert!(
+                request
+                    .headers
+                    .contains("authorization: deepl-auth-key deepl-test"),
+                "{}",
+                request.headers
+            );
+            let (status, body) = match request.line.as_str() {
+                "GET /v3/glossaries HTTP/1.1" => ("200 OK", GLOSSARIES),
+                "GET /v3/spoken-terms HTTP/1.1" => terms,
+                line => panic!("unexpected {line}"),
+            };
+            Rest::respond(stream, status, body).await;
+        }
+        timeout(GUARD, asking).await.unwrap().unwrap()
+    }
+
+    let found = listed(("200 OK", TERMS)).await.unwrap();
+    let names = |found: &DeepLVocabulary| -> Vec<String> {
+        found.glossaries.iter().map(|g| g.name.clone()).collect()
+    };
+    assert_eq!(names(&found), ["budget", "My Glossary"]);
+    use TargetLanguage as L;
+    assert_eq!(found.glossaries[0].into, [L::Fr, L::FrCa]);
+    assert_eq!(found.glossaries[1].into, [L::En, L::EnGb, L::De]);
+    assert_eq!(
+        found.glossaries[1].id,
+        "def3a26b-3e84-45b3-84ae-0c0aaf3525f7"
+    );
+    assert_eq!(found.spoken_terms.len(), 1);
+    assert_eq!(found.spoken_terms[0].name, "Technical Terms");
+
+    // A plan without spoken terms still offers its glossaries.
+    let refused = ("403 Forbidden", r#"{"message":"Not in your plan"}"#);
+    let found = listed(refused).await.unwrap();
+    assert_eq!(names(&found), ["budget", "My Glossary"]);
+    assert!(found.spoken_terms.is_empty());
+
+    // Anything else is said in DeepL's words, and never with the key.
+    let down = ("503 Service Unavailable", r#"{"message":"Try later"}"#);
+    let error = format!("{:#}", listed(down).await.unwrap_err());
+    assert_eq!(error, "HTTP 503: Try later");
+    let odd = format!("{:#}", listed(("200 OK", "[]")).await.unwrap_err());
+    assert!(odd.contains("list of spoken terms"), "{odd}");
+}
+
+/// A session names the glossary and the spoken terms by id, and each only when there is one.
+#[tokio::test]
+async fn a_session_asks_for_the_chosen_glossary_and_spoken_terms() {
+    let request = async |glossary: Option<&str>, terms: Option<&str>| {
+        let rest = Rest::bind().await;
+        let mut client = DeepLConfig {
+            glossary_id: glossary.map(str::to_owned),
+            spoken_terms_id: terms.map(str::to_owned),
+            ..config(&rest.base)
+        }
+        .into_client();
+        let (request, prepared) = tokio::join!(
+            rest.answer("200 OK", r#"{"streaming_url":"wss://x","token":"t"}"#),
+            client.prepare()
+        );
+        assert!(prepared.is_ok());
+        serde_json::from_str::<serde_json::Value>(&request.body).unwrap()
+    };
+    let body = request(Some("g-1"), Some("t-1")).await;
+    assert_eq!(body["glossary_ids"], serde_json::json!(["g-1"]));
+    assert_eq!(body["spoken_terms_id"], "t-1");
+    let body = request(None, None).await;
+    assert!(body.get("glossary_ids").is_none());
+    assert!(body.get("spoken_terms_id").is_none());
 }
 
 /// One message concludes a sentence and carries the tentative start of the next, then DeepL
@@ -1153,6 +1253,8 @@ async fn live_probe() {
         api_key,
         api_base: format!("https://{DEFAULT_DEEPL_HOST}"),
         target,
+        glossary_id: None,
+        spoken_terms_id: None,
         origin: Origin::Microphone,
     };
     let samples = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-en.wav"))

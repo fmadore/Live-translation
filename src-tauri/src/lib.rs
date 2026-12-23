@@ -242,6 +242,7 @@ pub fn run() {
             commands::has_api_key,
             commands::set_api_key,
             commands::clear_api_key,
+            commands::deepl_vocabulary,
             commands::ondevice_readiness,
             commands::whisper_cpu_support,
             commands::whisper_models,

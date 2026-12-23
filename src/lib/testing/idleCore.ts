@@ -11,6 +11,7 @@ import type { Placement } from '../profiles';
 import type {
 	ApplicationList,
 	AudioDevice,
+	DeepLVocabulary,
 	GlobalShortcutStatus,
 	OnDeviceReadiness,
 	StoredRecovery,
@@ -47,6 +48,7 @@ export const IDLE_CORE: Readonly<Record<string, CommandHandler>> = {
 	list_outputs: (): AudioDevice[] => [{ id: 'render-1', name: 'Room speakers', isDefault: true }],
 	list_applications: (): ApplicationList => ({ supported: true, applications: [] }),
 	has_api_key: () => false,
+	deepl_vocabulary: (): DeepLVocabulary => ({ glossaries: [], spokenTerms: [] }),
 	ondevice_readiness: (): OnDeviceReadiness => ({
 		ready: true,
 		engine: 'built-in-demo',
