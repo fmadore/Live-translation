@@ -268,6 +268,12 @@ recording, and `a_late_final_for_a_stranded_segment_is_not_captioned_twice` cove
 final, which has not been seen on the wire. When the final comes first, as it does for every
 other segment, `ACTIVITY_END` finds nothing pending and does nothing.
 
+The runner can close a line in the middle of its segment as well, when no text has come for three
+seconds: after a stall of the network, or when only the final is late. The server says all of a
+segment each time, so through 2.6.0 the words then came a second time, alone or with what followed
+them. The client now remembers what the segment has in closed lines and captions only the rest
+(`a_segment_closed_in_the_middle_is_not_captioned_twice`).
+
 ### Why VERBATIM, not SMART
 
 The [guide](https://ai.google.dev/gemini-api/docs/live-api/live-transcribe) says that in SMART

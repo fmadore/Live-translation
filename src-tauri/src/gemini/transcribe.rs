@@ -20,6 +20,7 @@ use crate::realtime::{
     CaptionUpdate, Keepalive, MessageOutcome, RealtimeProtocol, TurnAccumulator, parse_or_log,
 };
 use crate::types::Origin;
+use crate::whisper::reconcile::unspaced;
 use crate::whisper::vad::Vad;
 
 pub const DEFAULT_TRANSCRIBE_MODEL: &str = "gemini-transcribe-live-1";
@@ -279,7 +280,8 @@ impl GeminiTranscribeConfig {
         let hybrid_vad = self.vad.clone().map(|vad| HybridVad::new(Box::new(vad)));
         GeminiTranscribeClient {
             config: self,
-            closed_without_final: false,
+            captioned: String::new(),
+            ended: false,
             hybrid_vad,
         }
     }
@@ -288,7 +290,8 @@ impl GeminiTranscribeConfig {
     fn into_client_with_gate(self, gate: Box<dyn SpeechGate>) -> GeminiTranscribeClient {
         GeminiTranscribeClient {
             config: self,
-            closed_without_final: false,
+            captioned: String::new(),
+            ended: false,
             hybrid_vad: Some(HybridVad::new(gate)),
         }
     }
@@ -297,13 +300,38 @@ impl GeminiTranscribeConfig {
 /// The client: its configuration, and what it knows of the speech segment under way.
 pub struct GeminiTranscribeClient {
     config: GeminiTranscribeConfig,
-    /// The last segment ended (`ACTIVITY_END`) with no final, so its interim text was made its
-    /// caption. A final that still arrives before the next segment opens is that segment's,
-    /// and is not captioned twice. Cleared by the next `ACTIVITY_START`, the next interim, or a
-    /// new connection.
-    closed_without_final: bool,
+    /// What the segment under way has said in lines that are closed. A line closes without a final
+    /// when the segment ends without one (`ACTIVITY_END`), and when the runner has seen nothing
+    /// new for `FINALIZE_AFTER`. The server says all of a segment each time, so whatever it still
+    /// says of this one is captioned from there on (`after_captioned`).
+    captioned: String,
+    /// Whether that segment has ended: an interim then belongs to the next, and a final is this
+    /// one's whatever it says.
+    ended: bool,
     /// Client-side Silero pause detector for Hybrid VAD (`audioStreamEnd: true` at real pauses).
     hybrid_vad: Option<HybridVad>,
+}
+
+impl GeminiTranscribeClient {
+    /// Nothing of the segment under way is in a closed line: a new one, or a new connection.
+    fn next_segment(&mut self) {
+        self.captioned.clear();
+        self.ended = false;
+    }
+
+    /// Take what is in closed lines off the text the server now has for the segment.
+    fn leave_out_captioned(&mut self, said: &mut String) {
+        match after_captioned(&self.captioned, said) {
+            // Those lines are remembered as the server words them now, to compare with next time.
+            Some(at) => {
+                let rest = said.split_off(at);
+                self.captioned = std::mem::replace(said, rest);
+            }
+            None if self.ended => said.clear(),
+            // Another segment, though nothing said that it had begun.
+            None => self.captioned.clear(),
+        }
+    }
 }
 
 impl RealtimeProtocol for GeminiTranscribeClient {
@@ -384,7 +412,7 @@ impl RealtimeProtocol for GeminiTranscribeClient {
         };
 
         if msg.setup_complete.is_some() {
-            self.closed_without_final = false;
+            self.next_segment();
             if let Some(vad) = &mut self.hybrid_vad {
                 vad.reset();
             }
@@ -399,13 +427,14 @@ impl RealtimeProtocol for GeminiTranscribeClient {
         // last interim text becomes its caption instead.
         if let Some(activity) = &msg.voice_activity {
             match activity.kind.as_str() {
-                ACTIVITY_START => self.closed_without_final = false,
+                ACTIVITY_START => self.next_segment(),
                 ACTIVITY_END => {
                     if let Some(vad) = &mut self.hybrid_vad {
                         vad.on_segment_closed();
                     }
+                    self.ended = true;
                     if !acc.is_empty() {
-                        self.closed_without_final = true;
+                        self.before_finalize(acc);
                         return MessageOutcome::activity(CaptionUpdate::Final);
                     }
                 }
@@ -413,18 +442,32 @@ impl RealtimeProtocol for GeminiTranscribeClient {
             }
         }
 
-        let Some(content) = msg.server_content else {
+        let Some(mut content) = msg.server_content else {
             return MessageOutcome::default();
         };
-        if content.interim_input_transcription.is_some() {
-            self.closed_without_final = false;
-        } else if self.closed_without_final && content.input_transcription.is_some() {
-            return MessageOutcome::default();
+        if content.interim_input_transcription.is_some() && self.ended {
+            self.next_segment();
         }
-        if content.input_transcription.is_some()
-            && let Some(vad) = &mut self.hybrid_vad
-        {
-            vad.on_segment_closed();
+        let is_final = content.input_transcription.is_some();
+        let said = content
+            .input_transcription
+            .as_mut()
+            .or(content.interim_input_transcription.as_mut());
+        let nothing_new = match said {
+            Some(said) if !self.captioned.is_empty() => {
+                self.leave_out_captioned(&mut said.text);
+                said.text.is_empty() && acc.is_empty()
+            }
+            _ => false,
+        };
+        if is_final {
+            if let Some(vad) = self.hybrid_vad.as_mut().filter(|_| !self.ended) {
+                vad.on_segment_closed();
+            }
+            self.next_segment();
+        }
+        if nothing_new {
+            return MessageOutcome::default();
         }
 
         // Empty finalized captions retract speculative text in both windows and the pending
@@ -438,6 +481,11 @@ impl RealtimeProtocol for GeminiTranscribeClient {
 
     fn finalize_after(&self) -> Option<Duration> {
         Some(FINALIZE_AFTER)
+    }
+
+    /// The line closes before the server is done with its segment: see `captioned`.
+    fn before_finalize(&mut self, acc: &mut TurnAccumulator) {
+        self.captioned.push_str(&acc.text);
     }
 }
 
@@ -495,6 +543,39 @@ fn apply_transcription(
         return Some(false);
     }
     None
+}
+
+/// Where a segment's `text` goes on after `captioned`, the part of it that is in closed lines, as a
+/// byte offset. Compared without case, spacing or punctuation. The last words of an interim are the
+/// ones that change, so it goes on from the start of the word in which the two part. `None` when
+/// less than half of `captioned` is there: another segment's text, or this one's worded anew.
+fn after_captioned(captioned: &str, text: &str) -> Option<usize> {
+    fn letters(text: &str) -> impl Iterator<Item = char> {
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+    }
+    let mut said = letters(captioned);
+    let (mut shared, mut word, mut in_word) = (0, 0, false);
+    let mut rest = text.len();
+    for (at, c) in text.char_indices() {
+        if c.is_whitespace() {
+            in_word = false;
+            continue;
+        }
+        if !in_word || unspaced(c) {
+            (word, in_word) = (at, true);
+        }
+        if !c.is_alphanumeric() {
+            continue;
+        }
+        if !c.to_lowercase().all(|c| said.next() == Some(c)) {
+            rest = word;
+            break;
+        }
+        shared += 1;
+    }
+    (2 * shared >= letters(captioned).count()).then_some(rest)
 }
 
 /// Fewer words than this in a final, and it is taken as it is: a short final that matches the
@@ -1010,6 +1091,112 @@ mod client_tests {
         );
         // A segment's end with nothing pending is not a caption.
         assert_eq!(h.send(END).caption, CaptionUpdate::None);
+    }
+
+    /// The runner closes a line when nothing has come for three seconds, and the server may still
+    /// have more to say of that segment. It says all of it each time, so what the line had must not
+    /// come again with the rest.
+    #[test]
+    fn a_segment_closed_in_the_middle_is_not_captioned_twice() {
+        use crate::realtime::test_support::Harness;
+        #[derive(Debug)]
+        enum Step {
+            Start,
+            Interim(&'static str),
+            /// Three seconds without a frame.
+            Stall,
+            End,
+            Final(&'static str),
+        }
+        use Step::{End, Final, Interim, Stall, Start};
+        let cases: [(&[Step], &[&str]); 6] = [
+            // Only the final was late.
+            (
+                &[
+                    Start,
+                    Interim("We will meet on Friday"),
+                    Stall,
+                    Final("We will meet on Friday."),
+                    End,
+                ],
+                &["We will meet on Friday"],
+            ),
+            // The speaker went on, and stopped as long again. The first line ends on a word that was
+            // only half heard.
+            (
+                &[
+                    Start,
+                    Interim("We will meet on Fri"),
+                    Stall,
+                    Interim("We will meet on Friday, and then"),
+                    Stall,
+                    Interim("We will meet on Friday, and then decide who"),
+                    Final("We will meet on Friday, and then decide who goes."),
+                    End,
+                ],
+                &[
+                    "We will meet on Fri",
+                    "Friday, and then",
+                    "decide who goes.",
+                ],
+            ),
+            // No interim came for the last words, and the end of the segment came before its final.
+            (
+                &[Start, Interim("Yes"), Stall, End, Final("Yes, on Friday.")],
+                &["Yes", "on Friday."],
+            ),
+            // No spaces between words.
+            (
+                &[
+                    Interim("金曜日に会いま"),
+                    Stall,
+                    Final("金曜日に会います。そして決めます。"),
+                ],
+                &["金曜日に会いま", "す。そして決めます。"],
+            ),
+            // The next segment is another, though it begins with the same words, and so is one that
+            // does not, when nothing says that it has begun.
+            (
+                &[
+                    Start,
+                    Interim("Yes"),
+                    Stall,
+                    End,
+                    Start,
+                    Interim("Yes, on"),
+                    Final("Yes, on Friday."),
+                ],
+                &["Yes", "Yes, on Friday."],
+            ),
+            (
+                &[
+                    Start,
+                    Interim("The budget"),
+                    Stall,
+                    Interim("The plan is"),
+                    Final("The plan is this."),
+                ],
+                &["The budget", "The plan is this."],
+            ),
+        ];
+        for (steps, expected) in cases {
+            let mut h = Harness::new(client());
+            for step in steps {
+                match step {
+                    Start => h.send(START),
+                    Interim(text) => h.send(&interim_frame(text)),
+                    End => h.send(END),
+                    Final(text) => h.send(&final_frame(text)),
+                    Stall => {
+                        h.finalize_idle();
+                        continue;
+                    }
+                };
+            }
+            let finals = h.captions.iter().filter(|caption| caption.final_);
+            let lines: Vec<_> = finals.map(|caption| caption.text.as_str()).collect();
+            assert_eq!(lines, expected, "{steps:?}");
+        }
     }
 
     /// The last segment of `live_probe::every_frame_of_continuous_speech` on 24 November 2026:
