@@ -319,7 +319,8 @@
 		pointer-events: none;
 	}
 	/* The key as secondary text: the button's own colour and face, set off by a hairline of
-	   that colour so it reads as a note on the action rather than part of its name. */
+	   that colour so it reads as a note on the action rather than part of its name. The bar
+	   drops it when it runs out of room (`OperatorToolbar.svelte`). */
 	.shortcut {
 		margin-left: var(--space-1);
 		padding-left: var(--space-2);
@@ -328,14 +329,6 @@
 		font-size: var(--type-caption);
 		font-weight: 500;
 		white-space: nowrap;
-	}
-	/* Once the bar can no longer hold it on one line — a narrow window, or a large Windows text
-	   size, since the query is in `em` — the printed key goes and the buttons keep their room.
-	   It is still announced, and still listed under Settings → App → Keyboard shortcuts. */
-	@container window (max-width: 48em) {
-		.shortcut {
-			display: none;
-		}
 	}
 	/* A contrast theme greys a `disabled` button by itself, but not an `aria-disabled` one. */
 	@media (forced-colors: active) {

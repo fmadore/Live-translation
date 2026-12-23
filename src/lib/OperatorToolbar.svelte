@@ -316,9 +316,31 @@
 		color: var(--danger-soft);
 	}
 
-	@media (prefers-reduced-motion: reduce) {
-		.pill-dot {
-			animation: none;
+	/* What goes as the bar narrows, so that its words stay on one line: the printed keys, which
+	   are still announced and listed under Settings → App → Keyboard shortcuts, then the
+	   drawings. The widths are what the longest bar needs, one whose Start is waiting for
+	   something, and French and German need more. In `em`, so a larger text size counts as a
+	   narrower window. `toolbar.spec.ts` checks the default and the smallest window. */
+	@container window (max-width: 66em) {
+		.toolbar :global(.shortcut) {
+			display: none;
+		}
+	}
+	@container window (max-width: 78em) {
+		.toolbar:is(:lang(fr), :lang(de)) :global(.shortcut) {
+			display: none;
+		}
+	}
+	@container window (max-width: 58em) {
+		.brand,
+		.toolbar :global(.ui-tool:not(.icon) svg) {
+			display: none;
+		}
+	}
+	@container window (max-width: 68em) {
+		.toolbar:is(:lang(fr), :lang(de)) .brand,
+		.toolbar:is(:lang(fr), :lang(de)) :global(.ui-tool:not(.icon) svg) {
+			display: none;
 		}
 	}
 
