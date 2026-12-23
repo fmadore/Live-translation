@@ -19,8 +19,10 @@ import {
 	hasInFlightLines,
 	inFlightLines,
 	markTranscriptSaved,
+	options,
 	pushCaption,
 	restoreTranscript,
+	resumeRun,
 	savedPath,
 	transcript,
 	transcriptDirty
@@ -392,6 +394,25 @@ describe('restoring a recovered snapshot', () => {
 		const ids = get(transcript).map((l) => l.id);
 		expect(new Set(ids).size).toBe(ids.length);
 		expect(Math.max(...ids)).toBeGreaterThan(2);
+	});
+
+	// A window reloaded during a run restores what it had of it, then takes the run up. Its lines
+	// are timed from the run's start, not from the end of those.
+	it.each([
+		['the run the lines are from', 40_000, 61_000],
+		['one that followed others in the same document', 190_000, 191_000]
+	])('continues the timeline of %s', (_, endMs, expected) => {
+		restoreTranscript([{ ...recovered[0], startMs: endMs - 2000, endMs }, recovered[1]]);
+		resumeRun({
+			run: 0,
+			elapsedMs: 60_000,
+			options: get(options),
+			paused: false,
+			statuses: []
+		});
+		pushCaption({ ...caption(3, 'after the reload'), startMs: 61_000, endMs: 63_000 });
+		expect(get(transcript)[0]).toMatchObject({ startMs: expected, endMs: expected + 2000 });
+		applyStatus({ state: 'idle' });
 	});
 
 	it('leaves the marker unset so the very first save covers everything', () => {

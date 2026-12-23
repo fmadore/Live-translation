@@ -139,7 +139,8 @@ Microsoft Store copy [has a folder of its own](#windows), and so have [macOS](#m
   unsaved-transcript prompt, close the app with every caption in the session history, turn recovery
   off, or restore or decline it at the next launch.
 - After a clean exit, no recovery file remains. It appears at startup only after a crash or power
-  cut, when the app asks whether to restore or delete it.
+  cut, when the app asks whether to restore or delete it. If only the app's window is reloaded while
+  a session or a recording goes on, its lines are put back without asking.
 
 You can delete the file manually at any time without affecting the app.
 

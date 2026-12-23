@@ -33,7 +33,8 @@ use crate::realtime::TurnCounter;
 use crate::secrets;
 use crate::sync::lock;
 use crate::types::{
-    AudioLevel, Origin, Provider, SessionState, SourceSwitch, StartOptions, StatusUpdate,
+    AudioLevel, CurrentRun, OfRun, Origin, Provider, SessionState, SourceSwitch, StartOptions,
+    StatusUpdate,
 };
 use crate::whisper::models::ModelId;
 use crate::whisper::{self, LoadedModel};
@@ -457,6 +458,22 @@ impl SessionManager {
         self.cancel_switches();
         let _lifecycle = self.lifecycle.lock().await;
         self.stop_active(events).await
+    }
+
+    /// The run going on, for an operator window that was reloaded during it: the page that asked
+    /// for it is gone, and the new one hears only what comes next. Behind the lifecycle lock, so a
+    /// window that asks while a session starts is told of it, model load and all, and one that
+    /// asks while a session drains is not.
+    pub async fn current_run(&self) -> Option<OfRun<CurrentRun>> {
+        let _lifecycle = self.lifecycle.lock().await;
+        let active = lock(&self.active);
+        let ActiveSession {
+            run,
+            options,
+            pause,
+            ..
+        } = active.as_ref()?;
+        Some(run.current(options.clone(), *pause.borrow()))
     }
 
     /// End every source switch in flight at its next wait, so a Stop or Start behind it gets
@@ -961,6 +978,45 @@ mod tests {
             [(2, SessionState::Paused), (2, SessionState::Idle)]
         );
         assert_eq!(manager.stop(&reported).await, None, "nothing was running");
+    }
+
+    /// A reloaded operator window finds the session it had, paused or not, and none once it has
+    /// been stopped.
+    #[tokio::test]
+    async fn a_reloaded_window_finds_the_session_going_on() {
+        let manager = SessionManager::default();
+        assert!(manager.current_run().await.is_none(), "nothing is running");
+
+        *lock(&manager.active) = Some(session(
+            false,
+            &[Origin::Microphone, Origin::System],
+            ends_with_its_source,
+        ));
+        let running = manager.current_run().await.expect("a session is running");
+        assert_eq!(running.run, 1);
+        assert!(running.elapsed_ms.is_some());
+        assert!(!running.event.paused);
+
+        let events = Statuses::default();
+        manager.set_paused(&events, true).unwrap();
+        assert!(manager.current_run().await.unwrap().event.paused);
+        assert!(manager.stop(&events).await.is_some());
+        assert!(manager.current_run().await.is_none(), "it was stopped");
+    }
+
+    /// A window reloaded while a session starts, which a large model's load draws out, is told
+    /// once there is an answer, rather than that nothing is running.
+    #[tokio::test]
+    async fn a_window_that_asks_during_a_start_waits_for_its_outcome() {
+        let manager = SessionManager::default();
+        let starting = manager.lifecycle.lock().await;
+        let mut asked = std::pin::pin!(manager.current_run());
+        assert!(futures_util::poll!(&mut asked).is_pending());
+
+        *lock(&manager.active) = Some(session(true, &[Origin::Microphone], ends_with_its_source));
+        drop(starting);
+        assert_eq!(asked.await.map(|current| current.run), Some(1));
+        manager.stop(&Statuses::default()).await;
     }
 
     /// A cloud client that is still draining after `CLIENT_DRAIN_TIMEOUT` is cut off, so Stop,

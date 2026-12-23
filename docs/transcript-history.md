@@ -16,7 +16,9 @@ line writes immediately; after that, new lines flush at most every 5 seconds. St
 and the next Start flush any pending lines immediately. Stop also drains trailing partial text,
 and Whisper keeps writing finalised lines while its backlog finishes — wait for it to complete
 before exporting. Pause keeps the same history session. After a crash, the file holds everything
-up to the last 5-second flush. Empty sessions create no file.
+up to the last 5-second flush. If only the window is reloaded, as macOS does when its web process
+dies, the session goes on, and what follows is a second entry with the same start. Empty sessions
+create no file.
 
 If every source stops on its own (for example after a provider error), the session ends at that
 moment so its recorded duration does not keep ticking. While the History tab is open during a live

@@ -797,7 +797,9 @@ export const de: Messages = {
 		keepRunning: 'Im Infobereich weiterlaufen lassen, wenn ich dieses Fenster schließe',
 		keepRunningNote:
 			'Standardmäßig aus, sodass die Schaltfläche zum Schließen wie gewohnt beendet. Ist die Option an, untertitelt die Sitzung nach dem Schließen weiter, und das Symbol im Infobereich ist der Weg zurück.',
-		needsDesktop: 'Erfordert die Desktop-App – eine Browser-Vorschau hat keinen Infobereich.'
+		needsDesktop: 'Erfordert die Desktop-App – eine Browser-Vorschau hat keinen Infobereich.',
+		reloaded:
+			'Dieses Fenster wurde neu geladen, während die App weitergearbeitet hat. Früherer Text kann hier fehlen.'
 	},
 
 	support: {

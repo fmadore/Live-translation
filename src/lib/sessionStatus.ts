@@ -16,7 +16,7 @@ import { describeError, isAppError, type AppError } from './errors';
 import { sessionHistory } from './history';
 import type { Messages } from './i18n/en';
 import { options } from './preferences';
-import { beginRun, run, runElapsedMs, runSetup } from './run';
+import { beginRun, noteNumber, run, runElapsedMs, runSetup } from './run';
 import { activityTimes, micLevel, systemLevel } from './sourceActivity';
 import {
 	beginTranscriptRun,
@@ -26,7 +26,15 @@ import {
 	trackEngines
 } from './transcriptLog';
 import { LANES, trackOf, trackOrigin } from './types';
-import type { Origin, RunStatus, SessionState, StatusUpdate, Track, UsageUpdate } from './types';
+import type {
+	CurrentRun,
+	Origin,
+	RunStatus,
+	SessionState,
+	StatusUpdate,
+	Track,
+	UsageUpdate
+} from './types';
 
 // ---- Session status --------------------------------------------------------
 // Up to four backend tasks (two captures + two clients in "Both" mode) report status
@@ -109,8 +117,11 @@ export const billingChanges = writable<BillingChange[]>([]);
 export const reportedUsage = writable<Partial<Record<Track, ReportedTrackUsage>>>({});
 
 /** When each track's current connection opened, in elapsed milliseconds: what a usage report can
- *  account for starts there. Absent for the run's first connection, which started with it. */
+ *  account for starts there. Absent for the one this window's record of the run began with. */
 let connectedAt: Partial<Record<Track, number>> = {};
+
+/** When that was: as the run began, or further into it for a window reloaded during it. */
+let recordedFrom = 0;
 
 /** Note that `track` is on a new connection: back from a pause or an end, reconnected, or moved to
  *  a new one by the provider, which a source reports as Running again without having left it. */
@@ -131,7 +142,7 @@ export function applyUsage(u: UsageUpdate) {
 	const atMs = runElapsedMs();
 	reportedUsage.update((current) => ({
 		...current,
-		[track]: addReport(current[track], u.costUsd, connectedAt[track] ?? 0, atMs)
+		[track]: addReport(current[track], u.costUsd, connectedAt[track] ?? recordedFrom, atMs)
 	}));
 }
 
@@ -232,7 +243,8 @@ export function applyStatus(u: StatusUpdate & Partial<Pick<RunStatus, 'elapsedMs
 				...current,
 				phase: 'running',
 				startedAt: start,
-				endedAt: null
+				endedAt: null,
+				failed: false
 			}));
 		}
 		for (const track of tracks) noteConnection(track, known[track], u.state);
@@ -282,21 +294,28 @@ function everySourceEnded(): boolean {
 function sourcesEnded(u: StatusUpdate) {
 	run.update((current) => {
 		if (current.phase !== 'starting' && current.phase !== 'running') return current;
-		const endedAt = Date.now();
+		const ended = { ...current, endedAt: Date.now(), failed: u.state === 'error' };
 		return current.phase === 'running' && endsForFallback(u)
-			? { ...current, phase: 'held', endedAt }
-			: { ...current, phase: 'ending', startedAt: null, endedAt };
+			? { ...ended, phase: 'held' }
+			: { ...ended, phase: 'ending', startedAt: null };
 	});
 }
 
-/** The run is over: the core has sent the Idle that ends it, never started it, or holds none. */
-export function endRun() {
+/** The run is over: the core has sent the Idle that ends it, holds none, or could not start it,
+ *  which is `failed`. */
+export function endRun(failed = false) {
 	const { endedAt } = get(run);
 	// Commits what is in flight, so that it can be saved, and closes the run's record at the time
 	// its last source ended, or now. One left open would be closed by the next Start or quit, and
 	// claim all the time in between.
 	void endTranscriptSession(endedAt === null ? undefined : new Date(endedAt));
-	run.update((current) => ({ ...current, phase: 'over', startedAt: null, endedAt: null }));
+	run.update((current) => ({
+		...current,
+		phase: 'over',
+		startedAt: null,
+		endedAt: null,
+		failed: failed || current.failed
+	}));
 	// Per source, so the meters don't freeze at their last value.
 	originStates.set({});
 	activityTimes.set({});
@@ -307,8 +326,9 @@ export function endRun() {
 	currentCaptions.set({});
 }
 
-/** Prepare the monitor for a new run without discarding already finalized transcript lines. */
-export function beginSession(sessionOptions = get(options)) {
+/** Prepare the monitor for a new run without discarding already finalized transcript lines.
+ *  `elapsedMs` is how long it has lasted already: see `resumeRun`. */
+export function beginSession(sessionOptions = get(options), elapsedMs = 0) {
 	// The one before is over by now, unless the core could not be asked to stop it.
 	endRun();
 	if (sessionOptions.dictate) {
@@ -316,10 +336,20 @@ export function beginSession(sessionOptions = get(options)) {
 		trackEngines.set({});
 		detectedLanguages.set({});
 	} else {
-		beginTranscriptRun(sessionOptions);
+		beginTranscriptRun(sessionOptions, elapsedMs);
 	}
 	billingChanges.set([]);
 	reportedUsage.set({});
 	connectedAt = {};
+	recordedFrom = elapsedMs;
 	beginRun(sessionOptions);
+}
+
+/** Take up the run the core went on with while this window was reloaded. The caller applies its
+ *  statuses, which bring each source's state and the clock. Its captions so far, and what its
+ *  engine reported of the cost, are gone from here. */
+export function resumeRun({ run: number, elapsedMs, options: started, paused }: CurrentRun) {
+	beginSession(started, elapsedMs);
+	noteNumber(number);
+	pauseRequested.set(paused);
 }

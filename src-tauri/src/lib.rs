@@ -249,6 +249,7 @@ pub fn run() {
             commands::choose_recording,
             commands::start_session,
             commands::stop_session,
+            commands::current_run,
             commands::pause_session,
             commands::switch_source_engine,
             commands::start_audio_test,

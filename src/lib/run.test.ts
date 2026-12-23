@@ -7,15 +7,19 @@ import {
 	applyUsage,
 	beginSession,
 	billingChanges,
+	holdEvents,
 	inThisRun,
 	isRunning,
 	noteNumber,
 	options,
+	pauseRequested,
 	reportedUsage,
+	resumeRun,
 	run,
 	runElapsedMs,
 	runOver,
 	sessionStartedAt,
+	sessionState,
 	statusMessage
 } from './stores';
 import { DEFAULT_START_OPTIONS } from './startOptions';
@@ -182,4 +186,61 @@ it('waits for the run the core has stopped to be over here too', async () => {
 	await runOver(stopped);
 	begin();
 	await runOver(stopped);
+});
+
+// ---- A window reloaded during a run ---------------------------------------------------------
+
+/** What the core answers `elapsedMs` into a run. */
+const goingOn = (elapsedMs: number, paused = false) => {
+	// Runs have come and gone that this window never heard of.
+	newest += 5;
+	return { run: newest, elapsedMs, options: get(options), paused, statuses: [] };
+};
+
+it('hears what came while the core was asked for the run going on, once it has it', async () => {
+	const current = goingOn(60_000, true);
+	let answer = () => {};
+	const asked = holdEvents(async () => {
+		await new Promise<void>((resolve) => (answer = resolve));
+		resumeRun(current);
+		applyStatus({ state: 'paused', origin: 'system', elapsedMs: current.elapsedMs });
+	});
+	hear(current.run, { ...RUNNING, elapsedMs: 60_100 });
+	hear(current.run, { state: 'reconnecting', origin: 'system', elapsedMs: 60_200 });
+	expect(get(run).phase).toBe('over');
+	answer();
+	await asked;
+	expect(get(run)).toMatchObject({ phase: 'running', number: current.run });
+	expect(get(pauseRequested)).toBe(true);
+	expect(get(sessionState)).toBe('reconnecting');
+	hear(current.run, RUNNING);
+	expect(get(sessionState)).toBe('running');
+});
+
+it('hears a run’s events all the same when the core could not be asked', async () => {
+	await expect(holdEvents(() => Promise.reject(new Error('refused')))).rejects.toThrow('refused');
+	hear(begin(), RUNNING);
+	expect(get(isRunning)).toBe(true);
+});
+
+// What the engine reported before the reload is not known here. The estimate stands for that time:
+// the next report, of a minute, must not stand for the whole hour.
+it('takes up a run as old as it is, and its cost from the reload on', () => {
+	vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-23T11:00:00Z') });
+	try {
+		const current = goingOn(3_600_000);
+		resumeRun(current);
+		applyStatus({ ...RUNNING, elapsedMs: current.elapsedMs });
+		expect(get(sessionStartedAt)).toBe(Date.parse('2026-12-23T10:00:00Z'));
+		// A capture thread of the run before, which Stop gave up on.
+		hear(current.run - 1, { state: 'error', origin: 'system' });
+		expect(get(isRunning)).toBe(true);
+		vi.setSystemTime(Date.parse('2026-12-23T11:01:00Z'));
+		usage(current.run, 0.02);
+		expect(get(reportedUsage)).toEqual({
+			system: { costUsd: 0.02, covered: [{ from: 3_600_000, to: 3_660_000 }] }
+		});
+	} finally {
+		vi.useRealTimers();
+	}
 });

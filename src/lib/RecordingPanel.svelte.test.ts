@@ -87,18 +87,32 @@ it('says that nobody was heard in it', async () => {
 	);
 });
 
+const said = {
+	turnId: 1,
+	origin: 'system',
+	lane: 0,
+	text: 'Thank you.',
+	sourceText: '',
+	final: true,
+	startMs: 0,
+	endMs: 2000
+} as const;
+
+// A file that could not be saved meanwhile, say.
+it('says that it came to its end, whatever else the status line says', async () => {
+	const recording = await begin();
+	pushCaption(said);
+	recording.noteProgress(reached(2_710_000));
+	statusMessage.set('Could not save the file');
+	over();
+	await waitFor(() =>
+		expect(screen.getByRole('status')).toHaveTextContent('Transcribed to the end.')
+	);
+});
+
 it('says where it broke off', async () => {
 	const recording = await begin();
-	pushCaption({
-		turnId: 1,
-		origin: 'system',
-		lane: 0,
-		text: 'Thank you.',
-		sourceText: '',
-		final: true,
-		startMs: 0,
-		endMs: 2000
-	});
+	pushCaption(said);
 	recording.noteProgress(reached(125_000));
 	applyStatus({ state: 'error', origin: 'system', message: { id: 'error.recordingRead' } });
 	await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('02:05'));

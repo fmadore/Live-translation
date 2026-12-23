@@ -34,21 +34,29 @@ export function createRecordingController(port: {
 		}
 	}
 
-	/** Transcribe the file the dialog is about, in place of the transcript on screen. */
-	async function start(choice: RecordingChoice): Promise<void> {
-		if (!asked || !('recording' in asked)) return;
-		current = asked.recording;
-		asked = null;
+	/** Show how far `recording` has come, as its run begins or, after this window was reloaded, goes
+	 *  on. */
+	function follow(recording: Recording) {
+		current = recording;
 		reachedMs = 0;
 		leftMs = null;
 		stopped = false;
-		estimate = createEstimate(current.durationMs ?? 0);
-		await port.launch(buildRecordingOptions(get(options), current, choice));
+		estimate = createEstimate(recording.durationMs ?? 0);
+	}
+
+	/** Transcribe the file the dialog is about, in place of the transcript on screen. */
+	async function start(choice: RecordingChoice): Promise<void> {
+		if (!asked || !('recording' in asked)) return;
+		const { recording } = asked;
+		asked = null;
+		follow(recording);
+		await port.launch(buildRecordingOptions(get(options), recording, choice));
 	}
 
 	return {
 		choose,
 		start,
+		follow,
 		/** The system's Open dialog is up, or the core is looking into the file. */
 		get choosing() {
 			return choosing;

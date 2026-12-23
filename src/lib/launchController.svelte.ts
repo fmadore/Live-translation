@@ -22,6 +22,8 @@ export interface LaunchPort {
 	engineBlocker: () => EngineBlocker | null;
 	/** The chosen application to capture is running, when the setup names one. */
 	applicationReady: (options: StartOptions) => boolean;
+	/** Done once this window knows whether the core has a run going on, and has taken it up. */
+	asked?: () => Promise<void>;
 	/** Let a run that ended by itself be over, a dictation's text copied with it. */
 	settle: () => Promise<void>;
 	/** Called as a launch goes ahead, before the start: the capture-failure banner goes. */
@@ -230,6 +232,9 @@ export class LaunchController {
 		if (!(await this.#consent(build(this.#options.current).provider))) return;
 		this.#starting = true;
 		try {
+			await this.#port.asked?.();
+			// Pressed before the window knew of the run the core has going on: that is the one.
+			if (this.#running.current || this.#last.current.phase === 'starting') return;
 			// First, so that its last words are its own.
 			await this.#port.settle();
 			this.#port.launching();

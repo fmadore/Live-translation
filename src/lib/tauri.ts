@@ -14,6 +14,7 @@ import type {
 	AudioSource,
 	AudioTestUpdate,
 	Caption,
+	CurrentRun,
 	DeepLVocabulary,
 	AudioLevel,
 	OverlayConfig,
@@ -115,6 +116,8 @@ export const api = {
 	startSession: (options: StartOptions) => invoke<number>('start_session', { options }),
 	/** Answers with the number of the run it ended, or null when none was running. */
 	stopSession: () => invoke<number | null>('stop_session'),
+	/** The run going on, or null: it outlives a reload of this window. */
+	currentRun: () => invoke<CurrentRun | null>('current_run'),
 	/** Continue one source of the running session with another engine; see `SourceSwitch`. */
 	switchSourceEngine: (request: SourceSwitch) => invoke<void>('switch_source_engine', { request }),
 

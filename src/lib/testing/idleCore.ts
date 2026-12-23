@@ -11,6 +11,7 @@ import type { Placement } from '../profiles';
 import type {
 	ApplicationList,
 	AudioDevice,
+	CurrentRun,
 	DeepLVocabulary,
 	GlobalShortcutStatus,
 	OnDeviceReadiness,
@@ -47,11 +48,23 @@ export function numberRuns() {
 	let startedAt = 0;
 	let open = false;
 	const orElse = async (answer: unknown, number: number | null) => (await answer) ?? number;
+	/** The run a test says goes on as the window loads, unless this core has begun one itself. */
+	const goingOn = async (answer: unknown) => {
+		const current = (await answer) as Omit<CurrentRun, 'run'> | null | undefined;
+		if (!current) return null;
+		if (!open) {
+			run += 1;
+			startedAt = Date.now() - current.elapsedMs;
+			open = true;
+		}
+		return { run, ...current };
+	};
 	return {
 		get newest() {
 			return run;
 		},
-		/** Answer `cmd`: a start or a stop with its run, where the test's own answer names none. */
+		/** Answer `cmd`: a start, a stop or the run going on with its number, where the test's own
+		 *  answer names none. */
 		answer(cmd: string, answer: () => unknown): unknown {
 			if (cmd === 'start_session') {
 				run += 1;
@@ -64,6 +77,7 @@ export function numberRuns() {
 				open = false;
 				return orElse(answer(), ended);
 			}
+			if (cmd === 'current_run') return goingOn(answer());
 			return answer();
 		},
 		/** An event as the core sends it: what comes from a run says which, and a status how long
@@ -101,6 +115,7 @@ export const IDLE_CORE: Readonly<Record<string, CommandHandler>> = {
 	// The number of the run each began or ended: see `numberRuns`.
 	start_session: () => null,
 	stop_session: () => null,
+	current_run: (): CurrentRun | null => null,
 	text_scale_factor: () => 1,
 	support_link_allowed: () => true,
 	list_tips: (): TipCatalog => ({ available: false, products: [] }),

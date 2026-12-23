@@ -15,13 +15,14 @@ import {
 	WHISPER_MODELS,
 	ZOOM_STATES
 } from './types';
-import type { AppPage, Provider, RunStatus, SourceSwitch, StatusUpdate } from './types';
+import type { AppPage, CurrentRun, Provider, RunStatus, SourceSwitch, StatusUpdate } from './types';
 import { captureSettings } from './deviceFailure.svelte';
 import { en } from './i18n/en';
 import { DEMO_LANGUAGES } from './languages';
 import { GLOBAL_SHORTCUT_KEYS } from './globalShortcuts';
 import { PAGES, pageAddress } from './pages.svelte';
 import { PROVIDER_META } from './providers';
+import { DEFAULT_START_OPTIONS } from './startOptions';
 import {
 	glossaryEngineLimit,
 	MAX_GLOSSARY_TERM_LENGTH,
@@ -283,6 +284,21 @@ describe('OfRun', () => {
 			.map(([, name]) => camelCase(name));
 		const added: Omit<RunStatus, keyof StatusUpdate> = { run: 1, elapsedMs: 0 };
 		expect(sorted(fields)).toEqual(sorted(Object.keys(added)));
+	});
+
+	it('brings a reloaded window the run going on, with the same fields on both sides', () => {
+		const types = rust('types.rs');
+		const block = types.slice(types.indexOf('pub struct CurrentRun {'));
+		const fields = [...block.slice(0, block.indexOf('\n}')).matchAll(/^\s+pub ([a-z_]+):/gm)];
+		const told: Omit<CurrentRun, 'run' | 'elapsedMs'> = {
+			options: DEFAULT_START_OPTIONS,
+			paused: false,
+			statuses: []
+		};
+		expect(sorted(fields.map(([, name]) => camelCase(name)))).toEqual(sorted(Object.keys(told)));
+		expect(rust('commands.rs')).toMatch(
+			/pub async fn current_run\([^)]*\) -> Result<Option<OfRun<CurrentRun>>, AppError>/
+		);
 	});
 
 	it('is what a start and a stop answer with', () => {

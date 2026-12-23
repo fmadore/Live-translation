@@ -4,7 +4,7 @@
 	import { t } from './i18n';
 	import type { RecordingController } from './recordingController.svelte';
 	import { formatElapsed } from './sessionClock.svelte';
-	import { isRunning, sessionState, statusMessage, transcript } from './stores';
+	import { isRunning, run, sessionState, transcript } from './stores';
 
 	/** A recording being transcribed: which, how far it has got and what is left. Once it is over,
 	 *  how it went, until dismissed. The transcript follows it on the page in both. */
@@ -25,7 +25,7 @@
 			? ''
 			: recording.stopped
 				? $t.recording.stopped(at)
-				: $statusMessage
+				: $run.failed
 					? $t.recording.broken(at)
 					: $transcript.length === 0
 						? $t.recording.nothing

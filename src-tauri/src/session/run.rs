@@ -12,6 +12,7 @@
 //! to send all of this.
 
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -19,8 +20,11 @@ use crate::echo::EchoGuard;
 use crate::lifecycle::OPERATOR_LABEL;
 use crate::realtime::Events;
 use crate::session::options::is_private;
+use crate::sync::lock;
 use crate::timing::SessionClock;
-use crate::types::{Caption, OfRun, SessionState, StartOptions, StatusUpdate, UsageUpdate, events};
+use crate::types::{
+    Caption, CurrentRun, OfRun, SessionState, StartOptions, StatusUpdate, UsageUpdate, events,
+};
 use crate::zoom::ZoomCaptions;
 
 /// Gives each run its number, one above the run before it. The first is 1.
@@ -35,6 +39,7 @@ impl Runs {
             number: self.0.fetch_add(1, Ordering::Relaxed) + 1,
             clock: SessionClock::start(),
             private: is_private(options),
+            statuses: Arc::default(),
         }
     }
 }
@@ -48,6 +53,8 @@ pub struct Run {
     clock: SessionClock,
     /// Only the operator window hears it.
     private: bool,
+    /// How each source is doing, as its last statuses said, oldest first.
+    statuses: Arc<Mutex<Vec<StatusUpdate>>>,
 }
 
 impl Run {
@@ -79,10 +86,43 @@ impl Run {
     /// A status says how long the run has lasted too: the windows count on from there, so what
     /// they time themselves agrees with the times the captions carry.
     fn mark_status(&self, update: StatusUpdate) -> OfRun<StatusUpdate> {
+        self.mark_time(update)
+    }
+
+    fn mark_time<T>(&self, event: T) -> OfRun<T> {
         OfRun {
             elapsed_ms: Some(self.clock.elapsed_ms()),
-            ..self.mark(update)
+            ..self.mark(event)
         }
+    }
+
+    /// Keep `update` for a window that is reloaded during the run, in place of what was said
+    /// before of the source, or of the caption language of it, that this is about.
+    fn note(&self, update: &StatusUpdate) {
+        if update.origin.is_none() {
+            return;
+        }
+        let mut latest = update.clone();
+        let mut statuses = lock(&self.statuses);
+        statuses.retain(|earlier| {
+            let replaced = earlier.origin == latest.origin
+                && (latest.lane.is_none() || earlier.lane == latest.lane);
+            if replaced {
+                // Only the first status after a switch names the engine.
+                latest.engine = latest.engine.or(earlier.engine);
+            }
+            !replaced
+        });
+        statuses.push(latest);
+    }
+
+    /// The run as a window that was reloaded during it is told of it.
+    pub(super) fn current(&self, options: StartOptions, paused: bool) -> OfRun<CurrentRun> {
+        self.mark_time(CurrentRun {
+            options,
+            paused,
+            statuses: lock(&self.statuses).clone(),
+        })
     }
 }
 
@@ -123,6 +163,8 @@ impl Events for RunEvents {
         {
             guard.finish(self);
         }
+        // Before it is sent: a window that loads now is told of it, or hears it.
+        self.run.note(&update);
         let _ = self.app.emit(events::STATUS, self.run.mark_status(update));
     }
 
@@ -161,6 +203,15 @@ mod tests {
         serde_json::to_value(event).unwrap()
     }
 
+    fn run(number: u64, elapsed_ms: u64) -> Run {
+        Run {
+            number,
+            clock: SessionClock::at(elapsed_ms),
+            private: false,
+            statuses: Arc::default(),
+        }
+    }
+
     #[test]
     fn each_run_is_numbered_one_above_the_last() {
         let runs = Runs::default();
@@ -172,11 +223,7 @@ mod tests {
     /// Beside the event's own fields, which stay as they were: the overlay reads those alone.
     #[test]
     fn everything_a_run_sends_carries_its_number() {
-        let run = Run {
-            number: 7,
-            clock: SessionClock::at(12_000),
-            private: false,
-        };
+        let run = run(7, 12_000);
         let caption = Caption {
             turn_id: 3,
             text: "Bonjour",
@@ -224,11 +271,7 @@ mod tests {
 
     #[test]
     fn a_status_also_says_how_long_its_run_has_lasted() {
-        let run = Run {
-            number: 2,
-            clock: SessionClock::at(61_000),
-            private: false,
-        };
+        let run = run(2, 61_000);
         let failure = AppError::complete(id::OUTPUT_DISCONNECTED);
         let mut status = sent(run.mark_status(StatusUpdate::source(
             Origin::System,
@@ -246,6 +289,89 @@ mod tests {
                 "message": { "id": "error.outputDisconnected" },
                 "origin": "system"
             })
+        );
+    }
+
+    /// For a window reloaded during the run: a source has one last word, or one per caption
+    /// language, and stays on the engine it was continued with, which only the first status of
+    /// that engine names.
+    #[test]
+    fn the_last_status_of_each_source_and_language_is_kept() {
+        use SessionState::{Connecting, Error, Running};
+        let run = run(3, 90_000);
+        let kept = || -> Vec<_> {
+            run.current(options("both", None), false)
+                .event
+                .statuses
+                .into_iter()
+                .map(|kept| (kept.origin, kept.lane, kept.state, kept.engine))
+                .collect()
+        };
+        let (mic, system) = (Origin::Microphone, Origin::System);
+        assert!(kept().is_empty(), "no source has reported yet");
+
+        for lane in [0, 1] {
+            run.note(&StatusUpdate::lane(mic, lane, Connecting, None));
+            run.note(&StatusUpdate::lane(system, lane, Running, None));
+        }
+        run.note(&StatusUpdate::lane(mic, 0, Running, None));
+        assert_eq!(
+            kept(),
+            [
+                (Some(system), Some(0), Running, None),
+                (Some(mic), Some(1), Connecting, None),
+                (Some(system), Some(1), Running, None),
+                (Some(mic), Some(0), Running, None),
+            ]
+        );
+
+        // A lost device ends every language of its source, and Whisper continues it.
+        run.note(&StatusUpdate::source(system, Error, None));
+        run.note(&StatusUpdate {
+            engine: Some(crate::types::Provider::Whisper),
+            ..StatusUpdate::source(system, Connecting, None)
+        });
+        run.note(&StatusUpdate::source(system, Running, None));
+        assert_eq!(
+            kept(),
+            [
+                (Some(mic), Some(1), Connecting, None),
+                (Some(mic), Some(0), Running, None),
+                (
+                    Some(system),
+                    None,
+                    Running,
+                    Some(crate::types::Provider::Whisper)
+                ),
+            ]
+        );
+
+        // The Idle of the whole session is the run's end, which no window comes back to.
+        run.note(&StatusUpdate::session(SessionState::Idle, None));
+        assert_eq!(kept().len(), 3);
+    }
+
+    /// The answer is an event of the run like the others, with the setup under the names the
+    /// window starts a session with.
+    #[test]
+    fn a_reloaded_window_is_told_the_number_the_time_and_the_setup() {
+        let run = run(4, 90_000);
+        run.note(&StatusUpdate::source(
+            Origin::Microphone,
+            SessionState::Running,
+            None,
+        ));
+        let answer = sent(run.current(options("microphone", None), true));
+        assert_eq!(answer["run"], 4);
+        assert!(answer["elapsedMs"].as_u64().unwrap() >= 90_000);
+        assert_eq!(answer["paused"], true);
+        assert_eq!(answer["options"]["source"], "microphone");
+        assert_eq!(answer["options"]["dictate"], false);
+        assert_eq!(answer["options"].get("rehearsal"), None, "not a rehearsal");
+        assert_eq!(answer["options"].get("recording"), None, "nor a recording");
+        assert_eq!(
+            answer["statuses"],
+            json!([{ "state": "running", "origin": "microphone" }])
         );
     }
 }

@@ -429,6 +429,17 @@ export interface RunStatus extends StatusUpdate, OfRun {
 	elapsedMs: number;
 }
 
+/** The run going on, as the core tells an operator window that was reloaded during it. It keeps
+ *  no captions, so there are none here. Mirrors `OfRun<CurrentRun>` in types.rs. */
+export interface CurrentRun extends OfRun {
+	/** How long it has lasted, in ms. */
+	elapsedMs: number;
+	options: StartOptions;
+	paused: boolean;
+	/** The last status of each source, or of each caption language it reports on, oldest first. */
+	statuses: StatusUpdate[];
+}
+
 /** Preflight level test. Deliberately not a `StatusUpdate`: a test is not a session and must
  *  never move the session state machine. `message` is present only when a device failed, and
  *  like a status it is the core's error, worded by the catalog where it is shown.

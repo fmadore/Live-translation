@@ -254,16 +254,20 @@ export function endTranscriptSession(at?: Date): Promise<void> {
 /** The transcript's part of `beginSession`: open the run's record, without discarding already
  *  finalized lines. Only a recording's transcript is a document of its own, so that its times are
  *  the recording's; its dialog has asked about the one on screen. */
-export function beginTranscriptRun(sessionOptions: StartOptions) {
-	if (sessionOptions.recording) clearTranscript();
+export function beginTranscriptRun(sessionOptions: StartOptions, elapsedMs: number) {
+	// One that has lasted already is taken up again, and what is there is its own.
+	if (sessionOptions.recording && !elapsedMs) clearTranscript();
 	trackEngines.set({});
 	detectedLanguages.set({});
 	sessionHistory.begin(sessionOptions);
-	// Retried/new sessions append to one document without resetting its cue timeline.
-	transcriptTimeOffset = Math.max(
+	// Retried/new sessions append to one document without resetting its cue timeline. The last
+	// lines in it can be this run's own, restored to a window reloaded `elapsedMs` into it. A
+	// recording's are timed by the file.
+	const end = Math.max(
 		get(transcript).reduce((end, line) => Math.max(end, line.endMs ?? 0), 0),
 		get(markers).reduce((end, marker) => Math.max(end, marker.atMs), 0)
 	);
+	transcriptTimeOffset = sessionOptions.recording ? 0 : Math.max(0, end - elapsedMs);
 }
 
 /** Clear both finalized and in-flight transcript state, and the saved marker with them —

@@ -49,6 +49,9 @@ export interface Run {
 	/** When its last source ended, which is when the run did, however long it is held or takes to
 	 *  be over. Null while a source is active. */
 	endedAt: number | null;
+	/** Its last source ended on a failure, or it never started. The status line says why, until
+	 *  something else has to be said there. */
+	failed: boolean;
 }
 
 const NO_RUN: Run = {
@@ -57,7 +60,8 @@ const NO_RUN: Run = {
 	phase: 'over',
 	number: null,
 	startedAt: null,
-	endedAt: null
+	endedAt: null,
+	failed: false
 };
 
 export const run = writable<Run>(NO_RUN);
@@ -89,14 +93,35 @@ export function noteNumber(number: number) {
 	}
 }
 
+/** What the runs have sent since `holdEvents` began to hold it; null while it holds nothing. */
+let held: (() => void)[] | null = null;
+
 /** `handler`, called for the current run's events alone, until it is over: an earlier run's can
  *  still be on their way, as can those of a capture thread the core gave up on. */
 export function inThisRun<T>(handler: (event: T) => void) {
-	return (event: T & OfRun) => {
+	const hear = (event: T & OfRun) => {
+		if (held) {
+			held.push(() => hear(event));
+			return;
+		}
 		noteNumber(event.run);
 		const { number, phase } = get(run);
 		if (number === event.run && phase !== 'over') handler(event);
 	};
+	return hear;
+}
+
+/** Hold what the runs send until `asked` is done, and hear it then, in its order: a window that
+ *  was reloaded during a run has to be told of the run before it can tell whose events these are. */
+export async function holdEvents(asked: () => Promise<void>): Promise<void> {
+	const waiting: (() => void)[] = [];
+	held = waiting;
+	try {
+		await asked();
+	} finally {
+		held = null;
+		for (const hear of waiting) hear();
+	}
 }
 
 /** Wait until the run the core says it has stopped is over in this window too. The core sends the

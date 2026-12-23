@@ -21,8 +21,8 @@ use crate::secrets;
 use crate::session::{SessionManager, capture_lost, deepl_api_base};
 use crate::textscale;
 use crate::types::{
-    AudioDevice, AudioSource, DeepLVocabulary, Provider, Recording, SourceSwitch, StartOptions,
-    events,
+    AudioDevice, AudioSource, CurrentRun, DeepLVocabulary, OfRun, Provider, Recording,
+    SourceSwitch, StartOptions, events,
 };
 
 #[tauri::command]
@@ -264,6 +264,15 @@ pub async fn stop_session(
     manager: State<'_, SessionManager>,
 ) -> Result<Option<u64>, AppError> {
     Ok(manager.stop(&app).await)
+}
+
+/// The run going on, or nothing, for an operator window that was reloaded during it. The operator
+/// window's alone: it answers with the setup, and the overlay has no use for a run.
+#[tauri::command]
+pub async fn current_run(
+    manager: State<'_, SessionManager>,
+) -> Result<Option<OfRun<CurrentRun>>, AppError> {
+    Ok(manager.current_run().await)
 }
 
 /// Start level-only capture from the preflight so the operator can confirm a source is

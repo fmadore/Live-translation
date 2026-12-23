@@ -806,7 +806,9 @@ export const fr: Messages = {
 		keepRunningNote:
 			'Désactivé par défaut : le bouton de fermeture quitte l’application comme d’habitude. Activé, fermer la fenêtre laisse la session sous-titrer, et l’icône de la zone de notification est le moyen d’y revenir.',
 		needsDesktop:
-			'Nécessite l’application de bureau — un aperçu dans un navigateur n’a pas de zone de notification.'
+			'Nécessite l’application de bureau — un aperçu dans un navigateur n’a pas de zone de notification.',
+		reloaded:
+			'Cette fenêtre a été rechargée pendant que l’application continuait son travail. Du texte antérieur peut manquer ici.'
 	},
 
 	support: {

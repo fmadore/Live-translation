@@ -56,7 +56,7 @@
 	import { provideOperatorContext } from '#lib/operatorContext.js';
 	import { createLaunchController } from '#lib/launchController.svelte.js';
 	import { shortcut } from '#lib/shortcuts.js';
-	import { on, isTauri } from '#lib/tauri.js';
+	import { api, on, isTauri } from '#lib/tauri.js';
 	import { listenAll } from '#lib/coreEvents.js';
 	import { describeError } from '#lib/errors.js';
 	import {
@@ -66,7 +66,9 @@
 		isPrivate,
 		run,
 		runSetup,
+		holdEvents,
 		inThisRun,
+		resumeRun,
 		statusMessage,
 		applyStatus,
 		applyUsage,
@@ -106,6 +108,9 @@
 		return dictation.active ? dictationRun.stop() : session.stop();
 	};
 	const settle = () => (dictation.active ? dictationRun.settle() : session.settle());
+	// Done once the core has said whether a run goes on, which outlives a reload of this window,
+	// and the window has taken it up. Asked as the page mounts.
+	let asked = Promise.resolve();
 	const quit = createQuitController({
 		stop,
 		settleDictation: dictation.settleForQuit,
@@ -178,6 +183,7 @@
 		profileBusy: () => profileBusy,
 		engineBlocker: () => engineBlocker,
 		applicationReady: (selected) => preflight.applicationReady(selected),
+		asked: () => asked,
 		settle,
 		launching: () => device.clear(),
 		onDictateBegin: dictation.begin,
@@ -267,7 +273,6 @@
 		void preflight.refreshLocalReadiness();
 		void preflight.refreshWhisperCpu();
 		void refreshWhisperModels();
-		void recoveryOffer.load();
 		// A few seconds after launch, and not while a session runs.
 		void updates.load().then(() => updates.schedule(() => $isRunning));
 		overlay.initialize();
@@ -282,6 +287,11 @@
 			if (listening) void zoom.resync();
 		});
 
+		const noteStatus = (s: Parameters<typeof applyStatus>[0]) => {
+			applyStatus(s);
+			device.noteStatus(s);
+			fallback.noteStatus(s);
+		};
 		const events = listenAll([
 			// Windows' accessibility text size, which WebView2 does not pass on by itself.
 			// This window honours it; the overlay deliberately does not — see
@@ -301,13 +311,7 @@
 				if (l.rms > 0.02 && $isRunning) noteActivity(l.source, 'audio');
 				if (l.silenced && $isRunning) noteActivity(l.source, 'silenced');
 			}),
-			on.status(
-				inThisRun((s) => {
-					applyStatus(s);
-					device.noteStatus(s);
-					fallback.noteStatus(s);
-				})
-			),
+			on.status(inThisRun(noteStatus)),
 			// Here rather than in `WhisperActivity`, which is mounted only once a run uses Whisper:
 			// the engine is reported as the model loads, before the first status.
 			on.whisperProgress((progress) => {
@@ -337,6 +341,24 @@
 		// Once `tip-completed` is heard: asking for the tips also has the core finish a tip an
 		// earlier run left behind, and announce it.
 		void events.ready.then(() => tipJar.load());
+
+		asked = holdEvents(async () => {
+			await events.ready;
+			const current = await api.currentRun().catch(() => null);
+			if (!current) {
+				void recoveryOffer.load();
+				return;
+			}
+			// The recovery copy is of this run, so its lines come back without asking.
+			await recoveryOffer.load(true);
+			resumeRun(current);
+			if (current.options.dictate) dictation.begin();
+			if (current.options.recording) recording.follow(current.options.recording);
+			// Before the statuses, so that why a source has ended stands in its place.
+			statusMessage.set((m) => m.window.reloaded);
+			for (const status of current.statuses)
+				noteStatus({ ...status, elapsedMs: current.elapsedMs });
+		});
 
 		return () => {
 			preflight.dispose();

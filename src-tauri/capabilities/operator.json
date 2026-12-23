@@ -24,6 +24,7 @@
     "allow-choose-recording",
     "allow-start-session",
     "allow-stop-session",
+    "allow-current-run",
     "allow-pause-session",
     "allow-switch-source-engine",
     "allow-start-audio-test",

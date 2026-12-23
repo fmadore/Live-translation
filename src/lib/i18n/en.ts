@@ -839,7 +839,11 @@ export const en = {
 		keepRunning: 'Keep running in the tray when I close this window',
 		keepRunningNote:
 			'Off by default, so the close button quits as usual. With it on, closing leaves the session captioning and the tray icon is how you get back.',
-		needsDesktop: 'Needs the desktop app — a browser preview has no tray.'
+		needsDesktop: 'Needs the desktop app — a browser preview has no tray.',
+		/** The window loaded again during a session, a dictation or a recording, which the core went
+		 *  on with. */
+		reloaded:
+			'This window was reloaded while the app kept working. Some earlier text may be missing here.'
 	},
 
 	support: {

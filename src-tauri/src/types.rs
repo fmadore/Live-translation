@@ -294,7 +294,7 @@ pub enum OutputMode {
     Transcribe,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartOptions {
     pub source: AudioSource,
@@ -318,7 +318,7 @@ pub struct StartOptions {
     /// exercised with no microphone and no sound in the room. Absent — the normal case — runs
     /// a live session. `source` and `mic_device_name` are ignored while it is set.
     /// See gate 2 in `docs/microsoft-store.md`.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rehearsal: Option<DemoLanguage>,
     /// Caption every source in a second language as well, from a second translation client
     /// fed by the same capture — lane 1, beside `target_language` on lane 0. Translation only.
@@ -355,7 +355,7 @@ pub struct StartOptions {
     /// Caption this recording, the one the operator chose last (`audio::recording`), instead of
     /// anything heard. On this computer only, for the operator window alone. `source` and the
     /// devices are ignored while it is set. Per-launch only.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recording: Option<Recording>,
 }
 
@@ -432,6 +432,17 @@ pub struct OfRun<T> {
     pub elapsed_ms: Option<u64>,
     #[serde(flatten)]
     pub event: T,
+}
+
+/// What the core says of the run going on, with its number and how long it has lasted, to an
+/// operator window that was reloaded during it. Never a caption: the core keeps none.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrentRun {
+    pub options: StartOptions,
+    pub paused: bool,
+    /// The last status of each source, or of each caption language it reports on, oldest first.
+    pub statuses: Vec<StatusUpdate>,
 }
 
 /// Borrows the turn's text rather than owning it: a caption is serialized the moment it is

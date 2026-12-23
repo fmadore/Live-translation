@@ -31,6 +31,7 @@ pub const COMMANDS: &[&str] = &[
     "choose_recording",
     "start_session",
     "stop_session",
+    "current_run",
     "pause_session",
     "switch_source_engine",
     "start_audio_test",

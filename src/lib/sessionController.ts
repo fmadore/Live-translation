@@ -95,7 +95,7 @@ export function createSessionController(
 				return true;
 			} catch (error) {
 				// The core sends no Idle for a start that failed.
-				endRun();
+				endRun(true);
 				statusMessage.set(asStatus(error));
 				return false;
 			} finally {

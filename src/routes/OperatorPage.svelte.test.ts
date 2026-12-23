@@ -12,7 +12,14 @@ import { mockTauri, type TauriMock } from '#lib/testing/tauriMock.js';
 import { IDLE_CORE } from '#lib/testing/idleCore.js';
 import { OVERLAY_GEOMETRY_KEY } from '#lib/overlayGeometry.js';
 import { describeError, type AppError } from '#lib/errors.js';
-import type { Caption, StartOptions, StatusUpdate, WhisperModelInfo } from '#lib/types.js';
+import { encodeRecovery } from '#lib/document.js';
+import type {
+	Caption,
+	CurrentRun,
+	StartOptions,
+	StatusUpdate,
+	WhisperModelInfo
+} from '#lib/types.js';
 
 // The stores read their preferences as they load, and in this pool storage outlives a test
 // file, so the page is imported only once nothing is stored.
@@ -978,6 +985,9 @@ const micLost = {
 	message: { id: 'error.micStream' }
 } satisfies StatusUpdate;
 
+/** What the page's status regions say to a screen reader. */
+const spoken = () => screen.getAllByRole('status').map((region) => region.textContent);
+
 async function pressButton(name: string) {
 	const button = await screen.findByRole('button', { name });
 	await waitFor(() => expect(button).toBeEnabled());
@@ -1026,9 +1036,7 @@ it('stops a run whose microphone was lost, and logs its last words once', async 
 	);
 	// Why it ended is still said, by the banner and to a screen reader.
 	expect(screen.getByRole('region', { name: en.devices.lost })).toBeInTheDocument();
-	expect(screen.getAllByRole('status').map((region) => region.textContent)).toContain(
-		describeError(micLost.message, en)
-	);
+	expect(spoken()).toContain(describeError(micLost.message, en));
 	expect(core.callsTo('stop_session')).toHaveLength(1);
 });
 
@@ -1184,4 +1192,207 @@ it('puts a marker before what was said after it, however long the model took to 
 	} finally {
 		vi.useRealTimers();
 	}
+});
+
+// ---- A window reloaded during a run -------------------------------------------------------
+
+/** What the core answers a page that loads `seconds` into a run on the microphone. */
+const goingOn = (seconds: number, rest: Partial<CurrentRun> = {}): Omit<CurrentRun, 'run'> => ({
+	elapsedMs: seconds * 1000,
+	options: get(options),
+	paused: false,
+	statuses: [{ state: 'running', origin: 'microphone' }],
+	...rest
+});
+
+/** The setup the page finds as it loads. */
+function onWhisper() {
+	core.handle('whisper_models', () => [BASE_INSTALLED]);
+	options.set({ ...DEFAULT_START_OPTIONS, provider: 'whisper', mode: 'transcribe' });
+}
+
+const spooled = () => ({
+	path: 'C:\\recovery\\transcript.json',
+	contents: encodeRecovery(
+		[2, 1].map((id) => ({
+			id,
+			text: `Sentence ${id}.`,
+			sourceText: '',
+			origin: 'microphone' as const,
+			startMs: id * 100_000,
+			endMs: id * 100_000 + 900
+		})),
+		new Date()
+	)
+});
+
+// macOS loads a window again when its web process dies. The core goes on capturing and sending
+// audio all the while, and the page that could stop it was gone for good.
+it('takes up the session that went on while the window was reloaded', async () => {
+	const files = new Map<string, string>();
+	core.handle('write_history', ({ id, contents }) => files.set(String(id), String(contents)));
+	historyEnabled.set(true);
+	try {
+		onWhisper();
+		core.handle('current_run', () => goingOn(90));
+		render(Page);
+		const button = await screen.findByRole('button', { name: 'Stop captions' });
+		expect(screen.getByText(/^0?1:3\d$/)).toBeInTheDocument();
+		expect(spoken()).toContain(en.window.reloaded);
+		await core.emit('caption', said(91, 'Still captioned.'));
+		expect(get(transcript)[0]).toMatchObject({ text: 'Still captioned.', startMs: 91_000 });
+
+		await fireEvent.click(button);
+		await screen.findByRole('button', { name: 'Start subtitles' });
+		expect(core.callsTo('stop_session')).toHaveLength(1);
+		expect(core.callsTo('start_session')).toEqual([]);
+		// Its History entry is as old as the run.
+		await waitFor(() => expect(files.size).toBe(1));
+		const [record] = [...files].map(([id, contents]) => decodeSession(contents, id));
+		expect((Date.now() - Date.parse(record!.startedAt)) / 1000).toBeCloseTo(90, -1);
+	} finally {
+		historyEnabled.set(false);
+	}
+});
+
+it('finds a session paused, and resumes it', async () => {
+	onWhisper();
+	core.handle('current_run', () =>
+		goingOn(90, { paused: true, statuses: [{ state: 'paused', origin: 'microphone' }] })
+	);
+	render(Page);
+	await fireEvent.click(await screen.findByRole('button', { name: en.rail.resume }));
+	await waitFor(() => expect(core.callsTo('pause_session')).toEqual([{ paused: false }]));
+	await fireEvent.click(screen.getByRole('button', { name: 'Stop captions' }));
+	await screen.findByRole('button', { name: 'Start subtitles' });
+});
+
+it('goes on with a dictation from where the window was reloaded', async () => {
+	core.handle('write_clipboard', () => null);
+	onWhisper();
+	core.handle('current_run', () => goingOn(5, { options: { ...get(options), dictate: true } }));
+	render(Page);
+	const button = await screen.findByRole('button', { name: 'Stop & copy' });
+	await core.emit('caption', said(6, 'From here on.'));
+	await fireEvent.click(button);
+	await waitFor(() => expect(core.callsTo('write_clipboard')).toEqual([{ text: 'From here on.' }]));
+	expect(logged()).toEqual([]);
+});
+
+// Its lines are timed by the file, and it goes faster than the clock.
+it('goes on with a recording, its earlier lines included, to its end', async () => {
+	const line = { sourceText: '', origin: 'system', played: 'recording' } as const;
+	core.handle('read_recovery', () => ({
+		path: 'C:\\recovery\\transcript.json',
+		contents: encodeRecovery(
+			[{ ...line, id: 7, text: 'Thank you for having me.', startMs: 62_000, endMs: 64_000 }],
+			new Date()
+		)
+	}));
+	core.handle('current_run', () =>
+		goingOn(15, {
+			options: {
+				...DEFAULT_START_OPTIONS,
+				provider: 'whisper',
+				mode: 'transcribe',
+				recording: { name: 'interview.mp3', durationMs: 2_710_000 }
+			},
+			statuses: [{ state: 'running', origin: 'system' }]
+		})
+	);
+	render(Page);
+	await screen.findByRole('button', { name: 'Stop transcribing' });
+	const stage = within(screen.getByRole('main'));
+	expect(stage.getByText('interview.mp3')).toBeInTheDocument();
+	expect(spoken()).toContain(en.window.reloaded);
+	await core.emit('whisper-progress', {
+		origin: 'system',
+		pendingMs: 28_000,
+		finalizing: false,
+		reachedMs: 760_000
+	});
+	expect(await stage.findByText(/^12:40 of 45:10/)).toBeInTheDocument();
+	await core.emit('caption', { ...said(700, 'It began in 1994.'), origin: 'system' });
+	expect(get(transcript)).toMatchObject([
+		{ text: 'It began in 1994.', startMs: 700_000 },
+		{ text: 'Thank you for having me.', startMs: 62_000 }
+	]);
+
+	await core.emit('status', { state: 'idle', origin: 'system' } satisfies StatusUpdate);
+	await waitFor(() => expect(core.callsTo('stop_session')).toHaveLength(1));
+	expect(await stage.findAllByText('Transcribed to the end.')).not.toHaveLength(0);
+});
+
+// Nothing would ever stop it: the page that saw its sources end is gone.
+it('stops a session whose sources ended while the window was reloaded, and says why', async () => {
+	onWhisper();
+	core.handle('current_run', () => goingOn(90, { statuses: [micLost] }));
+	render(Page);
+	await waitFor(() => expect(core.callsTo('stop_session')).toHaveLength(1));
+	await screen.findByRole('region', { name: en.devices.lost });
+	expect(spoken()).toContain(describeError(micLost.message, en));
+	await waitFor(() =>
+		expect(screen.getByRole('button', { name: 'Start subtitles' })).toBeEnabled()
+	);
+});
+
+it('puts back what the recovery copy has of the session, and asks when none goes on', async () => {
+	core.handle('read_recovery', spooled);
+	onWhisper();
+	core.handle('current_run', () => goingOn(90));
+	render(Page);
+	const button = await screen.findByRole('button', { name: 'Stop captions' });
+	expect(screen.queryByRole('dialog')).toBeNull();
+	await core.emit('caption', said(91, 'Sentence 3.'));
+	expect(logged()).toEqual(['Sentence 3.', 'Sentence 2.', 'Sentence 1.']);
+	// The copy ends at 200.9 s, so there was a session before this one, which is 90 s old.
+	expect(get(transcript)[0].startMs).toBe(201_900);
+	await fireEvent.click(button);
+	await screen.findByRole('button', { name: 'Start subtitles' });
+	cleanup();
+	clearTranscript();
+
+	core.handle('current_run', () => null);
+	render(Page);
+	await screen.findByRole('dialog', { name: en.prompt.recovery.title });
+	expect(logged()).toEqual([]);
+});
+
+// The core answers once the start in hand is through, which a large model's load draws out. The
+// window looks idle until then, and invites another press.
+it('takes a Dictate pressed before the core has answered for the dictation there is', async () => {
+	core.handle('write_clipboard', () => null);
+	onWhisper();
+	let answer = (_: unknown) => {};
+	core.handle('current_run', () => new Promise((resolve) => (answer = resolve)));
+	render(Page);
+	await pressButton('Dictate');
+	await screen.findByRole('button', { name: 'Starting…' });
+	await waitFor(() => expect(core.callsTo('current_run')).toHaveLength(1));
+	answer(goingOn(0, { options: { ...get(options), dictate: true }, statuses: [] }));
+	// Its microphone reports only once the window has taken the dictation up.
+	await waitFor(() => expect(core.callsTo('read_recovery')).toHaveLength(1));
+	await new Promise((resolve) => setTimeout(resolve));
+	await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
+	const button = await screen.findByRole('button', { name: 'Stop & copy' });
+	await core.emit('caption', said(1, 'My note.'));
+	await fireEvent.click(button);
+	await waitFor(() => expect(core.callsTo('write_clipboard')).toEqual([{ text: 'My note.' }]));
+	expect(core.callsTo('start_session')).toEqual([]);
+});
+
+it('starts a session pressed before the core has answered once there is none', async () => {
+	onWhisper();
+	let answer = (_: unknown) => {};
+	core.handle('current_run', () => new Promise((resolve) => (answer = resolve)));
+	render(Page);
+	await pressButton('Start subtitles');
+	await screen.findByRole('button', { name: 'Starting…' });
+	await waitFor(() => expect(core.callsTo('current_run')).toHaveLength(1));
+	expect(core.callsTo('start_session')).toEqual([]);
+	answer(null);
+	await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(1));
+	await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
+	await fireEvent.click(await screen.findByRole('button', { name: 'Stop captions' }));
+	await screen.findByRole('button', { name: 'Start subtitles' });
 });

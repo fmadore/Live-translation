@@ -325,13 +325,13 @@ That is also where the lines the echo guard drops are left out, Zoom is offered 
 dictation or a recording is kept to the operator window. Levels and Whisper's backlog are not
 numbered: the next one replaces a late one.
 
-The operator window keeps one record of the run (`src/lib/run.ts`): its number, its kind, its
-phase, its start and when its last source ended. It is starting until a source reports, then
-running, or held while another engine could continue it (below), then ending once every source has
-ended by itself. A run that is starting takes the first number above every earlier run's, from an
-event or from the answer to Start; events with any other number, or of a run that is over, are
-ignored. Only the Idle the core sends for the run, or a start it refused, makes it over, and Stop
-lasts until the window has that Idle.
+The operator window keeps one record of the run (`src/lib/run.ts`): its number, its kind, what it
+was started with, its phase, its start, when its last source ended and whether that was a failure.
+It is starting until a source reports, then running, or held while another engine could continue it
+(below), then ending once every source has ended by itself. A run that is starting takes the first
+number above every earlier run's, from an event or from the answer to Start; events with any other
+number, or of a run that is over, are ignored. Only the Idle the core sends for the run, or a start
+it refused, makes it over, and Stop lasts until the window has that Idle.
 
 The core goes on holding a session whose sources have all ended, and a cloud engine can still be
 sending the end of a sentence. So the window has a run that is ending stopped at once (`settle` in
@@ -339,6 +339,18 @@ sending the end of a sentence. So the window has a run that is ending stopped at
 a dictation is copied with them, and a Start pressed meanwhile waits for it. The run's history
 record closes when it is over, at the time its last source ended, and the status line goes on
 saying why.
+
+A run also outlives a reload of the operator window: macOS loads the page again when its web
+process dies. The core goes on capturing and sending audio, so the new page has to have its Stop.
+It holds what the runs send until it has asked `current_run`, which answers with the run's number,
+its options, how long it has lasted, whether it is paused and the last status of each source, or
+with nothing. The core answers behind the lifecycle lock, so a page that loads while a session is
+starting is told how that went, and a Start pressed meanwhile waits for the answer. The window then
+takes the run up as its own (`resumeRun`), with a new history record as old as the run. The core
+keeps no captions, so the lines so far come back only from the recovery copy, which is put back
+without asking; a dictation's words so far, the pauses and the cost reported are gone, and the
+estimate counts from the run's start. How far a recording has come is known again from its next
+report.
 
 ## Concurrency and shutdown
 
