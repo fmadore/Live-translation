@@ -146,6 +146,10 @@ comes first ([architecture](architecture.md#provider-contracts) has the runner's
    line of 160 characters (80 of Chinese or Japanese) closes where its last sentence ended, as
    soon as the next one begins: the runner's rule for every engine whose text is never revised.
 
+A line closed at the idle boundary can lack its full stop, which Mistral may write only after the
+`turn.end`. The runner leaves out one that comes alone once its line has closed; through 2.6.0 it
+was a line of its own, in the transcript and the exports too.
+
 All of it follows audio: a word is written once a streaming delay of audio has come after it, and
 turn detection needs silence to hear a pause. A Windows system source delivers none when nothing
 plays, so half a second after its audio stops the runner sends three seconds of silence, as a

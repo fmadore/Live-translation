@@ -372,6 +372,37 @@ fn hears(provider: Provider, line: &str, words: &str) -> String {
     }
 }
 
+/// The full stop of a sentence can come after the pause that closed its line. It is not a line of
+/// its own, nor how the next one begins.
+#[tokio::test(start_paused = true)]
+async fn a_full_stop_that_comes_late_is_not_a_line() {
+    tick_clock();
+    let mut wrong = Vec::new();
+    for provider in CLOUD {
+        let mut engine = connect(provider).await;
+        for (line, words) in [("", "Thank you for coming"), ("Thank you for coming", ".")] {
+            engine.reply(&hears(provider, line, words)).await;
+            sleep(Duration::from_secs(5)).await;
+        }
+        let mut captions = Vec::new();
+        while let Ok((_, event)) = engine.events.try_recv() {
+            if let Event::Caption { .. } = event {
+                captions.push(event);
+            }
+        }
+        if captions
+            != [
+                interim("Thank you for coming"),
+                final_("Thank you for coming"),
+            ]
+        {
+            wrong.push((provider, captions));
+        }
+        engine.cancel.cancel();
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 /// A speaker who does not pause gets a line for every few sentences, whatever the engine closes
 /// its lines on: a minute of it used to be one line. Only from an engine that is done with the
 /// text, though. One that may still revise it closes its own.

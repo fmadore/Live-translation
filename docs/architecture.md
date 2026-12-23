@@ -213,6 +213,9 @@ apply, each opt-in through `RealtimeProtocol`:
   ordinals and ellipses do not count as the end of a sentence. Only for engines whose text is never
   revised (`APPENDS`: both of OpenAI's, Mistral, Qwen and Gemini Live Translate); a line DeepL or
   Gemini Transcribe may still correct is never divided.
+- **Late full stop:** the same engines can write the end of a sentence, its full stop or question
+  mark, after the pause that closed its line. Too late for that line and no line of its own, it is
+  left out.
 
 See [Mistral's API notes](mistral-realtime-api.md#how-a-subtitle-line-closes) and
 [DeepL's](deepl-voice-api.md#how-a-caption-line-closes).

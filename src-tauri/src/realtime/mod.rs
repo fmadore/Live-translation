@@ -45,6 +45,7 @@ pub use wire::{
     AUDIO_IDLE_AFTER, SILENCE_AFTER_AUDIO, Verdict, bearer_request, classify, ends_sentence,
     idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log, provider_error, ws_url,
 };
+use wire::{CLOSING_MARKS, SENTENCE_ENDERS};
 
 /// Whether the operator has paused the session. One sender per session, a receiver per client.
 pub type PauseRx = watch::Receiver<bool>;
@@ -684,16 +685,30 @@ fn finish_source(cancel: &CancellationToken, finalize: impl FnOnce(), report: im
     report();
 }
 
+/// Whether `text` is only the end of a sentence, a full stop or a question mark with the quotes and
+/// brackets it closes. A quote alone can begin one.
+fn only_ends_a_sentence(text: &str) -> bool {
+    let is_mark = |c: char| SENTENCE_ENDERS.contains(&c) || CLOSING_MARKS.contains(&c);
+    text.contains(SENTENCE_ENDERS) && text.chars().all(|c| c.is_whitespace() || is_mark(c))
+}
+
 /// Emit what a handler asked for, then advance past a final turn. A line that has grown long is
 /// closed where its last sentence ended, and the new words begin the next one; the original
-/// speech, which runs ahead of its translation, stays with the line it was shown under. Split out
-/// from the socket path so tests can drive handlers through exactly the sequence the runner uses.
+/// speech, which runs ahead of its translation, stays with the line it was shown under. A full stop
+/// that comes after a pause has closed its line is left out. Split out from the socket path so
+/// tests can drive handlers through exactly the sequence the runner uses.
 fn apply_caption<P: RealtimeProtocol>(
     update: CaptionUpdate,
     acc: &mut TurnAccumulator,
     mut emit: impl FnMut(&mut TurnAccumulator, bool),
 ) {
     if P::APPENDS && update != CaptionUpdate::None {
+        if only_ends_a_sentence(&acc.text) {
+            acc.text.clear();
+            if acc.is_empty() {
+                return;
+            }
+        }
         acc.let_go_of_untranslated();
     }
     match update {
