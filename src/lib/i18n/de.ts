@@ -456,6 +456,7 @@ export const de: Messages = {
 			`Offline-${engine} kann nicht in ${language} übersetzen: Die Untertitel werden in der gesprochenen Sprache fortgesetzt.`,
 		modelCannotTranslate: (model: string) =>
 			`${model} kann nicht übersetzen: Die Untertitel werden in der gesprochenen Sprache fortgesetzt.`,
+		both: 'Beide Quellen',
 		bothSources: 'Beide Quellen werden damit fortgesetzt.',
 		switching: 'Engine wird gewechselt…',
 		continued: (source: string, engine: string) => `${source} wird mit ${engine} fortgesetzt.`,

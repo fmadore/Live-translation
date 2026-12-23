@@ -459,6 +459,7 @@ export const fr: Messages = {
 			`${engine} hors ligne ne peut pas traduire en ${language} : les sous-titres continueront dans la langue parlée.`,
 		modelCannotTranslate: (model: string) =>
 			`${model} ne traduit pas : les sous-titres continueront dans la langue parlée.`,
+		both: 'Les deux sources',
 		bothSources: 'Les deux sources continuent avec lui.',
 		switching: 'Changement de moteur…',
 		continued: (source: string, engine: string) => `${source} : suite avec ${engine}.`,

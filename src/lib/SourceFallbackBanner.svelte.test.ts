@@ -12,7 +12,8 @@ function banner(
 	{
 		origins = ['system'] as Origin[],
 		switching = false,
-		reconnecting = (_: Origin): boolean => false
+		reconnecting = (_: Origin): boolean => false,
+		reason = (_: Origin): string => ''
 	} = {}
 ) {
 	const onContinue = vi.fn();
@@ -23,6 +24,7 @@ function banner(
 			origins,
 			from: () => 'gemini',
 			reconnecting,
+			reason,
 			switching,
 			onContinue,
 			onDismiss
@@ -111,6 +113,34 @@ it('says both sources continue, and that one is still reconnecting', () => {
 		)
 	).toBeInTheDocument();
 	view.unmount();
+});
+
+it('gives the reason in the same sentence, once for two sources that stopped alike', () => {
+	const why = 'Google refused the API key';
+	const one = banner(english, { reason: () => why });
+	expect(
+		one.view.getByText(`System audio: Google Gemini stopped captioning. ${why}.`)
+	).toBeInTheDocument();
+	one.view.unmount();
+
+	const both = banner(english, { origins: ['microphone', 'system'], reason: () => why });
+	expect(
+		both.view.getByText(`Both sources: Google Gemini stopped captioning. ${why}.`)
+	).toBeInTheDocument();
+	expect(both.view.container.textContent?.match(/stopped captioning/g)).toHaveLength(1);
+	// It says both already, so the button's line does not say it again.
+	expect(
+		both.view.getByRole('button', { name: 'Continue with offline Whisper' })
+	).toHaveAccessibleDescription('Offline Whisper will keep translating into English.');
+	both.view.unmount();
+
+	const apart = banner(english, {
+		origins: ['microphone', 'system'],
+		reason: (origin) => (origin === 'system' ? why : '')
+	});
+	expect(apart.view.getByText('Room mic: Google Gemini stopped captioning.')).toBeInTheDocument();
+	expect(apart.view.queryByText(/^Both sources:/)).toBeNull();
+	apart.view.unmount();
 });
 
 it('cannot be pressed twice while it switches', () => {

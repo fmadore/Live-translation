@@ -488,6 +488,7 @@ export const en = {
 			`Offline ${engine} cannot translate into ${language}: captions will continue in the spoken language.`,
 		modelCannotTranslate: (model: string) =>
 			`${model} cannot translate: captions will continue in the spoken language.`,
+		both: 'Both sources',
 		bothSources: 'Both sources continue with it.',
 		switching: 'Switching engine…',
 		continued: (source: string, engine: string) => `${source} continues with ${engine}.`,

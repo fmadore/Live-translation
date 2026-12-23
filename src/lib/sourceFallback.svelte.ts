@@ -119,6 +119,8 @@ export interface SourceFallbackDeps {
 export function createSourceFallback({ switchEngine, context }: SourceFallbackDeps) {
 	/** Sources that ended on a failure Whisper can take over from, in the order they ended. */
 	let ended = $state<Origin[]>([]);
+	/** What the core said of each source that ended. */
+	let reasons = $state.raw<Partial<Record<Origin, StatusUpdate['message']>>>({});
 	/** Sources reconnecting now, whose outage has lasted `RECONNECT_OFFER_MS`. */
 	let reconnecting = $state<Origin[]>([]);
 	let switching = $state(false);
@@ -193,6 +195,7 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 	function reset() {
 		for (const origin of [...outages.keys()]) endOutage(origin);
 		ended = [];
+		reasons = {};
 		reconnecting = [];
 		tried = [];
 		switching = false;
@@ -216,6 +219,7 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 		if (endsForFallback(status)) {
 			forget(origin);
 			ended = [...ended, origin];
+			reasons = { ...reasons, [origin]: status.message };
 		} else if (status.state === 'reconnecting') {
 			noteReconnecting(origin);
 		} else if (status.state === 'running') {
@@ -304,6 +308,10 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 		/** Whether `origin` is waiting because it is still reconnecting, rather than ended. */
 		reconnecting(origin: Origin) {
 			return reconnecting.includes(origin);
+		},
+		/** Why `origin` ended, when the core said. */
+		reason(origin: Origin) {
+			return ended.includes(origin) ? reasons[origin] : undefined;
 		},
 		get switching() {
 			return switching;

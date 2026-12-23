@@ -495,6 +495,10 @@
 			origins={fallback.origins}
 			from={(origin) => $trackEngines[origin] ?? $options.provider}
 			reconnecting={fallback.reconnecting}
+			reason={(origin) => {
+				const why = fallback.reason(origin);
+				return why ? describeStatus(why, $t, $locale) : '';
+			}}
 			switching={fallback.switching}
 			onContinue={() => void fallback.proceed()}
 			onDismiss={fallback.dismiss}
