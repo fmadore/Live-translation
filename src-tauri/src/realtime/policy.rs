@@ -161,6 +161,9 @@ pub(super) struct Reconnect {
     fresh: bool,
     /// The last connection ended in a planned handover.
     handover: bool,
+    /// The last connection closed for a pause: what its close queued was said after a resume that
+    /// came before it was over, so it is live speech for the next one.
+    paused: bool,
     /// Setups that failed since one last succeeded; see `RunEnd::SetupFailed`.
     setup_failures: u32,
 }
@@ -176,15 +179,17 @@ impl Reconnect {
             jitter: source + Duration::from_millis(83) * u32::from(lane),
             fresh: true,
             handover: false,
+            paused: false,
             setup_failures: 0,
         }
     }
 
-    /// The operator resumed a paused source. Whatever queued before is not a handover's gap,
-    /// and a fresh start gets a fresh run of setup attempts.
+    /// The operator resumed a paused source. Whatever queued before is not a handover's gap
+    /// nor said since the resume, and a fresh start gets a fresh run of setup attempts.
     pub fn resumed(&mut self) {
         self.fresh = true;
         self.handover = false;
+        self.paused = false;
         self.setup_failures = 0;
     }
 
@@ -211,7 +216,7 @@ impl Reconnect {
             } else {
                 SessionState::Reconnecting
             }),
-            drain_stale: true,
+            drain_stale: !std::mem::take(&mut self.paused),
             catch_up: fresh,
         }
     }
@@ -228,6 +233,7 @@ impl Reconnect {
             RunEnd::Paused => {
                 // Also covers a resume that arrived while the close was draining.
                 self.fresh = true;
+                self.paused = true;
                 After::Now
             }
             RunEnd::Handover if planned_handover(uptime) => {
@@ -418,6 +424,24 @@ mod tests {
         assert_eq!(policy.after(&RunEnd::Paused, SHORT), After::Now);
         policy.resumed();
         assert_eq!(policy.connect(), connecting());
+    }
+
+    /// Resumed while the paused connection was still closing: what was said since is kept, for
+    /// that one connection only.
+    #[test]
+    fn a_resume_during_the_close_keeps_what_was_said_since() {
+        let mut policy = Reconnect::new(Origin::Microphone, 0);
+        policy.connect();
+        policy.after(&RunEnd::Paused, SHORT);
+        assert_eq!(
+            policy.connect(),
+            Connect {
+                drain_stale: false,
+                ..connecting()
+            }
+        );
+        policy.after(&lost(), SHORT);
+        assert_eq!(policy.connect(), reconnecting());
     }
 
     #[test]

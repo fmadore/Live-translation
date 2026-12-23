@@ -538,6 +538,7 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
             cancel: &cancel,
             pause: &mut pause,
             backlog: &mut backlog,
+            handover: plan.status.is_none(),
         };
         let ended = socket::connect_and_run(io, &mut proto, &mut acc.acc, plan.catch_up).await;
         if ended.established {

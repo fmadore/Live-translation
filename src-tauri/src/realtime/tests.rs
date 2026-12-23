@@ -564,6 +564,75 @@ async fn pause_flushes_the_turn_and_resume_starts_afresh() {
     client.finished().await;
 }
 
+/// A Pause and a Resume straight after it: what is said from the Resume on waits for the next
+/// socket, while the old one is still draining. What was said while paused does not.
+#[tokio::test(start_paused = true)]
+async fn speech_after_a_resume_during_the_close_is_kept_for_the_next_socket() {
+    tick_clock();
+    let server = Server::bind().await;
+    let (mut client, mut peer, _) = running(&server).await;
+    peer.send("text:hello").await;
+    client.expect(interim("hello")).await;
+
+    client.pause.send_replace(true);
+    assert_eq!(peer.recv().await, Frame::Text("end".into()));
+    client.speak(1);
+    sleep(Duration::from_millis(500)).await;
+    client.pause.send_replace(false);
+    // Two seconds of speech, four times what the producer queue holds, into a drain that lasts.
+    for tag in 2..=21 {
+        client.speak(tag);
+        sleep(Duration::from_millis(100)).await;
+    }
+    peer.send("final").await;
+    client.expect(final_("hello")).await;
+    client.expect(status(SessionState::Connecting)).await;
+    let mut next = server.accept().await;
+    client.speak(22);
+    next.ready().await;
+    client.expect(status(SessionState::Running)).await;
+    assert_eq!(
+        next.listen_for(Duration::from_secs(1)).await,
+        (2..=22).collect::<Vec<u8>>()
+    );
+
+    drop(next);
+    client.cancel.cancel();
+    client.finished().await;
+}
+
+/// A handover that outlasts its backlog is losing speech, so the source stops saying Running
+/// until the new connection takes over.
+#[tokio::test(start_paused = true)]
+async fn a_handover_that_loses_speech_reports_reconnecting() {
+    tick_clock();
+    let server = Server::bind().await;
+    let (mut client, mut peer, _) = running(&server).await;
+    peer.listen_for(STABLE_CONNECTION).await;
+    peer.send("goaway").await;
+    // A quiet connection: nothing to drain, and the old socket closes at once.
+    let mut next = server.accept().await;
+    let from = Instant::now();
+    for tag in 1..=90 {
+        client.speak(tag);
+        sleep(Duration::from_millis(100)).await;
+    }
+    let at = client
+        .expect_lost("moving to a new connection is taking longer than 7 seconds")
+        .await;
+    assert!(at - from >= Duration::from_secs(7));
+    next.ready().await;
+    client.expect(status(SessionState::Running)).await;
+    assert_eq!(
+        next.listen_for(Duration::from_secs(1)).await,
+        (21..=90).collect::<Vec<u8>>()
+    );
+
+    drop(next);
+    client.cancel.cancel();
+    client.finished().await;
+}
+
 /// Nothing captioned for a while and nothing pending: the closing frame still goes out, but a
 /// Pause in a quiet room must not wait out the drain.
 #[tokio::test(start_paused = true)]

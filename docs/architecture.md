@@ -283,7 +283,9 @@ responsive and cannot leave an audio or recognizer thread behind.
 **Pause** is a `watch` channel per session: `pause_session` sets it, and every client holds a
 receiver. A connected client closes its provider connection through the same graceful close
 as Stop — so the last turn is flushed — reports `Paused`, and waits; on resume it connects
-afresh (`Connecting`, no backoff). A pause during a connect or setup abandons it at once, and
+afresh (`Connecting`, no backoff). A Resume that comes while the paused connection is still
+closing waits for that close, up to its limit, and the speech from the Resume on is held for the
+next connection; what was still queued at the Pause is dropped. A pause during a connect or setup abandons it at once, and
 one that lands just as setup completes closes the connection before `Running` is reported. A
 pause during a reconnect backoff ends the wait. An unchanged value is not sent, so a repeated
 Resume wakes nobody. Capture is untouched, so the meters keep running, and the demo's pacer
@@ -303,7 +305,9 @@ it drains the old socket like a Pause, within `min(timeLeft, 4 s)`: it sends the
 sent still comes back as text. From the drain on, and while the new socket connects and sets
 up, it keeps reading the producer into a backlog of up to 70 chunks (about seven seconds; the
 oldest go first beyond that), sends it in order once setup completes, then whatever is still
-queued (`next_chunk`'s catch-up) rather than coalescing it as a stall's backlog. The gap becomes latency instead of lost speech.
+queued (`next_chunk`'s catch-up) rather than coalescing it as a stall's backlog. The gap becomes
+latency instead of lost speech. A handover that outlasts the backlog does lose speech, so from its
+first dropped chunk the source reports Reconnecting, until the new connection reports Running.
 
 **A fresh start** (Start, or Resume after a pause) holds audio the same way: the speech that
 begins while the socket opens and the provider confirms its setup goes into the same bounded
