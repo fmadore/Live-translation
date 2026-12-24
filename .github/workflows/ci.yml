@@ -404,7 +404,10 @@ jobs:
         timeout-minutes: 10
         run: |
           set -o pipefail
-          pulseaudio --start --exit-idle-time=-1 --load="module-null-sink sink_name=first"
+          # At an address of its own: the usual one depends on variables a runner may not have.
+          pulseaudio -n --daemonize --exit-idle-time=-1 --load="module-null-sink sink_name=first" \
+            --load="module-native-protocol-unix socket=$RUNNER_TEMP/sound-server"
+          export PULSE_SERVER="unix:$RUNNER_TEMP/sound-server"
           cargo llvm-cov test --no-report --locked --all-features --lib \
             audio::live_sound_server -- --ignored | tee "$RUNNER_TEMP/captures.log"
           grep -q 'test result: ok\. 7 passed' "$RUNNER_TEMP/captures.log" ||
