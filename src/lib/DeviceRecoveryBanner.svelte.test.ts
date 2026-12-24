@@ -24,7 +24,13 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	setLocale('en');
 	applyStatus({ state: 'idle' });
-	options.set({ ...DEFAULT_START_OPTIONS, source: 'both', systemCapture: { kind: 'output' } });
+	options.set({
+		...DEFAULT_START_OPTIONS,
+		source: 'both',
+		micDeviceId: 'mic-1',
+		systemDeviceId: 'render-1',
+		systemCapture: { kind: 'output' }
+	});
 });
 
 it('says what failed, why, and that nothing is lost by trying again', async () => {
@@ -41,6 +47,17 @@ it('says what failed, why, and that nothing is lost by trying again', async () =
 	expect(actions.onRetry).toHaveBeenCalledOnce();
 	await fireEvent.click(view.getByRole('button', { name: 'Use the default device' }));
 	expect(actions.onFallback).toHaveBeenCalledOnce();
+	view.unmount();
+});
+
+it('offers the default device only to a source that was on another one', () => {
+	options.update((o) => ({ ...o, micDeviceId: null }));
+	const onDefault = banner('microphone', 'error.micNone').view;
+	expect(onDefault.getByRole('button', { name: 'Try again' })).toBeEnabled();
+	expect(onDefault.queryByRole('button', { name: 'Use the default device' })).toBeNull();
+	onDefault.unmount();
+	const { view } = banner('system', 'error.outputDisconnected');
+	expect(view.getByRole('button', { name: 'Use the default device' })).toBeEnabled();
 	view.unmount();
 });
 

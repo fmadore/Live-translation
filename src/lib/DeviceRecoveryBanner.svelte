@@ -31,6 +31,10 @@
 	const application = $derived(
 		failed === 'system' && $options.systemCapture?.kind === 'application'
 	);
+	/** Already on the default device: falling back to it is what trying again does. */
+	const onDefault = $derived(
+		!(failed === 'microphone' ? $options.micDeviceId : $options.systemDeviceId)
+	);
 	const settings = $derived(captureSettings(reason));
 	// Retrying ends the session, which costs something only while another source is captioned.
 	const words = $derived($sourcesActive ? $t.devices.withOther : $t.devices.alone);
@@ -66,9 +70,11 @@
 	<ToolButton variant={$sourcesActive ? 'primary' : undefined} disabled={busy} onclick={onRetry}>
 		{words.retry}
 	</ToolButton>
-	<ToolButton disabled={busy} onclick={application ? onReselect : onFallback}>
-		{application ? words.reselect : words.fallback}
-	</ToolButton>
+	{#if application}
+		<ToolButton disabled={busy} onclick={onReselect}>{words.reselect}</ToolButton>
+	{:else if !onDefault}
+		<ToolButton disabled={busy} onclick={onFallback}>{words.fallback}</ToolButton>
+	{/if}
 	{#if settings}<SystemSettingsButton page={settings} />{/if}
 </section>
 
