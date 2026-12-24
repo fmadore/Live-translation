@@ -20,6 +20,9 @@ pub struct Line {
 // same pair to each segment drops that tail and nothing else: confident speech has a mean
 // log-probability well above -1 however noisy the window is judged to be, so the window's
 // no-speech score alone (the filter this replaces) can no longer drop it.
+//
+// With a chosen language the score is not this window's: whisper.cpp 1.8.3 reads it from a decoder
+// output that it computes only to detect the language, and finds what the last window left, mostly 0.
 const NO_SPEECH_THRESHOLD: f32 = 0.6;
 const LOGPROB_THRESHOLD: f32 = -1.0;
 

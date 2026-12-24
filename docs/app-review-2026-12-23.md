@@ -5,7 +5,7 @@ defects, speed, visual design, refactoring, new features and the open GitHub iss
 [21 December](app-review-2026-12-21.md) and earlier reviews fixed or declined are not repeated.
 
 **Status:** each item below carries its own. All are done on `claude/elegant-dirac-ujjze1` except G4 and
-H8, which are the maintainer's to decide. *Done* means changed, with tests, on Linux: what nobody has
+H8, which are the maintainer's to decide, and F9, found while the rest was being done. *Done* means changed, with tests, on Linux: what nobody has
 tried on Windows, on a Mac or with a key is in the roadmap's
 [Open verification](https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md#open-verification).
 The findings are kept as they were written before the work.
@@ -147,6 +147,7 @@ The rest is sound: a finished caption costs 4 to 21 ms with 2,000 to 12,000 line
 | F6 | macOS: one failed read of the list of processes ends the capture of an application. Read. | Low | S | `audio/loopback/macos_impl.rs:115` | Done |
 | F7 | A Whisper helper stuck in the graphics driver could hold Stop for ever. Suspected. | Low | S | `whisper/helper.rs:630` | Done |
 | F8 | Linux, found while following a new default output: a headset or webcam plugged in during a session, on a computer that had no microphone, turns system audio into its microphone, and the engine hears the room. PulseAudio and PipeWire move a recording along with the default input unless asked not to, and cpal cannot ask. Part of what plays on a virtual output is lost as well. Reproduced on both servers. | High | S–M | `audio/capture.rs`, `audio/loopback/linux_impl.rs` | Done |
+| F9 | Found at the end: with a chosen spoken language, Whisper's silence filter never acts. whisper.cpp 1.8.3 reads its no-speech probability from a decoder output that it computes only when it detects the language, so the value is what the last window left, mostly 0. On silence it then writes "you" or "Thank you.", where detection gives nothing. Speech detection keeps silence and steady noise from it, but not people talking in the background. Measured with Tiny and Base. | Low | S | `reconcile.rs:26`, whisper.cpp | Open. One more decoder step after a doubtful window, 1 to 4 ms on the processor, gives the right value; it needs a try on a graphics processor, and a report to whisper.cpp |
 
 ## G. Desktop shell, keys and storage
 

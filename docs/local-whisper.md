@@ -384,7 +384,10 @@ without spaces are compared by character. whisper.cpp already drops a window it 
 the app additionally drops a segment only when the window's no-speech probability is above 0.6
 **and** the segment's mean token log-probability is below −1 (whisper.cpp's own thresholds,
 applied per segment), which removes the "Thank you." Whisper invents over room noise without
-dropping confident speech. Text that is not valid UTF-8 loses only the broken character.
+dropping confident speech. Neither acts on a language you chose: whisper.cpp 1.8.3 works out that
+probability only for a language it detects itself ([F9](app-review-2026-12-23.md)). Speech detection
+keeps silence and steady noise from Whisper all the same, but not people talking in the background.
+Text that is not valid UTF-8 loses only the broken character.
 Accuracy at window boundaries, with background noise and with code-switching still needs
 testing in real meetings. Whisper can misrecognise speech or hallucinate text.
 
