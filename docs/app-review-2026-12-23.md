@@ -220,7 +220,7 @@ Not proposed before, except where noted. The order is by what they give for the 
 | K5 | **A button to the system's sound or microphone settings,** through a command with fixed targets like the one that opens the Zoom guide. | Part of C2. | S | Done |
 | K6 | **More DeepL targets:** Canadian French and Latin American Spanish left beta on 1 October 2026. | The app offers 42 of 48; [the gaps are listed](language-coverage.md). | S | Done |
 | K7 | **DeepL glossaries,** chosen by name from the account. | DeepL Voice takes them by id, unlike the word list of the other engines. Needs a paid key to test. | M | Done; never tried with a key |
-| K8 | **One overlay per display,** for instance one language on each screen. | For bilingual rooms with two projectors. Much of the code assumes one overlay window. | L | In progress |
+| K8 | **One overlay per display,** for instance one language on each screen. | For bilingual rooms with two projectors. Much of the code assumed one overlay window. | L | Done, off by default; tried on virtual displays only |
 | K9 | **When each rate was last checked,** in the interface. | On the [roadmap](https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md) already. The dates exist only as comments in `providers.ts`. | S | Done |
 
 ## L. GitHub issues

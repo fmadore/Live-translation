@@ -259,7 +259,8 @@ The app stores ordinary interface preferences locally on your device:
   OpenAI subtitles, Qwen and local Whisper, and which cloud providers you have agreed to send audio to.
 - **Overlay and reading:** overlay position and size for up to eight display arrangements
   (recorded as display positions, resolutions and scaling so it reopens in the same spot), up to
-  six named saved overlay positions, caption size, typeface and colours, layout (Fit window, Compact or Stable reading), compact line width, caption hold time and
+  six named saved overlay positions, whether a second display has captions too, in which language and
+  where, caption size, typeface and colours, layout (Fit window, Compact or Stable reading), compact line width, caption hold time and
   update pace, filler-word cleanup and its word list, and whether a break notice clears itself
   when captions resume (the notice text itself is never stored).
 - **Session and app behaviour:** the interface language, theme and text size, cloud spending-guard choices, whether history or crash recovery

@@ -271,6 +271,9 @@ The speech samples ship inside the app:
 - [ ] **Full screen:** open a file in Keynote or a video in Safari full screen; the overlay
       stays above it. Switch Spaces (Control-→): it follows. ⌘H on Live Translation: the
       overlay stays.
+- [ ] **Second display:** with **Captions on a second display** on, each display has an overlay above
+      a full-screen app. Unplug that display: its overlay goes, and comes back with it. Turn the
+      setting off: the second overlay closes and the app carries on.
 - [ ] **Export:** save the transcript as TXT, Markdown, WebVTT and SRT: the Save panel opens,
       remembers the folder, asks before replacing an existing file, and writes a folder and file
       name with accents (`~/Documents/Données Frédérick/transcription.md`).

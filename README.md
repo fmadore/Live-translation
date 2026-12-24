@@ -72,7 +72,8 @@ English, French and German interface · MIT licence**
   When capturing both, an echo filter suppresses the remote call picked up by the room microphone
   so the call is captioned once. Check input levels before going live.
 - **Captions where people look.** Place a transparent, always-on-top, click-through overlay over
-  slides, calls or any other window; it remembers its position for each display setup. Adjust
+  slides, calls or any other window; it remembers its position for each display setup. From the
+  version after 2.6.0, a second display can have captions too, in the same language or another. Adjust
   typeface, colour, contrast, size and reading pace, and switch between Fit window, Compact and
   Stable reading, with right-to-left script support. For game voice chat in another language, run
   the game in windowed or borderless mode so the separate overlay window sits cleanly on top.

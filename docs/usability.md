@@ -171,7 +171,8 @@ snapshot, kept on this computer.
 
 A profile holds the output mode, the engine, the caption language, the audio source and its devices,
 the caption appearance, reading pace and hold time, whether filler words are hidden, and where the
-overlay is. It does not hold API keys, transcripts, rehearsal or which application was captured.
+overlay is. It does not hold API keys, transcripts, rehearsal, the
+[second overlay](caption-layout.md#captions-on-a-second-display) or which application was captured.
 Loading one starts nothing, and leaves the history and recovery switches as they are.
 
 A profile cannot be loaded during a session, an audio test or another change of the setup. When one of
@@ -188,7 +189,9 @@ main one. The place a profile gives the overlay is also where it opens at the ne
 In **Live translation**, choose your first target in the language step, then use **Second
 caption language** for an additional target supported by the same engine. The two targets
 must differ. Choose no second language to return to a single output. Both captions appear
-in the overlay and transcript; exports preserve each line's language. Each target opens a
+in the overlay and transcript, or
+[one on each of two displays](caption-layout.md#captions-on-a-second-display); exports preserve each
+line's language. Each target opens a
 separate provider session for each audio source, so adding a target increases cloud usage.
 The pre-flight cost row and the running rail both mark the rate **×2 sources** and
 **×2 languages** where each applies.

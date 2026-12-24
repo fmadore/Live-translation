@@ -816,6 +816,25 @@ survives a lecture given on the laptop alone. `recover_overlay_placement` runs t
 on demand: before move mode, before showing a hidden overlay and when move mode ends. Escape
 in move mode restores the entry rectangle only if it still lies on a connected monitor.
 
+**A second overlay** (`overlay.second`, off by default) is the same window and page once more, on
+another display. `placement/second.rs` makes it from the first one's entry in `tauri.conf.json`,
+labelled `overlay-2` and opened at `/overlay?second`, and `secondOverlay.svelte.ts` asks for it
+through one command, `set_second_overlay`: when the setting changes, and each time the first overlay
+has been placed or the displays have changed. The core chooses the place (`free_place`): where the
+operator left it (`overlay.second.geometry`, kept like the first one's), else where it was, else along
+the bottom of a display the first overlay is not on. With no such display there is no second window,
+and none appears on the main display in place of one unplugged. The window is destroyed then and when
+the setting goes off, not hidden: that gives back its page's memory, and showing a hidden window can
+take the keyboard on Windows. The core remembers its last place itself, because Windows and macOS move the
+windows of a display that has gone.
+
+The command is `async` because making a web view in a synchronous one deadlocks on Windows.
+`overlay::prepare` gives a new overlay its click-through and its no-activate in one turn of the main
+thread, since tao panics on Linux when the first arrives before the second has given the window a
+surface. Show, hide and the topmost timer go over all the overlays there are. Captions and pushes
+reach both pages, as every event does: what differs for the second one is under
+`OverlayConfig.second`, and what it reports comes back with `second: true`, set by the core.
+
 - **Fit window.** `OverlayCaptionLine.svelte` measures candidate text in a hidden paragraph
   with the visible text's font, line height, available width and live-caret footprint.
   `captionLayout.ts` finds a fitting suffix, preserving the newest words and handling long
@@ -853,7 +872,10 @@ word.
 is 26 px and the space between one speaker's languages 10 px, or 9 px and 3 px in a strip too shallow
 for the chosen size. In a browser, `/overlay?language=bilingual` previews one source in two languages,
 and `?language=bilingual-both` both sources in both: four rows. The preview shows the original speech
-on the remote row when the setting is on.
+on the remote row when the setting is on. With a second overlay, `OverlayConfig.lane` and
+`second.lane` can give each display one language (`overlay.second.languages`); the page leaves the
+other lane's rows out but keeps following it, so a change shows at once. No lane is sent, and both
+displays show everything, while an engine that writes one language captions a source.
 
 **A notice** travels in `OverlayConfig.notice` as plain text, capped at 80 characters and never markup.
 `overlay.noticeUntilCaptions` is the switch that lets the first caption after a pause remove it. It
@@ -917,9 +939,9 @@ warning must therefore never carry caption text, a key or an address that holds 
 native code ends the process without passing through it.
 `WindowEvent::Destroyed` on the operator window exits the process, so the undecorated
 always-on-top overlay cannot outlive its controls. Hiding to the tray never reaches it: that
-window is hidden, never destroyed. Closing the overlay itself (Alt+F4 in move mode, Task View's
-X) hides it too, and the core announces that as `overlay-state` with `visible: false`, so the
-operator's toggle and the tray offer Show.
+window is hidden, never destroyed. Closing an overlay itself (Alt+F4 in move mode, Task View's
+X) hides it too, and the other one with it, and the core announces that as `overlay-state` with
+`visible: false`, so the operator's toggle and the tray offer Show.
 
 ## Tray
 
@@ -1003,7 +1025,8 @@ audience looks at. It needs to listen for captions, move itself, resize itself, 
 click-through while the operator is placing it, and tell the operator window what happened on
 it. It needs nothing else: not the commands that read a provider key's presence, start a billable
 session, write the transcript or quit the app (issue #31), and not emitting events or moving
-another window (B4).
+another window (B4). The second overlay, while there is one, is a third window on the overlay's side
+of the line: the same page with the same rights, and no hold on the first.
 
 Two things make the split real rather than documentary:
 
@@ -1013,7 +1036,7 @@ Two things make the split real rather than documentary:
   window's capability and rejects anything not granted; without it, app commands are only
   checked for remote origins.
 - `capabilities/operator.json` grants the operator's commands to `operator`;
-  `capabilities/overlay.json` grants `overlay` its own short list and two core permissions,
+  `capabilities/overlay.json` grants `overlay` and `overlay-2` one short list and two core permissions,
   `core:event:allow-listen` and `core:event:allow-unlisten`. No `emit`: with it the overlay
   could pass for the core, sending a `tray-command` that stops a billable session or captions
   that reach the transcript. So it reports a Lock, an Escape or a caption size chosen on it
@@ -1021,9 +1044,13 @@ Two things make the split real rather than documentary:
   which the core sends on as `overlay-state`. No core window permissions either: those
   commands take any window's label, so they would let it move or resize the operator window.
   It reads its rectangle with `get_overlay_placement` and moves itself with overlay-only
-  commands that act on the overlay window alone — `start_overlay_drag` (in place of
+  commands that act on the calling window alone — `start_overlay_drag` (in place of
   `data-tauri-drag-region`), `nudge_overlay`, `snap_overlay_to_bottom`, `undo_overlay_move`
-  (Escape) — besides `set_overlay_click_through`.
+  (Escape) — besides `set_overlay_click_through`. The core takes the window from the call
+  (`overlay::itself`), never from an argument, and refuses a caller that is no overlay. The two
+  commands both sides may call take a `second` that only the operator window's word counts for
+  (`overlay::meant`): an overlay always means itself. Only the operator window can open or remove
+  the second one.
 
 The operator window cannot open an address either. `open_page` takes the name of one of the
 app's own pages, and `links.rs` has the addresses; `contract.test.ts` checks that the interface
@@ -1032,9 +1059,10 @@ shows the same ones.
 The tests in `src/command_names.rs` hold the three pieces together: they fail if a command is
 registered without a permission (which would be rejected at runtime the first time an operator
 used it), if a capability grants something that no longer exists, if the overlay's
-permissions, core ones included, differ in any way from the list pinned there, or if either
-window is granted the global-shortcut plugin's commands. `overlayPlacement.svelte.test.ts` checks that what the overlay sends in move mode is all in its
-capability.
+permissions, core ones included, differ in any way from the list pinned there, if a capability
+covers any other window than its own, or if any window is granted the global-shortcut plugin's
+commands. `overlayPlacement.svelte.test.ts` checks that what the overlay sends in move mode is all in
+its capability.
 
 To see the boundary work, open the overlay's dev tools in `npm run tauri dev` and invoke a
 command it does not have:

@@ -144,9 +144,31 @@ together: the source name appears once, centred on the pair beside a thin rule, 
 between the two speakers is wider than the space between one speaker's languages. All the captions
 centre on the same line, whatever the width of the labels beside them. The original speech, when
 shown, goes under the first language only: the second comes from the same speech. Snap to bottom
-sizes the strip for up to four rows.
+sizes the strip for up to four rows. With a second display, each language can have
+[its own](#captions-on-a-second-display).
 
 ![The overlay with two speakers, each captioned in French and English: the names Remote and Room each stand once beside a rule, with the two languages of that speaker next to it.](assets/guides/two-languages-overlay.webp)
+
+## Captions on a second display
+
+For a projector and a second screen, or one screen for each language, turn on **Settings → Captions
+→ Captions on a second display**. A second overlay opens along the bottom of a display the first one
+is not on. It shows the same captions in the same look and size, and notices, **Hide overlay** and
+**Show overlay** apply to both. It is off by default, and switching it off removes it.
+
+- **Languages.** With [two caption languages](#two-caption-languages), **Caption language on each
+  display** shows both languages on both displays, or one on each: the first language on the first
+  overlay and the second on the other, or the other way round. A display with one language shows no
+  language codes. While a source is [continued with
+  Whisper](local-whisper.md#when-a-cloud-engine-stops-continue-with-whisper), which writes one
+  language, both displays show all there is.
+- **Placement.** **Move second overlay**, in Settings and in the live rail, moves and resizes it with
+  the same handles, buttons and keys as the first. Where you lock it is remembered for each display
+  arrangement, separately from the first overlay. The app never puts both on one display; you can, by
+  dragging the second one there. Saved positions and meeting profiles are for the first overlay only.
+- **A display that goes away.** The second overlay goes with its display and comes back with it. It
+  also makes way when the first overlay has to move to the only display left. While no other display
+  is free, the settings and the live rail say so, and the first overlay shows both languages.
 
 ## Recent context and the transcript
 

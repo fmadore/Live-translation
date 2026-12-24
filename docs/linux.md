@@ -290,6 +290,14 @@ also killed and started again under the running app, and with KWin and Xfwm the 
 a second display, which was then unplugged and plugged in again. Not tried: a real screen, KDE
 Plasma under Wayland, and other desktops.
 
+On 24 December 2026 KWin and Xfwm also had
+[a second overlay](caption-layout.md#captions-on-a-second-display) on another virtual display: one
+language on each over two full-screen windows, moved, put back, hidden, shown, its display unplugged
+and plugged in again, and switched off and on. Each overlay is taken from the window manager on its
+own, so one can be moved while the other captions. With Mutter as a Wayland compositor and two
+monitors, both were in place under XWayland; without XWayland, the desktop puts both where it likes,
+as it does the first alone.
+
 ## Still to do
 
 - The checklist items not run above: the keys, Wayland, the AppImage, History export, and a

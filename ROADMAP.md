@@ -43,9 +43,11 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   - *On Windows:* a chosen output unplugged during a session, and one that is unplugged at Start; the
     buttons that open the system's settings; F5 during a session; quitting and signing out with history
     on; a recording from a phone, one from Zoom and a two-hour one; its Word file opened in Word, in one
-    language and in two.
+    language and in two; captions on a second display, with another scaling than the first, unplugged and
+    plugged in again ([what to check](docs/release-checks.md)).
   - *On a Mac:* the same, with the sandboxed build for the file dialog; one application captured while
-    others start and stop playing; two sources with Whisper on Metal, and their memory.
+    others start and stop playing; two sources with Whisper on Metal, and their memory; the window
+    loaded again during a session.
   - *On Linux:* a session longer than ten minutes on a real sound card and over Bluetooth, with a headset
     plugged in and the default output changed during it; the overlay over full-screen slides on KDE
     Plasma, GNOME and MATE; the `.rpm` on openSUSE.

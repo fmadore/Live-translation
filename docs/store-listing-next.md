@@ -84,6 +84,8 @@ These change the description and the feature lines as well as What's new.
 - **Word export** ([guide](transcript-export.md)): a `.docx` file with headings and styles, in which a
   session in two languages is a table with one beside the other. Word joins the formats in the
   description, the fifteenth feature line and the captions of pictures 5 and 9.
+- **Captions on a second display** ([guide](caption-layout.md#captions-on-a-second-display)): a second
+  overlay, off by default, with the same captions, or with one of two caption languages on each display.
 - **Times in the transcript:** each paragraph shows when it began, and Word, Markdown and text can
   carry the times.
 - **DeepL** translates into 48 languages in place of 42, and follows a glossary and spoken terms kept
