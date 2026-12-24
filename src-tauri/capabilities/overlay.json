@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
-  "description": "The overlay window: a caption surface. It listens for captions, status and its configuration; while the operator is placing it, it reads its own geometry, moves and resizes itself through overlay-only commands, and restores its own click-through; and it reports what happened on it through the core. It can emit no event and touch no other window, and it can reach no credential, session, capture, transcript or lifecycle command.",
-  "windows": ["overlay"],
+  "description": "The overlay window, and the second one on another display while it is switched on: caption surfaces. Each listens for captions, status and its configuration; while the operator is placing it, it reads its own geometry, moves and resizes itself through overlay-only commands, and restores its own click-through; and it reports what happened on it through the core. It can emit no event and touch no other window, the other overlay included, and it can reach no credential, session, capture, transcript or lifecycle command.",
+  "windows": ["overlay", "overlay-2"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",

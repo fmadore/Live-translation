@@ -16,7 +16,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
 
 use crate::errors::{AppError, id};
-use crate::overlay::OVERLAY_LABEL;
+use crate::overlay::is_overlay;
 use crate::session::SessionManager;
 use crate::sync::lock;
 
@@ -62,7 +62,8 @@ pub const ACK_TIMEOUT: Duration = Duration::from_secs(3);
 /// the operator three seconds, not Task Manager.
 #[derive(Default)]
 pub struct CloseGuard {
-    /// Something would be lost by quitting now: unsaved captions, or a live session.
+    /// Something would be lost by quitting now: captions that are in no file and not in the
+    /// history, dictated text, or a live session.
     guard: AtomicBool,
     /// Why, in the interface language: Windows shows it when the guard holds up a sign-out.
     reason: Mutex<String>,
@@ -80,6 +81,10 @@ impl CloseGuard {
         self.guard.store(guard, Ordering::Relaxed);
     }
 
+    fn something_to_lose(&self) -> bool {
+        self.guard.load(Ordering::Relaxed)
+    }
+
     fn set_reason(&self, reason: String) {
         *lock(&self.reason) = reason;
     }
@@ -92,20 +97,20 @@ impl CloseGuard {
     /// Once the operator has answered, this stays false so the quit goes straight through.
     pub fn should_intercept(&self) -> bool {
         !self.confirmed.load(Ordering::Relaxed)
-            && (self.guard.load(Ordering::Relaxed) || self.close_to_tray.load(Ordering::Relaxed))
+            && (self.something_to_lose() || self.close_to_tray.load(Ordering::Relaxed))
     }
 
     /// What a close request on the window labelled `label` should do.
     ///
-    /// The overlay is hidden, always. It is created once, from `tauri.conf.json`, and nothing
-    /// creates it again: closed, it left Show overlay doing nothing and placing it failing
+    /// An overlay is hidden, always. The first is created once, from `tauri.conf.json`, and
+    /// nothing creates it again: closed, it left Show overlay doing nothing and placing it failing
     /// until a restart that ends the session. Yet in move mode it takes focus, and tao keeps
     /// the system menu on an undecorated window, so Alt+F4 and Task View's X reach it. Quitting
     /// never asks it: `app.exit` ends the event loop without a close request to any window,
     /// and the operator window's `Destroyed` is what calls it.
     pub fn on_close_requested(&self, label: &str) -> OnClose {
         match label {
-            OVERLAY_LABEL => OnClose::Hide,
+            _ if is_overlay(label) => OnClose::Hide,
             OPERATOR_LABEL if self.should_intercept() => OnClose::Ask,
             _ => OnClose::Close,
         }
@@ -115,7 +120,7 @@ impl CloseGuard {
     /// is what closing the window means, never a reason to refuse a log-out.
     #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     pub fn on_terminate_requested(&self) -> OnTerminate {
-        if self.guard.load(Ordering::Relaxed) && !self.confirmed.load(Ordering::Relaxed) {
+        if self.something_to_lose() && !self.confirmed.load(Ordering::Relaxed) {
             OnTerminate::Ask
         } else {
             OnTerminate::End
@@ -363,16 +368,16 @@ pub fn on_run_event(app: &AppHandle, event: &tauri::RunEvent) {
 }
 
 /// Give back what outlives the windows or holds a device, whichever way the app ends: every one
-/// of them, `app.exit` included, comes through `RunEvent::Exit`.
+/// of them, `app.exit` and a sign-out included, comes through `RunEvent::Exit`.
 fn release_everything(app: &AppHandle) {
+    if !app.state::<CloseGuard>().something_to_lose() {
+        crate::recovery::retire(app);
+    }
     crate::hotkeys::release(app);
     let manager = app.state::<SessionManager>();
     manager.discard_local_pending();
     if manager.is_active() {
-        let _ = tauri::async_runtime::block_on(tokio::time::timeout(
-            EXIT_STOP_TIMEOUT,
-            manager.stop(app),
-        ));
+        let _ = crate::sync::wait_at_most(EXIT_STOP_TIMEOUT, manager.stop(app));
     }
     app.state::<crate::whisper::ModelCache>().clear();
     crate::whisper::end_all_helpers();
@@ -456,6 +461,7 @@ pub async fn confirm_close(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::overlay::{OVERLAY_LABEL, SECOND_OVERLAY_LABEL};
 
     #[test]
     fn leaves_a_close_alone_when_there_is_nothing_to_lose() {
@@ -590,13 +596,15 @@ mod tests {
     /// The overlay is hidden whatever the guard says, even once the operator has chosen to
     /// quit: the quit itself never asks it to close.
     #[test]
-    fn closing_the_overlay_hides_it_and_never_destroys_it() {
-        let guard = CloseGuard::default();
-        assert_eq!(guard.on_close_requested(OVERLAY_LABEL), OnClose::Hide);
-        guard.set(true);
-        assert_eq!(guard.on_close_requested(OVERLAY_LABEL), OnClose::Hide);
-        guard.confirm();
-        assert_eq!(guard.on_close_requested(OVERLAY_LABEL), OnClose::Hide);
+    fn closing_an_overlay_hides_it_and_never_destroys_it() {
+        for label in [OVERLAY_LABEL, SECOND_OVERLAY_LABEL] {
+            let guard = CloseGuard::default();
+            assert_eq!(guard.on_close_requested(label), OnClose::Hide);
+            guard.set(true);
+            assert_eq!(guard.on_close_requested(label), OnClose::Hide);
+            guard.confirm();
+            assert_eq!(guard.on_close_requested(label), OnClose::Hide);
+        }
     }
 
     #[test]

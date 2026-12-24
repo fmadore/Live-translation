@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { createRawSnippet, tick } from 'svelte';
 import SessionControls from './SessionControls.svelte';
 import OperatorToolbar from './OperatorToolbar.svelte';
 import { setLocale } from './i18n';
-import { originStates } from './stores';
+import { DEFAULT_START_OPTIONS } from './startOptions';
+import { applyStatus, beginSession } from './stores';
 import type { ZoomState } from './types';
 
 /** Idle and ready to start. */
@@ -34,8 +35,9 @@ function controls(paused = false, onPause = vi.fn()) {
 	});
 }
 
+beforeEach(() => beginSession({ ...DEFAULT_START_OPTIONS }));
 afterEach(() => {
-	originStates.set({});
+	applyStatus({ state: 'idle' });
 	setLocale('en');
 });
 
@@ -63,7 +65,7 @@ describe('the session actions', () => {
 	});
 
 	it('put the same key on Stop, because it stops too', () => {
-		originStates.set({ system: 'running' });
+		applyStatus({ state: 'running', origin: 'system' });
 		const stop = controls().getByRole('button', { name: /Stop/ });
 		expect(stop).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+Space');
 		expect(stop).not.toHaveAccessibleName(/Ctrl/);
@@ -72,7 +74,7 @@ describe('the session actions', () => {
 	// The label says what a press does. A pressed state on top of it made Narrator read
 	// "Resume, toggle button, pressed", which says the opposite of what is going on.
 	it('offer Pause beside Stop while running, and Resume once paused, as plain actions', async () => {
-		originStates.set({ system: 'running' });
+		applyStatus({ state: 'running', origin: 'system' });
 		const onPause = vi.fn();
 		const pause = controls(false, onPause).getByRole('button', { name: /Pause/ });
 		expect(pause).not.toHaveAttribute('aria-pressed');
@@ -80,9 +82,41 @@ describe('the session actions', () => {
 		pause.click();
 		expect(onPause).toHaveBeenCalledOnce();
 
-		originStates.set({ system: 'paused' });
+		applyStatus({ state: 'paused', origin: 'system' });
 		const resume = controls(true).getByRole('button', { name: /Resume/ });
 		expect(resume).not.toHaveAttribute('aria-pressed');
+	});
+
+	// A dictation has no Pause button, but the spending guard pauses a silent one, and so does the
+	// Pause key.
+	it('offer Resume beside Stop & copy while a dictation is paused, and only then', async () => {
+		beginSession({ ...DEFAULT_START_OPTIONS, source: 'microphone', dictate: true });
+		applyStatus({ state: 'running', origin: 'microphone' });
+		const onPause = vi.fn();
+		const view = render(SessionControls, { props: { ...idle, onPause } });
+		expect(view.queryByRole('button', { name: /Resume|Pause/ })).toBeNull();
+
+		applyStatus({ state: 'paused', origin: 'microphone' });
+		await view.rerender({ paused: true });
+		const resume = view.getByRole('button', { name: 'Resume' });
+		expect(resume).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+P');
+		resume.focus();
+		await fireEvent.click(resume);
+		expect(onPause).toHaveBeenCalledOnce();
+
+		// The button goes with the pause, and leaves the keyboard on the one beside it.
+		await view.rerender({ paused: false });
+		expect(view.queryByRole('button', { name: 'Resume' })).toBeNull();
+		await waitFor(() => expect(view.getByRole('button', { name: 'Stop & copy' })).toHaveFocus());
+	});
+
+	it('keep the keyboard on Pause as it turns into Resume', async () => {
+		applyStatus({ state: 'running', origin: 'system' });
+		const view = render(SessionControls, { props: idle });
+		view.getByRole('button', { name: 'Pause' }).focus();
+		await view.rerender({ paused: true });
+		await tick();
+		expect(view.getByRole('button', { name: 'Resume' })).toHaveFocus();
 	});
 
 	it('leave Rehearse without a shortcut of its own', () => {
@@ -157,13 +191,13 @@ describe('the session actions', () => {
 		const start = view.getByRole('button', { name: 'Starting…' });
 		start.focus();
 
-		originStates.set({ microphone: 'connecting' });
+		applyStatus({ state: 'connecting', origin: 'microphone' });
 		await waitFor(() => expect(view.getByRole('button', { name: 'Stopping…' })).toHaveFocus());
 		await view.rerender({ busy: false });
 		const stop = view.getByRole('button', { name: /Stop captions/ });
 		expect(stop).toHaveFocus();
 
-		originStates.set({ microphone: 'error' });
+		applyStatus({ state: 'error', origin: 'microphone' });
 		await waitFor(() =>
 			expect(view.getByRole('button', { name: /Start subtitles/ })).toHaveFocus()
 		);
@@ -175,10 +209,10 @@ describe('the session actions', () => {
 		const elsewhere = document.createElement('input');
 		document.body.append(elsewhere);
 		try {
-			originStates.set({ microphone: 'running' });
+			applyStatus({ state: 'running', origin: 'microphone' });
 			const view = render(SessionControls, { props: idle });
 			elsewhere.focus();
-			originStates.set({ microphone: 'error' });
+			applyStatus({ state: 'error', origin: 'microphone' });
 			await view.findByRole('button', { name: /Start subtitles/ });
 			await tick();
 			expect(elsewhere).toHaveFocus();

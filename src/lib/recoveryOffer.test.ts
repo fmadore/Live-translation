@@ -37,6 +37,16 @@ it('offers a readable spool and restores it on request, retiring the file', asyn
 	expect(fake.clear).toHaveBeenCalledOnce();
 });
 
+// The run it is from goes on: nothing to ask, and the file is good until it is written again.
+it('restores without asking for a window reloaded during the run, and keeps the file', async () => {
+	const fake = port({ contents: encodeRecovery(lines, new Date()), path: 'spool' });
+	const offer = createRecoveryOffer(fake);
+	await offer.load(true);
+	expect(get(transcript).map((line) => line.text)).toEqual(['Second', 'First']);
+	expect(offer.offer).toBeNull();
+	expect(fake.clear).not.toHaveBeenCalled();
+});
+
 it('retires the spool without restoring when the operator declines', async () => {
 	const fake = port({ contents: encodeRecovery(lines, new Date()), path: 'spool' });
 	const offer = createRecoveryOffer(fake);

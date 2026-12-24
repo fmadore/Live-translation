@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import ZoomCaptionsDialog from './ZoomCaptionsDialog.svelte';
-import { createZoomCaptions, ZOOM_GUIDE_URL, type ZoomCaptions } from './zoomCaptions.svelte';
+import { createZoomCaptions, type ZoomCaptions } from './zoomCaptions.svelte';
 import { mockTauri, type TauriMock } from './testing/tauriMock';
 import { DEFAULT_START_OPTIONS } from './startOptions';
 import { setLocale } from './i18n';
@@ -292,32 +292,14 @@ describe('the status line', () => {
 	});
 });
 
-describe('the setup guide', () => {
-	it('is a link to the guide that says it opens in the browser', () => {
-		const link = mount().getByRole('link', { name: /^Step-by-step setup guide/ });
-		expect(link).toHaveAttribute('href', ZOOM_GUIDE_URL);
-		expect(link).toHaveAccessibleName(/\(opens in your browser\)$/);
-		expect(ZOOM_GUIDE_URL).toBe('https://live-translation.frederickmadore.com/zoom-captions.html');
-	});
-
-	// WebView2 would open the href in a popup of its own, so in the app the core opens it.
-	it('asks the core to open it in the default browser', async () => {
-		const open = vi.spyOn(window, 'open');
-		await fireEvent.click(mount().getByRole('link', { name: /^Step-by-step setup guide/ }));
-		await waitFor(() => expect(core.callsTo('open_zoom_guide')).toHaveLength(1));
-		expect(open).not.toHaveBeenCalled();
-	});
-
-	it('says so when Windows will not open it', async () => {
-		core.handle('open_zoom_guide', () => {
-			throw { id: 'error.openLink', detail: 'ShellExecute returned 2' };
-		});
-		const view = mount();
-		await fireEvent.click(view.getByRole('link', { name: /^Step-by-step setup guide/ }));
-		expect(await view.findByRole('alert')).toHaveTextContent(
-			'Windows could not open the page in your browser'
-		);
-	});
+it('links to the setup guide', async () => {
+	const link = mount().getByRole('link', { name: /^Step-by-step setup guide/ });
+	expect(link).toHaveAttribute(
+		'href',
+		'https://live-translation.frederickmadore.com/zoom-captions.html'
+	);
+	await fireEvent.click(link);
+	await waitFor(() => expect(core.callsTo('open_page')).toEqual([{ page: 'zoomGuide' }]));
 });
 
 // Captioning Zoom only: the overlay's own show/hide, offered where the operator is thinking

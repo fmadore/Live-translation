@@ -8,9 +8,7 @@ use anyhow::Result;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{AUDIO_FRAME, AUDIO_STREAM_END, ServerMessage, SetupMessage};
-use super::{
-    TRANSLATE_INPUT_PER_M, TRANSLATE_OUTPUT_PER_M, UsageTracker, gemini_keepalive, gemini_request,
-};
+use super::{AUDIO_PAUSED_AFTER, gemini_keepalive, gemini_request};
 use crate::realtime::{
     CaptionUpdate, Keepalive, MessageOutcome, RealtimeProtocol, TurnAccumulator, ends_sentence,
     parse_or_log,
@@ -47,7 +45,6 @@ impl GeminiConfig {
     pub fn into_client(self) -> GeminiClient {
         GeminiClient {
             config: self,
-            usage: UsageTracker::new(TRANSLATE_INPUT_PER_M, TRANSLATE_OUTPUT_PER_M),
             turn_complete: false,
         }
     }
@@ -55,7 +52,6 @@ impl GeminiConfig {
 
 pub struct GeminiClient {
     config: GeminiConfig,
-    usage: UsageTracker,
     /// The last message was a `turnComplete`, which closes no caption when the turn is empty.
     turn_complete: bool,
 }
@@ -63,6 +59,7 @@ pub struct GeminiClient {
 impl RealtimeProtocol for GeminiClient {
     const NAME: &'static str = "Gemini";
     const AUDIO_FRAME: (&'static str, &'static str) = AUDIO_FRAME;
+    const APPENDS: bool = true;
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -83,6 +80,14 @@ impl RealtimeProtocol for GeminiClient {
 
     fn keepalive(&self) -> Option<Keepalive> {
         Some(gemini_keepalive())
+    }
+
+    fn audio_idle_after(&self) -> Option<Duration> {
+        Some(AUDIO_PAUSED_AFTER)
+    }
+
+    fn on_audio_idle(&mut self) -> Result<Vec<String>> {
+        Ok(vec![AUDIO_STREAM_END.to_string()])
     }
 
     fn wait_for_setup_complete(&self) -> bool {
@@ -114,20 +119,11 @@ impl RealtimeProtocol for GeminiClient {
             return MessageOutcome::default();
         };
 
-        if msg.setup_complete.is_some() {
-            self.usage.reset();
-        }
-        let usage = self.usage.observe(msg.usage_metadata.as_ref());
-        if let Some(mut outcome) = msg.control(self, "Gemini realtime error") {
-            outcome.usage = usage;
+        if let Some(outcome) = msg.control(self, "Gemini realtime error") {
             return outcome;
         }
-
         let Some(content) = msg.server_content else {
-            return MessageOutcome {
-                usage,
-                ..MessageOutcome::default()
-            };
+            return MessageOutcome::default();
         };
 
         // Source text (operator monitor) comes from the input transcription; the
@@ -150,7 +146,7 @@ impl RealtimeProtocol for GeminiClient {
         // turn whenever a translation delta completes a sentence (as Qwen does) and rely on
         // `FINALIZE_AFTER` for unpunctuated pauses, while still honouring `turnComplete` if sent.
         self.turn_complete = content.turn_complete.unwrap_or(false);
-        let mut outcome = if self.turn_complete {
+        if self.turn_complete {
             if acc.is_empty() {
                 MessageOutcome::default()
             } else {
@@ -164,9 +160,7 @@ impl RealtimeProtocol for GeminiClient {
             MessageOutcome::caption(CaptionUpdate::Interim)
         } else {
             MessageOutcome::default()
-        };
-        outcome.usage = usage;
-        outcome
+        }
     }
 
     fn finalize_after(&self) -> Option<Duration> {
@@ -324,41 +318,6 @@ mod tests {
         ));
         assert!(h.captions.is_empty());
     }
-
-    #[test]
-    fn usage_metadata_reports_incremental_deltas_and_resets_on_new_session() {
-        let mut h = harness();
-        let first =
-            h.send(r#"{"usageMetadata":{"promptTokenCount":1000,"responseTokenCount":100}}"#);
-        let u1 = first.usage.expect("first usage");
-        assert_eq!(u1.input_tokens, Some(1000));
-        assert_eq!(u1.output_tokens, Some(100));
-        // 1000 * $3.50/M + 100 * $21.00/M = $0.0056
-        assert!((u1.cost_usd - 0.0056).abs() < 1e-9, "{u1:?}");
-
-        // Cumulative counter: only the delta (500 in, 50 out) is billed.
-        let second =
-            h.send(r#"{"usageMetadata":{"promptTokenCount":1500,"responseTokenCount":150}}"#);
-        let u2 = second.usage.expect("second usage");
-        assert_eq!(u2.input_tokens, Some(500));
-        assert_eq!(u2.output_tokens, Some(50));
-        assert!((u2.cost_usd - 0.0028).abs() < 1e-9, "{u2:?}");
-
-        // Duplicate totals report nothing.
-        assert!(
-            h.send(r#"{"usageMetadata":{"promptTokenCount":1500,"responseTokenCount":150}}"#)
-                .usage
-                .is_none()
-        );
-
-        // Reconnect resets the baseline.
-        h.send(r#"{"setupComplete":{}}"#);
-        let after = h.send(r#"{"usageMetadata":{"promptTokenCount":1000,"responseTokenCount":0}}"#);
-        let u3 = after.usage.expect("post-reconnect usage");
-        assert_eq!(u3.input_tokens, Some(1000));
-        assert_eq!(u3.output_tokens, None);
-        assert!((u3.cost_usd - 0.0035).abs() < 1e-9, "{u3:?}");
-    }
 }
 
 #[cfg(test)]
@@ -372,6 +331,7 @@ mod live_probe {
     use super::*;
     use crate::audio::fixture::load_fixture;
     use crate::audio::{chunk_samples, resample::f32_to_pcm16_le};
+    use crate::realtime::test_support::{Client, show};
 
     const RATE: u32 = 16_000;
 
@@ -567,12 +527,62 @@ mod live_probe {
         );
     }
 
+    /// The readings of `usageMetadata`, to hold against the console's bill for the session
+    /// (`docs/gemini-live-api.md`, "What the token counts mean").
+    #[derive(Default)]
+    struct TokenCounts {
+        added_up: (u64, u64),
+        last: (u64, u64),
+        /// Every message's `promptTokensDetails`: the context it was answered from.
+        context: u64,
+    }
+
+    impl TokenCounts {
+        /// Print a message's counts, whole, beside the seconds of audio sent before it came.
+        fn note(&mut self, json: &str, sent: f64) {
+            let message: serde_json::Value = serde_json::from_str(json).unwrap();
+            let Some(counts) = message.get("usageMetadata") else {
+                return;
+            };
+            println!("{sent:>6.1}s sent, usageMetadata: {counts}");
+            let count = |name: &str| counts[name].as_u64().unwrap_or_default();
+            self.last = (count("promptTokenCount"), count("responseTokenCount"));
+            self.added_up.0 += self.last.0;
+            self.added_up.1 += self.last.1;
+            self.context += counts["promptTokensDetails"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|part| part["tokenCount"].as_u64())
+                .sum::<u64>();
+        }
+
+        fn sum_up(&self, sent: f64) {
+            println!(
+                "{sent:.1}s of audio is {:.0} tokens each way at Google's 25 a second",
+                sent * 25.0
+            );
+            for (reading, (input, output)) in [
+                ("every message added up", self.added_up),
+                ("the last message alone", self.last),
+                ("every context added up", (self.context, self.added_up.1)),
+            ] {
+                // The model's list prices, checked 23 December 2026.
+                let usd = (input as f64 * 3.50 + output as f64 * 21.00) / 1_000_000.0;
+                println!("{reading}: {input} tokens in, {output} out, ${usd:.4}");
+            }
+        }
+    }
+
     /// Issue #281: check whether `gemini-4-live-translate` drops words at turn boundaries on
     /// continuous speech (the English rehearsal recording twice with no silence between,
-    /// translating into French).
+    /// translating into French). Prints the token counts of every message as well.
     #[tokio::test]
     #[ignore = "streams ~42s of continuous English to gemini-4-live-translate and bills the key"]
     async fn continuous_speech_turn_boundaries() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
         let config = translate_config("fr", Vec::new());
         let client = config.clone().into_client();
         let setup = client.setup_json().unwrap().unwrap();
@@ -583,6 +593,12 @@ mod live_probe {
 
         let en = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-en.wav")).unwrap();
         let stream = [&en[..], &en[..]].concat();
+        let samples_sent = Arc::new(AtomicUsize::new(0));
+        let seconds_sent = {
+            let samples = Arc::clone(&samples_sent);
+            move || samples.load(Ordering::Relaxed) as f64 / f64::from(RATE)
+        };
+        let mut counts = TokenCounts::default();
         let started = tokio::time::Instant::now();
         let sender = tokio::spawn(async move {
             let mut pcm = Vec::new();
@@ -593,6 +609,7 @@ mod live_probe {
                 if write.send(Message::Text(frame.into())).await.is_err() {
                     return write;
                 }
+                samples_sent.fetch_add(chunk.len(), Ordering::Relaxed);
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
             let _ = write.send(Message::Text(AUDIO_STREAM_END.into())).await;
@@ -611,6 +628,7 @@ mod live_probe {
             let parsed: ServerMessage =
                 serde_json::from_str(&json).unwrap_or_else(|e| panic!("unparsed: {e} :: {json}"));
             assert!(parsed.error.is_none(), "provider error: {:?}", parsed.error);
+            counts.note(&json, seconds_sent());
             if let Some(content) = parsed.server_content {
                 if let Some(t) = content.input_transcription {
                     turn_in.push_str(&t.text);
@@ -641,6 +659,7 @@ mod live_probe {
         if !turn_in.is_empty() || !turn_out.is_empty() {
             println!("TRAILING\n    IN:  {turn_in}\n    OUT: {turn_out}");
         }
+        counts.sum_up(seconds_sent());
     }
 
     /// Run `GeminiConfig` through the real session runner (`crate::realtime::run_session`) on
@@ -649,80 +668,17 @@ mod live_probe {
     #[tokio::test]
     #[ignore = "streams ~21s of English to gemini-4-live-translate through run_session and bills the key"]
     async fn live_session_finalizes_continuous_sentences() {
-        use crate::audio::AudioChunk;
-        use crate::realtime::Events;
-        use crate::types::{Caption, StatusUpdate};
-
-        struct Recorded {
-            at: std::time::Instant,
-            turn_id: u64,
-            text: String,
-            source_text: String,
-            is_final: bool,
-        }
-        struct Recorder(std::sync::mpsc::Sender<Recorded>);
-        impl Events for Recorder {
-            fn caption(&self, caption: Caption<'_>) {
-                let _ = self.0.send(Recorded {
-                    at: std::time::Instant::now(),
-                    turn_id: caption.turn_id,
-                    text: caption.text.to_string(),
-                    source_text: caption.source_text.to_string(),
-                    is_final: caption.final_,
-                });
-            }
-            fn status(&self, _status: StatusUpdate) {}
-        }
-
         let english = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-en.wav"))
             .expect("the bundled rehearsal fixture should load");
-        let client = translate_config("fr", Vec::new()).into_client();
-
-        let (events, recorded) = std::sync::mpsc::channel();
-        let (audio, audio_rx) = tokio::sync::mpsc::channel(5);
-        let (_pause, pause_rx) = tokio::sync::watch::channel(false);
-        let cancel = tokio_util::sync::CancellationToken::new();
-        let session = tokio::spawn(crate::realtime::run_session(
-            Recorder(events),
-            client,
-            audio_rx,
-            cancel.clone(),
-            crate::timing::SessionClock::start(),
-            pause_rx,
-            crate::realtime::Track {
-                lane: 0,
-                turns: crate::realtime::TurnCounter::default(),
-            },
-        ));
-        let started = std::time::Instant::now();
-        for chunk in english.chunks(chunk_samples(RATE)) {
-            let mut pcm_le = Vec::new();
-            f32_to_pcm16_le(chunk, &mut pcm_le);
-            audio.send(AudioChunk { pcm_le }).await.unwrap();
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
+        let started = tokio::time::Instant::now();
+        let client = Client::start(translate_config("fr", Vec::new()).into_client());
+        client.play(&english, RATE).await;
         // Let the trailing sentence flush via sentence-end or the 2.5 s idle timer.
         tokio::time::sleep(Duration::from_secs(4)).await;
-        cancel.cancel();
-        session.await.unwrap();
+        let reports = client.stop().await;
 
-        let finals: Vec<Recorded> = recorded
-            .try_iter()
-            .filter_map(|caption| {
-                if caption.is_final && !caption.text.is_empty() {
-                    println!(
-                        "{:>5.1}s FINAL #{}: {}  [src: {}]",
-                        caption.at.duration_since(started).as_secs_f32(),
-                        caption.turn_id,
-                        caption.text,
-                        caption.source_text
-                    );
-                    Some(caption)
-                } else {
-                    None
-                }
-            })
-            .collect();
+        let mut finals = show(&reports, started);
+        finals.retain(|report| report.line() != Some(""));
         println!(
             "gemini-4-live-translate via run_session: {} finals",
             finals.len()

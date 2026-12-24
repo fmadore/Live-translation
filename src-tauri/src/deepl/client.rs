@@ -46,8 +46,9 @@ use super::protocol::{
 };
 use super::session::{self, Refusal};
 use crate::realtime::{
-    CaptionUpdate, Keepalive, MessageControl, MessageOutcome, PrepareError, RealtimeProtocol,
-    TurnAccumulator, Verdict, classify, ends_sentence, idle_keepalive, parse_or_log,
+    AUDIO_IDLE_AFTER, CaptionUpdate, Keepalive, MessageControl, MessageOutcome, PrepareError,
+    RealtimeProtocol, SILENCE_AFTER_AUDIO, TurnAccumulator, Verdict, classify, ends_sentence,
+    idle_keepalive, parse_or_log,
 };
 use crate::types::{Origin, TargetLanguage};
 
@@ -66,6 +67,9 @@ pub struct DeepLConfig {
     /// `https://api.deepl.com`, or a loopback server in the tests.
     pub api_base: String,
     pub target: TargetLanguage,
+    /// The ids of the glossary and the spoken terms in the operator's account, if any.
+    pub glossary_id: Option<String>,
+    pub spoken_terms_id: Option<String>,
     pub origin: Origin,
 }
 
@@ -378,7 +382,12 @@ impl RealtimeProtocol for DeepLClient {
             }
         }
         self.session_over();
-        let ticket = session::request(&http, &api_base, &auth, &SessionRequest::translate(target))
+        let request = SessionRequest {
+            glossary_ids: self.config.glossary_id.as_deref().map(|id| [id]),
+            spoken_terms_id: self.config.spoken_terms_id.as_deref(),
+            ..SessionRequest::translate(target)
+        };
+        let ticket = session::request(&http, &api_base, &auth, &request)
             .await
             .map_err(Refusal::into_prepare_error)?;
         self.accept(ticket);
@@ -407,8 +416,18 @@ impl RealtimeProtocol for DeepLClient {
         Some(idle_keepalive())
     }
 
-    /// DeepL caps input streaming at twice real time (50 ms per 100 ms chunk). Pace handover
-    /// backlog replay at 60 ms (~1.67× real time) so a reconnect never bursts past the cap while
+    fn audio_idle_after(&self) -> Option<Duration> {
+        Some(AUDIO_IDLE_AFTER)
+    }
+
+    /// DeepL revises tentative text as more audio arrives, and its only frame that concludes it
+    /// (`end_of_source_media`) ends the session.
+    fn silence_after_audio(&self) -> Duration {
+        SILENCE_AFTER_AUDIO
+    }
+
+    /// DeepL caps input streaming at twice real time (50 ms per 100 ms chunk). Chunks that had to
+    /// wait go out 60 ms apart (~1.67× real time), so that they never burst past the cap while
     /// still catching up cleanly against 100 ms live capture.
     fn backlog_pace(&self) -> Option<Duration> {
         Some(Duration::from_millis(60))
@@ -489,4 +508,4 @@ fn check_streaming_scheme(url: &Url, allow_plain: bool) -> Result<()> {
 
 #[cfg(test)]
 #[path = "tests.rs"]
-mod tests;
+pub(crate) mod tests;

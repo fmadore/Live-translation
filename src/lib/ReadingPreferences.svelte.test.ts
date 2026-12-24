@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/svelte';
+import { fireEvent, render, within } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import ReadingPreferences from './ReadingPreferences.svelte';
 import { createOverlayController } from './overlayController.svelte';
@@ -45,6 +45,27 @@ it('names the width buttons in words and stops them at the shared bounds', async
 		french.getByRole('button', { name: 'Allonger les lignes de sous-titres' })
 	).toBeInTheDocument();
 	french.unmount();
+});
+
+it('offers each layout with what it does, and says why Stable reading has no pause', async () => {
+	const view = preferences();
+	const layouts = view.getByRole('group', { name: 'Caption layout' });
+	const [fit, stable, compact] = within(layouts).getAllByRole('button');
+	expect(fit).toHaveAttribute('aria-pressed', 'true');
+	expect(fit).toHaveTextContent('The newest words stay at the bottom.');
+	const why = /^Fit window and Compact only\./;
+	expect(view.queryByText(why)).toBeNull();
+
+	await fireEvent.click(stable);
+	expect(get(overlayCaptionLayout)).toBe('stable');
+	expect(stable).toHaveAttribute('aria-pressed', 'true');
+	expect(fit).toHaveAttribute('aria-pressed', 'false');
+	expect(view.getByText(why)).toBeInTheDocument();
+
+	await fireEvent.click(compact);
+	expect(get(overlayCaptionLayout)).toBe('compact');
+	expect(view.getByRole('button', { name: 'Longer caption lines' })).toBeInTheDocument();
+	view.unmount();
 });
 
 it('stops the reading pause at the bounds its clamp keeps', async () => {

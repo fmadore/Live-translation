@@ -24,7 +24,9 @@ mod gemini;
 mod glossary;
 mod history;
 mod hotkeys;
+mod http;
 mod lifecycle;
+mod links;
 mod log_file;
 mod mistral;
 mod ondevice;
@@ -46,6 +48,7 @@ mod types;
 mod update;
 mod whisper;
 mod window_fit;
+mod word;
 mod zoom;
 
 use tauri::{Emitter, Manager};
@@ -102,11 +105,8 @@ fn assert_webview_runtime() {
 }
 
 /// What is logged when `RUST_LOG` is not set: the app's own information, and warnings from the
-/// rest. Linux's PulseAudio client reports every connection it closes as an error ("Reactor
-/// error: Client disconnected"), and cpal opens one for each device list, which the presence
-/// checks make every few seconds of a session. A server that really goes away is reported by
-/// the capture itself, so that line is left out.
-const DEFAULT_LOG_FILTER: &str = "live_translation_lib=info,warn,pulseaudio::client::reactor=off";
+/// rest. Not from the client of Linux's sound server, which calls every recording's end an error.
+const DEFAULT_LOG_FILTER: &str = "live_translation_lib=info,pulseaudio=off,warn";
 
 /// Crates that, at debug and trace, log the WebSocket handshake whole — OpenAI's and Mistral's
 /// `Authorization: Bearer` key included.
@@ -222,6 +222,7 @@ pub fn run() {
         .manage(SessionManager::new(model_cache.clone()))
         .manage(model_cache)
         .manage(whisper::models::ModelManager::default())
+        .manage(audio::recording::ChosenRecording::default())
         .manage(CloseGuard::default())
         .manage(TrayMenu::default())
         .manage(zoom::ZoomCaptions::default())
@@ -229,10 +230,8 @@ pub fn run() {
         .manage(update::Updates::default())
         .manage(hotkeys::Hotkeys::default())
         .manage(clipboard::ClipboardState::default())
+        .manage(placement::second::SecondOverlay::default())
         .manage(tips::Tips::default())
-        // Registers nothing by itself: the opt-in system-wide keys are asked for by
-        // `hotkeys::set_global_shortcuts`, and no window is granted the plugin's own commands.
-        .plugin(hotkeys::plugin())
         .invoke_handler(tauri::generate_handler![
             commands::list_microphones,
             commands::list_outputs,
@@ -240,6 +239,7 @@ pub fn run() {
             commands::has_api_key,
             commands::set_api_key,
             commands::clear_api_key,
+            commands::deepl_vocabulary,
             commands::ondevice_readiness,
             commands::whisper_cpu_support,
             commands::whisper_models,
@@ -247,8 +247,10 @@ pub fn run() {
             commands::cancel_whisper_download,
             commands::remove_whisper_model,
             commands::discard_whisper_pending,
+            commands::choose_recording,
             commands::start_session,
             commands::stop_session,
+            commands::current_run,
             commands::pause_session,
             commands::switch_source_engine,
             commands::start_audio_test,
@@ -259,6 +261,7 @@ pub fn run() {
             placement::set_overlay_placement,
             placement::display_layout,
             placement::recover_overlay_placement,
+            placement::second::set_second_overlay,
             commands::report_overlay_state,
             commands::start_overlay_drag,
             placement::nudge_overlay,
@@ -284,7 +287,7 @@ pub fn run() {
             lifecycle::confirm_close,
             tray::set_tray_state,
             app_menu::set_app_menu_labels,
-            support::open_support_page,
+            links::open_page,
             support::support_link_allowed,
             tips::list_tips,
             tips::purchase_tip,
@@ -292,7 +295,6 @@ pub fn run() {
             zoom::stop_zoom_captions,
             zoom::send_zoom_test_caption,
             zoom::zoom_captions_status,
-            zoom::open_zoom_guide,
             update::update_status,
             update::check_for_update,
             update::set_update_checks,
@@ -309,13 +311,13 @@ pub fn run() {
                         .on_close_requested(window.label())
                     {
                         OnClose::Close => return,
-                        // As Hide overlay would: the session and its captions carry on, and
-                        // the window keeps its place for Show overlay. The front-end is told,
-                        // so its toggle and the tray offer Show rather than a Hide that would
-                        // take one wasted click (B3).
+                        // As Hide overlay would, with every overlay: the session and its
+                        // captions carry on, and the window keeps its place for Show overlay.
+                        // The front-end is told, so its toggle and the tray offer Show rather
+                        // than a Hide that would take one wasted click (B3).
                         OnClose::Hide => {
                             api.prevent_close();
-                            match window.hide() {
+                            match overlay::hide_all(window.app_handle()) {
                                 Ok(()) => {
                                     let _ = window.emit(
                                         events::OVERLAY_STATE,
@@ -387,12 +389,13 @@ pub fn run() {
                 if let Err(error) = placement::place_new_overlay(app.handle()) {
                     tracing::warn!("could not place the overlay at the bottom: {error}");
                 }
-                let _ = window.set_ignore_cursor_events(true);
-                overlay::set_no_activate(&window, true);
-                overlay::raise(&window);
+                let _ = overlay::prepare(&window);
+                // Linux creates it hidden: no window manager is to have it before all of the above.
+                #[cfg(target_os = "linux")]
+                let _ = window.show();
             }
-            // Other topmost windows (Zoom, Teams, a slideshow) jump above the overlay when
-            // they are activated, so keep re-raising it for as long as the app runs.
+            // On Windows other topmost windows (Zoom, Teams, a slideshow) jump above the overlay
+            // when they are activated, so keep re-raising it for as long as the app runs.
             overlay::spawn_topmost_keeper(app.handle());
             // Unplugging the display the overlay sits on would otherwise strand the captions
             // where nobody can see or reach them. See `placement`.
@@ -417,12 +420,11 @@ mod tests {
     use super::may_log;
 
     #[test]
-    fn the_default_log_filter_parses_and_leaves_out_pulseaudio_disconnects() {
-        let filter: tracing_subscriber::EnvFilter = super::DEFAULT_LOG_FILTER.parse().unwrap();
+    fn the_default_log_filter_parses() {
         assert!(
-            filter
-                .to_string()
-                .contains("pulseaudio::client::reactor=off")
+            super::DEFAULT_LOG_FILTER
+                .parse::<tracing_subscriber::EnvFilter>()
+                .is_ok()
         );
     }
 

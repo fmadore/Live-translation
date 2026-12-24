@@ -9,14 +9,14 @@ import { untrack } from 'svelte';
 import {
 	activityTimes,
 	isRunning,
-	options,
 	originStates,
 	pauseRequested,
 	runningSince,
+	runSetup,
 	trackEngines
 } from './stores';
 import {
-	billedStreamOpen,
+	billedStreams,
 	costWarningDue,
 	costWarningUsd,
 	durationWarningDue,
@@ -45,7 +45,7 @@ export function createSpendingGuard({
 }) {
 	const running = fromStore(isRunning);
 	const paused = fromStore(pauseRequested);
-	const setup = fromStore(options);
+	const setup = fromStore(runSetup);
 	const minutes = fromStore(idlePauseMinutes);
 	const threshold = fromStore(costWarningUsd);
 	const hours = fromStore(durationWarningHours);
@@ -70,10 +70,14 @@ export function createSpendingGuard({
 
 	function check() {
 		if (!running.current) return;
-		if (!billedStreamOpen(get(originStates), get(trackEngines), setup.current.provider)) return;
+		const billed = billedStreams(get(originStates), get(trackEngines), setup.current.provider);
+		if (!billed.length) return;
 		const now = clock.now;
 		if (
 			!paused.current &&
+			// A stream that is connecting, reconnecting or paused sends no audio, so having no
+			// captions says nothing of it.
+			billed.includes('running') &&
 			idlePauseDue(now, lastSignOfLife(get(activityTimes), get(runningSince)), minutes.current)
 		) {
 			idlePaused = minutes.current;

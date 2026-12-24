@@ -12,23 +12,34 @@
 {%- assign page_title = page.title | default: site.title -%}
 {%- if guide -%}{%- assign page_title = guide.title -%}{%- endif -%}
 {%- if is_privacy -%}{%- assign page_title = "Privacy policy" -%}{%- endif -%}
+{%- comment -%}
+	What a search result or a link's preview says of the page: a guide's words from the list of
+	guides, and of any other page how it begins.
+{%- endcomment -%}
+{%- assign beginning = content | split: "<p>" -%}
+{%- assign beginning = beginning[1] | split: "</p>" | first | strip_html | normalize_whitespace | truncatewords: 28, "…" -%}
+{%- assign page_description = guide.blurb | default: beginning | default: site.description -%}
+{%- if is_privacy -%}
+	{%- assign page_description = "What Live Translation & Subtitles keeps on your computer, what it sends to the service you choose, and what the developer never receives." -%}
+{%- endif -%}
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="light dark" />
-		<title>{{ page_title | escape }} · {{ site.title | escape }}</title>
-		<meta name="description" content="{{ guide.blurb | default: site.description | escape }}" />
+		<title>{{ page_title | escape_once }} · {{ site.title | escape }}</title>
+		<meta name="description" content="{{ page_description | escape_once }}" />
 		<meta name="author" content="{{ site.author.name | escape }}" />
-		{%- if page.noindex %}
-		<meta name="robots" content="noindex" />
-		{%- else %}
+		{%- comment %} The developers' notes stay out of search results, which are for the app's users. {% endcomment -%}
+		{%- if guide or is_privacy %}
 		<link rel="canonical" href="{{ page.url | absolute_url }}" />
+		{%- else %}
+		<meta name="robots" content="noindex" />
 		{%- endif %}
 		<meta property="og:type" content="article" />
 		<meta property="og:site_name" content="{{ site.title | escape }}" />
-		<meta property="og:title" content="{{ page_title | escape }}" />
-		<meta property="og:description" content="{{ guide.blurb | default: site.description | escape }}" />
+		<meta property="og:title" content="{{ page_title | escape_once }}" />
+		<meta property="og:description" content="{{ page_description | escape_once }}" />
 		<meta property="og:url" content="{{ page.url | absolute_url }}" />
 		<meta property="og:image" content="{{ '/assets/social-card.jpg' | absolute_url }}" />
 		<meta property="og:image:width" content="1280" />
@@ -93,7 +104,7 @@
 			</div>
 			<div class="pagebar">
 				<div class="wrap">
-					<a class="pagebar-title" href="#top">{{ page_title | escape }}</a>
+					<a class="pagebar-title" href="#top">{{ page_title | escape_once }}</a>
 					<span class="pagebar-sep" aria-hidden="true" hidden>/</span>
 					<a class="pagebar-section" href="#top" hidden></a>
 					<button class="copy" type="button" hidden>Copy link</button>

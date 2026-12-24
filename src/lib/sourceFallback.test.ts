@@ -12,10 +12,10 @@ import {
 	beginSession,
 	clearTranscript,
 	describeStatus,
-	heldSince,
 	isRunning,
 	markers,
 	options,
+	run,
 	statusMessage,
 	trackEngines
 } from './stores';
@@ -191,7 +191,7 @@ describe('the fallback controller', () => {
 		const { fallback, switchEngine, report } = controller();
 		report(stopped('system'));
 		report(stopped('microphone'));
-		expect(get(heldSince)).not.toBeNull();
+		expect(get(run).phase).toBe('held');
 		await fallback.proceed();
 		expect(switchEngine.mock.calls.map(([request]) => request)).toEqual<SourceSwitch[]>([
 			{
@@ -223,7 +223,7 @@ describe('the fallback controller', () => {
 		// Still held until Whisper reports, then the run goes on.
 		expect(get(isRunning)).toBe(true);
 		report({ state: 'running', origin: 'microphone' });
-		expect(get(heldSince)).toBeNull();
+		expect(get(run).phase).not.toBe('held');
 		expect(describeStatus(get(statusMessage), en, 'en')).toBe(
 			'System audio continues with offline Whisper.'
 		);
@@ -243,7 +243,7 @@ describe('the fallback controller', () => {
 			id: 'error.sessionFallback',
 			detail: 'the source is still running'
 		});
-		expect(get(heldSince)).toBeNull();
+		expect(get(run).phase).not.toBe('held');
 		expect(get(isRunning)).toBe(false);
 	});
 

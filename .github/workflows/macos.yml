@@ -21,17 +21,19 @@ on:
         description: Sign with the Developer ID and notarise (needs the APPLE_* secrets)
         type: boolean
         default: false
-  # Any branch of this repository, so a branch can be tried on a Mac before it has a pull
-  # request. Forks build in their own repositories. Branches only: a tag push would build the
-  # same commit again, and release.yml builds the release's Mac app itself.
+  # What was merged; any other branch, with *Run workflow*. macOS machines are few, five at once
+  # for the account, and ci.yml's macOS lane already compiles and tests a pull request that
+  # changes the Rust code. Every push to a branch used to build here as well: of 67 such builds in
+  # December 2026, none found anything. release.yml builds a tag's Mac app itself.
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - .github/workflows/macos.yml
       - .cargo/config.toml
       - rust-toolchain.toml
       - src-tauri/**
       - scripts/build-transcribe-helper.mjs
+      - scripts/check-mac-start.sh
       - src/**
       # Unit tests are not in the build; ci.yml runs them.
       - "!src/**/*.test.ts"
@@ -43,7 +45,7 @@ on:
 permissions:
   contents: read
 
-# A branch's new push supersedes its running build; each main commit runs to the end.
+# A new build of a branch supersedes the one still running; each main commit runs to the end.
 concurrency:
   group: macos-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -153,7 +155,8 @@ jobs:
 
           echo "== Info.plist"
           plutil -p "$app/Contents/Info.plist"
-          for key in NSMicrophoneUsageDescription NSAudioCaptureUsageDescription LSMinimumSystemVersion; do
+          for key in NSMicrophoneUsageDescription NSAudioCaptureUsageDescription \
+            LSMinimumSystemVersion CFBundleLocalizations; do
             /usr/libexec/PlistBuddy -c "Print :$key" "$app/Contents/Info.plist" >/dev/null \
               || { echo "::error::Info.plist lacks $key."; exit 1; }
           done
@@ -199,39 +202,14 @@ jobs:
             || { echo "::error::The sandboxed variant is not sandboxed."; exit 1; }
           echo "app=$sandboxed" >> "$GITHUB_OUTPUT"
 
-      # The runner has a logged-in desktop, so both variants can start for real: the windows
-      # open, the webview loads, the tray icon is made. Run straight from the executable so its
-      # log is kept; macOS applies the signature's sandbox all the same.
+      # What it checks is in the script, which release.yml runs on the signed app too.
       - name: Start both variants
         env:
           DIRECT: ${{ steps.bundle.outputs.app }}
           SANDBOXED: ${{ steps.sandbox.outputs.app }}
         run: |
-          start() {
-            local app="$1" log="$2" exe
-            exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
-            RUST_LOG=live_translation_lib=debug,warn "$exe" > "$log" 2>&1 &
-            local pid=$!
-            sleep 25
-            if ! kill -0 "$pid" 2>/dev/null; then
-              echo "::error::$(basename "$app") exited during startup."
-              cat "$log"
-              return 1
-            fi
-            kill "$pid"
-            wait "$pid" 2>/dev/null || true
-            echo "== $(basename "$app") log"
-            cat "$log"
-            # The overlay becomes a non-activating panel so it stays over full-screen apps.
-            # When a tao update changes its window class, that step backs off with a warning
-            # and nothing else fails: 1.17.0 to 1.18.0 shipped that way.
-            if grep -q 'overlay stays a window' "$log"; then
-              echo "::error::$(basename "$app"): the overlay did not become a panel and will vanish over full-screen apps (overlay.rs, make_panel)."
-              return 1
-            fi
-          }
-          start "$DIRECT" "$RUNNER_TEMP/direct.log"
-          start "$SANDBOXED" "$RUNNER_TEMP/sandbox.log"
+          bash scripts/check-mac-start.sh "$DIRECT"
+          bash scripts/check-mac-start.sh "$SANDBOXED"
           container="$HOME/Library/Containers/io.github.fmadore.live-translation"
           test -d "$container" \
             || { echo "::error::The sandboxed variant made no container; it did not run sandboxed."; exit 1; }

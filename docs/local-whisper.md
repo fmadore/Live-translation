@@ -3,9 +3,9 @@
 Transcribe speech locally in 99 languages — or translate any of them into English — with no account,
 API key or internet connection once a model is downloaded. Whisper's models cover all 99 languages;
 [Cohere Transcribe 2](#cohere-transcribe)'s cover 14 of them, more accurately and faster on the
-processor. Either also provides a one-click
-offline fallback if a cloud engine stops mid-session
-([when a cloud engine stops](#when-a-cloud-engine-stops-continue-with-whisper)).
+processor. Either also provides a one-click offline fallback if a cloud engine stops mid-session
+([when a cloud engine stops](#when-a-cloud-engine-stops-continue-with-whisper)), and turns
+[a recording you already have](recordings.md) into a transcript.
 
 *Background: local transcription arrived in 1.6.0
 ([PR #99](https://github.com/fmadore/Live-translation/pull/99)), proposed by
@@ -29,16 +29,20 @@ the demo cannot translate.
    **On this computer** (Whisper or Cohere Transcribe).
 2. Pick the spoken language, or leave **Detect automatically** selected. Naming the language helps
    with short utterances and avoids repeated language guessing.
-3. Click **Download model**. You need an internet connection for the download; after that,
-   captioning runs completely offline.
+3. In the checklist beside the setup, click the download button, which names the model you chose
+   and its size: **Download Base (57 MB)**. You need an internet connection for the download;
+   after that, captioning runs completely offline. **Remove model**, under the model list, frees
+   the space again.
 4. Start captioning. Captions flow to the overlay, transcript, history, recovery copy and exports
    just like any other engine.
 5. Click **Stop** when the meeting ends, and let **Finishing the transcript** complete before
    exporting so nothing at the end is cut off. The pending counter shows the length of audio still
    queued, not the wall-clock time left to decode it. Discarding queued audio asks for
-   confirmation and marks the transcript as incomplete.
+   confirmation and marks the transcript as incomplete. When one of two sources ends by itself, an
+   unplugged microphone say, what it had left is finished in the same way while the other goes on;
+   discarding would end both, so it is offered only once nothing else is being captioned.
 
-![Subtitles with On this computer chosen and the Base model selected but not yet downloaded: the Local transcription check offers Download Base (57 MB), and the running cost reads Free.](assets/guides/whisper-download.png)
+![Subtitles with On this computer chosen and the Base model selected but not yet downloaded: the Local transcription check offers Download Base (57 MB), and the running cost reads Free.](assets/guides/whisper-download.webp)
 
 Closing the app while audio is still queued behaves differently from Stop: the close prompt tells
 you how many seconds remain, waits a few seconds for the backlog, and discards whatever is left so
@@ -343,7 +347,9 @@ device too (`Whisper model loaded device=…`).
 - **It ends with the app.** The helper ends when its input closes, so also whenever the app exits,
   however it exits, but not while it is stuck in a hung driver call. On Windows it is therefore
   put in a job object that ends it when the app's handle to the job closes, which Windows does
-  at exit, so a hung helper cannot be left holding the graphics processor.
+  at exit, so a hung helper cannot be left holding the graphics processor. The same call can
+  outlast the app's own kill, after a window timed out or its audio was discarded, so the app
+  waits five seconds for a killed helper and then goes on without it, and the log says so.
 - **Integrity.** The helper reads the model through Rust's filesystem API and checks its size
   and SHA-256 again before whisper.cpp sees it, as the app does.
 - **Speed is not measured yet.** GitHub's runners have no graphics processor. Before an event,
@@ -378,7 +384,10 @@ without spaces are compared by character. whisper.cpp already drops a window it 
 the app additionally drops a segment only when the window's no-speech probability is above 0.6
 **and** the segment's mean token log-probability is below −1 (whisper.cpp's own thresholds,
 applied per segment), which removes the "Thank you." Whisper invents over room noise without
-dropping confident speech. Text that is not valid UTF-8 loses only the broken character.
+dropping confident speech. Neither acts on a language you chose: whisper.cpp 1.8.3 works out that
+probability only for a language it detects itself ([F9](app-review-2026-12-23.md)). Speech detection
+keeps silence and steady noise from Whisper all the same, but not people talking in the background.
+Text that is not valid UTF-8 loses only the broken character.
 Accuracy at window boundaries, with background noise and with code-switching still needs
 testing in real meetings. Whisper can misrecognise speech or hallucinate text.
 
@@ -459,8 +468,12 @@ headers and `glslc` rather than LunarG's SDK, and builds in `src-tauri/target`
 
 The native Windows ARM64 backend requires Clang; plain MSVC cannot compile this version of
 GGML’s ARM CPU code. CI and release packaging use native Windows x64 and ARM64 runners with
-the same compiler setup. Real-time throughput is not guaranteed; Both sources runs two
-inference states and increases memory use.
+the same compiler setup. Real-time throughput is not guaranteed.
+
+Beside the model itself, whisper.cpp works in a state of about 230 MB with Base, 330 MB with Small
+and 410 MB with Large v3 Turbo. Both sources share one, in the app as in the graphics processor
+helper, because they take turns and no window is decoded with the text before it; the app gives
+it back when the session ends, while the model stays loaded for three minutes.
 
 ### Processor requirements
 
@@ -557,4 +570,4 @@ uninstall; a model download behind a proxy configured in Windows Settings; and a
 without AVX2, where Whisper must be listed as unavailable and the demo selected. CI audio
 fixtures do not establish microphone permissions, actual conference-call capture quality or
 battery performance. Package acceptance is tracked in the
-[release handoff](store-updates.md).
+[roadmap](https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md#open-verification).

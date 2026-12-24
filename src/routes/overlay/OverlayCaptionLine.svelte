@@ -76,13 +76,16 @@
 	const prefix = $derived(
 		fitted.length > normalizedText.length ? fitted.slice(0, -normalizedText.length).trimEnd() : ''
 	);
-	// Read once per font rather than once per caption: a computed-style read after the probe's
-	// last layout forces style to be recalculated.
+	// Measured, as WebKit gives a line whole pixels and the style says more: scrolled by what the
+	// style says, a long session drifted until the edges of the window cut through its rows. Once
+	// per font rather than once per caption, since each measurement is a layout.
 	$effect(() => {
 		void fontKey;
 		void language;
 		if (!probe || width <= 0) return;
-		lineHeight = parseFloat(getComputedStyle(probe).lineHeight) || 1;
+		probe.textContent = 'x';
+		lineHeight = probe.getBoundingClientRect().height || 1;
+		probe.textContent = '';
 	});
 	$effect(() => {
 		// Font loading and resizing must refit even when no new caption arrives.

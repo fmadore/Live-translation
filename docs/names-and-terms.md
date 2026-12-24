@@ -4,7 +4,7 @@ Speech engines misspell what they have never heard: a speaker's surname, an inst
 acronym, the jargon of a field. The **Names and terms** list, collapsible under step 04 of the
 setup, asks the engine to favour your spellings for the whole session.
 
-![Step 04 showing Names and terms expanded with six sample entries, the Add field, Import from file, Export and Clear all.](assets/guides/names-and-terms.png)
+![Step 04 showing Names and terms expanded with six sample entries, the Add field, Import from file, Export and Clear all.](assets/guides/names-and-terms.webp)
 
 ## Which engines read it
 
@@ -18,8 +18,9 @@ setup, asks the engine to favour your spellings for the whole session.
 | Whisper, on this computer | its decoder prompt | as many as fit, often a few dozen ([details](local-whisper.md#names-and-terms)) |
 | Cohere, on this computer | — | none |
 
-OpenAI and DeepL translation take no list. The list is saved with your setup and in
-meeting profiles, and kept when you switch engines, so one list serves every engine you use.
+OpenAI translation takes no list, and DeepL takes [its own](#with-deepl) instead. The list is
+saved with your setup and in meeting profiles, and kept when you switch engines, so one list
+serves every engine you use. Whisper reads it for [a recording](recordings.md) too.
 
 Gemini subtitles document up to 1,000 terms. Gemini translation shares a 16,384-token context
 window between its instructions and the audio, Mistral shares a 65,536-token window and refuses
@@ -51,6 +52,29 @@ Spellings that differ only in capitals are one entry: `UNESCO` and `Unesco` are 
 - **Clear all** empties the list after asking once.
 
 The list cannot be changed while a session runs: changes apply from the next Start.
+
+## With DeepL
+
+*From 2.7.0.*
+
+DeepL reads no list from the app. It uses what you keep in your DeepL account, and does more with
+it than favour a spelling:
+
+- a **glossary** sets how a term is translated: *board* always becomes *conseil*;
+- **spoken terms** set how a name is heard, and so written.
+
+Make both on DeepL's website, signed in to the account your API key belongs to:
+[glossaries](https://www.deepl.com/glossary) and
+[spoken terms](https://www.deepl.com/en/voice/spoken-terms). With DeepL chosen, step 04 then
+offers **Glossary and spoken terms** in place of the list. Opening it asks DeepL for the names of
+those in your account; **Read my DeepL account** asks again after you have changed something
+there. Choose one of each, or **None**. The choice is saved with your setup and in meeting
+profiles, and applies from the next Start.
+
+A glossary works from one language into another, and only for the pairs it has entries for. If it
+has none into a caption language you chose, the setup says so, and those captions are translated
+without it. Spoken terms are per spoken language, at most 300 characters each: keep them for the
+names that matter most.
 
 ## Tips
 

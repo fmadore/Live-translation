@@ -14,6 +14,7 @@ import {
 	LOCALE_KEY,
 	LOCALES,
 	formatDateTime,
+	formatDay,
 	setLocale,
 	LOCALE_NAMES
 } from './index';
@@ -179,10 +180,10 @@ describe('French typography', () => {
 		]);
 	});
 
-	it('uses a non-breaking space before its double punctuation', () => {
+	it('uses a non-breaking space before its double punctuation and inside its quotation marks', () => {
 		for (const message of [...strings(fr), ...strings(macFr), ...strings(linuxFr)]) {
-			expect(message, `"${message}" has an ordinary space before its punctuation`).not.toMatch(
-				/ [:;?!]/
+			expect(message, `"${message}" has an ordinary space beside its punctuation`).not.toMatch(
+				/ [:;?!»]|« /
 			);
 		}
 	});
@@ -310,6 +311,13 @@ describe('formatting a timestamp', () => {
 		// spelled the same in two languages.
 		expect(german).toMatch(/^\d{2}\.\d{2}\.\d{4}/);
 		expect(german).not.toBe(english);
+	});
+
+	// A date alone is midnight in UTC, which is the evening before in America.
+	it('names the same day everywhere', () => {
+		expect(formatDay('2026-12-23', 'en-GB')).toBe('23 December 2026');
+		expect(formatDay('2026-12-23', 'fr-FR')).toBe('23 décembre 2026');
+		expect(formatDay('2026-12-23', 'de-DE')).toBe('23. Dezember 2026');
 	});
 });
 

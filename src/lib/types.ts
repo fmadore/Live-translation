@@ -91,6 +91,8 @@ export interface WhisperModelInfo {
 export interface WhisperProgress {
 	origin: Origin;
 	pendingMs: number;
+	/** How far into its audio the captions have got. For a recording, the place in the file. */
+	reachedMs: number;
 	finalizing: boolean;
 }
 /** Where a local Whisper session decodes (`whisper::Engine`), reported as each source starts
@@ -195,34 +197,6 @@ export function laneCount(
 	return secondCaptionLanguageOf(options) ? 2 : 1;
 }
 
-/**
- * The streams a run is billed for: every source it opens streams once per caption language.
- * Counted from the sources the run actually opens, as the meters are, so a rehearsal is one
- * System stream whatever source is saved. `tags` names the multipliers worth printing beside
- * a per-stream rate: a second source only where it is billed (not the demo's one virtual
- * source, nor local Whisper), a second language wherever it is a second stream. The pre-flight
- * checklist and the running rail both read it, so the two cannot disagree (review D2).
- */
-export function streamCount(
-	usesMic: boolean,
-	usesSystem: boolean,
-	options: Pick<StartOptions, 'mode' | 'provider' | 'targetLanguage' | 'secondTargetLanguage'>
-): { sources: number; streams: number; tags: ('twoSources' | 'twoLanguages')[] } {
-	const sources = (usesMic ? 1 : 0) + (usesSystem ? 1 : 0);
-	const languages = laneCount(options);
-	const billed = options.provider !== 'ondevice';
-	return {
-		sources,
-		streams: sources * languages,
-		tags: [
-			...(billed && sources === 2 && !isLocalWhisper(options.provider)
-				? (['twoSources'] as const)
-				: []),
-			...(billed && languages === 2 ? (['twoLanguages'] as const) : [])
-		]
-	};
-}
-
 // ---- Caption lanes and tracks ------------------------------------------------
 // A session captions in one language, or two: lane 0 is `targetLanguage`, lane 1
 // `secondTargetLanguage`. Each source's lanes are independent turn streams, so everything
@@ -310,11 +284,47 @@ export interface StartOptions {
 	 *  Absent or empty means none. Within the limits in `glossary.ts`, which the core checks
 	 *  again at Start. */
 	glossary?: string[];
+	/** DeepL's own answer to that list: a glossary and spoken terms in the operator's account,
+	 *  chosen by name (`DeepLVocabulary.svelte`). Kept whatever the engine, like `glossary`. */
+	deeplGlossary?: DeepLGlossary | null;
+	deeplSpokenTerms?: DeepLSpokenTerms | null;
+	/** Caption this recording, the one the operator chose last (`choose_recording`), instead of
+	 *  anything heard: a local engine reads it as fast as it can transcribe, for this window alone.
+	 *  `source` and the devices are ignored while it is set. Per-launch only: never persisted into
+	 *  the options store. Keep in sync with `StartOptions` in `src-tauri/src/types.rs`. */
+	recording?: Recording;
 	/** Quick dictation to clipboard: captures the microphone alone, skips the caption overlay
 	 *  and Zoom sharing, and leaves the meeting transcript untouched. Per-launch only: never
 	 *  persisted into the options store. Keep in sync with `StartOptions` in
 	 *  `src-tauri/src/types.rs`. */
 	dictate?: boolean;
+}
+
+/** A recording the operator chose, as the core describes it: never where it is. */
+export interface Recording {
+	name: string;
+	/** Null when the file does not say and would take too long to count. */
+	durationMs: number | null;
+}
+
+/** A glossary in the operator's DeepL account. */
+interface DeepLGlossary {
+	id: string;
+	name: string;
+	/** The caption languages it has entries for. DeepL applies it to those alone. */
+	into: TargetLanguage[];
+}
+
+/** A collection of spoken terms there: names that DeepL then hears as they are written. */
+interface DeepLSpokenTerms {
+	id: string;
+	name: string;
+}
+
+/** What the account holds, by name (`deepl_vocabulary`). */
+export interface DeepLVocabulary {
+	glossaries: DeepLGlossary[];
+	spokenTerms: DeepLSpokenTerms[];
 }
 
 /** Continue one source of the running session with another engine, from the fallback banner
@@ -330,6 +340,13 @@ export interface SourceSwitch {
 	whisperGpu?: boolean | null;
 	/** The source is still reconnecting, as the banner saw it for 30 seconds: stop that first. */
 	reconnecting?: boolean;
+}
+
+/** What the core adds to every caption, status and usage report: the run it belongs to. A run is
+ *  one start of the app, whatever its kind; see `src-tauri/src/session/run.rs`. */
+export interface OfRun {
+	/** The run's number, one above the run before it. It lasts as long as the app does. */
+	run: number;
 }
 
 /** A caption update streamed from the active translation or subtitle session. */
@@ -405,6 +422,24 @@ export interface StatusUpdate {
 	lane?: Lane;
 }
 
+/** A status as the core sends it. */
+export interface RunStatus extends StatusUpdate, OfRun {
+	/** How long the run had lasted when it was sent, in ms, on the clock its captions are timed
+	 *  by. */
+	elapsedMs: number;
+}
+
+/** The run going on, as the core tells an operator window that was reloaded during it. It keeps
+ *  no captions, so there are none here. Mirrors `OfRun<CurrentRun>` in types.rs. */
+export interface CurrentRun extends OfRun {
+	/** How long it has lasted, in ms. */
+	elapsedMs: number;
+	options: StartOptions;
+	paused: boolean;
+	/** The last status of each source, or of each caption language it reports on, oldest first. */
+	statuses: StatusUpdate[];
+}
+
 /** Preflight level test. Deliberately not a `StatusUpdate`: a test is not a session and must
  *  never move the session state machine. `message` is present only when a device failed, and
  *  like a status it is the core's error, worded by the catalog where it is shown.
@@ -471,6 +506,10 @@ export interface OverlayConfig {
 	 *  plain text, never markup, at most `NOTICE_MAX_CHARS` long, and checked again on
 	 *  arrival. Unconditional like `captionLanguage`: absent or empty clears it. */
 	notice?: string;
+	/** The one caption language this overlay shows, as its lane; absent for all of them. */
+	lane?: Lane;
+	/** What differs for the second overlay, while there is one; the rest above is for both. */
+	second?: Pick<OverlayConfig, 'interactive' | 'moveExitsSeen' | 'lane'>;
 }
 
 /** A finalized transcript line, kept for the on-screen log and disk export. */
@@ -485,6 +524,9 @@ export interface TranscriptLine {
 	/** The caption language itself, recorded for a session in two languages so a document that
 	 *  spans several runs still names each line's language correctly. */
 	language?: TargetLanguage;
+	/** Set when the speech was played rather than heard: by the built-in demonstration, or from the
+	 *  operator's own recording. The origin would call it the room's or the call's. */
+	played?: 'demo' | 'recording';
 	/** The caption's interval, in ms since its session started. Optional because a recovery
 	 *  file written before timing existed has none, and a line restored from one is still a
 	 *  perfectly good caption — it just cannot be exported as a timed cue. Present or absent
@@ -535,6 +577,8 @@ export interface OverlayStateMsg {
 	moveExits?: number;
 	/** How the caption rows fit the window, sent when it changes while captions are drawn. */
 	fit?: OverlayFit;
+	/** True when it is the second overlay that says this. From the core only, like `visible`. */
+	second?: boolean;
 }
 
 /** How the overlay's caption rows fit its window (`fitRows` in `captionLayout.ts`), so the
@@ -622,6 +666,19 @@ export interface ZoomStatus {
 	/** The last failure's HTTP status, when Zoom answered with one. */
 	httpStatus?: number;
 }
+
+/** A page outside the app that the core opens, in the default browser or in the system's settings
+ *  (`links.rs`), by name: it has the address. */
+export type AppPage =
+	| 'support'
+	| 'zoomGuide'
+	| 'privacyPolicy'
+	| { apiKeys: Provider }
+	| { prices: Provider }
+	| { systemSettings: SettingsPage };
+
+/** A page of the system's own settings (`SettingsPage` in `links.rs`). */
+export type SettingsPage = 'sound' | 'microphone' | 'systemAudio';
 
 /** The three Mac App Store consumable tip tiers, in display order (`tips.rs`, issue #203). */
 export const TIP_TIERS = ['small', 'medium', 'large'] as const;

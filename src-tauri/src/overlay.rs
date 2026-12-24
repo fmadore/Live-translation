@@ -3,12 +3,13 @@
 //! `alwaysOnTop` only places the overlay in the OS "topmost" band — it does not win that
 //! band. Any other topmost window (Zoom's meeting controls, a Teams call, a PowerPoint
 //! slideshow, a browser in presentation mode) is drawn above the overlay as soon as it is
-//! activated, which is exactly when captions matter most. So the overlay is re-raised to the
-//! top of the topmost band on a short timer while it is visible.
+//! activated, which is exactly when captions matter most. So on Windows the overlay is re-raised
+//! to the top of the topmost band on a short timer while it is visible.
 //!
-//! On Windows the overlay is also marked no-activate while it is click-through, so raising
-//! it can never pull focus away from the presenter's application. That flag is cleared in
-//! "Move overlay" mode, where the window has to be focusable to be dragged and resized.
+//! On Windows the overlay is also marked no-activate while it is click-through, and shown and
+//! raised without being activated (`windows_impl`), so it never pulls focus away from the
+//! presenter's application. That flag is cleared in "Move overlay" mode, where the window has to
+//! be focusable to be dragged and resized.
 //!
 //! macOS has no such contest within a band, only window levels: the overlay is put once at the
 //! screen-saver level, above other applications' floating panels and full-screen windows, and
@@ -17,17 +18,115 @@
 //! macOS; the level holds. While click-through it cannot become the key window, so showing or
 //! raising it never takes the keyboard from the presenter's application.
 //!
-//! On Linux the overlay keeps Tauri's always-on-top flag (re-asserted by the same timer) and,
-//! while click-through, refuses focus (GTK's `accept-focus`), as on macOS. An X11 window
-//! manager honours both. Wayland gives an application no say over stacking: whether the
-//! overlay stays on top there is the compositor's choice (`docs/linux.md`).
+//! On Linux the overlay also refuses focus while click-through (GTK's `accept-focus`), and under
+//! X11 it is then out of the window manager's hands: KDE's, among others, puts a focused
+//! full-screen window in front of one that is only always on top (`linux_impl`). It stays in
+//! front without a timer. Wayland gives an application no say over stacking: whether the overlay
+//! stays on top there is the compositor's choice (`docs/linux.md`).
 
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
+use crate::errors::{AppError, id};
+
+#[cfg(target_os = "linux")]
+mod linux_impl;
+#[cfg(windows)]
+mod windows_impl;
+
 pub const OVERLAY_LABEL: &str = "overlay";
+/// The second overlay, on another display: there only while it is switched on
+/// (`placement::second`).
+pub const SECOND_OVERLAY_LABEL: &str = "overlay-2";
+
+pub fn is_overlay(label: &str) -> bool {
+    [OVERLAY_LABEL, SECOND_OVERLAY_LABEL].contains(&label)
+}
+
+/// The overlays there are: the first, then the second while it is switched on.
+pub fn all(app: &AppHandle) -> Vec<WebviewWindow> {
+    [OVERLAY_LABEL, SECOND_OVERLAY_LABEL]
+        .iter()
+        .filter_map(|label| app.get_webview_window(label))
+        .collect()
+}
+
+/// Show an overlay, in front, or hide it.
+pub fn show(window: &WebviewWindow, visible: bool) -> Result<(), AppError> {
+    let done = if visible {
+        appear(window)
+    } else {
+        window.hide()
+    };
+    done.map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))?;
+    if visible {
+        raise(window);
+    }
+    Ok(())
+}
+
+/// Put an overlay on the screen, never with the keyboard: it is shown over slides in full screen,
+/// which have to go on hearing their keys and the clicker.
+#[cfg(windows)]
+fn appear(window: &WebviewWindow) -> tauri::Result<()> {
+    let target = window.clone();
+    window.run_on_main_thread(move || {
+        let show = || {
+            if let Err(error) = target.show() {
+                tracing::warn!("could not show the overlay: {error}");
+            }
+        };
+        match target.hwnd() {
+            Ok(hwnd) => windows_impl::without_activating(hwnd.0 as _, show),
+            Err(_) => show(),
+        }
+    })
+}
+
+/// Elsewhere a click-through overlay cannot take the keyboard (`set_no_activate`).
+#[cfg(not(windows))]
+fn appear(window: &WebviewWindow) -> tauri::Result<()> {
+    window.show()
+}
+
+/// Hide every overlay, as Hide overlay does: one button shows and hides them all.
+pub fn hide_all(app: &AppHandle) -> tauri::Result<()> {
+    all(app).iter().try_for_each(WebviewWindow::hide)
+}
+
+/// The window that calls one of the overlays' own commands, which is the one it acts on. Only
+/// the overlays are granted those (`capabilities/overlay.json`); any other caller is refused here
+/// as well.
+pub fn itself(caller: WebviewWindow) -> Result<WebviewWindow, AppError> {
+    if is_overlay(caller.label()) {
+        return Ok(caller);
+    }
+    Err(AppError::with(
+        id::OVERLAY_WINDOW,
+        "Only a caption overlay may do this, and to itself",
+    ))
+}
+
+/// The overlay meant by a command that the operator window may call as well.
+pub fn meant(caller: &WebviewWindow, second: Option<bool>) -> Result<WebviewWindow, AppError> {
+    caller
+        .get_webview_window(meant_by(caller.label(), second.unwrap_or(false)))
+        .ok_or_else(|| AppError::with(id::OVERLAY_WINDOW, "Overlay unavailable"))
+}
+
+/// The operator window says which overlay it means. An overlay always means itself: whatever it
+/// says, it cannot reach the other one.
+fn meant_by(caller: &str, second: bool) -> &str {
+    if is_overlay(caller) {
+        caller
+    } else if second {
+        SECOND_OVERLAY_LABEL
+    } else {
+        OVERLAY_LABEL
+    }
+}
 
 /// What the overlay tells the operator window, carried on `events::OVERLAY_STATE`. Mirrors
 /// `OverlayStateMsg` in `src/lib/types.ts`.
@@ -69,6 +168,10 @@ pub struct OverlayState {
     /// drawn, so the operator window can say when they are drawn smaller than chosen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fit: Option<OverlayFit>,
+    /// True when the second overlay reports. The core's to say, from the window that called, and
+    /// refused like `visible` in a report.
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub second: Option<bool>,
 }
 
 /// How the overlay's caption rows fit its window (`fitRows` in `src/lib/captionLayout.ts`).
@@ -98,6 +201,31 @@ impl OverlayState {
             ..Self::default()
         }
     }
+
+    /// The report of the overlay labelled `label`.
+    pub fn said_by(self, label: &str) -> Self {
+        Self {
+            second: (label == SECOND_OVERLAY_LABEL).then_some(true),
+            ..self
+        }
+    }
+}
+
+/// Make a new overlay window what it is for the captions: click-through, never in the way of the
+/// keyboard, and in front of the slides.
+///
+/// All in one turn of the main thread. On Linux, click-through needs the window's surface, which a
+/// hidden window has none of until `set_no_activate` makes it, and tao panics without one as soon
+/// as it gets to the request.
+pub fn prepare(window: &WebviewWindow) -> Result<(), AppError> {
+    let target = window.clone();
+    window
+        .run_on_main_thread(move || {
+            let _ = target.set_ignore_cursor_events(true);
+            set_no_activate(&target, true);
+            raise(&target);
+        })
+        .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))
 }
 
 /// How often the overlay is re-raised within the topmost band. Short enough that a newly
@@ -112,7 +240,12 @@ pub fn raise(window: &WebviewWindow) {
     {
         let target = window.clone();
         #[cfg(windows)]
-        let raise = move || raise_window(&target);
+        let raise = move || match target.hwnd() {
+            Ok(hwnd) => windows_impl::raise(hwnd.0 as _),
+            Err(_) => {
+                let _ = target.set_always_on_top(true);
+            }
+        };
         #[cfg(target_os = "macos")]
         let raise = move || macos::float(&target);
         if window.run_on_main_thread(raise).is_ok() {
@@ -120,99 +253,34 @@ pub fn raise(window: &WebviewWindow) {
         }
     }
 
-    // Linux, or a main thread that is gone: re-assert the Tauri flag.
+    // A main thread that is gone; or Linux, where a window put on the screen is in front already
+    // and only one left to the window manager needs the flag.
     let _ = window.set_always_on_top(true);
 }
 
-#[cfg(windows)]
-fn raise_window(window: &WebviewWindow) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSENDCHANGING,
-        SWP_NOSIZE, SetWindowPos,
-    };
-
-    let Ok(hwnd) = window.hwnd() else {
-        let _ = window.set_always_on_top(true);
-        return;
-    };
-    // SAFETY: `hwnd` is a live handle to a window owned by this process. The call only reorders
-    // it (NOMOVE | NOSIZE) and never activates it (NOACTIVATE), so it cannot steal focus from
-    // the slides.
-    unsafe {
-        SetWindowPos(
-            hwnd.0 as _,
-            HWND_TOPMOST,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING,
-        );
-    }
-}
-
-#[cfg(windows)]
-fn set_no_activate_style(window: &WebviewWindow, enabled: bool) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetWindowLongPtrW, SetWindowLongPtrW, WS_EX_NOACTIVATE,
-    };
-
-    let Ok(hwnd) = window.hwnd() else {
-        return;
-    };
-    // SAFETY: `hwnd` is a live handle to a window owned by this process; only the
-    // extended-style bit for activation is flipped, everything else is preserved.
-    unsafe {
-        let hwnd = hwnd.0 as _;
-        let current = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        #[expect(
-            clippy::cast_possible_wrap,
-            reason = "0x0800_0000 is clear of the sign bit"
-        )]
-        let bit = WS_EX_NOACTIVATE as isize;
-        let next = if enabled {
-            current | bit
-        } else {
-            current & !bit
-        };
-        if next != current {
-            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
-        }
-    }
-}
-
-/// Keep the overlay out of the activation chain (Windows `WS_EX_NOACTIVATE`).
+/// Keep the overlay out of the activation chain, and under X11 out of the window manager's hands.
 ///
 /// Enabled together with click-through so the repeated raises stay invisible to the user;
 /// disabled in move mode so the window can take focus to be dragged.
 pub fn set_no_activate(window: &WebviewWindow, enabled: bool) {
-    // On the main thread, after the click-through change the caller has just queued there: both
-    // rewrite the window's one set of extended styles, and from another thread this could put
-    // back the click-through bit that change had just cleared, or the reverse.
-    #[cfg(windows)]
+    // Tao's `focusable` flag. On Windows it is `WS_EX_NOACTIVATE`, which tao then keeps when it
+    // writes the window's styles anew, as it does to show or hide it; set beside tao, it would be
+    // gone after that. On macOS a window that cannot become key (`canBecomeKeyWindow`) takes no
+    // keystrokes and never pulls the keyboard from the slides. On Linux it is GTK's `accept-focus`,
+    // which an X11 window manager honours when it maps or raises the window.
+    if let Err(error) = window.set_focusable(!enabled) {
+        tracing::warn!("could not change whether the overlay takes focus: {error}");
+    }
+
+    // After the flags above, which the window manager reads as it takes the window back.
+    #[cfg(target_os = "linux")]
     {
         let target = window.clone();
         if let Err(error) =
-            window.run_on_main_thread(move || set_no_activate_style(&target, enabled))
+            window.run_on_main_thread(move || linux_impl::set_unmanaged(&target, enabled))
         {
-            tracing::warn!("could not change whether the overlay takes focus: {error}");
+            tracing::warn!("could not change who stacks the overlay: {error}");
         }
-    }
-
-    // macOS: a window that cannot become key takes no keystrokes and never pulls the
-    // keyboard from the slides, which is what no-activate gives on Windows. Tao's `focusable`
-    // flag is that, through `canBecomeKeyWindow`. On Linux the same flag is GTK's
-    // `accept-focus`, which an X11 window manager honours when it maps or raises the window.
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
-    {
-        if let Err(error) = window.set_focusable(!enabled) {
-            tracing::warn!("could not change whether the overlay takes focus: {error}");
-        }
-    }
-
-    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-    {
-        let _ = (window, enabled);
     }
 }
 
@@ -437,13 +505,14 @@ mod macos {
     }
 }
 
-/// Start the background loop that keeps the overlay on top of every other window.
+/// Start the background loop that keeps the overlays on top of every other window.
 ///
-/// Runs for the lifetime of the app and stops if the overlay window is destroyed. Raising
-/// happens on the main thread, where window handles are safe to touch.
+/// Windows only. Runs for the lifetime of the app and stops once no overlay window is left.
+/// Raising happens on the main thread, where window handles are safe to touch.
 pub fn spawn_topmost_keeper(app: &AppHandle) {
-    // The window level set by `raise` holds on macOS; a timer would only spend power.
-    if cfg!(target_os = "macos") {
+    // The window level set by `raise` holds on macOS, and the overlay stays in front by itself
+    // under X11, where raising it again would also lift it over a locked screen (`linux_impl`).
+    if !cfg!(windows) {
         return;
     }
     let app = app.clone();
@@ -452,15 +521,18 @@ pub fn spawn_topmost_keeper(app: &AppHandle) {
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             ticker.tick().await;
-            let Some(window) = app.get_webview_window(OVERLAY_LABEL) else {
+            let windows = all(&app);
+            if windows.is_empty() {
                 break;
-            };
+            }
             // One hop to the main thread per tick. The visibility check runs there too, where
             // Tauri answers it inline instead of with a second blocking round trip. A hidden
             // overlay has nothing to cover, so it skips the raise.
             let _ = app.run_on_main_thread(move || {
-                if window.is_visible().unwrap_or(false) {
-                    raise(&window);
+                for window in windows {
+                    if window.is_visible().unwrap_or(false) {
+                        raise(&window);
+                    }
                 }
             });
         }
@@ -470,6 +542,7 @@ pub fn spawn_topmost_keeper(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lifecycle::OPERATOR_LABEL;
 
     #[test]
     fn the_overlay_state_crosses_in_the_interface_shape() {
@@ -550,11 +623,43 @@ mod tests {
             // Visibility is the core's to report, not the overlay's.
             r#"{"visible":true}"#,
             r#"{"interactive":false,"visible":false}"#,
+            // So is which overlay it is: neither can pass for the other.
+            r#"{"second":true}"#,
+            r#"{"placed":true,"second":false}"#,
         ] {
             assert!(
                 serde_json::from_str::<OverlayState>(payload).is_err(),
                 "{payload}"
             );
         }
+    }
+
+    /// The first overlay's reports are what they were with a single one.
+    #[test]
+    fn a_report_says_when_it_is_the_second_overlay_s() {
+        let sent = |label| {
+            let report = OverlayState {
+                placed: Some(true),
+                ..OverlayState::default()
+            };
+            serde_json::to_string(&report.said_by(label)).unwrap()
+        };
+        assert_eq!(sent(OVERLAY_LABEL), r#"{"placed":true}"#);
+        assert_eq!(
+            sent(SECOND_OVERLAY_LABEL),
+            r#"{"placed":true,"second":true}"#
+        );
+    }
+
+    /// Each overlay moves, measures and locks itself, never the other one.
+    #[test]
+    fn an_overlay_means_itself_and_the_operator_window_says_which() {
+        for second in [false, true] {
+            assert_eq!(meant_by(OVERLAY_LABEL, second), OVERLAY_LABEL);
+            assert_eq!(meant_by(SECOND_OVERLAY_LABEL, second), SECOND_OVERLAY_LABEL);
+        }
+        assert_eq!(meant_by(OPERATOR_LABEL, false), OVERLAY_LABEL);
+        assert_eq!(meant_by(OPERATOR_LABEL, true), SECOND_OVERLAY_LABEL);
+        assert!(!is_overlay(OPERATOR_LABEL));
     }
 }

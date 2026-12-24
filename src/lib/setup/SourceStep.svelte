@@ -8,18 +8,21 @@
 	import { t } from '../i18n';
 	import { micLevel, options, systemLevel } from '../stores';
 	import { preflightContext } from '../operatorContext';
+	import type { RecordingController } from '../recordingController.svelte';
 	import type { SetupActions } from '../setupActions';
 
 	/** Step 02: where the audio comes from — the room, the computer's sound, or both — with the
-	 *  devices for each and their meters. */
+	 *  devices for each and their meters; or a recording, which starts a run of its own. */
 	let {
 		actions,
+		recording,
 		locked,
 		browserMode,
 		usesMic,
 		usesSystem
 	}: {
 		actions: SetupActions;
+		recording: RecordingController;
 		locked: boolean;
 		browserMode: boolean;
 		usesMic: boolean;
@@ -49,6 +52,33 @@
 	<div class="step-head">
 		<span class="step-no">02</span>
 		<h2 class="kicker">{$t.rail.step.whereFrom}</h2>
+		<!-- The lists follow the system by themselves; this is for a device that was missed. -->
+		{#if $options.provider !== 'ondevice'}
+			<ToolButton
+				class="icon refresh"
+				aria-label={refreshAsked ? $t.devices.refreshing : $t.devices.refresh}
+				title={$t.devices.refresh}
+				disabled={browserMode || refreshAsked}
+				aria-busy={refreshAsked}
+				onclick={refreshDevices}
+			>
+				<svg
+					width="0.875rem"
+					height="0.875rem"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.75"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M20 11a8 8 0 0 0-14.3-4L3.5 9.5M3.5 4.5v5h5" /><path
+						d="M4 13a8 8 0 0 0 14.3 4l2.2-2.5M20.5 19.5v-5h-5"
+					/>
+				</svg>
+			</ToolButton>
+		{/if}
 	</div>
 	<div class="tiles">
 		<button
@@ -181,15 +211,6 @@
 			onchange={(on) => ($options = { ...$options, dropMicEcho: on })}
 		/>
 	{/if}
-	{#if $options.provider !== 'ondevice'}
-		<ToolButton
-			disabled={browserMode || refreshAsked}
-			aria-busy={refreshAsked}
-			onclick={refreshDevices}
-		>
-			{refreshAsked ? $t.devices.refreshing : $t.devices.refresh}
-		</ToolButton>
-	{/if}
 	<div class="meters">
 		{#if usesMic}
 			<LevelMeter
@@ -201,6 +222,31 @@
 			<LevelMeter level={$systemLevel} label={$t.stage.origin.system} />
 		{/if}
 	</div>
+	<ToolButton
+		variant="ghost"
+		size="sm"
+		class="open-recording"
+		aria-haspopup="dialog"
+		disabled={locked || browserMode}
+		aria-busy={recording.choosing}
+		onclick={() => void recording.choose()}
+	>
+		<svg
+			width="0.875rem"
+			height="0.875rem"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.75"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z" />
+			<path d="M13.5 3v5.5H19M9 14v2M12 12.5v5M15 14v2" />
+		</svg>
+		{recording.choosing ? $t.recording.opening : $t.recording.open}
+	</ToolButton>
 </section>
 
 <style>
@@ -208,6 +254,11 @@
 	   compress, so a short window scrolls instead of clipping text. */
 	.kicker {
 		flex: 0 0 auto;
+	}
+
+	/* In the heading's line without making it any taller. */
+	.step-head > :global(.refresh) {
+		margin: -8px 0 -8px auto;
 	}
 
 	/* ---- Selection cards ----------------------------------------------------
@@ -236,6 +287,10 @@
 		font-weight: 600;
 	}
 
+	/* Not a fourth source of the session's: it starts a run of its own. */
+	.rail-section > :global(.open-recording) {
+		margin-top: var(--space-2);
+	}
 	.meters {
 		display: flex;
 		flex-direction: column;

@@ -18,9 +18,9 @@
 //! start or stop (`SessionManager::set_paused`), and the button labels and the tray menu follow, because they read the state that function changes.
 //!
 //! Registered from Rust only, through `tauri-plugin-global-shortcut` (`RegisterHotKey` on
-//! Windows, Carbon's `RegisterEventHotKey` on macOS). Neither window is granted the plugin's
-//! own commands. The app is told about these combinations and nothing else: no keyboard hook,
-//! no event tap, nothing about any other key.
+//! Windows, Carbon's `RegisterEventHotKey` on macOS, a grab on the X server on Linux). Neither
+//! window is granted the plugin's own commands. The app is told about these combinations and
+//! nothing else: no keyboard hook, no event tap, nothing about any other key.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -198,38 +198,38 @@ impl Hotkeys {
 /// The plugin, through which every registration goes.
 struct Os<'a>(&'a AppHandle);
 
-impl Registrar for Os<'_> {
-    fn register(&self, key: GlobalShortcut) -> Result<(), String> {
+impl Os<'_> {
+    /// The plugin, added to the app when a key is first asked for and kept until it exits. On
+    /// Linux its listener looks for a press twenty times a second for as long as the app has it,
+    /// which an app with the switch off should not pay for.
+    fn plugin(&self) -> Result<&tauri_plugin_global_shortcut::GlobalShortcut<Wry>, String> {
         if self
             .0
             .try_state::<tauri_plugin_global_shortcut::GlobalShortcut<Wry>>()
             .is_none()
         {
-            return Err("the global-shortcut plugin is not running".into());
+            self.0.plugin(plugin()).map_err(|error| error.to_string())?;
         }
-        self.0
-            .global_shortcut()
+        Ok(self.0.global_shortcut())
+    }
+}
+
+impl Registrar for Os<'_> {
+    fn register(&self, key: GlobalShortcut) -> Result<(), String> {
+        self.plugin()?
             .register(key.shortcut()?)
             .map_err(|error| error.to_string())
     }
 
     fn unregister(&self, key: GlobalShortcut) -> Result<(), String> {
-        if self
-            .0
-            .try_state::<tauri_plugin_global_shortcut::GlobalShortcut<Wry>>()
-            .is_none()
-        {
-            return Err("the global-shortcut plugin is not running".into());
-        }
-        self.0
-            .global_shortcut()
+        self.plugin()?
             .unregister(key.shortcut()?)
             .map_err(|error| error.to_string())
     }
 }
 
-/// The plugin with no shortcut of its own: nothing is registered until the front-end asks.
-pub fn plugin() -> TauriPlugin<Wry> {
+/// The plugin with no shortcut of its own: what it holds is only what `reconcile` asks for.
+fn plugin() -> TauriPlugin<Wry> {
     tauri_plugin_global_shortcut::Builder::new()
         .with_handler(on_shortcut)
         .build()
@@ -370,6 +370,15 @@ mod tests {
                 ("unregister", ToggleOverlay),
             ]
         );
+    }
+
+    /// The plugin's listener costs something from the moment the app has it, so nothing adds it at
+    /// launch: `Os` does, with the first key asked for.
+    #[test]
+    fn the_app_starts_without_the_plugin() {
+        let launch = include_str!("lib.rs");
+        assert!(!launch.contains("hotkeys::plugin"));
+        assert!(!launch.contains("tauri_plugin_global_shortcut"));
     }
 
     /// The front-end pushes on mount and on every change: a second push asks for nothing new.

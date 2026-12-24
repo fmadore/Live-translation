@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 
@@ -62,12 +62,29 @@ vi.mock('./overlayController.svelte', () => ({
 	})
 }));
 import Page from '../routes/+page.svelte';
-import { options, applyStatus, transcript, pushCaption, clearTranscript } from './stores';
+import {
+	options,
+	applyStatus,
+	beginSession,
+	transcript,
+	pushCaption,
+	clearTranscript
+} from './stores';
 import { locale } from './i18n';
 import { aiConsent } from './aiConsent';
+import type { RunStatus, StatusUpdate } from './types';
 
 // The sessions below were started, so their provider was agreed to.
 aiConsent.set(['Gemini']);
+
+/** The newest run's number, and a status of that run as the core sends it. */
+let run = 0;
+const report = (status: StatusUpdate) =>
+	native.handlers.status({ ...status, run, elapsedMs: 0 } satisfies RunStatus);
+
+beforeEach(() => {
+	run += 1;
+});
 
 it('reselecting an application stops capture without widening scope or discarding text', async () => {
 	vi.clearAllMocks();
@@ -82,11 +99,13 @@ it('reselecting an application stops capture without widening scope or discardin
 		systemCapture: { kind: 'application', process: { pid: 123, createdAt: 'old' } }
 	});
 	native.stopSession.mockImplementation(async () => {
-		applyStatus({ state: 'idle' });
+		report({ state: 'idle' });
+		return run;
 	});
 	const view = render(Page);
 	await waitFor(() => expect(native.handlers.status).toBeTypeOf('function'));
-	native.handlers.status({ state: 'running', origin: 'microphone' });
+	beginSession();
+	report({ state: 'running', origin: 'microphone' });
 	pushCaption({
 		origin: 'microphone',
 		turnId: 1,
@@ -96,7 +115,7 @@ it('reselecting an application stops capture without widening scope or discardin
 		startMs: 0,
 		endMs: 100
 	});
-	native.handlers.status({
+	report({
 		state: 'error',
 		origin: 'system',
 		message: { id: 'error.systemCapture', detail: 'Application closed' }
@@ -104,7 +123,7 @@ it('reselecting an application stops capture without widening scope or discardin
 	await waitFor(() =>
 		expect(view.getByRole('button', { name: 'Stop and select an application' })).toBeInTheDocument()
 	);
-	expect(view.queryByRole('button', { name: 'Stop and retry with default device' })).toBeNull();
+	expect(view.queryByRole('button', { name: /default device/ })).toBeNull();
 	await fireEvent.click(view.getByRole('button', { name: 'Stop and select an application' }));
 	await waitFor(() =>
 		expect(get(options).systemCapture).toEqual({ kind: 'application', process: null })
@@ -131,14 +150,17 @@ it('keeps the failed endpoint until an explicit fallback and drains before resta
 	const order: string[] = [];
 	native.stopSession.mockImplementation(async () => {
 		order.push('stop');
-		applyStatus({ state: 'idle' });
+		report({ state: 'idle' });
+		return run;
 	});
 	native.startSession.mockImplementation(async () => {
 		order.push('start');
+		return ++run;
 	});
 	const view = render(Page);
 	await waitFor(() => expect(native.handlers.status).toBeTypeOf('function'));
-	native.handlers.status({ state: 'running', origin: 'microphone' });
+	beginSession();
+	report({ state: 'running', origin: 'microphone' });
 	pushCaption({
 		origin: 'microphone',
 		turnId: 1,
@@ -148,16 +170,16 @@ it('keeps the failed endpoint until an explicit fallback and drains before resta
 		startMs: 0,
 		endMs: 100
 	});
-	native.handlers.status({
+	report({
 		state: 'error',
 		origin: 'system',
 		message: { id: 'error.systemCapture', detail: 'Dock unplugged' }
 	});
 	await waitFor(() =>
-		expect(view.getByRole('button', { name: 'Stop and retry with default device' })).toBeDefined()
+		expect(view.getByRole('button', { name: 'Stop and use the default device' })).toBeDefined()
 	);
 	expect(get(options).systemDeviceId).toBe('render-1');
-	await fireEvent.click(view.getByRole('button', { name: 'Stop and retry with default device' }));
+	await fireEvent.click(view.getByRole('button', { name: 'Stop and use the default device' }));
 	await waitFor(() => expect(native.startSession).toHaveBeenCalled());
 	expect(order).toEqual(['stop', 'start']);
 	expect(native.startSession).toHaveBeenCalledWith(
@@ -184,14 +206,15 @@ it('tests audio while the capture-failure banner is up', async () => {
 	native.startAudioTest.mockResolvedValue(undefined);
 	const view = render(Page);
 	await waitFor(() => expect(native.handlers.status).toBeTypeOf('function'));
-	native.handlers.status({ state: 'running', origin: 'microphone' });
-	native.handlers.status({
+	beginSession();
+	report({ state: 'running', origin: 'microphone' });
+	report({
 		state: 'error',
 		origin: 'microphone',
 		message: { id: 'error.micCapture', detail: 'Headset unplugged' }
 	});
 	await waitFor(() =>
-		expect(view.getByRole('button', { name: 'Stop and retry with default device' })).toBeDefined()
+		expect(view.getByRole('button', { name: 'Use the default device' })).toBeDefined()
 	);
 	const test = view.getByRole('button', { name: 'Test audio' });
 	expect(test).toBeEnabled();

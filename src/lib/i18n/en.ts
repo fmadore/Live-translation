@@ -120,7 +120,8 @@ export const en = {
 		shortcutDictate: 'Dictate to clipboard / stop and copy',
 		shortcutOverlay: 'Show / hide overlay',
 		shortcutSize: 'Increase / decrease caption size',
-		shortcutDirection: 'Swap the first two favourites before starting with F2',
+		shortcutDirection:
+			'Switch the caption language between your first two favourites, before starting',
 		shortcutPause: 'Pause / resume captions',
 		shortcutMarker: 'Add a marker to the transcript while captioning',
 		shortcutFind: 'Find in the transcript, on the Transcript tab',
@@ -203,7 +204,9 @@ export const en = {
 		/** Shown in place of "Live" while the bundled demonstration is playing. */
 		demo: 'Demo',
 		/** Shown in place of "Live" during quick dictation to clipboard. */
-		dictating: 'Dictating'
+		dictating: 'Dictating',
+		/** Shown in place of "Live" while a recording is transcribed. */
+		transcribing: 'Transcribing'
 	},
 
 	/** Spoken by the status region on a state change. Never drawn. */
@@ -228,7 +231,9 @@ export const en = {
 		/** The microphone tile and meter while the built-in demonstration is selected. */
 		demo: 'Demo audio',
 		/** The source chip during a rehearsal, which plays a bundled recording. */
-		sample: 'Sample'
+		sample: 'Sample',
+		/** The source chip while a file of the operator's is transcribed. */
+		recording: 'Recording'
 	},
 
 	whisper: {
@@ -438,7 +443,7 @@ export const en = {
 
 	applications: {
 		recovery:
-			'Capture of the selected application stopped. Select it again after it closes or restarts. Other system audio is never selected automatically.',
+			'Select the application again once it is open. Other system audio is never selected automatically.',
 		mode: 'System capture',
 		output: 'All audio on the selected output',
 		application: 'One application',
@@ -447,18 +452,30 @@ export const en = {
 			'Application capture requires Windows build 20348 or later. Choose all output audio explicitly to use that mode.',
 		hint: 'Captures the selected application and its child processes, including its notifications. A browser selection may include multiple tabs.',
 		missing: 'Application unavailable — select it again',
-		empty: 'No accessible application windows found. Open the application and refresh.',
-		reselect: 'Stop and select an application'
+		empty: 'No accessible application windows found. Open the application and refresh.'
 	},
 	devices: {
 		refresh: 'Refresh devices',
 		refreshing: 'Refreshing devices…',
 		output: 'System audio output',
 		missing: 'Selected device unavailable',
-		retry: 'Stop and retry session',
-		fallback: 'Stop and retry with default device',
-		recovery:
-			'A capture device failed. Retrying ends the current session, including any source still running, and starts a new session. Your transcript is kept.',
+		/** The banner when a session's device fails: what it is, and its ways back. */
+		lost: 'Audio device lost',
+		alone: {
+			recovery: 'Trying again starts a new session. Your transcript is kept.',
+			retry: 'Try again',
+			fallback: 'Use the default device',
+			reselect: 'Select an application'
+		},
+		/** The same while the session's other source is still captioned. */
+		withOther: {
+			recovery:
+				'The other source is still captioned: trying again stops it and starts a new session. Your transcript is kept.',
+			retry: 'Stop and try again',
+			fallback: 'Stop and use the default device',
+			reselect: 'Stop and select an application'
+		},
+		systemSettings: 'Open system settings',
 		idleFallback:
 			'A saved audio device is unavailable. The next session will use the Windows default.'
 	},
@@ -476,6 +493,7 @@ export const en = {
 			`Offline ${engine} cannot translate into ${language}: captions will continue in the spoken language.`,
 		modelCannotTranslate: (model: string) =>
 			`${model} cannot translate: captions will continue in the spoken language.`,
+		both: 'Both sources',
 		bothSources: 'Both sources continue with it.',
 		switching: 'Switching engine…',
 		continued: (source: string, engine: string) => `${source} continues with ${engine}.`,
@@ -493,6 +511,8 @@ export const en = {
 		rehearsalNote: 'A sample recording is playing — nothing in the room is being captured.',
 		dictationNote:
 			'Quick dictation: captures the microphone only and copies to the clipboard on Stop. The caption overlay, Zoom sharing and the transcript are untouched.',
+		recordingNote:
+			'The file is read as fast as this computer can transcribe it. Nothing in the room is captured, shown on the overlay or sent to Zoom.',
 		chip: {
 			mode: 'Mode',
 			source: 'Source',
@@ -523,7 +543,7 @@ export const en = {
 		},
 		transcribe: {
 			title: 'Subtitles',
-			desc: 'Transcribe speech locally with Whisper or Cohere, or in the cloud with Voxtral, Gemini or OpenAI. Export as text, Markdown, SRT or VTT.'
+			desc: 'Transcribe speech locally with Whisper or Cohere, or in the cloud with Voxtral, Gemini or OpenAI. Export as Word, text, Markdown, SRT or VTT.'
 		},
 
 		sourceHint:
@@ -545,9 +565,26 @@ export const en = {
 		/** Step 04 with Gemini Transcribe, under its spoken-language picker. */
 		geminiLanguageHint:
 			'Gemini writes subtitles in the language being spoken. Choose it when you know it, to steady short sentences. Automatic detection follows a speaker who changes language.',
-		flipHint: 'Swap the first two favourites before starting with',
+		/** After the key itself. */
+		flipHint: 'Switch between your first two favourites, before starting',
 		demoLanguageHint:
 			'Choose the bundled demonstration language. This mode demonstrates the overlay and export; it does not listen to the room.',
+
+		/** Step 04, with DeepL: what the operator keeps in their DeepL account. */
+		deepl: {
+			heading: 'Glossary and spoken terms',
+			glossary: 'Glossary',
+			spokenTerms: 'Spoken terms',
+			none: 'None',
+			refresh: 'Read my DeepL account',
+			asking: 'Asking DeepL…',
+			empty: 'Your DeepL account has none yet.',
+			gone: (name: string) => `“${name}” is no longer in your DeepL account.`,
+			/** `languages`: caption languages of the session, by name. */
+			notInto: (name: string, languages: string) =>
+				`“${name}” has no entries for: ${languages}. It is not used there.`,
+			hint: 'Made on DeepL’s website, in your account. A glossary sets how a term is translated, spoken terms how a name is heard. Applies from the next Start.'
+		},
 
 		/** Step 04: the names and terms the engine is asked to favour for the session. */
 		glossary: {
@@ -655,7 +692,6 @@ export const en = {
 			`${failed} of ${total} selected sessions did not complete.`
 	},
 	overlayControls: {
-		stable: 'Stable reading',
 		cleanSpeech: 'Hide filler words',
 		cleanSpeechHint: 'Overlay only. The transcript keeps the original text.',
 		showOriginal: 'Show the original speech under translations',
@@ -688,8 +724,20 @@ export const en = {
 		smaller: 'Smaller captions',
 		larger: 'Larger captions',
 		captionLayout: 'Caption layout',
-		fitWindow: 'Fit window',
-		compact: 'Compact',
+		layouts: {
+			fit: {
+				name: 'Fit window',
+				note: 'Fills the overlay with as many lines as fit. The newest words stay at the bottom.'
+			},
+			stable: {
+				name: 'Stable reading',
+				note: 'Lines start at the left and stay where they are, for reading along. Older ones scroll out.'
+			},
+			compact: {
+				name: 'Compact',
+				note: 'Short, centred lines of the width you set.'
+			}
+		},
 		captionWidth: 'Line width',
 		narrower: 'Shorter caption lines',
 		wider: 'Longer caption lines',
@@ -725,12 +773,9 @@ export const en = {
 		resetLabel: 'Reset the overlay to how it looks by default',
 		move: 'Move overlay',
 		done: 'Done',
-		moveLabel: 'Move overlay',
-		moveDoneLabel: 'Finish moving the overlay',
+		doneLabel: 'Done moving the overlay',
 		show: 'Show overlay',
 		hide: 'Hide overlay',
-		showLabel: 'Show the overlay',
-		hideLabel: 'Hide the overlay',
 		// The overlay's report that its rows are drawn smaller than the size above, or not at
 		// all. The visible notice gives the size; the announcement does not, since a resize
 		// changes it without anything worth interrupting for.
@@ -750,6 +795,22 @@ export const en = {
 			originalHidden: 'The original speech is hidden to leave room for the translations.',
 			action: (move: string, snap: string) => `${move}, then ${snap}, gives them room.`
 		}
+	},
+
+	/** The caption overlay on a second display (Settings → Captions, and the live rail). */
+	secondOverlay: {
+		label: 'Captions on a second display',
+		note: 'A second overlay with the same look, on another display than the first. Showing, hiding and notices apply to both.',
+		waiting:
+			'The second overlay is hidden: no other display is free for it. It appears when you connect one.',
+		/** Before what is said of the second overlay alone. */
+		name: 'Second overlay.',
+		move: 'Move second overlay',
+		doneLabel: 'Done moving the second overlay',
+		/** Shown when two caption languages are chosen. */
+		languages: 'Caption language on each display',
+		both: 'Both languages on both',
+		each: (first: string, second: string) => `First overlay: ${first}. Second overlay: ${second}`
 	},
 
 	/** A notice on the overlay in place of the captions, for a break (`overlayNotice.ts`). */
@@ -795,7 +856,11 @@ export const en = {
 		keepRunning: 'Keep running in the tray when I close this window',
 		keepRunningNote:
 			'Off by default, so the close button quits as usual. With it on, closing leaves the session captioning and the tray icon is how you get back.',
-		needsDesktop: 'Needs the desktop app — a browser preview has no tray.'
+		needsDesktop: 'Needs the desktop app — a browser preview has no tray.',
+		/** The window loaded again during a session, a dictation or a recording, which the core went
+		 *  on with. */
+		reloaded:
+			'This window was reloaded while the app kept working. Some earlier text may be missing here.'
 	},
 
 	support: {
@@ -1020,19 +1085,18 @@ export const en = {
 		overlay: {
 			title: 'Overlay placement',
 			placed: 'Placed — captions will appear where you locked them',
-			unplaced: 'Not placed yet — captions will sit bottom-centre on this display',
-			place: 'Move overlay',
-			adjust: 'Move overlay',
-			done: 'Done',
-			placeLabel: 'Move overlay',
-			adjustLabel: 'Move overlay',
-			doneLabel: 'Finish placing the overlay'
+			unplaced: 'Not placed yet — captions will sit bottom-centre on this display'
 		},
 
 		cost: {
 			title: 'Running cost',
 			billed: 'Billed per minute of streamed audio, for as long as the session is open',
-			free: 'Built into the app — nothing is billed'
+			free: 'Built into the app — nothing is billed',
+			/** When the rate was last compared with the provider's own page, then the link to it. */
+			checked: (date: string) => `Rate checked on ${date}.`,
+			prices: 'See current prices',
+			unpublished: (date: string) =>
+				`DeepL does not publish this rate. The figure is one that others reported, checked on ${date}.`
 		},
 
 		start: {
@@ -1058,16 +1122,15 @@ export const en = {
 
 	key: {
 		title: (name: string) => `${name} key`,
-		saved: 'Saved in Windows Credential Manager · read only by the Rust core',
+		saved: 'Saved in Windows Credential Manager · sent only to the provider',
 		desc: {
-			before: 'Stored in Windows Credential Manager, used only from the Rust core. Needs access to',
+			before: 'Stored in Windows Credential Manager and sent only to the provider. Needs access to',
 			after: '.'
 		},
 		/** Under the DeepL key field: Voice is not on DeepL's free API. */
 		deeplPlan:
 			'DeepL Voice needs a paid DeepL API plan (Growth or higher): free API keys, which end in :fx, are refused.',
 		getKey: 'Get a key',
-		opensInBrowser: ' (opens in your browser)',
 		placeholder: (name: string) => `Paste your ${name} API key`,
 		save: 'Save',
 		saving: 'Saving…',
@@ -1108,6 +1171,8 @@ export const en = {
 		format: 'Export format',
 		plainText: 'Plain text',
 		includeOriginal: 'Include original speech',
+		/** Beside each paragraph's speaker, counted from the start. */
+		includeTimes: 'Include times',
 		markersNeedFormat: 'Choose text, Markdown or WebVTT to save markers.',
 		noTiming: 'This recovered transcript has no timing. Save it as text or Markdown.',
 		clear: 'Clear',
@@ -1133,7 +1198,8 @@ export const en = {
 		emptySubtitles: 'Finalized subtitles collect here, ready to export in your chosen format.',
 		side: {
 			microphone: 'Room',
-			system: 'Remote'
+			system: 'Remote',
+			demo: 'Demo'
 		},
 		recovery: {
 			title: 'Keep a local recovery copy while captioning',
@@ -1163,9 +1229,12 @@ export const en = {
 	export: {
 		title: 'Live captions transcript',
 		original: 'Original',
+		/** Heads the column beside it in a Word document. */
+		translation: 'Translation',
 		origin: {
 			microphone: 'Room',
-			system: 'Remote'
+			system: 'Remote',
+			demo: 'Demo'
 		}
 	},
 
@@ -1235,6 +1304,14 @@ export const en = {
 			title: (vendor: string) => `Send audio to ${vendor}?`,
 			body: (vendor: string) =>
 				`With this engine, the audio you capture goes from this computer to ${vendor} to be captioned, with whatever is said in it, including names and other personal information. It goes under your own account and API key and ${vendor}’s terms, which may charge you for it. The developer of this app receives nothing.`,
+			/** The two companies that may use what they receive for more than the captions
+			 *  (docs/privacy.md, "Third-party processing"). Mistral's menus are in English only. */
+			dataUse: {
+				Gemini:
+					'With a free Gemini key, Google uses this audio to improve its products and people may review it, except in the EEA, Switzerland and the United Kingdom. For anything confidential, use a key from a project with billing.',
+				Mistral:
+					'Mistral may use this audio to improve its services, unless you turn off “Anonymous improvement data” in its Admin panel, under Privacy.'
+			},
 			note: 'Asked once for each provider. Local transcription and the built-in demo send nothing. The privacy policy:',
 			send: (vendor: string) => `Send to ${vendor}`,
 			cancel: 'Cancel'
@@ -1272,13 +1349,57 @@ export const en = {
 			'Choose a local or cloud engine to dictate — the built-in demonstration does not use a microphone.',
 		kicker: 'Dictation',
 		listening: 'Listening — speak into your microphone, then choose Stop & copy.',
+		paused: 'Paused — choose Resume to go on dictating, or Stop & copy.',
 		copied: 'Copied to clipboard — paste with Ctrl+V',
 		nothingHeard: 'Nothing was heard — nothing was copied to the clipboard.',
 		copyFailed: 'Could not copy to the clipboard — copy the text below manually.',
+		/** Beside a newer text, when the clipboard refused an older one. */
+		earlierWaits: 'An earlier text still waits to be copied. Dismiss this one to see it.',
 		copyAgain: 'Copy again',
 		copiedAgain: 'Copied',
 		dismiss: 'Dismiss',
 		translatingNote: (language: string) => `Translating into ${language}`
+	},
+
+	/** An audio or video file of the operator's, transcribed on this computer. */
+	recording: {
+		/** The button under the sources; the system's Open dialog follows. */
+		open: 'Transcribe a recording…',
+		/** The same button while the file is looked into. */
+		opening: 'Opening the recording…',
+		/** What the Open dialog lists. */
+		files: 'Audio and video',
+		title: 'Transcribe a recording',
+		intro:
+			'Turns the speech in an audio or video file into a transcript with times, to save as text, a Word document or subtitles. The file is read on this computer and sent nowhere.',
+		lengthUnknown: 'Length unknown',
+		modelHint: 'A more accurate model takes longer. You can go on using the computer meanwhile.',
+		translate: 'Translate into English',
+		/** What becomes of the transcript already there: saved, or not. */
+		replaces: 'Its transcript takes the place of the one on screen.',
+		unsaved: 'The transcript on screen has not been saved, and this one takes its place.',
+		saveFirst: 'Save it first…',
+		start: 'Transcribe',
+		startUnsaved: 'Transcribe without saving it',
+		/** The toolbar's Stop while one is transcribed. */
+		stop: 'Stop transcribing',
+		/** Leaving while one is transcribed: these take the place of the live session's words. */
+		activeSession: {
+			title: 'A recording is being transcribed',
+			body: (elapsed: string) =>
+				`It has been at work for ${elapsed}. Closing stops it there, keeps the transcript so far, and then quits.`,
+			keep: 'Keep transcribing'
+		},
+		another: 'Choose another file…',
+		/** How far it has got, as on a clock: "12:40 of 45:10". */
+		reached: (at: string, length: string) => `${at} of ${length}`,
+		/** What is left, in whole minutes; 0 is less than one. */
+		left: (minutes: number) => (minutes ? `about ${minutes} min left` : 'less than a minute left'),
+		finished: 'Transcribed to the end.',
+		/** Stop was pressed, or a failure ended it. */
+		stopped: (at: string) => `Stopped at ${at}.`,
+		broken: (at: string) => `Transcribed up to ${at}.`,
+		nothing: 'No speech was found in it.'
 	},
 
 	// One sentence per failure the core can name (`src-tauri/src/errors.rs`). The technical
@@ -1309,15 +1430,15 @@ export const en = {
 		historyStorage: 'The history folder could not be read or changed',
 		/** The window's own, not the core's: a session renamed just after it was deleted. */
 		historySessionDeleted: 'This session was deleted, so it can no longer be renamed',
-		openLink: 'Windows could not open the page in your browser',
+		openLink: 'Windows could not open the page',
 		taskFailed: 'A background task stopped unexpectedly',
 		micStream:
-			'The microphone stopped sending audio. Check the connection in Windows Settings > System > Sound (ms-settings:sound), then retry',
+			'The microphone stopped sending audio. Check the connection in Windows Settings > System > Sound, then retry',
 		micCapture:
-			'Microphone capture failed. If access is blocked, enable it under Windows Settings > Privacy & security > Microphone (ms-settings:privacy-microphone), then start again',
+			'Microphone capture failed. If access is blocked, enable it under Windows Settings > Privacy & security > Microphone, then start again',
 		micNone: 'No microphone is connected to this PC. Connect one, or choose System audio',
 		systemCapture:
-			'System audio capture failed. Check the selected output in Windows Settings > System > Sound (ms-settings:sound), then retry',
+			'System audio capture failed. Check the selected output in Windows Settings > System > Sound, then retry',
 		applicationClosed:
 			'The application being captioned has closed. Open it, select it again, then start again',
 		outputDisconnected:
@@ -1325,6 +1446,8 @@ export const en = {
 		providerRejected: 'The provider rejected the connection — check the API key and model access',
 		deeplPaidPlan:
 			'DeepL Voice needs a paid DeepL API plan; free API keys, which end in :fx, cannot open a voice session',
+		deeplVocabulary: 'DeepL did not list the glossaries and spoken terms of your account',
+		deeplNoKey: 'Save your DeepL API key first: the lists come from your account',
 		providerStopped: 'The provider ended the session',
 		providerReconnecting: 'The connection dropped; reconnecting',
 		zoomLink:
@@ -1333,6 +1456,11 @@ export const en = {
 			'Zoom refused the caption link: it may have expired, been revoked or been copied incompletely. Copy a new API token',
 		zoomNotSharing: 'Captions are not being shared with Zoom',
 		clipboardWrite: 'The text could not be copied to the clipboard',
+		recordingOpen: 'The recording could not be opened',
+		recordingFormat:
+			'This file cannot be read: it is damaged, or in a format this app does not know. MP3, M4A, WAV, FLAC, Ogg, Opus, MP4, MOV, MKV and WebM usually work',
+		recordingSilent: 'This file has no sound',
+		recordingRead: 'The recording could not be read to its end',
 		tipPurchase: 'The App Store could not complete the tip'
 	}
 };

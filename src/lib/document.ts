@@ -123,6 +123,7 @@ export function encodeRecovery(
 			origin: line.origin,
 			...(line.lane ? { lane: line.lane } : {}),
 			...(line.language ? { language: line.language } : {}),
+			...(line.played ? { played: line.played } : {}),
 			// Spread rather than assign: a line with no timing must not gain two `undefined`
 			// keys, which `JSON.stringify` drops anyway but which would make a round-trip
 			// comparison in a test misleadingly pass.
@@ -186,6 +187,7 @@ export function readLine(value: unknown): TranscriptLine | null {
 		// Only the second language is marked; anything else reads as the first.
 		...(line.lane === 1 ? { lane: 1 as const } : {}),
 		...(isTargetLanguage(line.language) ? { language: line.language } : {}),
+		...(line.played === 'demo' || line.played === 'recording' ? { played: line.played } : {}),
 		...timingOf(line)
 	};
 }
@@ -234,17 +236,19 @@ export type CloseChoice = 'save' | 'discard' | 'cancel';
  *
  * A running session counts even with an empty transcript: closing mid-session has to stop
  * capture and let the provider flush its last turn before the document can be finalized,
- * which cannot happen if the window has already gone. When neither holds, close is left
- * alone entirely, so an unresponsive front-end can never make the window unclosable.
+ * which cannot happen if the window has already gone. So does one that ended by itself, until
+ * it is over. When neither holds, close is left alone entirely, so an unresponsive front-end can
+ * never make the window unclosable.
  *
- * `dictated` is dictated text that is in this window only: it is in no transcript, so nothing
- * else would hold the close for it.
+ * `atRisk` is caption text that would be lost (`transcriptAtRisk`), and `dictated` is dictated
+ * text that is in this window only: it is in no transcript, so nothing else would hold the close
+ * for it.
  *
  * The tray preference is guarded separately (`lifecycle::CloseGuard::set_close_to_tray`),
  * because it is a standing setting rather than something the session state decides.
  */
-export function shouldGuardClose(dirty: boolean, running: boolean, dictated = false): boolean {
-	return dirty || running || dictated;
+export function shouldGuardClose(atRisk: boolean, running: boolean, dictated = false): boolean {
+	return atRisk || running || dictated;
 }
 
 // ---- What clicking the X means ----------------------------------------------

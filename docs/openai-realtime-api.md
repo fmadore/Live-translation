@@ -87,7 +87,22 @@ Audio frames use `session.input_audio_buffer.append`. The app reads
 `session.output_transcript.delta` for translated captions; output audio is ignored.
 
 Only output transcript activity arms the 900 ms idle caption boundary, so a source delta cannot
-finalize a caption before its translation arrives.
+finalize a caption before its translation arrives. For a speaker whose sentences follow each other
+faster than that, the runner closes a long line where one sentence has ended and the next has
+begun ([architecture](architecture.md#provider-contracts)).
+
+## Speech already in the caption language
+
+OpenAI's [translation cookbook](https://developers.openai.com/cookbook/examples/voice_solutions/realtime_translation_guide)
+(read 23 December 2026) says that the model "tries not to translate speech that is already in the
+selected output language". No event says so: the source transcript goes on, without naming a
+language, and no output follows. So an English speaker has no English captions, only the original
+speech on the operator's monitor.
+
+The runner lets go of that original after five seconds
+([architecture](architecture.md#provider-contracts)). Through 2.6.0 it stayed in the open line: the
+next translated sentence had minutes of it as its original speech and began, in SRT and VTT too, when
+the first of it was spoken.
 
 ## Graceful stop
 
@@ -134,4 +149,4 @@ cargo test --manifest-path src-tauri/Cargo.toml --lib probe_target_language_code
 
 Record the returned codes and verdicts here and update the catalog if needed. An accepted
 session update proves configuration, not translation quality; the real-speech check is in
-[language coverage](language-coverage.md#live-acceptance-procedure).
+[language coverage](release-checks.md#to-try-with-real-speech).

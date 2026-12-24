@@ -50,7 +50,12 @@ export default defineConfig(
 		languageOptions: {
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: ['eslint.config.js', 'vitest-setup-client.ts', 'scripts/*.mjs'],
+					allowDefaultProject: [
+						'eslint.config.js',
+						'vitest-setup-client.ts',
+						// A script that a test imports is in tsconfig.json's project already.
+						'scripts/!(rerun-starved-jobs).mjs'
+					],
 					defaultProject: 'tsconfig.json'
 				},
 				tsconfigRootDir: import.meta.dirname,

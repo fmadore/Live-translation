@@ -3,11 +3,13 @@
 	import OverlayMoveButton from './OverlayMoveButton.svelte';
 	import ChecklistRow from './ui/ChecklistRow.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
-	import { t } from './i18n';
+	import PageLink from './PageLink.svelte';
+	import { formatDay, localeTag, t } from './i18n';
 	import { tick } from 'svelte';
 	import { options, overlayPlaced, statusMessage, whisperModels } from './stores';
 	import { PROVIDER_META, isLocalWhisper, providerRequiresKey, rateText } from './providers';
-	import { describeReadiness, streamCount } from './types';
+	import { runStreams } from './billing';
+	import { describeReadiness } from './types';
 	import { preflightContext } from './operatorContext';
 	import {
 		cancelWhisperDownload,
@@ -36,13 +38,13 @@
 
 	const needsKey = $derived(providerRequiresKey($options.provider));
 	const localWhisper = $derived(isLocalWhisper($options.provider));
+	const meta = $derived(PROVIDER_META[$options.provider]);
 	const whisperTitle = $derived(
 		$options.provider === 'whisper-translate' ? $t.whisper.translateTitle : $t.whisper.title
 	);
 
-	// A first run opens on Whisper with no model, and the model step is below the fold: the row
-	// that says a model is missing offers the download itself, through the same controller as
-	// the model step (`whisperDownload.ts`), so a download started here shows there too.
+	// The row that says a model is missing offers the download itself, through the controller the
+	// model step also watches (`whisperDownload.ts`): the only place to start or cancel one.
 	const whisperModelId = $derived($options.whisperModel ?? 'base');
 	const whisperModel = $derived($whisperModels.find((m) => m.id === whisperModelId));
 	const whisperInstalled = $derived(!!whisperModel?.installed);
@@ -81,7 +83,7 @@
 	// this re-words itself when the interface language changes rather than freezing whatever
 	// was true at check time.
 	const demoRowText = $derived(describeReadiness(preflight.localReadiness, $t));
-	const costTags = $derived(streamCount(usesMic, usesSystem, $options).tags);
+	const costTags = $derived(runStreams('live', $options).tags);
 
 	// The tick means "this source has been heard", not "we are listening now". The old check
 	// asked the second question from a screen where the answer was always no, because levels
@@ -303,22 +305,31 @@
 		{#snippet action()}
 			<!-- Placement is never final: re-entering move mode is the way to adjust position and
 			     caption size, so the row keeps a button in both states. -->
-			<OverlayMoveButton wording="place" size="sm" icon={false} idleVariant="ghost" />
+			<OverlayMoveButton size="sm" icon={false} idleVariant="ghost" />
 		{/snippet}
 	</ChecklistRow>
 
-	<ChecklistRow
-		status="neutral"
-		glyph="$"
-		title={$t.preflight.cost.title}
-		desc={localWhisper
-			? $t.whisper.cost
-			: !needsKey
-				? $t.preflight.cost.free
-				: $t.preflight.cost.billed}
-	>
+	<ChecklistRow status="neutral" glyph="$" title={$t.preflight.cost.title}>
+		{#snippet description()}
+			{localWhisper
+				? $t.whisper.cost
+				: !needsKey
+					? $t.preflight.cost.free
+					: $t.preflight.cost.billed}
+			<!-- The providers change their rates without notice, and the app's own only changes with
+			     an update: say how old it is, and where to look. -->
+			{#if meta.rateChecked}
+				{@const day = formatDay(meta.rateChecked, $localeTag)}
+				<span class="check-rate-date">
+					{meta.priceUrl ? $t.preflight.cost.checked(day) : $t.preflight.cost.unpublished(day)}
+					{#if meta.priceUrl}
+						<PageLink page={{ prices: $options.provider }}>{$t.preflight.cost.prices}</PageLink>
+					{/if}
+				</span>
+			{/if}
+		{/snippet}
 		{#snippet action()}
-			<span class="check-rate">{rateText(PROVIDER_META[$options.provider], $t)}</span>
+			<span class="check-rate">{rateText(meta, $t)}</span>
 			<!-- The rate is per stream: a second source and a second caption language are each a
 			     second stream, counted as the running rail counts them. -->
 			{#each costTags as tag (tag)}<span class="check-tag">{$t.cost[tag]}</span>{/each}
@@ -347,6 +358,10 @@
 		font-size: var(--type-small);
 		color: var(--text-muted);
 		white-space: nowrap;
+	}
+	/* On a line of its own, under what the rate pays for. */
+	.check-rate-date {
+		display: block;
 	}
 	.check-rate {
 		font-family: var(--font-mono);

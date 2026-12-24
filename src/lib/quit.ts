@@ -14,7 +14,15 @@ import { get } from 'svelte/store';
 import type { CloseChoice } from './document';
 import { exportFormat, savableFormat } from './exportFormat';
 import { sessionHistory } from './history';
-import { endTranscriptSession, isRunning, markers, transcript, transcriptDirty } from './stores';
+import {
+	endTranscriptSession,
+	isRunning,
+	markers,
+	mayBringCaptions,
+	transcript,
+	transcriptAtRisk,
+	transcriptDirty
+} from './stores';
 import { saveTranscriptDocument } from './saveDocument';
 import { api } from './tauri';
 import { recovery } from './recovery';
@@ -33,8 +41,9 @@ export interface CloseOutcome {
 	/** A session was running and has been stopped and drained, so the prompt can explain
 	 *  where the last few lines came from. */
 	endedSession: boolean;
-	/** Unsaved lines remain: the operator has to answer before the app can quit. When false,
-	 *  the quit has already been confirmed and the window is on its way out. */
+	/** Lines remain that are in no file and not in the history: the operator has to answer before
+	 *  the app can quit. When false, the quit has already been confirmed and the window is on its
+	 *  way out. */
 	prompt: boolean;
 	/** The quit was called off without a question: dictated text is only in this window. */
 	kept?: boolean;
@@ -84,17 +93,17 @@ export async function prepareClose(
 	// a few seconds, and stopping a session takes longer than that.
 	await acknowledgeClose();
 
-	let endedSession = false;
-	if (get(isRunning)) {
-		endedSession = true;
-		await withTimeout(stopSession(), timeoutMs);
-	}
+	const endedSession = get(isRunning);
+	if (get(mayBringCaptions)) await withTimeout(stopSession(), timeoutMs);
 	if (await settleDictation?.()) return { endedSession, prompt: false, kept: true };
-	// A turn that never got an explicit turn-complete is still the operator's text.
+	// A turn that never got an explicit turn-complete is still the operator's text. With History
+	// on, this also waits for the last of it to be written.
 	await endTranscriptSession();
 
-	if (get(transcriptDirty)) return { endedSession, prompt: true };
+	if (get(transcriptAtRisk)) return { endedSession, prompt: true };
 
+	// The history has it all, so the copy kept against a crash has nothing left to protect.
+	if (get(transcriptDirty)) await recovery.clear().catch(() => {});
 	await api.confirmClose();
 	return { endedSession, prompt: false };
 }

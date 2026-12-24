@@ -301,7 +301,7 @@ const STATES = {
 					message: { id: 'error.providerStopped', detail: 'Gemini — quota exceeded' }
 				} satisfies StatusUpdate);
 			const banner = page.getByRole('region', { name: t.fallback.region });
-			await expect(banner).toContainText(t.fallback.bothSources);
+			await expect(banner).toContainText(t.fallback.both);
 			await expect(page.getByRole('button', { name: t.fallback.notNow })).toBeVisible();
 		}
 	},

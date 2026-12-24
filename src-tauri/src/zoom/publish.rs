@@ -12,7 +12,7 @@
 //! withdraws the turn later if it proves an echo; Zoom cannot take a caption back, so the
 //! microphone's lines then wait for their final (see `Publisher::mic_finals_only`).
 
-use crate::realtime::{CLOSING_MARKS, SENTENCE_ENDERS};
+use crate::realtime::sentence_ends;
 use crate::types::{Caption, Origin};
 
 /// The longest caption posted to Zoom, in characters. Zoom documents no limit; this follows
@@ -26,12 +26,6 @@ const RUN_CHARS: usize = 160;
 /// The shortest settled interim piece worth a caption of its own, in characters. A "Yes." on
 /// its own would flash past; it waits to go out with the sentence after it.
 const MIN_INTERIM_CHARS: usize = 20;
-
-/// The sentence enders (`realtime::SENTENCE_ENDERS`) of scripts written without spaces.
-/// Chinese and Japanese put no space after them, so any following character confirms the
-/// sentence has ended. Every other ender ends one only when whitespace follows, so `3.5` and
-/// `e.g` inside a word do not.
-const FULL_WIDTH_TERMINATORS: [char; 3] = ['。', '！', '？'];
 
 /// Which captions a share sends: one caption language, from the sources the operator chose.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -176,37 +170,6 @@ fn settled(unsent: &str) -> Option<usize> {
         return unsent.rfind(char::is_whitespace);
     }
     None
-}
-
-/// The byte offset just past each confirmed sentence end in `text`, in order: a run of
-/// terminators and closing marks followed by whitespace, or by anything at all when the run
-/// holds a full-width terminator. A terminator at the very end confirms nothing yet.
-fn sentence_ends(text: &str) -> Vec<usize> {
-    let mut ends = Vec::new();
-    let mut chars = text.char_indices().peekable();
-    while let Some((at, c)) = chars.next() {
-        if !SENTENCE_ENDERS.contains(&c) {
-            continue;
-        }
-        let mut full_width = FULL_WIDTH_TERMINATORS.contains(&c);
-        // `?!`, `...` and `.”` are one sentence end, after their last mark.
-        let mut end = at + c.len_utf8();
-        while let Some(&(next_at, next)) = chars.peek() {
-            if !(SENTENCE_ENDERS.contains(&next) || CLOSING_MARKS.contains(&next)) {
-                break;
-            }
-            full_width |= FULL_WIDTH_TERMINATORS.contains(&next);
-            end = next_at + next.len_utf8();
-            chars.next();
-        }
-        if chars
-            .peek()
-            .is_some_and(|&(_, next)| full_width || next.is_whitespace())
-        {
-            ends.push(end);
-        }
-    }
-    ends
 }
 
 /// Cut published text into Zoom captions of at most `CAPTION_CHARS` characters, on one line.
@@ -400,25 +363,6 @@ mod tests {
                 "مستعدون؟ حسنا. और यह।".len()
             ]
         );
-    }
-
-    /// A closing corner bracket after a full stop belongs to the sentence, which ends after it
-    /// with no space needed.
-    #[test]
-    fn a_full_stop_inside_corner_brackets_ends_the_sentence_after_them() {
-        assert_eq!(
-            sentence_ends("「始めましょう。」次に"),
-            ["「始めましょう。」".len()]
-        );
-        // Without a space after it, a Latin full stop confirms nothing.
-        assert!(sentence_ends("「Start.」Next").is_empty());
-    }
-
-    #[test]
-    fn the_unspaced_terminators_are_sentence_enders() {
-        for c in FULL_WIDTH_TERMINATORS {
-            assert!(SENTENCE_ENDERS.contains(&c), "{c}");
-        }
     }
 
     #[test]

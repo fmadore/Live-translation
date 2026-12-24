@@ -4,7 +4,7 @@
 	import { handFocus } from './focus';
 	import { locale, t } from './i18n';
 	import { languageName } from './languages';
-	import { options } from './stores';
+	import { options, pauseRequested } from './stores';
 	import ToolButton from './ui/ToolButton.svelte';
 
 	/** Live dictation readout while recording, and the compact clipboard confirmation banner
@@ -31,7 +31,7 @@
 		handFocus(() => stage);
 	}
 
-	const announcement = $derived.by(() => {
+	const outcome = $derived.by(() => {
 		if (dictation.active) return '';
 		if (!result) return '';
 		if (dictation.copiedAgain) return $t.dictation.copiedAgain;
@@ -40,6 +40,10 @@
 		if (!result.text) return $t.dictation.nothingHeard;
 		return '';
 	});
+	const earlier = $derived(dictation.earlierWaits ? $t.dictation.earlierWaits : '');
+	const announcement = $derived(
+		outcome && earlier ? `${outcome.replace(/\.$/, '')}. ${earlier}` : outcome
+	);
 </script>
 
 <!-- Always present in the DOM so screen readers announce clipboard outcomes reliably. -->
@@ -65,7 +69,9 @@
 				{/if}
 			</p>
 		{:else}
-			<p class="placeholder">{$t.dictation.listening}</p>
+			<p class="placeholder">
+				{$pauseRequested ? $t.dictation.paused : $t.dictation.listening}
+			</p>
 		{/if}
 	</section>
 {:else if result}
@@ -107,6 +113,9 @@
 		{/if}
 		{#if result.text}
 			<p class="text">{result.text}</p>
+		{/if}
+		{#if earlier}
+			<p class="earlier">{earlier}</p>
 		{/if}
 	</section>
 {/if}
@@ -179,7 +188,8 @@
 		line-height: var(--leading-body);
 		color: var(--text-muted);
 	}
-	.error-detail {
+	.error-detail,
+	.earlier {
 		margin: 0;
 		font-size: var(--type-small);
 		line-height: var(--leading-body);

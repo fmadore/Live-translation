@@ -6,13 +6,21 @@
 //!
 //! `fixture` is a third source of the same stream, standing in for a capture device: it plays
 //! a bundled recording so rehearsal mode exercises the pipeline with no audio hardware at all.
+//! `recording` is a fourth, for the local engines alone: a file of the operator's, read as fast as
+//! they transcribe it.
 
 pub mod capture;
 // The COM guard for the threads `devices` and `loopback` spawn to use WASAPI directly.
 #[cfg(windows)]
 mod com;
 pub mod fixture;
+mod host;
+#[cfg(all(test, target_os = "linux"))]
+mod live_sound_server;
 pub mod loopback;
+#[cfg(target_os = "linux")]
+mod pulse;
+pub mod recording;
 pub mod resample;
 mod supervisor;
 // Core Audio process taps: the system-audio source on macOS.

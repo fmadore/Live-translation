@@ -345,6 +345,8 @@ export function createHistoryCoordinator(
 	writeInterval = HISTORY_WRITE_INTERVAL_MS
 ) {
 	let active: SavedSession | null = null;
+	/** `active` is the transcript of a recording rather than of a session. */
+	let recorded = false;
 	let queue = Promise.resolve();
 	let revision = 0;
 	// Appends write at once when the last append-triggered write is old enough — so a new
@@ -354,8 +356,8 @@ export function createHistoryCoordinator(
 	const deleted = new Set<string>();
 	const failed = new Map<string, SavedSession>();
 	const titles = new Map<string, string>();
-	/** How many of each session's lines and markers its file is known to hold. */
-	const written = new Map<string, { lines: number; markers: number }>();
+	/** How many of each session's lines and markers its file is known to hold, and their ids. */
+	const written = new Map<string, { lines: number; markers: number; ids: Set<number> }>();
 	async function write(snapshot: SavedSession) {
 		if (deleted.has(snapshot.id)) return;
 		const onDisk = written.get(snapshot.id);
@@ -374,7 +376,8 @@ export function createHistoryCoordinator(
 					encodeSessionAppend(snapshot, onDisk.lines, onDisk.markers)
 				);
 			}
-			written.set(snapshot.id, { lines: snapshot.lines.length, markers });
+			const ids = [...snapshot.lines, ...(snapshot.markers ?? [])].map(({ id }) => id);
+			written.set(snapshot.id, { lines: snapshot.lines.length, markers, ids: new Set(ids) });
 			failed.delete(snapshot.id);
 			onSaved(failed.size > 0);
 		} catch (error) {
@@ -415,6 +418,12 @@ export function createHistoryCoordinator(
 		if (wait <= 0) writeAppends();
 		else timer = setTimeout(writeAppends, wait);
 	}
+	/** How long `session` is at `now`. A recording's is as far as its newest line goes into it,
+	 *  however fast it was transcribed. */
+	function lengthAt(session: SavedSession, now: Date): number {
+		if (recorded) return session.lines[0]?.endMs ?? 0;
+		return Math.max(0, now.getTime() - Date.parse(session.startedAt));
+	}
 	/** Take back the deletion of sessions the core did not delete: they stay listed, so they
 	 *  stay renameable, and the recording one is written again, whole, with what its lines
 	 *  gained meanwhile. */
@@ -448,8 +457,15 @@ export function createHistoryCoordinator(
 					options.rehearsal ?? (options.provider === 'ondevice' ? options.targetLanguage : 'auto'),
 				targetLanguage: options.mode === 'translate' ? options.targetLanguage : null,
 				secondTargetLanguage: secondCaptionLanguageOf(options) ?? null,
-				lines: []
+				lines: [],
+				...(options.recording ? { title: cleanTitle(options.recording.name) } : {})
 			};
+			recorded = !!options.recording;
+		},
+		/** The open record's session began at `at`: later than the press on Start that opened it, by
+		 *  as long as a model took to load. Before its first line, so nothing is written yet. */
+		started(at: Date) {
+			if (active?.endedAt === null) active.startedAt = active.savedAt = at.toISOString();
 		},
 		append(line: TranscriptLine, now = new Date()) {
 			if (!active || !enabled() || deleted.has(active.id)) return;
@@ -462,8 +478,7 @@ export function createHistoryCoordinator(
 			// then cancelled, goes on committing lines. They are the session's text, so they
 			// are kept, but the session ended when it ended: measured to the line's arrival, a
 			// talk stopped after three minutes could claim every minute until the next Start.
-			if (active.endedAt === null)
-				active.durationMs = Math.max(0, now.getTime() - Date.parse(active.startedAt));
+			if (active.endedAt === null) active.durationMs = lengthAt(active, now);
 			scheduleAppends();
 		},
 		/** An operator's marker, on the session's own timeline. Written with the next lines. */
@@ -477,7 +492,7 @@ export function createHistoryCoordinator(
 			if (active && active.endedAt === null) {
 				active.endedAt = now.toISOString();
 				active.savedAt = now.toISOString();
-				active.durationMs = Math.max(0, now.getTime() - Date.parse(active.startedAt));
+				active.durationMs = lengthAt(active, now);
 				persist();
 			} else if (waiting) {
 				persist();
@@ -496,6 +511,11 @@ export function createHistoryCoordinator(
 		flush() {
 			if (cancelScheduled()) persist();
 			return queue;
+		},
+		/** Whether a session's file holds the line or marker with this id: the core has answered
+		 *  for the write, and nothing has failed on that file or deleted it since. */
+		holds(id: number): boolean {
+			return [...written].some(([session, { ids }]) => !deleted.has(session) && ids.has(id));
 		},
 		rename(session: SavedSession, value: string) {
 			const title = value.trim().slice(0, 120);

@@ -6,27 +6,59 @@ import { get } from 'svelte/store';
 
 import { locale, t } from './i18n';
 import { languageName } from './languages';
-import { exportOriginal, markers, markTranscriptSaved, transcript } from './stores';
+import {
+	exportOriginal,
+	exportTimes,
+	loggedLanguage,
+	markers,
+	markTranscriptSaved,
+	transcript
+} from './stores';
 import { api } from './tauri';
 import { recovery } from './recovery';
 import {
 	formatTranscript,
 	transcriptFilename,
 	type TranscriptFormat,
-	type TranscriptLabels
+	type TranscriptLabels,
+	type TranscriptOptions
 } from './transcript';
+import type { TranscriptLine, TranscriptMarker } from './types';
+import { wordDocument } from './wordDocument';
 
 /** What a document written now calls itself and its speakers, in the interface language. */
-export function exportLabels(): TranscriptLabels {
+function exportLabels(): TranscriptLabels {
 	const messages = get(t);
 	return {
 		title: messages.export.title,
 		origin: messages.export.origin,
 		original: messages.export.original,
+		translation: messages.export.translation,
 		language: (code) => languageName(code, get(locale)),
 		tag: messages.locale.tag,
 		section: messages.marker.section
 	};
+}
+
+/** A transcript as it is saved and copied: in the interface language, with what the operator
+ *  chose to have in it (`ExportOptions.svelte`). `languageOf` is for lines this window did not
+ *  log itself, those of a saved session. */
+export function transcriptDocument(
+	lines: TranscriptLine[],
+	marks: readonly TranscriptMarker[],
+	format: TranscriptFormat,
+	createdAt: Date,
+	languageOf: TranscriptOptions['languageOf'] = loggedLanguage
+): string {
+	const options: TranscriptOptions = {
+		original: get(exportOriginal),
+		times: get(exportTimes),
+		markers: marks,
+		languageOf
+	};
+	return format === 'docx'
+		? wordDocument(lines, createdAt, exportLabels(), options)
+		: formatTranscript(lines, format, createdAt, exportLabels(), options);
 }
 
 /**
@@ -45,10 +77,7 @@ export async function saveTranscriptDocument(
 	const marks = get(markers);
 	if (!lines.length && (!marks.length || format === 'srt')) return '';
 	const path = await api.saveTranscript(
-		formatTranscript(lines, format, now, exportLabels(), {
-			original: get(exportOriginal),
-			markers: marks
-		}),
+		transcriptDocument(lines, marks, format, now),
 		transcriptFilename(now, format)
 	);
 	if (!path) return '';

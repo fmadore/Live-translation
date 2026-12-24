@@ -75,8 +75,6 @@ pub fn release() {
 use linux_impl::Hold as PlatformHold;
 #[cfg(target_os = "macos")]
 use macos_impl::Hold as PlatformHold;
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-use stub_impl::Hold as PlatformHold;
 #[cfg(windows)]
 use windows_impl::Hold as PlatformHold;
 
@@ -294,16 +292,6 @@ mod linux_impl {
                 child.wait().ok()
             })
             .ok()
-    }
-}
-
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-mod stub_impl {
-    pub(super) struct Hold;
-    impl Hold {
-        pub(super) fn acquire() -> Option<Self> {
-            None
-        }
     }
 }
 

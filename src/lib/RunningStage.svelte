@@ -1,20 +1,20 @@
 <script lang="ts">
 	import LiveTurns from './LiveTurns.svelte';
-	import { stageView, statusMessage } from './stores';
+	import { stageView } from './stores';
 
 	/** The running stage above the transcript: the turns on screen in the live view, and the
 	 *  status line in either. The page owns the view tabs and the transcript under this. */
 	let {
 		statusText
 	}: {
-		/** The status line, as the page words it for its live region. */
+		/** The status line, as the page words it for its live region; empty while a banner says it. */
 		statusText: string;
 	} = $props();
 </script>
 
 <!-- The visible copy of the page's status region, surfaced above the turns so errors or
      reconnects are seen without scrolling. -->
-{#if $statusMessage}
+{#if statusText}
 	<p class="status-msg" aria-hidden="true">{statusText}</p>
 {/if}
 

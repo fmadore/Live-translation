@@ -1,5 +1,5 @@
 // What a run's reported usage stands for (#370): the time of the connection that reported it, and
-// never a connection that ended without a report, or the previous run.
+// never a connection that ended without a report. (`run.test.ts` has an earlier run's.)
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
@@ -82,15 +82,6 @@ it('does not charge the time spent reconnecting', () => {
 	at(2);
 	applyStatus({ state: 'running', origin: 'system', lane: 0 });
 	expect(cost(3)).toBeCloseTo(2 * 1.73);
-});
-
-it('does not charge a new run for the previous one, still draining', () => {
-	beginSession();
-	usage(0.2);
-	expect(get(reportedUsage)).toEqual({});
-	applyStatus({ state: 'running', origin: 'system', lane: 0 });
-	usage(0.1);
-	expect(get(reportedUsage).system?.costUsd).toBeCloseTo(0.1);
 });
 
 it('ignores usage that arrives when no run is on', () => {

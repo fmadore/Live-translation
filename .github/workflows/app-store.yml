@@ -4,7 +4,7 @@ name: Mac App Store
 # App Sandbox, signed for the store and sent to App Store Connect, where it reaches TestFlight
 # and then App Review. Kalamu's workflow of the same name is the model.
 #
-# - `sandbox` runs on pull requests that touch the store build's files, and on demand. It builds
+# - `sandbox` runs on main when the store build's files change, and on demand. It builds
 #   the app with the store's configuration (src-tauri/tauri.appstore.conf.json), signs it ad hoc
 #   with the sandbox's entitlements (a runner has no provisioning profile), starts it, and checks
 #   that it runs in its container and that the disk image's data folder was moved into it.
@@ -22,7 +22,9 @@ on:
         description: Sign the build for the store and upload it to App Store Connect
         type: boolean
         default: false
-  pull_request:
+  # As macos.yml, for the same reason.
+  push:
+    branches: [main]
     paths:
       - .github/workflows/app-store.yml
       - .cargo/config.toml
@@ -42,10 +44,12 @@ on:
 permissions:
   contents: read
 
-# A pull request's new push supersedes its check; an upload always runs to the end.
+# Every run goes to its end, and uploads from one ref wait for each other. The check of a commit on
+# main has a group of its own: GitHub keeps one waiting run per group and drops the others, so in
+# a shared one it could drop an upload.
 concurrency:
-  group: app-store-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: app-store-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always

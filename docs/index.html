@@ -2,11 +2,14 @@
 <!--
 	The public home page on GitHub Pages (issue #252), served from `main` /docs at
 	https://live-translation.frederickmadore.com/. A static file with no build step: the styles it
-	shares with the guides (palette, fonts, masthead, footer) are in assets/site.css, its own are
-	below, and assets/site.js adds the # links to the section headings. It loads only those, the
-	fonts in assets/fonts, the images under this folder and Microsoft's and Apple's Store badges. The guides and
-	the privacy policy are Markdown, rendered by Jekyll with _layouts/default.html. The developers'
-	index stays at docs/README.md, linked in the footer.
+	shares with the guides (palette, fonts, masthead, footer) are in assets/site.css, its own in
+	assets/home.css, and assets/site.js adds the # links to the section headings. It loads only those, the
+	fonts in assets/fonts, the images under this folder and Microsoft's and Apple's Store badges, and
+	asks GitHub's API for the latest release: the names of its files hold the version, so an address
+	written here would lead nowhere between a version's commit and its publication. The privacy
+	policy says all of this ("The website"): change it with this page. The guides and the policy are
+	Markdown, rendered by Jekyll with _layouts/default.html. The developers' index stays at
+	docs/README.md, linked in the footer.
 
 	Wording follows docs/store-listing.md, rates follow src/lib/providers.ts with their sources and
 	dates, and privacy statements follow docs/privacy.md: change those first, then this page.
@@ -14,11 +17,11 @@
 	StoreKit tip jar (App Review 3.1.1), and the Stores may link here, so this page carries no tip
 	or payment button. Support is GitHub Issues.
 
-	Other languages: copy this file to fr/index.html or de/index.html, set `lang`, translate the
-	text from that language's section of store-listing.md, prefix every relative path with ../,
-	use that language's screenshot set (store-screenshots/fr, store-screenshots/de) and add the
-	language links to the header of every version. src/lib/docsLinks.test.ts checks that every
-	relative link and image here resolves to a file.
+	Other languages: fr/index.html and de/index.html are this page in French and German, with each
+	language's own pictures (assets/tour/fr, assets/tour/de), in the words of its section of
+	store-listing.md and of the app itself. Change the three together: src/lib/homePages.test.ts
+	holds them to the same parts, links, pictures, rates and dates, in the same order, and to files
+	that exist.
 -->
 <html lang="en">
 	<head>
@@ -50,8 +53,18 @@
 		<meta property="og:url" content="https://live-translation.frederickmadore.com/" />
 		<meta property="og:site_name" content="Live Translation &amp; Subtitles" />
 		<meta property="og:locale" content="en_GB" />
+		<meta property="og:locale:alternate" content="fr_FR" />
+		<meta property="og:locale:alternate" content="de_DE" />
 		<meta name="author" content="Frédérick Madore" />
 		<link rel="canonical" href="https://live-translation.frederickmadore.com/" />
+		<link rel="alternate" hreflang="en" href="https://live-translation.frederickmadore.com/" />
+		<link rel="alternate" hreflang="fr" href="https://live-translation.frederickmadore.com/fr/" />
+		<link rel="alternate" hreflang="de" href="https://live-translation.frederickmadore.com/de/" />
+		<link
+			rel="alternate"
+			hreflang="x-default"
+			href="https://live-translation.frederickmadore.com/"
+		/>
 		<!--
 			Structured data for search results: the site and the app. Keep it to what the page says
 			(free, Windows 11, macOS 15 on Apple silicon and Linux, the Store and GitHub downloads); no
@@ -85,7 +98,7 @@
 						"image": "https://live-translation.frederickmadore.com/assets/social-card.jpg",
 						"installUrl": [
 							"https://apps.microsoft.com/detail/9PFB8LR3RR9X",
-							"https://apps.apple.com/us/app/live-translation-subtitles/id6831243754"
+							"https://apps.apple.com/app/live-translation-subtitles/id6831243754"
 						],
 						"downloadUrl": "https://github.com/fmadore/Live-translation/releases/latest",
 						"license": "https://opensource.org/licenses/MIT",
@@ -100,459 +113,8 @@
 		<link rel="icon" href="favicon.svg" type="image/svg+xml" />
 		<link rel="apple-touch-icon" href="apple-touch-icon.png" />
 		<link rel="stylesheet" href="assets/site.css" />
+		<link rel="stylesheet" href="assets/home.css" />
 		<script src="assets/site.js" defer></script>
-		<style>
-			section {
-				padding: 72px 0;
-			}
-			section + section {
-				border-top: 1px solid var(--line);
-			}
-			.hero {
-				display: grid;
-				gap: 32px;
-				align-items: center;
-				padding-top: 32px;
-				padding-bottom: 64px;
-			}
-			@media (min-width: 960px) {
-				.hero {
-					grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-					padding-top: 48px;
-					padding-bottom: 88px;
-				}
-			}
-			.hero h1 {
-				color: var(--brand-line);
-				font-size: clamp(2.1rem, 1.4rem + 3vw, 3.4rem);
-				font-weight: 700;
-				letter-spacing: -0.02em;
-				line-height: 1.08;
-			}
-			.hero h1 em {
-				font-style: normal;
-				color: var(--brand-wave);
-			}
-			.hero .intro {
-				margin-top: 20px;
-				font-size: 1.125rem;
-				max-width: 34rem;
-			}
-			/* The product itself: the overlay's captions over a slide (the Store screenshot). */
-			.hero-art {
-				margin: 0;
-			}
-			.hero-art img {
-				border-radius: 10px;
-			}
-			.get {
-				display: flex;
-				flex-wrap: wrap;
-				align-items: center;
-				gap: 16px;
-				margin-top: 32px;
-			}
-			.get .badge {
-				display: block;
-				line-height: 0;
-				border-radius: 8px;
-			}
-			.get .badge img {
-				height: 56px;
-				width: auto;
-			}
-			.download-button {
-				display: inline-flex;
-				flex-direction: column;
-				justify-content: center;
-				min-height: 56px;
-				padding: 8px 18px;
-				border: 1px solid rgba(90, 209, 160, 0.4);
-				border-radius: 8px;
-				background: rgba(90, 209, 160, 0.08);
-				text-decoration: none;
-				line-height: 1.25;
-			}
-			.brand .download-button {
-				color: var(--brand-line);
-			}
-			.download-button:hover {
-				background: rgba(90, 209, 160, 0.14);
-			}
-			.download-button strong {
-				font-weight: 600;
-			}
-			.download-button span {
-				font-size: 0.8125rem;
-				color: var(--brand-text);
-			}
-			.facts {
-				display: flex;
-				flex-wrap: wrap;
-				gap: 8px;
-				list-style: none;
-				margin: 24px 0 0;
-				padding: 0;
-				font-size: 0.875rem;
-			}
-			.facts li {
-				padding: 4px 10px;
-				border: 1px solid #262b33;
-				border-radius: 999px;
-				background: rgba(14, 16, 19, 0.5);
-			}
-
-			/* Feature cards. */
-			.cards {
-				display: grid;
-				gap: 16px;
-				margin-top: 40px;
-				grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-			}
-			.card {
-				background: var(--surface-1);
-				border: 1px solid var(--line);
-				border-radius: var(--radius-card);
-				padding: 22px;
-			}
-			.card h3 {
-				margin-bottom: 8px;
-			}
-			.card p {
-				color: var(--text-secondary);
-				font-size: 0.9688rem;
-			}
-			.card .mark {
-				display: block;
-				width: 28px;
-				height: 3px;
-				border-radius: 2px;
-				background: var(--accent);
-				margin-bottom: 16px;
-			}
-
-			/* Tour. The operating-system switch works without script: two radio buttons, and :has()
-			   shows the matching set. Without :has(), the Windows set shows. */
-			.switch {
-				display: inline-flex;
-				gap: 0;
-				margin: 28px 0 0;
-				padding: 3px;
-				border: 1px solid var(--line-strong);
-				border-radius: 999px;
-				background: var(--surface-1);
-			}
-			.switch legend {
-				position: absolute;
-				width: 1px;
-				height: 1px;
-				overflow: hidden;
-				clip-path: inset(50%);
-			}
-			.switch input {
-				position: absolute;
-				opacity: 0;
-				pointer-events: none;
-			}
-			.switch label {
-				padding: 6px 16px;
-				border-radius: 999px;
-				cursor: pointer;
-				font-size: 0.9375rem;
-				font-weight: 600;
-				color: var(--text-secondary);
-			}
-			.switch input:checked + label {
-				background: var(--accent-chip);
-				color: var(--text-bright);
-				box-shadow: inset 0 0 0 1px var(--accent-border);
-			}
-			.switch input:focus-visible + label {
-				outline: 2px solid var(--focus);
-				outline-offset: 2px;
-			}
-			.steps {
-				display: grid;
-				gap: 40px 32px;
-				margin: 32px 0 0;
-				padding: 0;
-				list-style: none;
-				counter-reset: step;
-			}
-			@media (min-width: 860px) {
-				.steps {
-					grid-template-columns: 1fr 1fr;
-				}
-			}
-			.steps li {
-				counter-increment: step;
-			}
-			.steps a.shot {
-				display: block;
-				border-radius: var(--radius-card);
-				overflow: hidden;
-				border: 1px solid var(--line-strong);
-				box-shadow: var(--shadow);
-				background: var(--surface-2);
-			}
-			.steps h3 {
-				display: flex;
-				align-items: baseline;
-				gap: 10px;
-				margin-top: 18px;
-			}
-			.steps h3::before {
-				content: counter(step);
-				font-family: var(--font-mono);
-				font-size: 0.875rem;
-				font-weight: 400;
-				color: var(--accent);
-			}
-			.steps p {
-				margin-top: 6px;
-				color: var(--text-secondary);
-			}
-			.steps a.shot-mac {
-				display: none;
-			}
-			.tour:has(#os-mac:checked) .steps a.shot-win {
-				display: none;
-			}
-			.tour:has(#os-mac:checked) .steps a.shot-mac {
-				display: block;
-			}
-			.tour .small {
-				margin-top: 32px;
-				font-size: 0.875rem;
-				color: var(--text-muted);
-			}
-
-			/* Engine comparison. A table on wide screens; each row becomes a card on a phone. */
-			.engines {
-				width: 100%;
-				margin-top: 36px;
-				border-collapse: separate;
-				border-spacing: 0;
-				background: var(--surface-1);
-				border: 1px solid var(--line);
-				border-radius: var(--radius-card);
-				font-size: 0.9375rem;
-			}
-			.engines caption {
-				text-align: left;
-				caption-side: bottom;
-				padding-top: 12px;
-				font-size: 0.875rem;
-				color: var(--text-muted);
-			}
-			.engines th,
-			.engines td {
-				text-align: left;
-				vertical-align: top;
-				padding: 16px;
-				border-bottom: 1px solid var(--line);
-			}
-			.engines tr:last-child > * {
-				border-bottom: 0;
-			}
-			.engines thead th {
-				font-size: 0.75rem;
-				font-weight: 600;
-				letter-spacing: var(--tracking-caps);
-				text-transform: uppercase;
-				color: var(--text-muted);
-				background: var(--surface-2);
-			}
-			.engines thead th:first-child {
-				border-top-left-radius: var(--radius-card);
-			}
-			.engines thead th:last-child {
-				border-top-right-radius: var(--radius-card);
-			}
-			.engines tbody th {
-				color: var(--text-bright);
-				font-weight: 600;
-				min-width: 9rem;
-			}
-			.engines tbody th small {
-				display: block;
-				margin-top: 4px;
-				font-weight: 400;
-				color: var(--text-muted);
-				font-size: 0.8125rem;
-			}
-			.engines td {
-				color: var(--text-secondary);
-			}
-			.engines .rate {
-				white-space: nowrap;
-				color: var(--text-bright);
-				font-weight: 600;
-			}
-			.engines .model {
-				display: block;
-				color: var(--text-muted);
-				word-break: break-word;
-			}
-			.engines td p + p {
-				margin-top: 8px;
-			}
-			.tag {
-				display: inline-block;
-				margin-top: 6px;
-				padding: 1px 8px;
-				border-radius: 999px;
-				font-size: 0.75rem;
-				font-weight: 600;
-				letter-spacing: 0.02em;
-			}
-			.tag-free {
-				background: var(--accent-chip);
-				color: var(--accent-soft);
-			}
-			.tag-exp {
-				background: var(--warn-wash);
-				color: var(--warn);
-				box-shadow: inset 0 0 0 1px var(--warn-border);
-			}
-			.row-local th,
-			.row-local td {
-				background: var(--accent-wash);
-			}
-			@media (max-width: 859px) {
-				.engines,
-				.engines tbody,
-				.engines tr,
-				.engines th,
-				.engines td {
-					display: block;
-				}
-				.engines {
-					display: flex;
-					flex-direction: column;
-					background: none;
-					border: 0;
-				}
-				.engines thead {
-					position: absolute;
-					width: 1px;
-					height: 1px;
-					overflow: hidden;
-					clip-path: inset(50%);
-				}
-				.engines caption {
-					display: block;
-					order: 1;
-					padding-top: 0;
-				}
-				.engines tr {
-					background: var(--surface-1);
-					border: 1px solid var(--line);
-					border-radius: var(--radius-card);
-					margin-bottom: 16px;
-					overflow: hidden;
-				}
-				.engines tr:last-child > * {
-					border-bottom: 1px solid var(--line);
-				}
-				.engines tr > *:last-child {
-					border-bottom: 0;
-				}
-				.engines td::before {
-					content: attr(data-label);
-					display: block;
-					margin-bottom: 4px;
-					font-size: 0.75rem;
-					font-weight: 600;
-					letter-spacing: var(--tracking-caps);
-					text-transform: uppercase;
-					color: var(--text-muted);
-				}
-			}
-			.sources {
-				margin-top: 28px;
-				padding: 20px 22px;
-				border: 1px solid var(--line);
-				border-radius: var(--radius-card);
-				background: var(--surface-1);
-				font-size: 0.9375rem;
-				color: var(--text-secondary);
-			}
-			.sources h3 {
-				font-size: 1rem;
-				margin-bottom: 8px;
-			}
-			.sources ul {
-				margin: 8px 0 0;
-				padding-left: 1.2em;
-			}
-			.sources li + li {
-				margin-top: 4px;
-			}
-
-			/* Privacy and guides. */
-			.split {
-				display: grid;
-				gap: 32px;
-			}
-			@media (min-width: 860px) {
-				.split {
-					grid-template-columns: 1fr 1fr;
-					gap: 48px;
-				}
-			}
-			.points {
-				margin: 24px 0 0;
-				padding: 0;
-				list-style: none;
-				display: grid;
-				gap: 14px;
-			}
-			.points li {
-				position: relative;
-				padding-left: 28px;
-				color: var(--text-secondary);
-			}
-			.points li::before {
-				content: '';
-				position: absolute;
-				left: 4px;
-				top: 0.55em;
-				width: 10px;
-				height: 10px;
-				border-radius: 50%;
-				background: var(--accent-chip);
-				box-shadow: inset 0 0 0 2px var(--accent);
-			}
-			.points strong {
-				color: var(--text-bright);
-				font-weight: 600;
-			}
-			.requirements {
-				display: grid;
-				gap: 16px;
-				margin-top: 32px;
-			}
-			@media (min-width: 720px) {
-				.requirements {
-					grid-template-columns: 1fr 1fr;
-				}
-			}
-			@media (min-width: 1040px) {
-				.requirements {
-					grid-template-columns: repeat(3, 1fr);
-				}
-			}
-			.requirements ul {
-				margin: 10px 0 0;
-				padding-left: 1.2em;
-				color: var(--text-secondary);
-				font-size: 0.9688rem;
-			}
-			.requirements li + li {
-				margin-top: 4px;
-			}
-		</style>
 	</head>
 	<body>
 		<a class="skip" href="#main">Skip to content</a>
@@ -588,6 +150,11 @@
 		<div class="brand">
 			<div class="wrap hero">
 				<div>
+					<nav class="languages" aria-label="Language">
+						<a href="./" lang="en" aria-current="page">English</a>
+						<a href="fr/" lang="fr" hreflang="fr">Français</a>
+						<a href="de/" lang="de" hreflang="de">Deutsch</a>
+					</nav>
 					<h1>Live captions over any <em>meeting, lecture, video call</em> or slide deck.</h1>
 					<p class="intro">
 						Run Whisper or Cohere Transcribe locally on your computer: download a model once and
@@ -609,7 +176,7 @@
 						</a>
 						<a
 							class="badge"
-							href="https://apps.apple.com/us/app/live-translation-subtitles/id6831243754"
+							href="https://apps.apple.com/app/live-translation-subtitles/id6831243754"
 						>
 							<img
 								src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-mac-app-store/black/en-us"
@@ -642,9 +209,9 @@
 				</div>
 				<figure class="hero-art">
 					<img
-						src="assets/hero.webp"
-						width="1600"
-						height="900"
+						src="assets/tour/en/2-overlay.webp"
+						width="1920"
+						height="1080"
 						alt="A slide titled Community gardens, with the overlay’s captions in white on a black box across its lower part."
 						fetchpriority="high"
 					/>
@@ -668,8 +235,8 @@
 							<p>
 								Pick a Whisper model and one of 99 spoken languages, or let the app detect the
 								language automatically; Cohere Transcribe is more accurate and faster in 14 of them.
-								Once a model is installed, recognition runs locally, on your graphics processor when
-								available, with no account, API key or internet connection.
+								Once a model is installed, recognition runs locally, with no account, API key or
+								internet connection, and Whisper uses your graphics processor when it can.
 							</p>
 						</article>
 						<article class="card">
@@ -677,7 +244,7 @@
 							<h3>Translation for your audience</h3>
 							<p>
 								Whisper translates into English offline. For other languages, connect your own API
-								key to translate with Gemini (78 languages), Qwen LiveTranslate (60), DeepL (42) or
+								key to translate with Gemini (78 languages), Qwen LiveTranslate (60), DeepL (48) or
 								OpenAI (13). Display two languages at once or show the original speech beneath the
 								translation. If a cloud engine drops out mid-event, one click switches that source
 								to offline Whisper or Cohere in the same session.
@@ -689,7 +256,8 @@
 							<p>
 								Captions float in a transparent overlay above your slides, call or any other app,
 								while clicks pass straight through to the window underneath. It remembers its spot
-								for each display setup and lets you jump between saved positions in one click.
+								for each display setup and lets you jump between saved positions in one click. A
+								second display can have captions of its own, in the same language or another.
 							</p>
 						</article>
 						<article class="card">
@@ -714,9 +282,18 @@
 							<h3>A transcript you keep</h3>
 							<p>
 								Search the live transcript and drop markers as talks change. Copy the last 5, 10 or
-								30 minutes, export to plain text, Markdown, SRT or WebVTT, turn on local history to
-								search and reopen past sessions, or use <strong>Dictate</strong> for a quick
-								voice-to-clipboard note that never touches your overlay or transcript.
+								30 minutes, export to Word, Markdown, plain text, SRT or WebVTT, turn on local
+								history to search and reopen past sessions, or use <strong>Dictate</strong> for a
+								quick voice-to-clipboard note that never touches your overlay or transcript.
+							</p>
+						</article>
+						<article class="card">
+							<span class="mark" aria-hidden="true"></span>
+							<h3>Recordings too</h3>
+							<p>
+								Turn a recorded interview, lecture or video into a transcript with times, on your
+								computer, with no key and nothing to pay. Save it as a Word document, or as
+								subtitles for the video.
 							</p>
 						</article>
 						<article class="card">
@@ -737,6 +314,10 @@
 							</p>
 						</article>
 					</div>
+					<p class="small">
+						Recordings, Word export, captions on a second display and six of DeepL's languages come
+						with version 2.7.0.
+					</p>
 				</div>
 			</section>
 
@@ -753,18 +334,18 @@
 					</fieldset>
 					<ol class="steps">
 						<li>
-							<a class="shot shot-win" href="store-screenshots/en/1-whisper.png">
+							<a class="shot shot-win" href="assets/tour/en/1-whisper.webp">
 								<img
-									src="store-screenshots/en/1-whisper.png"
+									src="assets/tour/en/1-whisper.webp"
 									width="1920"
 									height="1080"
 									loading="lazy"
 									alt="The setup on Windows after an offline session: On this computer (Whisper or Cohere Transcribe), system audio, every pre-flight check green, the transcript below."
 								/>
 							</a>
-							<a class="shot shot-mac" href="store-screenshots/mac/en/1-whisper.png">
+							<a class="shot shot-mac" href="assets/tour/mac/en/1-whisper.webp">
 								<img
-									src="store-screenshots/mac/en/1-whisper.png"
+									src="assets/tour/mac/en/1-whisper.webp"
 									width="1280"
 									height="800"
 									loading="lazy"
@@ -778,18 +359,18 @@
 							</p>
 						</li>
 						<li>
-							<a class="shot shot-win" href="store-screenshots/en/2-overlay.png">
+							<a class="shot shot-win" href="assets/tour/en/2-overlay.webp">
 								<img
-									src="store-screenshots/en/2-overlay.png"
+									src="assets/tour/en/2-overlay.webp"
 									width="1920"
 									height="1080"
 									loading="lazy"
 									alt="Captions in the click-through overlay, locked low over a slide during a live session."
 								/>
 							</a>
-							<a class="shot shot-mac" href="store-screenshots/mac/en/2-overlay.png">
+							<a class="shot shot-mac" href="assets/tour/mac/en/2-overlay.webp">
 								<img
-									src="store-screenshots/mac/en/2-overlay.png"
+									src="assets/tour/mac/en/2-overlay.webp"
 									width="1280"
 									height="800"
 									loading="lazy"
@@ -800,18 +381,18 @@
 							<p>Float a transparent, click-through caption strip over slides, calls or videos.</p>
 						</li>
 						<li>
-							<a class="shot shot-win" href="store-screenshots/en/3-bilingual.png">
+							<a class="shot shot-win" href="assets/tour/en/3-bilingual.webp">
 								<img
-									src="store-screenshots/en/3-bilingual.png"
+									src="assets/tour/en/3-bilingual.webp"
 									width="1920"
 									height="1080"
 									loading="lazy"
 									alt="A Gemini translation session into English and German, with the original French speech above the English, live cost estimate and saved overlay positions in the rail."
 								/>
 							</a>
-							<a class="shot shot-mac" href="store-screenshots/mac/en/3-bilingual.png">
+							<a class="shot shot-mac" href="assets/tour/mac/en/3-bilingual.webp">
 								<img
-									src="store-screenshots/mac/en/3-bilingual.png"
+									src="assets/tour/mac/en/3-bilingual.webp"
 									width="1280"
 									height="800"
 									loading="lazy"
@@ -825,18 +406,18 @@
 							</p>
 						</li>
 						<li>
-							<a class="shot shot-win" href="store-screenshots/en/4-engines-glossary.png">
+							<a class="shot shot-win" href="assets/tour/en/4-engines-glossary.webp">
 								<img
-									src="store-screenshots/en/4-engines-glossary.png"
+									src="assets/tour/en/4-engines-glossary.webp"
 									width="1920"
 									height="1080"
 									loading="lazy"
 									alt="Translation setup showing cloud and offline engines, a second caption language and the expanded Names and terms list."
 								/>
 							</a>
-							<a class="shot shot-mac" href="store-screenshots/mac/en/4-engines-glossary.png">
+							<a class="shot shot-mac" href="assets/tour/mac/en/4-engines-glossary.webp">
 								<img
-									src="store-screenshots/mac/en/4-engines-glossary.png"
+									src="assets/tour/mac/en/4-engines-glossary.webp"
 									width="1280"
 									height="800"
 									loading="lazy"
@@ -850,18 +431,18 @@
 							</p>
 						</li>
 						<li>
-							<a class="shot shot-win" href="store-screenshots/en/5-transcript-markers.png">
+							<a class="shot shot-win" href="assets/tour/en/5-transcript-markers.webp">
 								<img
-									src="store-screenshots/en/5-transcript-markers.png"
+									src="assets/tour/en/5-transcript-markers.webp"
 									width="1920"
 									height="1080"
 									loading="lazy"
 									alt="The live Transcript tab with highlighted search results, a timestamped section marker, the Export menu set to SRT and the overlay break-notice form."
 								/>
 							</a>
-							<a class="shot shot-mac" href="store-screenshots/mac/en/5-transcript-markers.png">
+							<a class="shot shot-mac" href="assets/tour/mac/en/5-transcript-markers.webp">
 								<img
-									src="store-screenshots/mac/en/5-transcript-markers.png"
+									src="assets/tour/mac/en/5-transcript-markers.webp"
 									width="1280"
 									height="800"
 									loading="lazy"
@@ -875,18 +456,18 @@
 							</p>
 						</li>
 						<li>
-							<a class="shot shot-win" href="store-screenshots/en/6-zoom-captions.png">
+							<a class="shot shot-win" href="assets/tour/en/6-zoom-captions.webp">
 								<img
-									src="store-screenshots/en/6-zoom-captions.png"
+									src="assets/tour/en/6-zoom-captions.webp"
 									width="1920"
 									height="1080"
 									loading="lazy"
 									alt="The Captions in Zoom dialog over a running session with the masked API token field, the caption language and Start sharing."
 								/>
 							</a>
-							<a class="shot shot-mac" href="store-screenshots/mac/en/6-zoom-captions.png">
+							<a class="shot shot-mac" href="assets/tour/mac/en/6-zoom-captions.webp">
 								<img
-									src="store-screenshots/mac/en/6-zoom-captions.png"
+									src="assets/tour/mac/en/6-zoom-captions.webp"
 									width="1280"
 									height="800"
 									loading="lazy"
@@ -900,18 +481,18 @@
 							</p>
 						</li>
 						<li>
-							<a class="shot shot-win" href="store-screenshots/en/7-appearance.png">
+							<a class="shot shot-win" href="assets/tour/en/7-appearance.webp">
 								<img
-									src="store-screenshots/en/7-appearance.png"
+									src="assets/tour/en/7-appearance.webp"
 									width="1920"
 									height="1080"
 									loading="lazy"
 									alt="Caption settings: presets, size, typeface, colours and contrast, previewed on a bright and a dark slide."
 								/>
 							</a>
-							<a class="shot shot-mac" href="store-screenshots/mac/en/7-appearance.png">
+							<a class="shot shot-mac" href="assets/tour/mac/en/7-appearance.webp">
 								<img
-									src="store-screenshots/mac/en/7-appearance.png"
+									src="assets/tour/mac/en/7-appearance.webp"
 									width="1280"
 									height="800"
 									loading="lazy"
@@ -925,18 +506,18 @@
 							</p>
 						</li>
 						<li>
-							<a class="shot shot-win" href="store-screenshots/en/8-reading.png">
+							<a class="shot shot-win" href="assets/tour/en/8-reading.webp">
 								<img
-									src="store-screenshots/en/8-reading.png"
+									src="assets/tour/en/8-reading.webp"
 									width="1920"
 									height="1080"
 									loading="lazy"
 									alt="Reading settings: Stable reading and the editable filler-word list."
 								/>
 							</a>
-							<a class="shot shot-mac" href="store-screenshots/mac/en/8-reading.png">
+							<a class="shot shot-mac" href="assets/tour/mac/en/8-reading.webp">
 								<img
-									src="store-screenshots/mac/en/8-reading.png"
+									src="assets/tour/mac/en/8-reading.webp"
 									width="1280"
 									height="800"
 									loading="lazy"
@@ -950,18 +531,18 @@
 							</p>
 						</li>
 						<li>
-							<a class="shot shot-win" href="store-screenshots/en/9-history.png">
+							<a class="shot shot-win" href="assets/tour/en/9-history.webp">
 								<img
-									src="store-screenshots/en/9-history.png"
+									src="assets/tour/en/9-history.webp"
 									width="1920"
 									height="1080"
 									loading="lazy"
 									alt="Transcript history: saved sessions with titles, filters, copy and export controls and a session preview."
 								/>
 							</a>
-							<a class="shot shot-mac" href="store-screenshots/mac/en/9-history.png">
+							<a class="shot shot-mac" href="assets/tour/mac/en/9-history.webp">
 								<img
-									src="store-screenshots/mac/en/9-history.png"
+									src="assets/tour/mac/en/9-history.webp"
 									width="1280"
 									height="800"
 									loading="lazy"
@@ -975,18 +556,18 @@
 							</p>
 						</li>
 						<li>
-							<a class="shot shot-win" href="store-screenshots/en/10-app-settings.png">
+							<a class="shot shot-win" href="assets/tour/en/10-app-settings.webp">
 								<img
-									src="store-screenshots/en/10-app-settings.png"
+									src="assets/tour/en/10-app-settings.webp"
 									width="1920"
 									height="1080"
 									loading="lazy"
 									alt="App settings showing tray options, Cloud spending guards for idle pause and cost or duration warnings, and keyboard shortcuts."
 								/>
 							</a>
-							<a class="shot shot-mac" href="store-screenshots/mac/en/10-app-settings.png">
+							<a class="shot shot-mac" href="assets/tour/mac/en/10-app-settings.webp">
 								<img
-									src="store-screenshots/mac/en/10-app-settings.png"
+									src="assets/tour/mac/en/10-app-settings.webp"
 									width="1280"
 									height="800"
 									loading="lazy"
@@ -1040,8 +621,9 @@
 								</th>
 								<td data-label="What it does">
 									<p>
-										Subtitles in the spoken language: 99 languages, or automatic detection.
-										Translation into English only, from any of them, with Whisper.
+										Subtitles in the spoken language, live or from a recording: 99 languages, or
+										automatic detection. Translation into English only, from any of them, with
+										Whisper.
 									</p>
 									<p>
 										Download Whisper's Tiny, Base, Small or Large v3 Turbo once (about 31, 57, 182
@@ -1082,7 +664,12 @@
 									<p><span class="rate">$0.23–0.38</span> subtitles</p>
 								</td>
 								<td data-label="Where the audio goes">
-									Streamed directly to Google, under your own key and Google's terms.
+									Streamed directly to Google, under your own key and Google's terms. With a free
+									key, Google
+									<a href="https://aistudio.google.com/docs/terms"
+										>uses it to improve its products</a
+									>
+									and people may review it, except in the EEA, Switzerland and the United Kingdom.
 								</td>
 							</tr>
 							<tr>
@@ -1116,8 +703,9 @@
 								</th>
 								<td data-label="What it does">
 									<p>
-										Translation into 42 languages; the spoken language is detected. Needs a paid
-										DeepL API plan: free DeepL API keys are refused.
+										Translation into 48 languages; the spoken language is detected. Follows a
+										glossary and spoken terms from your DeepL account. Needs a paid DeepL API plan:
+										free DeepL API keys are refused.
 									</p>
 								</td>
 								<td data-label="Cost per hour"><span class="rate">≈ $1.85</span></td>
@@ -1164,7 +752,12 @@
 								</td>
 								<td data-label="Cost per hour"><span class="rate">$0.48</span></td>
 								<td data-label="Where the audio goes">
-									Streamed directly to Mistral, under your own key and Mistral's terms.
+									Streamed directly to Mistral, under your own key and Mistral's terms. Mistral may
+									use it to improve its services unless you
+									<a
+										href="https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training"
+										>turn that off</a
+									>.
 								</td>
 							</tr>
 						</tbody>
@@ -1173,49 +766,43 @@
 					<div class="sources">
 						<h3>Where the rates come from</h3>
 						<p>
-							Providers change their prices: check theirs before a long session. The app shows a
-							running cost estimate, and an optional spending guard can warn you when it passes a
-							limit you set.
+							Providers change their prices: check theirs before a long session. The app shows the
+							rate, the day it was last checked and a running cost estimate, and an optional
+							spending guard can warn you when that passes a limit you set.
 						</p>
 						<ul>
 							<li>
-								Gemini: the
-								<a href="https://aistudio.google.com/docs/models/gemini-4-live-translate"
-									>Gemini 4 Live Translate</a
-								>
-								(checked 2 December 2026) and
-								<a href="https://aistudio.google.com/docs/models/gemini-transcribe-live-1"
-									>Gemini Transcribe Live 1</a
-								>
-								(checked 10 December 2026) model pages. Gemini is a range because its output is
-								billed only while it translates or transcribes.
+								Gemini:
+								<a href="https://aistudio.google.com/docs/pricing">Gemini API pricing</a> (checked
+								23 December 2026). Gemini is a range because its output is billed only while it
+								translates or transcribes.
 							</li>
 							<li>
 								OpenAI: the
 								<a href="https://developers.openai.com/api/docs/pricing">OpenAI API pricing</a>
-								page (checked 23 November 2026). OpenAI's translation figure includes the transcript
+								page (checked 23 December 2026). OpenAI's translation figure includes the transcript
 								of the original speech, billed on top of the translation, and OpenAI subtitles are
 								$0.017 per minute.
 							</li>
 							<li>
 								Mistral: the
-								<a
-									href="https://docs.mistral.ai/resources/release-notes/2026-12-21-voxtral-3-1-audio-family"
-									>Voxtral 3.1 release note</a
-								>, $0.008 per minute for Realtime 3.1, checked 21 December 2026. Mistral lists the
-								model as a public preview.
+								<a href="https://docs.mistral.ai/models/voxtral-mini-transcribe-realtime-3-1"
+									>Voxtral Realtime 3.1</a
+								>
+								page, $0.008 per minute (checked 23 December 2026). Mistral lists the model as a
+								public preview.
 							</li>
 							<li>
 								DeepL: not on DeepL's public pricing page, which sells speech hours inside its API
 								plans. The figure is the overage price per hour of speech to text that third parties
-								report, checked 11 November 2026.
+								report (checked 11 November 2026).
 							</li>
 							<li>
 								Qwen LiveTranslate:
 								<a href="https://www.alibabacloud.com/help/en/model-studio/model-pricing"
 									>Alibaba Cloud Model Studio pricing</a
 								>
-								(Singapore region, checked 3 December 2026): $7.50 per million audio input tokens
+								(Singapore region, checked 23 December 2026): $7.50 per million audio input tokens
 								and $20 per million text output tokens; silence is filtered out by server-side
 								speech detection.
 							</li>
@@ -1240,11 +827,12 @@
 					<ul class="points">
 						<li>
 							<strong>Whisper and Cohere stay on your computer.</strong> Once a model is downloaded,
-							captions run offline without touching the network.
+							they caption, and transcribe your recordings, without touching the network.
 						</li>
 						<li>
 							<strong>Cloud engines talk straight to your provider.</strong> Before your first
-							session with each provider, the app asks for permission to send audio there.
+							session with each provider, the app asks for permission to send audio there, and says
+							what Google or Mistral may do with it beyond the captions.
 						</li>
 						<li>
 							<strong>API keys stay in system storage.</strong> Keys live in Windows Credential
@@ -1269,11 +857,29 @@
 					<h2 id="guides-title">How it works, in detail</h2>
 					<ul class="guides">
 						<li>
+							<a href="installing.html">
+								<strong>Installing and updating</strong>
+								<span
+									>Which file to download, what Windows and macOS ask, the first start, and removing
+									the app.</span
+								>
+							</a>
+						</li>
+						<li>
 							<a href="local-whisper.html">
 								<strong>Offline captions with Whisper and Cohere</strong>
 								<span
 									>Whisper and Cohere models, languages, offline English translation, GPU
 									acceleration and cloud fallback.</span
+								>
+							</a>
+						</li>
+						<li>
+							<a href="recordings.html">
+								<strong>Transcribing a recording</strong>
+								<span
+									>Turn an audio or video file into a transcript with times, on your computer, for
+									free.</span
 								>
 							</a>
 						</li>
@@ -1331,7 +937,10 @@
 						<li>
 							<a href="transcript-export.html">
 								<strong>Transcript export</strong>
-								<span>Plain text, Markdown, SRT and WebVTT, with original speech and markers.</span>
+								<span
+									>Word, Markdown, plain text, SRT and WebVTT, with times, original speech and
+									markers.</span
+								>
 							</a>
 						</li>
 						<li>
@@ -1346,6 +955,15 @@
 							<a href="accessibility.html">
 								<strong>Accessibility</strong>
 								<span>Keyboard control, Narrator, adjustable text size and contrast themes.</span>
+							</a>
+						</li>
+						<li>
+							<a href="troubleshooting.html">
+								<strong>Troubleshooting</strong>
+								<span
+									>No captions, a source that stops, a refused key, late captions, a hidden overlay,
+									and what to do.</span
+								>
 							</a>
 						</li>
 					</ul>
@@ -1370,6 +988,10 @@
 									From a terminal, <code>winget install 9PFB8LR3RR9X</code> installs the Store
 									package.
 								</li>
+								<li>
+									The installer on GitHub is for x64 and is not signed, so Windows shows a warning
+									first; on an ARM PC, use the Store.
+								</li>
 							</ul>
 							<div class="cta">
 								<a
@@ -1377,8 +999,11 @@
 									href="https://apps.microsoft.com/detail/9PFB8LR3RR9X?referrer=appbadge&amp;mode=direct"
 									>Microsoft Store</a
 								>
-								<a class="button" href="https://github.com/fmadore/Live-translation/releases/latest"
-									>Installers on GitHub</a
+								<a
+									class="button"
+									href="https://github.com/fmadore/Live-translation/releases/latest"
+									data-asset="_x64-setup.exe"
+									>Installer (x64)</a
 								>
 							</div>
 						</div>
@@ -1403,7 +1028,7 @@
 							<div class="cta">
 								<a
 									class="button"
-									href="https://apps.apple.com/us/app/live-translation-subtitles/id6831243754"
+									href="https://apps.apple.com/app/live-translation-subtitles/id6831243754"
 									>Mac App Store</a
 								>
 								<a
@@ -1450,6 +1075,8 @@
 						</div>
 					</div>
 					<p class="lede">
+						<a href="installing.html">Installing and updating</a> goes through each system, and
+						<a href="troubleshooting.html">Troubleshooting</a> helps when something does not work.
 						Questions, bug reports or suggestions? Open an issue on
 						<a href="https://github.com/fmadore/Live-translation/issues">GitHub Issues</a>, or read
 						the full
@@ -1476,7 +1103,7 @@
 					<a href="https://www.frederickmadore.com/" rel="author">Frédérick Madore</a>. Live
 					Translation &amp; Subtitles is free and open source, under the MIT licence.
 				</p>
-				<p>The illustration at the top of this page was generated with OpenAI GPT Image.</p>
+				<p>The picture that comes with links to this page was generated with OpenAI GPT Image.</p>
 				<p>
 					Zoom is a trademark of Zoom Communications, Inc. Live Translation &amp; Subtitles is not
 					affiliated with or endorsed by Zoom.

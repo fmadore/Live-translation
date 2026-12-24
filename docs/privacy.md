@@ -1,8 +1,13 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 23 December 2026 (from the version after 2.6.0, the installed Windows app keeps a
+**Effective date:** 23 December 2026 (from 2.7.0, the installed Windows app keeps a
 small log of its own problems on your computer, described under
-[Problem log](#problem-log-windows); it is never sent, and holds no captions, audio or keys)
+[Problem log](#problem-log-windows); it is never sent, and holds no captions, audio or keys. The app
+can also transcribe an audio or video file you choose, which it reads on your computer and sends to
+nobody ([Audio](#audio)), and it sends DeepL the id of a glossary you choose in your account there.
+This version also says what Google and Mistral may do with the audio they receive, under
+[Third-party processing](#third-party-processing), and what a visit to [the website](#the-website)
+sends)
 
 Previous version: 22 December 2026 (this version describes the app more completely; what it sends
 and keeps has not changed. It now says that Gemini subtitles also receive your chosen spoken
@@ -20,7 +25,7 @@ Live Translation & Subtitles is a desktop application for Windows, macOS and Lin
 with three modes of operation:
 
 - local multilingual speech transcription using Whisper or Cohere Transcribe on your computer,
-  or translation into English using Whisper;
+  or translation into English using Whisper, of live sound or of an audio or video file you choose;
 - optional cloud captioning or translation through a provider you choose and configure: Google
   Gemini, OpenAI, Mistral, DeepL or Alibaba Cloud (Qwen LiveTranslate); and
 - a scripted demonstration of the caption display, overlay, timer, level meter, transcript and
@@ -57,6 +62,14 @@ Stopping a session finishes any remaining audio; discarding the backlog, or clos
 it finishes, keeps captions already produced but leaves the transcript incomplete. Pausing
 excludes new audio from recognition and temporary storage while keeping input meters active.
 
+**A recording you choose to transcribe** is read on your computer by Whisper or Cohere Transcribe and
+is never uploaded, whatever engine you use for live captions. You pick the file in your system's own
+dialog, and the app opens that file alone: it reads it while it transcribes, and neither copies nor
+changes it. The part waiting to be transcribed passes through the temporary file described above.
+Nothing is captured from a microphone or from the computer's sound meanwhile. The transcript is
+treated as any other. With session history on, the name of the file becomes the title of its entry;
+nothing else about the file is kept.
+
 If a cloud source stops mid-session, you can continue it offline on your computer (with Whisper
 or Cohere Transcribe); from that point on, that source's audio stays on your computer.
 
@@ -67,7 +80,7 @@ every system, in the same way: audio reaches it through local memory only, and i
 once the session ends. The speech-detection model that skips silence before either — and marks natural speech pauses
 locally for Gemini subtitles — is bundled with the app and is never downloaded.
 
-Whisper and Cohere model files download only when you click **Download model**. Downloads contact
+Whisper and Cohere model files download only when you click their **Download** button. Downloads contact
 Hugging Face and its file-delivery infrastructure (Whisper's from the `ggerganov/whisper.cpp`
 repository, Cohere's from `handy-computer`'s), which receive ordinary network request details such as
 your IP address, with no captured audio, captions or API keys. If a proxy server is configured in
@@ -103,7 +116,8 @@ Clipboard may offer it to your nearby Apple devices. The app writes to the clipb
 reads from it.
 
 Closing the app with unsaved captions asks whether to save or discard them first. Signing out,
-restarting or shutting down the computer with unsaved captions asks too, on Windows and macOS.
+restarting or shutting down the computer with unsaved captions asks too, on Windows and macOS. With
+session history on, the app does not ask once every caption is in the history, where it stays.
 
 ## Optional local recovery copy
 
@@ -111,8 +125,9 @@ Recovery is **off by default**. If you turn on *Keep a local recovery copy while
 app periodically saves finalised caption lines from the current session to a single file in its
 local application-data folder:
 
-`%LOCALAPPDATA%\io.github.fmadore.live-translation\recovery\transcript.json` (on Windows; see
-[macOS](#macos) and [Linux](#linux) for the corresponding folders on those systems)
+`%LOCALAPPDATA%\io.github.fmadore.live-translation\recovery\transcript.json` (on Windows; the
+Microsoft Store copy [has a folder of its own](#windows), and so have [macOS](#macos) and
+[Linux](#linux))
 
 - It stores only finalised caption text and any transcript markers (text and timestamp), including
   markers added before the first caption. It never stores audio, API keys, provider identities or
@@ -120,10 +135,12 @@ local application-data folder:
 - It is never uploaded, transmitted or shared; the developer operates no service that could receive
   it.
 - Only one file exists, with no history: each write replaces the previous one.
-- It is deleted automatically as soon as you save the transcript, clear the log, answer the
-  unsaved-transcript prompt, turn recovery off, or restore or decline it at the next launch.
+- It is deleted automatically as soon as you save the transcript, clear the log, transcribe a
+  recording in its place, answer the unsaved-transcript prompt, close the app with every caption in
+  the session history, turn recovery off, or restore or decline it at the next launch.
 - After a clean exit, no recovery file remains. It appears at startup only after a crash or power
-  cut, when the app asks whether to restore or delete it.
+  cut, when the app asks whether to restore or delete it. If only the app's window is reloaded while
+  a session or a recording goes on, its lines are put back without asking.
 
 You can delete the file manually at any time without affecting the app.
 
@@ -132,11 +149,12 @@ You can delete the file manually at any time without affecting the app.
 History is **off by default**. Turning on *Automatically save sessions locally* progressively saves
 finalised raw caption lines from that point onward, one file per session, under:
 
-`%LOCALAPPDATA%\io.github.fmadore.live-translation\history\<session-id>.json` (on Windows; see
-[macOS](#macos) and [Linux](#linux) for the corresponding folders on those systems)
+`%LOCALAPPDATA%\io.github.fmadore.live-translation\history\<session-id>.json` (on Windows; the
+Microsoft Store copy [has a folder of its own](#windows), and so have [macOS](#macos) and
+[Linux](#linux))
 
-Each file stores its optional title, start time, duration through the last save, output mode,
-known language details, raw translated and source text with cue timing, and any transcript markers
+Each file stores its optional title (for a recording, the name of its file until you change it),
+start time, duration through the last save, output mode, known language details, raw translated and source text with cue timing, and any transcript markers
 (text and timestamp). A session containing only markers is also saved. Auto-detected source
 languages are marked as such rather than guessed. No audio, credentials, application identity or
 device name is saved.
@@ -157,7 +175,8 @@ When something goes wrong, the installed Windows app writes a line about it to a
 its local application-data folder, so that you have something to look at, or to attach to a bug
 report if you choose to:
 
-`%LOCALAPPDATA%\io.github.fmadore.live-translation\logs\live-translation.log`
+`%LOCALAPPDATA%\io.github.fmadore.live-translation\logs\live-translation.log` (the Microsoft Store
+copy [has a folder of its own](#windows))
 
 - It holds the app's own warnings and errors with their time: for example a lost connection and what
   the provider answered, a microphone that stopped, or where in its code the app crashed. A line can
@@ -240,7 +259,8 @@ The app stores ordinary interface preferences locally on your device:
   OpenAI subtitles, Qwen and local Whisper, and which cloud providers you have agreed to send audio to.
 - **Overlay and reading:** overlay position and size for up to eight display arrangements
   (recorded as display positions, resolutions and scaling so it reopens in the same spot), up to
-  six named saved overlay positions, caption size, typeface and colours, layout (Fit window, Compact or Stable reading), compact line width, caption hold time and
+  six named saved overlay positions, whether a second display has captions too, in which language and
+  where, caption size, typeface and colours, layout (Fit window, Compact or Stable reading), compact line width, caption hold time and
   update pace, filler-word cleanup and its word list, and whether a break notice clears itself
   when captions resume (the notice text itself is never stored).
 - **Session and app behaviour:** the interface language, theme and text size, cloud spending-guard choices, whether history or crash recovery
@@ -302,6 +322,21 @@ third party, and hides the tip jar if the App Store is unreachable or payments a
 On every platform, supporting development is entirely optional, unlocks no extra features and
 changes nothing in the app. Cloud provider charges remain separate.
 
+## Windows
+
+Where this policy names the folder `%LOCALAPPDATA%\io.github.fmadore.live-translation`, that is the
+one of a copy installed from GitHub. Its installer's uninstaller offers to delete the folder; the
+MSI's leaves it, and you can delete it yourself.
+
+Windows gives the Microsoft Store copy a private folder instead, and deletes it when you uninstall
+the app:
+
+`%LOCALAPPDATA%\Packages\49346FMadore.LiveTranslationSubtitles_6yxybgjxsxtpc\LocalCache\Local\io.github.fmadore.live-translation`
+
+If a copy from GitHub was on the same PC before, the Store copy goes on using the files it left where
+they are, and puts new ones in its own folder. API keys are in Windows Credential Manager either
+way, and stay there after you uninstall the app: click **Remove** beside each saved key first.
+
 ## macOS
 
 On macOS, the app requests Microphone and System Audio Recording permissions the first time a
@@ -334,14 +369,42 @@ kinds of request on its own: the optional daily version check to GitHub, on copi
 GitHub, and, in the Mac App Store build, the request to Apple's App Store at launch for the tip
 prices.
 
+## The website
+
+This policy and the guides are at <https://live-translation.frederickmadore.com/>, on GitHub Pages,
+and GitHub logs the IP address of everyone who opens a page there, for security. The home page, in
+each of its languages, also loads two badges, from Microsoft (`get.microsoft.com`) and Apple
+(`toolbox.marketingtools.apple.com`), and asks GitHub (`api.github.com`) which files the latest
+release has, so that its download buttons lead straight to them.
+
+The website sets no cookies, has no accounts, forms or analytics, and loads nothing from anyone
+else. The developer sees GitHub's totals of downloads and of visits to the code repository, which
+name nobody.
+
 ## Third-party processing
 
 Starting a cloud session streams audio directly to the provider you chose under your own account
 and terms. Before your first session or rehearsal with each provider, the app asks for
 confirmation: it names the provider, explains that captured audio goes there under your own
-account, API key and terms, and links to this policy. Nothing is sent unless you agree, and your
-answer is remembered locally for that provider. Deleting a provider's API key stops all traffic to
-it.
+account, API key and terms, says what Google or Mistral may do with it beyond the captions, and
+gives the address of this policy. Nothing is sent unless you agree, and your answer is remembered
+locally for that provider. Deleting a provider's API key stops all traffic to it.
+
+Two providers may use what they receive for more than your captions (their pages read on 23 December
+2026):
+
+- **Google, with a free Gemini key.** A key is free when its Google Cloud project has no active
+  billing account. Under [Google's terms](https://aistudio.google.com/docs/terms), Google then uses
+  what you send and what it returns to improve its products, and human reviewers may read and
+  annotate it, after it has been separated from your Google account and key. The terms ask you not
+  to send sensitive, confidential or personal information this way. With a key from a project with
+  billing, and with any key in the European Economic Area, Switzerland and the United Kingdom, Google
+  does not use it to improve its products; it keeps it for a limited time, to detect abuse and for
+  disclosures the law requires.
+- **Mistral.** Mistral may use what you send and what it returns to improve its services, and on its
+  free plan to train its models. You can refuse at any time: in Mistral's Admin panel, open
+  **Privacy** and turn off **Anonymous improvement data**
+  ([Mistral's instructions](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training)).
 
 With Mistral, Gemini or OpenAI subtitles, and with Gemini translation, any names and terms you
 entered are sent to that provider at session start alongside the audio to guide spelling: the
@@ -357,7 +420,10 @@ With **DeepL** (translation only), audio from your chosen sources and the target
 are streamed to DeepL SE (Cologne, Germany) while the session runs, and DeepL returns the source
 transcript and translation. Your DeepL key stays in Windows Credential Manager, the macOS
 Keychain or your Linux desktop's keyring and goes only to DeepL. DeepL Voice requires a paid DeepL API plan; the app refuses
-free-plan keys without sending audio.
+free-plan keys without sending audio. When you open **Glossary and spoken terms** in the setup, the
+app asks DeepL, with your key, for those in your account, and reads their names and languages, not
+their entries. The one you choose is saved with your setup by its name and DeepL's id for it, and
+each session sends DeepL that id.
 
 With **Qwen LiveTranslate** (translation only), audio from your chosen sources, the target caption
 language and any names and terms you entered are streamed to Alibaba Cloud Model Studio in the
@@ -377,8 +443,8 @@ The built-in demonstration and local transcription (Whisper and Cohere Transcrib
 English translation alike) contact none of these services. Captions shared with Zoom are governed by the
 [Zoom Privacy Statement](https://www.zoom.com/en/trust/privacy/privacy-statement/) and the meeting
 host's settings. Model downloads are covered by the
-[Hugging Face privacy policy](https://huggingface.co/privacy). GitHub version checks are covered
-by the
+[Hugging Face privacy policy](https://huggingface.co/privacy). GitHub version checks, and visits to
+the website, are covered by the
 [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Children

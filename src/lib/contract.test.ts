@@ -15,11 +15,14 @@ import {
 	WHISPER_MODELS,
 	ZOOM_STATES
 } from './types';
-import type { SourceSwitch } from './types';
+import type { AppPage, CurrentRun, Provider, RunStatus, SourceSwitch, StatusUpdate } from './types';
+import { captureSettings } from './deviceFailure.svelte';
 import { en } from './i18n/en';
 import { DEMO_LANGUAGES } from './languages';
 import { GLOBAL_SHORTCUT_KEYS } from './globalShortcuts';
+import { PAGES, pageAddress } from './pages.svelte';
 import { PROVIDER_META } from './providers';
+import { DEFAULT_START_OPTIONS } from './startOptions';
 import {
 	glossaryEngineLimit,
 	MAX_GLOSSARY_TERM_LENGTH,
@@ -83,8 +86,65 @@ describe('events', () => {
 	});
 });
 
-/** The JSON strings a serde enum accepts: an explicit `rename` wins, then `rename_all`. */
-function serdeVariants(source: string, name: string): string[] {
+describe('the pages the core opens', () => {
+	// One arm to a line, however rustfmt broke it.
+	const source = rust('links.rs').replace(/\s+/g, ' ');
+	/** The address each `match` arm of `kind` gives in the function `name`, by variant. */
+	const addresses = (kind: string, name: string) => {
+		const arm = new RegExp(
+			`((?:${kind}::\\w+(?: \\| )?)+) => (?:\\{ )?(?:Some\\( ?"([^"]+)"|None)`,
+			'g'
+		);
+		const body = source.split(`fn ${name}(`)[1].split(' fn ')[0];
+		return new Map(
+			[...body.matchAll(arm)].flatMap(([, variants, address]) =>
+				variants.split(' | ').map((v) => [v.trim().slice(kind.length + 2), address ?? null])
+			)
+		);
+	};
+
+	it('are the ones the interface shows', () => {
+		const core = addresses('AppPage', 'address');
+		expect(core.size).toBe(Object.keys(PAGES).length);
+		for (const [variant, address] of core) {
+			const page = (variant[0].toLowerCase() + variant.slice(1)) as Extract<AppPage, string>;
+			expect(pageAddress(page), variant).toBe(address);
+		}
+	});
+
+	it.each([
+		['where each engine’s key is made', 'key_page', (p: Provider) => ({ apiKeys: p })],
+		['where each engine’s rate is published', 'price_page', (p: Provider) => ({ prices: p })]
+	])('include the page %s', (_, name, page) => {
+		const core = addresses('Provider', name);
+		const names = serdeNames(rust('types.rs'), 'Provider');
+		expect(sorted(core.keys())).toEqual(sorted(names.keys()));
+		for (const [variant, id] of names) {
+			expect(pageAddress(page(id as Provider)), variant).toBe(core.get(variant));
+		}
+	});
+
+	it('include every page of the system’s settings a failed capture names', () => {
+		const named = ['micCapture', 'micStream', 'systemCapture']
+			.map((id) => captureSettings({ id: `error.${id}` }))
+			.sort();
+		expect(sorted(serdeVariants(rust('links.rs'), 'SettingsPage'))).toEqual(named);
+	});
+});
+
+// The two overlays are one page, which knows the second by the address the core opens it at.
+it('opens the second overlay at the address its page looks for', () => {
+	const [, page, second] = /WebviewUrl::App\("(\/\w+)\?(\w+)"/.exec(rust('placement/second.rs'))!;
+	const source = readFileSync(new URL(`../routes${page}/+page.svelte`, import.meta.url), 'utf8');
+	expect(source).toContain(`new URLSearchParams(window.location.search).has('${second}')`);
+});
+
+/** The JSON strings a serde enum accepts. */
+const serdeVariants = (source: string, name: string) => [...serdeNames(source, name).values()];
+
+/** Each variant of a serde enum and its JSON string: an explicit `rename` wins, then
+ *  `rename_all`. */
+function serdeNames(source: string, name: string): Map<string, string> {
 	const start = source.indexOf(`pub enum ${name} {`);
 	expect(start, `pub enum ${name} not found`).toBeGreaterThan(-1);
 	// Everything since the previous item closed; the first item in a file has none.
@@ -92,7 +152,7 @@ function serdeVariants(source: string, name: string): string[] {
 	const renameAll = /#\[serde\(rename_all = "([a-z-]+|camelCase)"\)\]/.exec(attributes)?.[1];
 	const body = source.slice(start, source.indexOf('\n}', start)).split('\n').slice(1);
 
-	const variants: string[] = [];
+	const names = new Map<string, string>();
 	let rename: string | undefined;
 	for (const line of body) {
 		const explicit = /#\[serde\(rename = "([^"]+)"\)\]/.exec(line);
@@ -102,10 +162,10 @@ function serdeVariants(source: string, name: string): string[] {
 		}
 		const variant = /^\s+([A-Z][A-Za-z0-9]*),?\s*$/.exec(line);
 		if (!variant) continue;
-		variants.push(rename ?? applyRenameAll(variant[1], renameAll));
+		names.set(variant[1], rename ?? applyRenameAll(variant[1], renameAll));
 		rename = undefined;
 	}
-	return variants;
+	return names;
 }
 
 function applyRenameAll(variant: string, rule: string | undefined): string {
@@ -216,6 +276,46 @@ describe('SourceSwitch', () => {
 			/pub async fn switch_source_engine\([^)]*request: SourceSwitch/
 		);
 		expect(TAURI_TS).toMatch(/invoke<void>\('switch_source_engine', \{ request \}\)/);
+	});
+});
+
+// What the core adds to the events of a run. The window sorts them by it, and the answers of a
+// start and a stop name a run by the same number.
+describe('OfRun', () => {
+	it('has the same fields on both sides', () => {
+		const types = rust('types.rs');
+		const block = types.slice(types.indexOf('pub struct OfRun<T> {'));
+		const fields = [...block.slice(0, block.indexOf('\n}')).matchAll(/^\s+pub ([a-z_]+): (.+),$/gm)]
+			// The event itself, whose fields go beside these.
+			.filter(([, , type]) => type !== 'T')
+			.map(([, name]) => camelCase(name));
+		const added: Omit<RunStatus, keyof StatusUpdate> = { run: 1, elapsedMs: 0 };
+		expect(sorted(fields)).toEqual(sorted(Object.keys(added)));
+	});
+
+	it('brings a reloaded window the run going on, with the same fields on both sides', () => {
+		const types = rust('types.rs');
+		const block = types.slice(types.indexOf('pub struct CurrentRun {'));
+		const fields = [...block.slice(0, block.indexOf('\n}')).matchAll(/^\s+pub ([a-z_]+):/gm)];
+		const told: Omit<CurrentRun, 'run' | 'elapsedMs'> = {
+			options: DEFAULT_START_OPTIONS,
+			paused: false,
+			statuses: []
+		};
+		expect(sorted(fields.map(([, name]) => camelCase(name)))).toEqual(sorted(Object.keys(told)));
+		expect(rust('commands.rs')).toMatch(
+			/pub async fn current_run\([^)]*\) -> Result<Option<OfRun<CurrentRun>>, AppError>/
+		);
+	});
+
+	it('is what a start and a stop answer with', () => {
+		const commands = rust('commands.rs');
+		const answer = (name: string) =>
+			new RegExp(`pub async fn ${name}\\([^)]*\\) -> Result<(.+), AppError>`).exec(commands)?.[1];
+		expect(answer('start_session')).toBe('u64');
+		expect(answer('stop_session')).toBe('Option<u64>');
+		expect(TAURI_TS).toContain("invoke<number>('start_session'");
+		expect(TAURI_TS).toContain("invoke<number | null>('stop_session'");
 	});
 });
 

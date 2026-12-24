@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { createLaunchController, type LaunchPort } from './launchController.svelte';
 import { createSessionController } from './sessionController';
-import { applyStatus, describeStatus, options, statusMessage } from './stores';
+import { applyStatus, describeStatus, inThisRun, options, run, statusMessage } from './stores';
 import { aiConsent } from './aiConsent';
+import { buildRecordingOptions } from './recording';
 import { DEFAULT_START_OPTIONS } from './startOptions';
 import { en } from './i18n/en';
 import { locale } from './i18n';
@@ -20,6 +21,12 @@ const translation: StartOptions = {
 	targetLanguage: 'en',
 	source: 'system'
 };
+
+const recordingOptions = buildRecordingOptions(
+	translation,
+	{ name: 'interview.mp3', durationMs: 60_000 },
+	{ model: 'base', spokenLanguage: null, translate: false }
+);
 
 let ready: { engine: boolean; application: boolean; profileBusy: boolean };
 
@@ -40,6 +47,7 @@ function setup(
 		profileBusy: () => ready.profileBusy,
 		engineBlocker: () => (ready.engine ? null : 'model'),
 		applicationReady: () => ready.application,
+		settle: session.settle,
 		launching,
 		...port
 	});
@@ -149,13 +157,17 @@ it('frees Start again when the start itself fails', async () => {
 it('keeps the rehearsal’s rail after a run that ended by itself, without the old failure', async () => {
 	const failure: AppError = { id: 'error.whisperSession', detail: 'decoder stalled' };
 	const { launch, status, startSession } = setup();
+	startSession.mockResolvedValueOnce(1);
 	await launch.start();
 	status({ state: 'running', origin: 'system' });
 	status({ state: 'error', origin: 'system', message: failure });
 	expect(launch.canRehearse).toBe(true);
-	expect(launch.kind).toBe('live');
+	expect(get(run).kind).toBe('live');
 
-	startSession.mockImplementationOnce(async () => status({ state: 'idle', message: failure }));
+	startSession.mockImplementationOnce(async () => {
+		inThisRun(applyStatus)({ state: 'idle', message: failure, run: 1 });
+		return 2;
+	});
 	await launch.rehearse();
 	expect(startSession).toHaveBeenLastCalledWith(expect.objectContaining({ rehearsal: 'fr' }));
 	status({ state: 'connecting', origin: 'system' });
@@ -283,9 +295,32 @@ describe('the provider question', () => {
 		expect(launch.consentAsk).toBeNull();
 		expect(startSession).toHaveBeenCalledOnce();
 	});
+
+	it('asks nothing for a recording, whichever provider the setup is on', async () => {
+		const { launch, startSession } = setup();
+		await launch.transcribe(recordingOptions);
+		expect(launch.consentAsk).toBeNull();
+		expect(startSession).toHaveBeenCalledOnce();
+	});
 });
 
 describe('the kind of a run', () => {
+	it('is a recording, whatever the setup still needs for a session', async () => {
+		ready = { engine: false, application: false, profileBusy: false };
+		const { launch, startSession, status } = setup();
+		expect(launch.canStart).toBe(false);
+		await launch.transcribe(recordingOptions);
+		expect(startSession.mock.lastCall?.[0]).toMatchObject({
+			provider: 'whisper',
+			recording: { name: 'interview.mp3' }
+		});
+		status({ state: 'running', origin: 'system' });
+		expect(launch.recordingRunning).toBe(true);
+		// Not two at once.
+		await launch.transcribe(recordingOptions);
+		expect(startSession).toHaveBeenCalledOnce();
+	});
+
 	it('is a dictation again when its microphone is retried, with the text so far', async () => {
 		const onDictateBegin = vi.fn();
 		const { launch, startSession, status } = setup({ onDictateBegin });
@@ -295,7 +330,7 @@ describe('the kind of a run', () => {
 		status({ state: 'idle' });
 
 		await launch.relaunch({ ...translation, micDeviceId: null });
-		expect(launch.kind).toBe('dictation');
+		expect(get(run).kind).toBe('dictation');
 		expect(onDictateBegin).toHaveBeenLastCalledWith(true);
 		// The setup captures system audio; the dictation it was still does not.
 		expect(startSession.mock.lastCall?.[0]).toMatchObject({ source: 'microphone', dictate: true });
@@ -308,7 +343,7 @@ describe('the kind of a run', () => {
 		await launch.start();
 		status({ state: 'idle' });
 		await launch.relaunch(translation);
-		expect(launch.kind).toBe('live');
+		expect(get(run).kind).toBe('live');
 		expect(startSession.mock.lastCall?.[0].dictate).toBeUndefined();
 	});
 

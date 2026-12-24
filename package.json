@@ -1,6 +1,6 @@
 {
 	"name": "live-translation",
-	"version": "2.6.0",
+	"version": "2.7.0",
 	"description": "Offline Whisper captions and cloud translation in a transparent overlay for Windows, macOS and Linux, for meetings, calls and presentations",
 	"license": "MIT",
 	"author": "Frédérick Madore (https://orcid.org/0000-0003-0959-2092)",
@@ -28,7 +28,8 @@
 		"test": "vitest run",
 		"test:coverage": "vitest run --coverage",
 		"test:style": "playwright test -c e2e/style.config.ts",
-		"screenshots:store": "playwright test -c e2e/store.config.ts",
+		"screenshots:store": "playwright test -c e2e/store.config.ts screenshots.spec",
+		"screenshots:guides": "playwright test -c e2e/store.config.ts guides.spec",
 		"test:e2e": "playwright test -c e2e/native.config.ts",
 		"bundle:msix:x64": "node scripts/bundle-msix.mjs x64",
 		"bundle:msix:arm64": "node scripts/bundle-msix.mjs arm64",

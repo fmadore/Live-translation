@@ -12,11 +12,13 @@ use std::time::Duration;
 
 use crate::{
     errors::{AppError, id},
-    overlay::OVERLAY_LABEL,
+    overlay::{self, OVERLAY_LABEL},
     types::events,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
+
+pub mod second;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Placement {
@@ -345,9 +347,13 @@ fn recover(win: &WebviewWindow, screens: &[Screen]) -> Result<bool, AppError> {
     Ok(true)
 }
 
+/// `second`: which overlay the operator window asks about. An overlay reads its own.
 #[tauri::command]
-pub async fn get_overlay_placement(app: AppHandle) -> Result<Placement, AppError> {
-    current_placement(&overlay_window(&app)?)
+pub async fn get_overlay_placement(
+    window: WebviewWindow,
+    second: Option<bool>,
+) -> Result<Placement, AppError> {
+    current_placement(&overlay::meant(&window, second)?)
 }
 
 /// Where a remembered or profile placement goes back to, or `None` with no display to put it on.
@@ -386,14 +392,14 @@ pub async fn recover_overlay_placement(app: AppHandle) -> Result<bool, AppError>
     recover(&win, &screens(&app)?)
 }
 
-// The overlay's own placement commands, used in move mode. Each acts on the overlay window and
-// nothing else: the core window setters they replace take any window's label, so an overlay
-// granted them could move or resize the operator window too (B4).
+// The overlays' own placement commands, used in move mode. Each acts on the overlay that calls
+// it and nothing else: the core window setters they replace take any window's label, so an
+// overlay granted them could move or resize the operator window too (B4).
 
 /// Arrow-key nudge, in whole physical pixels: finer than a mouse drag can manage.
 #[tauri::command]
-pub async fn nudge_overlay(app: AppHandle, dx: i32, dy: i32) -> Result<(), AppError> {
-    let win = overlay_window(&app)?;
+pub async fn nudge_overlay(window: WebviewWindow, dx: i32, dy: i32) -> Result<(), AppError> {
+    let win = overlay::itself(window)?;
     let at = current_placement(&win)?;
     win.set_position(PhysicalPosition::new(
         at.x.saturating_add(dx),
@@ -476,8 +482,11 @@ pub fn place_new_overlay(app: &AppHandle) -> Result<(), AppError> {
 /// Stretch the overlay across the display it is on, as a strip along the bottom; see
 /// `bottom_strip`.
 #[tauri::command]
-pub async fn snap_overlay_to_bottom(app: AppHandle, strip_height: f64) -> Result<(), AppError> {
-    let win = overlay_window(&app)?;
+pub async fn snap_overlay_to_bottom(
+    window: WebviewWindow,
+    strip_height: f64,
+) -> Result<(), AppError> {
+    let win = overlay::itself(window)?;
     let Some(monitor) = win
         .current_monitor()
         .map_err(|e| AppError::with(id::OVERLAY_WINDOW, e))?
@@ -514,9 +523,9 @@ fn undo_target(entry: &Placement, screens: Option<&[Screen]>) -> Option<Placemen
 /// Escape in move mode: put the overlay back at `entry`, where move mode found it, unless that
 /// is on a display that has gone; whether it was moved. See `undo_target`.
 #[tauri::command]
-pub async fn undo_overlay_move(app: AppHandle, entry: Placement) -> Result<bool, AppError> {
-    let win = overlay_window(&app)?;
-    let screens = screens(&app)
+pub async fn undo_overlay_move(window: WebviewWindow, entry: Placement) -> Result<bool, AppError> {
+    let win = overlay::itself(window)?;
+    let screens = screens(win.app_handle())
         .inspect_err(|error| tracing::warn!("displays could not be read: {error}"))
         .ok();
     let Some(target) = undo_target(&entry, screens.as_deref()) else {
@@ -780,7 +789,7 @@ mod tests {
 
     /// The laptop on its own, as the room has it once the projector cable is out: primary,
     /// with an 80-pixel taskbar along the bottom.
-    const LAPTOP_SCREEN: Screen = Screen {
+    pub(super) const LAPTOP_SCREEN: Screen = Screen {
         display: LAPTOP,
         work_area: Placement {
             x: 0,
@@ -790,7 +799,7 @@ mod tests {
         },
         primary: true,
     };
-    const PROJECTOR_SCREEN: Screen = Screen {
+    pub(super) const PROJECTOR_SCREEN: Screen = Screen {
         display: PROJECTOR,
         work_area: Placement {
             x: 2560,

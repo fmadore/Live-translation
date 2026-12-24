@@ -40,11 +40,14 @@ and [Server events](https://www.alibabacloud.com/help/en/model-studio/live-trans
    So does every `Throttling.*` code Alibaba lists under 429 as "try again later" (`RateQuota`,
    `BurstRate`, `Concurrency`, `ServiceOverloaded`, `ResourceExhausted`);
    `Throttling.AllocationQuota`, a quota to be raised, ends it.
+   When system audio stops, the runner also sends three seconds of silence at the pace of live
+   audio, or less if audio is back sooner (`silence_after_audio`): the server ends a response
+   after 2.5 s of silence, and gets none from a Windows source that has stopped delivering.
 5. Receive `conversation.item.input_audio_transcription.delta` / `.completed` into `acc.source`,
    and `response.text.delta` into `acc.text`. Because continuous speech keeps one response open
    until 2.5 s of silence or `session.finish`, the client closes a caption line on
    `response.inference_unit_finished` whenever `ends_sentence(&acc.text)` holds, with
-   `response.text.done` and a 1.2 s idle timer as fallbacks.
+   `response.text.done`, a 1.2 s idle timer and the runner's rule for a long line as fallbacks.
    `response.text.done` carries the **whole** response's text, not what is left of it. A
    response that streamed deltas has usually had its lines closed already (the idle timer fires
    before the server's 2.5 s silence), so `QwenClient` remembers whether the open response
@@ -56,7 +59,20 @@ and [Server events](https://www.alibabacloud.com/help/en/model-studio/live-trans
    twice, and a session ended on a caption with no translation whose original speech repeated
    the whole passage; `live_session_shows_each_sentence_once_after_a_pause` in `live_probe.rs`
    checks both against the live service.
-6. On Pause or Stop, send `{"type":"session.finish"}` and drain until `session.finished`.
+6. `response.done` ends a response and carries `response.usage`. Its counts are those of the
+   session so far, not of the response: Alibaba asks for the last report rather than their sum. The
+   client reports what they grew by since the one before (`added_usage`): `audio_tokens` of the
+   input at $7.50/M and `text_tokens` of the output at $20/M. The input's `text_tokens` are the
+   model's own prompt and not billed. The report replaces the cost estimate for the time since the
+   last one, so a quiet hour, whose silence is not billed, no longer costs what an hour of speech
+   does. A connection lost before its first pause keeps the estimate.
+7. On Pause or Stop, send `{"type":"session.finish"}` and drain until `session.finished`.
+
+Alibaba does not say what this model does with speech that is already in the caption language. The
+older `qwen3.5` model has `same_language_skip_options` to leave its text out, for Chinese and English
+alone, so it is probably written out unless that is asked for; `qwen3.8` does not take the option.
+Not seen live yet. If nothing comes for such speech, the runner lets go of the original as it does
+for [OpenAI](openai-realtime-api.md#speech-already-in-the-caption-language).
 
 ## Live probe measurements (3 December 2026)
 

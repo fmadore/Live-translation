@@ -68,7 +68,11 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 	let pace = $state(initial.pace);
 	let width = $state(initial.width);
 	let showOriginal = $state(initial.showOriginal);
+	/** The only caption language shown, as its lane, when the other one has its own display. */
+	let only = $state<Lane | undefined>(undefined);
 	const timers: Partial<Record<Track, ReturnType<typeof setTimeout>>> = {};
+	/** Runs once a session is over, in Stable reading: its last lines go when it ends. */
+	let leaving: ReturnType<typeof setTimeout> | undefined;
 
 	// Compact keeps captions subtitle-sized. A turn streams until it completes, which during
 	// continuous speech can run for many sentences, so only the most recent slice of it is
@@ -169,11 +173,11 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 							: '';
 			// Stable reading is one flowing paragraph of context; a second, separately
 			// scrolling language under it would be two things to read at once. A second caption
-			// language heard the same speech, so the original goes under the first only. It
+			// language heard the same speech, so the original goes under the first one shown. It
 			// streams as long as the caption does, so it is bounded as the caption is: to the
 			// Compact budget, or in Fit to the tail the fitting search is handed.
 			const source =
-				showOriginal && layout !== 'stable' && lane === 0
+				showOriginal && layout !== 'stable' && lane === (only ?? 0)
 					? tail(caption.sourceText, layout === 'compact' ? maxChars : CAPTION_TAIL_CHARS)
 					: '';
 			return {
@@ -191,13 +195,19 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 	}
 	const trackLines = TRACK_ORDER.map(trackLine);
 
-	const lines = $derived<CaptionLine[]>(trackLines.flatMap((line) => line() ?? []));
+	const lines = $derived<CaptionLine[]>(
+		trackLines
+			.flatMap((line) => line() ?? [])
+			.filter((line) => only === undefined || line.lane === only)
+	);
 
 	function clearAll() {
 		current = {};
 		previous = {};
 		history = {};
 		for (const timer of Object.values(timers)) clearTimeout(timer);
+		clearTimeout(leaving);
+		leaving = undefined;
 	}
 
 	return {
@@ -214,14 +224,19 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 		push(caption: Caption) {
 			presenter.push(caption);
 		},
-		/** A session or source ending: commit or drop what is buffered, and in Stable reading
-		 *  clear the retained context when the whole session stops. */
+		/** A session or source ending: commit or drop what is buffered. Stable reading's text goes
+		 *  with the session, once there has been time to read its last words, which come just before
+		 *  the end; or at once when another session begins. */
 		status(status: StatusUpdate) {
+			if (leaving && status.origin) clearAll();
 			if (status.state === 'idle' || status.state === 'error') {
-				if (!status.origin && layout !== 'stable') presenter.flush();
+				if (!status.origin) presenter.flush();
 				presenter.clear(status.origin, status.lane);
 			}
-			if (layout === 'stable' && status.state === 'idle' && !status.origin) clearAll();
+			if (layout === 'stable' && status.state === 'idle' && !status.origin) {
+				clearTimeout(leaving);
+				leaving = setTimeout(clearAll, hold * 1000);
+			}
 		},
 		setHold(seconds: number) {
 			hold = holdSeconds(seconds);
@@ -239,6 +254,14 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 		},
 		setShowOriginal(show: boolean) {
 			showOriginal = show;
+		},
+		get only() {
+			return only;
+		},
+		/** Show one caption language only, by its lane, or all of them. The other's captions are
+		 *  still followed, so a change of mind shows what is being said now. */
+		setOnly(lane: Lane | undefined) {
+			only = lane;
 		},
 		setLayout(next: CaptionLayout) {
 			if (next === layout) return;
@@ -274,6 +297,7 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 		dispose() {
 			presenter.clear();
 			for (const timer of Object.values(timers)) clearTimeout(timer);
+			clearTimeout(leaving);
 		}
 	};
 }

@@ -57,7 +57,7 @@ it('persists stable reading and display cleanup, synchronizes both windows, and 
 	overlayCaptionLayout.set('fit');
 	overlayCleanSpeech.set(false);
 	const view = render(ReadingPreferences, { props: {}, context: operatorContextMap({ overlay }) });
-	await fireEvent.change(view.container.querySelector('select')!, { target: { value: 'stable' } });
+	await fireEvent.click(view.getByRole('button', { name: /^Stable reading/ }));
 	await fireEvent.click(view.getByLabelText('Hide filler words'));
 	expect(loadCaptionLayout()).toBe('stable');
 	expect(loadCleanSpeech()).toBe(true);
@@ -77,20 +77,21 @@ it('switches layout live, remembers compact width, and resets to fit window', as
 	overlayCaptionLayout.set('fit');
 	overlayCaptionWidth.set(44);
 	const view = render(ReadingPreferences, { props: {}, context: operatorContextMap({ overlay }) });
-	const selector = view.container.querySelector('select')!;
+	const fit = view.getByRole('button', { name: /^Fit window/ });
+	const compact = view.getByRole('button', { name: /^Compact/ });
 	expect(view.container.querySelectorAll('.ui-stepper')).toHaveLength(1);
-	await fireEvent.change(selector, { target: { value: 'compact' } });
+	await fireEvent.click(compact);
 	expect(view.container.querySelectorAll('.ui-stepper')).toHaveLength(2);
 	expect(setOverlayConfig).toHaveBeenLastCalledWith(
 		expect.objectContaining({ captionLayout: 'compact', captionWidth: 44 })
 	);
 	expect(localStorage.getItem(CAPTION_LAYOUT_KEY)).toBe('compact');
 	expect(loadCaptionLayout()).toBe('compact');
-	await fireEvent.change(selector, { target: { value: 'fit' } });
-	await fireEvent.change(selector, { target: { value: 'compact' } });
+	await fireEvent.click(fit);
+	await fireEvent.click(compact);
 	expect(setOverlayConfig).toHaveBeenLastCalledWith(expect.objectContaining({ captionWidth: 44 }));
 	overlay.resetOverlayAppearance();
-	await waitFor(() => expect(selector.value).toBe('fit'));
+	await waitFor(() => expect(fit).toHaveAttribute('aria-pressed', 'true'));
 	expect(loadCaptionLayout()).toBe('fit');
 	view.unmount();
 });

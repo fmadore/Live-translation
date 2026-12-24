@@ -1,16 +1,13 @@
 # Microsoft Store submission
 
-**Current Store release: 2.4.0 / MSIX 2.4.0.0**, read from the public Store page on 22 December
-2026; it was submitted on 21 December 2026 ([its handoff](store-updates.md#release-240-handoff)).
-The English, French and German listings are live. The page gives English as the only supported
-language, because the package's manifest declares `en-us` alone.
+What the Microsoft Store asks of the app, and how to check that a package meets it. Which version the
+Store has, and since when, is in [Releases](release-notes.md#published-releases). A submission follows
+[the release route](store-updates.md), with the [text to paste](store-listing.md) and the
+[screens of Partner Center](partner-center-walkthrough.md).
 
-**Next submission: 2.6.0 / MSIX 2.6.0.0**, prepared on 22 December 2026
-([handoff](store-updates.md#release-260-handoff), [listing copy](store-listing.md),
-[Partner Center walkthrough](partner-center-walkthrough.md)). 2.5.0, tagged on 21 December 2026,
-changed little on Windows and is not known to have been submitted. What each earlier version was and
-when it went live is in the [release history](store-updates.md#release-history) and the handoffs
-above it.
+The English, French and German listings are live. The Store's page gives English as the only supported
+language, because the package's manifest declared `en-us` alone up to 2.6.0; 2.7.0 declares
+the three.
 
 Two choices made for earlier versions still shape every submission:
 
@@ -31,7 +28,7 @@ need the user's provider account, key and network connection, with possible usag
 Every localized description discloses these dependencies at the start.
 
 New installations open on **Whisper**, with Base and automatic language detection selected.
-The user chooses Download model and then Start; no download or capture starts automatically.
+The user chooses Download Base and then Start; no download or capture starts automatically.
 Existing saved setups are preserved on upgrade. The English/French scripted demo remains a
 setup-free way to check the overlay and export flow, and must always be labelled as a demo,
 never as speech recognition.
@@ -70,9 +67,9 @@ before submission; a passing local check does not imply certification.
 
 ## Acceptance checklist
 
-- [ ] Manifests and lockfiles agree on 2.6.0; both MSIX manifests and the combined bundle
-  report 2.6.0.0 and the assigned identity, and both packages carry the wave-to-words icon
-  assets introduced in 1.6.1.
+- [ ] Manifests and lockfiles agree on the version; both MSIX manifests and the combined bundle
+  report it, with a last segment of 0, and the assigned identity, and both packages carry the
+  wave-to-words icon assets introduced in 1.6.1.
 - [ ] The taskbar, Start and Alt+Tab show the installed app's icon without a plate, with the
   taskbar in the dark and the light theme; each package carries `resources.pri` and the
   [icon variants](packaging-msix.md#icon-variants-and-resourcespri).
@@ -141,12 +138,13 @@ before submission; a passing local check does not imply certification.
 - [ ] Scripted demo starts with no hardware, network or credentials, in English and French.
 - [ ] Overlay placement, its restore across launches and mixed-DPI displays, all reading
   modes, RTL text, filler list, profiles and shortcuts pass the
-  [layout](caption-layout.md#release-verification) and [accessibility](accessibility.md) checks.
+  [layout](release-checks.md#caption-layout) and [accessibility](accessibility-checks.md) checks.
 - [ ] Text/Markdown/SRT/VTT export, history, recovery, quit prompts and tray behaviour work under package identity.
 - [ ] Windows App Certification Kit passes on the final packages.
 - [ ] EN/FR/DE copy, final-package screenshots and the public privacy policy match this version.
 
-Record evidence and exceptions in the [release handoff](store-updates.md#release-260-handoff).
+What could not be tried goes in the roadmap's
+[open verification](https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md#open-verification).
 Previous release checks are historical evidence, not sign-off for new binaries.
 
 ## Package identity and signing

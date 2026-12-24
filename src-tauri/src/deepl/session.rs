@@ -1,5 +1,6 @@
 //! The REST half of a DeepL Voice session: asking for one, and resuming one after its socket
-//! dropped. Each answer is a single-use streaming URL and token for the next socket.
+//! dropped. Each answer is a single-use streaming URL and token for the next socket. The lists
+//! of `vocabulary` come the same way.
 //!
 //! Nothing here may log the key or a token. The key travels only in the `Authorization`
 //! header, marked sensitive; a reconnect carries the token in its query, so a `reqwest::Error`
@@ -10,6 +11,7 @@ use std::time::Duration;
 use anyhow::Context;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue, RETRY_AFTER};
 use reqwest::{Client, RequestBuilder, Url};
+use serde::de::DeserializeOwned;
 
 use super::protocol::{SessionRequest, Ticket, rest_error_message};
 use crate::realtime::PrepareError;
@@ -76,6 +78,18 @@ impl Refusal {
     }
 }
 
+/// For a request that no session is waiting for.
+impl From<Refusal> for anyhow::Error {
+    fn from(refusal: Refusal) -> Self {
+        match refusal {
+            Refusal::Failed(error) => error,
+            Refusal::Status {
+                status, message, ..
+            } => anyhow::Error::msg(describe(status, &message)),
+        }
+    }
+}
+
 fn describe(status: u16, message: &str) -> String {
     if message.is_empty() {
         format!("HTTP {status}")
@@ -86,16 +100,11 @@ fn describe(status: u16, message: &str) -> String {
 
 /// The client every session request of one source goes through.
 pub fn client() -> reqwest::Result<Client> {
-    let client = Client::builder()
-        // Plain HTTP exists only for the tests' loopback server.
-        .https_only(cfg!(not(test)))
+    crate::http::builder()
         .connect_timeout(CONNECT_TIMEOUT)
         // A redirect would carry the request somewhere DeepL did not answer from.
-        .redirect(reqwest::redirect::Policy::none());
-    // A developer's own proxy setting must not intercept the tests' loopback server.
-    #[cfg(test)]
-    let client = client.no_proxy();
-    client.build()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
 }
 
 /// `Authorization: DeepL-Auth-Key <key>`, marked sensitive so no `Debug` prints it.
@@ -144,7 +153,11 @@ pub async fn reconnect(
     exchange(request, "session reconnect").await
 }
 
-async fn exchange(request: RequestBuilder, what: &'static str) -> Result<Ticket, Refusal> {
+/// Send `request` and read its JSON answer. `what` names it in the log and the errors.
+pub async fn exchange<T: DeserializeOwned>(
+    request: RequestBuilder,
+    what: &'static str,
+) -> Result<T, Refusal> {
     let sent = async {
         let response = request.send().await?;
         let status = response.status();
@@ -184,10 +197,10 @@ async fn exchange(request: RequestBuilder, what: &'static str) -> Result<Ticket,
     serde_json::from_str(&body).map_err(|error| {
         tracing::warn!(
             trace_id = trace_id.as_deref().unwrap_or("none"),
-            "DeepL {what} answered without a session: {error}"
+            "DeepL {what} answered with something else: {error}"
         );
         Refusal::Failed(anyhow::anyhow!(
-            "DeepL {what} answered without a streaming URL and token"
+            "DeepL {what} was answered with something else"
         ))
     })
 }

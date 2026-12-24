@@ -19,20 +19,24 @@ Regression tests exercise an STA caller and the real error-callback dispatch log
 
 ## How devices are handled
 
-The source section offers Refresh devices and an output selector for system audio.
+The source section has a Refresh devices button beside its heading and an output selector for system audio.
 Windows add/remove/state/property/default notifications trigger a coalesced refresh.
 Microphones and outputs are saved by endpoint ID; an older saved microphone name is migrated
 only when it identifies one device. While idle, a saved selection that is missing resets to the
 Windows default with a visible explanation. If a refresh fails, the last successful list and
 choices are kept.
 
-A chosen endpoint stays pinned. On the system default, microphones and Windows system audio follow
-a new default in place; system audio on macOS and Linux stays on the output it started on
+A chosen endpoint stays pinned. On the system default, microphones and system audio follow a new
+default in place, except that system audio on macOS stays on the output it started on
 ([#386](https://github.com/fmadore/Live-translation/issues/386)). A lost stream is reopened for
 about six seconds, except one application's capture, whose end is final. If that fails, the affected
-source ends with a microphone- or system-specific error, and the other source can continue. Stop and retry ends and drains the whole session before restarting; its
-fallback variant resets only the failed source to Default. Both actions keep the transcript
-and may start billable provider capture again.
+source ends with a microphone- or system-specific error, and the other source can continue. A
+banner under the toolbar gives the reason with **Try again**, **Use the default device** for a source
+that was on another one, and, on Windows and macOS, **Open system settings**, at the page where that
+failure is put right. While the other source is still captioned the first two read **Stop and try
+again** and **Stop and use the default device**: both end and drain the whole session before
+restarting, and the second resets only the failed source to Default. Both keep the transcript and may
+start billable provider capture again.
 
 Notification callbacks only try-send to a bounded worker queue; enumeration and webview events
 happen away from callbacks. Device-change notifications trigger availability checks on the
@@ -41,6 +45,31 @@ pinned endpoint on notification or at most a second later while servicing captur
 
 Component tests verify stop-before-retry ordering and transcript preservation; controller
 tests cover device-list changes and teardown.
+
+### One application
+
+[Capturing one application](application-capture.md) is a capture of its own:
+
+- **Windows:** WASAPI process loopback of the selected process and its child processes. It runs
+  independently of a render endpoint, using explicit 48 kHz stereo float audio and a 20 ms shared/event
+  buffer.
+- **macOS:** a Core Audio process tap of the application and its helper processes, those whose bundle
+  identifier extends the application's, such as browser and Electron helpers
+  ([macOS notes](macos.md)).
+- **Linux:** not implemented; it needs a native PipeWire client ([Linux notes](linux.md)).
+
+On Windows, building the list opens a `PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE` handle on each
+listed process to read its start time and check whether it is still running; that handle cannot
+read memory or run code. Handles are opened only while **One application** is selected (when the
+operator chooses that mode or clicks **Refresh devices**), so capturing the full output never opens a
+handle on another process.
+
+The app checks both the process ID and its creation timestamp (keeping a live handle open on
+Windows, or checking `proc_pidinfo` on macOS), so PID reuse cannot silently redirect capture to
+a different program. A missing selection, an unsupported system or a capture failure never falls back
+to all system audio. The existing resampling, metering, bounded queues and provider clients are reused,
+and process enumeration never runs inside the real-time audio callback. Only the operator window can
+enumerate applications; the overlay has no permission to invoke it.
 
 ## Hardware matrix
 

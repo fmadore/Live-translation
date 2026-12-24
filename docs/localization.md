@@ -17,6 +17,7 @@ Nothing here touches `options.targetLanguage`, and the language selector is deli
 | `src/lib/i18n/index.ts` | The `locale` store, `t` (the active catalogue), `localeTag`, detection and persistence. |
 | `src-tauri/src/errors.rs` | The ids the core reports failures under. It never writes a sentence. |
 | `src/lib/errors.ts` | Turns an id plus its technical detail into one line the operator can read. |
+| `docs/index.html`, `docs/fr/`, `docs/de/` | The website's home page. `src/lib/homePages.test.ts` holds the three to the same parts, links and figures. The guides are in English. |
 
 Components read `$t.some.key`. Anything with a parameter is a function — `lines(n)`,
 `isDefault(name)` — so word order and plural rules stay the translator's decision rather than
@@ -90,8 +91,13 @@ history bounds and clearing filters.
    with the exported `isLocale`, so there is no second list to update there. The Rust core
    has no locale of its own: it reports ids, never sentences.
 4. Add it to `TRANSLATIONS` in `i18n.test.ts` and to the `it.each` list in `errors.test.ts`.
-5. Run `npm run check` and `npm test`; both will name anything missing.
-6. Walk the operator window and the overlay at the minimum window size (980×660): a
+5. Declare it in both packages: a `<Resource>` in `src-tauri/gen/windows/AppxManifest.xml.template`
+   ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/design/globalizing/manage-language-and-region)),
+   with the region of its Store listing, and `CFBundleLocalizations` in `src-tauri/Info.plist`
+   ([Apple](https://developer.apple.com/library/archive/qa/qa1828/_index.html)). The stores list
+   what the packages declare.
+6. Run `npm run check` and `npm test`; both will name anything missing.
+7. Walk the operator window and the overlay at the minimum window size (980×660): a
    translation is routinely 20–30% longer than its English source, and this UI is dense.
    Look first at labels in fixed columns: a language that builds compound words has nowhere to
    wrap. German's `Raummikrofon` painted across the level meter until its label column was
@@ -110,8 +116,6 @@ has to find on their own screen:
 | tray | **Infobereich** (not "Tray"), with **Taskleiste** for the taskbar |
 | Credential Manager | **Windows-Anmeldeinformationsverwaltung** |
 | settings paths | **Windows-Einstellungen > System > Sound**, **> Datenschutz und Sicherheit > Mikrofon** |
-
-The `ms-settings:` URIs are left alone: they are identifiers, not prose.
 
 **Overlay** and **Engine** are kept as they are; both are current in German software. Otherwise:
 **Untertitel** covers captions and subtitles alike, **Transkript** the transcript,
@@ -156,7 +160,30 @@ does not certify newly added strings.
 ## Caption languages (issue #78)
 
 Caption languages have their own catalogue, `src/lib/languages.json`, independent of the
-interface: choosing one never changes the interface language. UI catalogues contain only the
-selector's copy; language names come from `Intl.DisplayNames` in the interface locale. The
-catalogue, search, favourites and text direction are described in
-[language coverage](language-coverage.md#catalogue).
+interface: choosing one never changes the interface language. The selector as the operator uses it is
+in [caption languages](language-coverage.md); what has been tried in each language is in
+[checks before a release](release-checks.md#caption-languages).
+
+`src/lib/languages.json` is the single source of truth for English fallback names, endonyms,
+provider memberships, source URLs and verification dates. After editing it, run
+`npm run generate:languages` to regenerate the TypeScript union and Rust enum checks;
+`npm run check:languages` (run by `npm run verify` and CI) catches drift. Norwegian uses `no`,
+with `nb` as a search alias rather than a duplicate row. Regional variants of English, French,
+Portuguese and Spanish stay separate, as do the Chinese script tags.
+
+Display names come from `Intl.DisplayNames` in the active interface locale, falling back to the
+catalogue's English name rather than a bare code. Search ignores combining accents and case,
+matching codes, English or localised names, endonyms and aliases, with prefix matches ranked
+ahead of substrings. An empty search lists pinned favourites first in pin order; the star beside
+each row toggles pinning. Favourites live in `language.favourites`, independent of session
+options, and persist across restarts. UI catalogues contain only the selector's own copy.
+
+Overlay captions carry the selected BCP-47 code and their own text direction. Arabic, Hebrew,
+Persian, Urdu and Sindhi are RTL; unknown auto-detected subtitles use `dir="auto"`, and Stable
+reading aligns to the start edge. Font stacks keep the system fallback after bundled Archivo
+for scripts the bundled font does not cover.
+
+The Rust core rejects unsupported targets as well as the interface. Cloud subtitle auto-detection
+ignores the saved translation target, while Whisper, Gemini Transcribe, Mistral and OpenAI
+transcription use the spoken-language selector. Gemini Transcribe also reports its detected
+`languageCode` per turn, which populates the live rail chip and drives automatic RTL layout.

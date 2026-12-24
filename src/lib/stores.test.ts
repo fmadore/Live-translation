@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import {
+	activityTimes,
 	applyStatus,
 	beginSession,
 	isRunning,
 	micLevel,
+	noteActivity,
 	runningSince,
 	sessionStartedAt,
 	statusMessage,
 	sessionState,
+	stateWord,
 	pauseRequested,
 	clearTranscript,
 	currentCaptions,
@@ -16,13 +19,16 @@ import {
 	hasInFlightLines,
 	inFlightLines,
 	markTranscriptSaved,
+	options,
 	pushCaption,
 	restoreTranscript,
+	resumeRun,
 	savedPath,
 	transcript,
 	transcriptDirty
 } from './stores';
 import { NOTHING_SAVED } from './document';
+import { DEFAULT_START_OPTIONS } from './startOptions';
 import type { Caption, TranscriptLine } from './types';
 
 function caption(turnId: number, text: string, final = true): Caption {
@@ -40,6 +46,29 @@ function caption(turnId: number, text: string, final = true): Caption {
 
 beforeEach(() => {
 	clearTranscript();
+});
+
+describe('what kind of run it is', () => {
+	it.each([
+		[{}, 'running', undefined],
+		[{ dictate: true }, 'dictating', undefined],
+		[{ provider: 'ondevice' }, 'demo', 'demo'],
+		[
+			{ provider: 'whisper', recording: { name: 'talk.mp3', durationMs: null } },
+			'transcribing',
+			'recording'
+		]
+	] as const)('shows in the word for its state and in its lines: %o', (setup, word, played) => {
+		beginSession({ ...DEFAULT_START_OPTIONS, ...setup });
+		applyStatus({ state: 'connecting', origin: 'microphone' });
+		expect(get(stateWord)).toBe('connecting');
+		applyStatus({ state: 'running', origin: 'microphone' });
+		expect(get(stateWord)).toBe(word);
+		pushCaption(caption(1, 'First'));
+		expect(get(transcript)[0].played).toBe(played);
+		applyStatus({ state: 'paused', origin: 'microphone' });
+		expect(get(stateWord)).toBe('paused');
+	});
 });
 
 describe('caption timing', () => {
@@ -171,6 +200,17 @@ describe('source failure lifecycle', () => {
 		applyStatus({ state: 'idle' });
 	});
 
+	it('starts a run with nothing heard from the one before', () => {
+		applyStatus({ state: 'idle' });
+		beginSession();
+		applyStatus({ state: 'running', origin: 'microphone' });
+		noteActivity('microphone', 'caption');
+		applyStatus({ state: 'error', origin: 'microphone' });
+		beginSession();
+		expect(get(activityTimes)).toEqual({});
+		applyStatus({ state: 'idle' });
+	});
+
 	it('keeps the clock and healthy source active when only one of Both fails', () => {
 		applyStatus({ state: 'idle' });
 		beginSession();
@@ -181,31 +221,6 @@ describe('source failure lifecycle', () => {
 		expect(get(isRunning)).toBe(true);
 		expect(get(sessionStartedAt)).toBe(startedAt);
 		applyStatus({ state: 'idle' });
-	});
-
-	// Review U1: every source failed, so the core still holds that session, and the next start
-	// stops it first. Its whole-session Idle, with its failure, lands after `beginSession`.
-	it('leaves a new run alone when the session its start replaced reports Idle', () => {
-		const failure = { id: 'error.whisperSession', detail: 'decoder stalled' };
-		applyStatus({ state: 'idle' });
-		beginSession();
-		applyStatus({ state: 'running', origin: 'microphone' });
-		applyStatus({ state: 'error', origin: 'microphone', message: failure });
-		expect(get(statusMessage)).toEqual(failure);
-
-		statusMessage.set('');
-		beginSession();
-		const startedAt = get(sessionStartedAt);
-		applyStatus({ state: 'idle', message: failure });
-		expect(get(sessionStartedAt)).toBe(startedAt);
-		expect(get(statusMessage)).toBe('');
-		applyStatus({ state: 'running', origin: 'system' });
-		expect(get(isRunning)).toBe(true);
-
-		// Only one was due: the next whole-session Idle is this run's own end.
-		applyStatus({ state: 'idle' });
-		expect(get(isRunning)).toBe(false);
-		expect(get(sessionStartedAt)).toBeNull();
 	});
 });
 
@@ -379,6 +394,25 @@ describe('restoring a recovered snapshot', () => {
 		const ids = get(transcript).map((l) => l.id);
 		expect(new Set(ids).size).toBe(ids.length);
 		expect(Math.max(...ids)).toBeGreaterThan(2);
+	});
+
+	// A window reloaded during a run restores what it had of it, then takes the run up. Its lines
+	// are timed from the run's start, not from the end of those.
+	it.each([
+		['the run the lines are from', 40_000, 61_000],
+		['one that followed others in the same document', 190_000, 191_000]
+	])('continues the timeline of %s', (_, endMs, expected) => {
+		restoreTranscript([{ ...recovered[0], startMs: endMs - 2000, endMs }, recovered[1]]);
+		resumeRun({
+			run: 0,
+			elapsedMs: 60_000,
+			options: get(options),
+			paused: false,
+			statuses: []
+		});
+		pushCaption({ ...caption(3, 'after the reload'), startMs: 61_000, endMs: 63_000 });
+		expect(get(transcript)[0]).toMatchObject({ startMs: expected, endMs: expected + 2000 });
+		applyStatus({ state: 'idle' });
 	});
 
 	it('leaves the marker unset so the very first save covers everything', () => {

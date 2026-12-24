@@ -85,6 +85,7 @@ async function loadModules() {
 		'overlay.geometry': [overlayGeometry.loadGeometry, 'json'],
 		'recovery.enabled': [store(p.recoveryEnabled), 'flag'],
 		'transcript.includeOriginal': [store(p.exportOriginal), 'flag'],
+		'transcript.includeTimes': [store(p.exportTimes), 'flag'],
 		'transcript.exportFormat': [store(exportFormat.exportFormat), 'string'],
 		'transcript.historyEnabled': [store(history.historyEnabled), 'flag'],
 		'stage.view': [store(p.stageView), 'string'],

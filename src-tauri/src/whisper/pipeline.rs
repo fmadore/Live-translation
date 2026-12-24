@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::Emitter;
 use tokio::sync::mpsc::Receiver;
 use tokio_util::sync::CancellationToken;
 
@@ -16,11 +16,12 @@ use super::engine;
 use super::language::Languages;
 use super::prompt::Prompt;
 use super::reconcile::Reconciler;
-use super::segment::{Segmenter, Window};
+use super::segment::{AtPauses, Segmenter, Window};
 use super::spool::{Next, Spool, TimedChunk};
 use super::validate_language;
 use crate::errors::{AppError, id};
 use crate::realtime::{Events, PauseRx, TurnCounter};
+use crate::session::RunEvents;
 use crate::sync::lock;
 use crate::types::{Caption, Origin, Provider, SessionState, StatusUpdate, events};
 
@@ -50,6 +51,9 @@ pub(super) fn inference_threads(logical: usize) -> i32 {
 pub(super) struct Progress {
     pub(super) origin: Origin,
     pub(super) pending_ms: u64,
+    /// How far into its audio the captions have got. For a recording, the place in the file.
+    pub(super) reached_ms: u64,
+    /// Working through what is left, its input at an end. Taken back by the last report.
     pub(super) finalizing: bool,
 }
 
@@ -57,30 +61,33 @@ fn progress(events: &impl LocalEvents, origin: Origin, spool: &Spool) {
     events.progress(Progress {
         origin,
         pending_ms: spool.pending_ms(),
+        reached_ms: spool.reached_ms(),
         finalizing: spool.finalizing.load(Ordering::Relaxed),
     });
 }
 
-/// Where a local source's captions, statuses and backlog progress go: the app in production,
+/// Where a local source's captions, statuses and backlog progress go: its run in production,
 /// a recorder in the tests, so the pipeline's endings are tested without Tauri or a model.
 pub(super) trait LocalEvents: Events + Clone + Send + 'static {
     fn progress(&self, progress: Progress);
 }
 
-impl LocalEvents for AppHandle {
+impl LocalEvents for RunEvents {
     fn progress(&self, progress: Progress) {
-        let _ = self.emit(events::WHISPER_PROGRESS, progress);
+        let _ = self.app.emit(events::WHISPER_PROGRESS, progress);
     }
 }
 
 pub struct LocalSession {
-    pub app: AppHandle,
+    pub events: RunEvents,
     pub model: Arc<LoadedModel>,
     pub language: Option<String>,
     /// Write English, whatever is spoken, rather than what was said in its own language.
     pub translate: bool,
     /// The session's names and terms, given to every window as its prompt.
     pub glossary: Vec<String>,
+    /// The input is a recording, read as fast as it is transcribed.
+    pub recording: bool,
     pub origin: Origin,
     pub input: Receiver<TimedChunk>,
     pub spool: Arc<Spool>,
@@ -98,11 +105,12 @@ pub struct LocalSession {
 
 pub async fn run(config: LocalSession) {
     let LocalSession {
-        app,
+        events: run,
         model,
         language,
         translate,
         glossary,
+        recording,
         origin,
         input,
         spool,
@@ -113,15 +121,15 @@ pub async fn run(config: LocalSession) {
         pause,
         turns,
     } = config;
+    let app = run.app.clone();
     let _ = app.emit(events::WHISPER_ENGINE, model.engine());
-    let engine_app = app.clone();
     let pipeline = Pipeline {
         engine: if translate {
             Provider::WhisperTranslate
         } else {
             Provider::Whisper
         },
-        events: app,
+        events: run,
         origin,
         input,
         spool,
@@ -138,6 +146,7 @@ pub async fn run(config: LocalSession) {
                 language: language.as_deref(),
                 translate,
                 glossary: &glossary,
+                recording,
                 turns,
             },
             spool,
@@ -148,7 +157,7 @@ pub async fn run(config: LocalSession) {
                 // The graphics processor failed on a window: say so once, whichever source
                 // decoded it. The other source's report finds the flag already cleared.
                 if model.engine_changed.swap(false, Ordering::Relaxed) {
-                    let _ = engine_app.emit(events::WHISPER_ENGINE, model.engine());
+                    let _ = app.emit(events::WHISPER_ENGINE, model.engine());
                 }
             },
         )
@@ -315,7 +324,6 @@ pub(super) async fn drive<E: LocalEvents>(
                 .and_then(|r| r)
         });
     capture_cancel.cancel();
-    progress(&app, origin, &spool);
     let result = result.and_then(|_| {
         ensure!(
             !abort.is_cancelled(),
@@ -339,6 +347,14 @@ pub(super) async fn drive<E: LocalEvents>(
     } else {
         app.status(StatusUpdate::source(origin, SessionState::Idle, None));
     }
+    // However it ended, and whatever a discard left behind, this source has finished. The other
+    // one may be running on.
+    app.progress(Progress {
+        origin,
+        pending_ms: 0,
+        reached_ms: spool.reached_ms(),
+        finalizing: false,
+    });
 }
 
 /// What a source's windows are decoded as: the spoken language, or `None` to detect it; whether
@@ -348,8 +364,21 @@ pub(super) struct Task<'a> {
     pub(super) language: Option<&'a str>,
     pub(super) translate: bool,
     pub(super) glossary: &'a [String],
+    /// The audio is a recording's, not spoken as it comes.
+    pub(super) recording: bool,
     /// Where the lines' turn ids come from.
     pub(super) turns: TurnCounter,
+}
+
+/// How a source's audio comes, and so how it is cut into windows.
+#[derive(Clone, Copy)]
+pub(super) enum Pace<'a> {
+    /// As it is spoken. Captions should follow soon, and what is held is let go once nothing has
+    /// arrived for `idle`.
+    Live { idle: Duration },
+    /// From a recording, as fast as it is transcribed: in long windows that end where nobody
+    /// speaks. Nothing that holds the reading up, the operator's Pause or a slow disk, ends one.
+    Recording(AtPauses<'a>),
 }
 
 pub(super) fn transcribe(
@@ -360,7 +389,6 @@ pub(super) fn transcribe(
     mut emit: impl FnMut(&str, u64, u64, u64),
     mut report: impl FnMut(),
 ) -> Result<()> {
-    let mut state = None;
     let prompt = glossary_prompt(model, task.glossary);
     let mut reconciler = Reconciler::continuing(task.turns.clone());
     let mut languages = Languages::new(task.language);
@@ -387,7 +415,7 @@ pub(super) fn transcribe(
             // Whisper needs enough samples for its analysis window, including a final
             // phrase shorter than a second. Padding affects inference only, not timestamps.
             samples.resize(samples.len().max(16_000), 0.0);
-            let Some(decoded) = model.decode(&mut state, &decode, &samples, abort)? else {
+            let Some(decoded) = model.decode(&decode, &samples, abort)? else {
                 return Ok(());
             };
             let mut captioned = false;
@@ -406,11 +434,23 @@ pub(super) fn transcribe(
                 .filter(|&code| validate_language(Some(code)).is_ok());
             languages.observe(duration_ms, spoken, captioned, detected);
         }
-        spool.complete(window.consumed);
+        spool.complete(window.consumed, window.consumed_ms);
         report();
         Ok(())
     };
-    pump(spool, abort, IDLE, process)
+    let find = |samples: &[f32]| {
+        let speech = model.speech(samples);
+        speech.map_or_else(Vec::new, |speech| speech.pauses(samples.len()))
+    };
+    let pace = if task.recording {
+        Pace::Recording(AtPauses {
+            find: &find,
+            detecting: task.language.is_none(),
+        })
+    } else {
+        Pace::Live { idle: IDLE }
+    };
+    pump(spool, abort, pace, process)
 }
 
 /// The session's names and terms as tokens for every window's prompt: as many as fit, from the
@@ -437,10 +477,13 @@ pub(super) fn glossary_prompt(model: &LoadedModel, glossary: &[String]) -> Promp
 pub(super) fn pump(
     spool: &Spool,
     abort: &CancellationToken,
-    idle: Duration,
+    pace: Pace<'_>,
     mut process: impl FnMut(Window) -> Result<()>,
 ) -> Result<()> {
-    let mut segmenter = Segmenter::default();
+    let (mut segmenter, idle, recording) = match pace {
+        Pace::Live { idle } => (Segmenter::default(), idle, false),
+        Pace::Recording(pauses) => (Segmenter::at_pauses(pauses), IDLE, true),
+    };
     while !abort.is_cancelled() {
         segmenter.set_long_windows(spool.pending_ms() > LONG_WINDOW_BACKLOG_MS);
         match spool.next_timeout(idle)? {
@@ -449,6 +492,7 @@ pub(super) fn pump(
                     process(window)?;
                 }
             }
+            Next::Idle if recording => {}
             Next::Idle => {
                 if let Some(window) = segmenter.finish() {
                     process(window)?;
@@ -457,10 +501,10 @@ pub(super) fn pump(
             Next::End => break,
         }
     }
-    if !abort.is_cancelled()
-        && let Some(window) = segmenter.finish()
-    {
-        process(window)?;
+    if !abort.is_cancelled() {
+        for window in segmenter.end() {
+            process(window)?;
+        }
     }
     Ok(())
 }

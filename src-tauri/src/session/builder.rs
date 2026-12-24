@@ -10,10 +10,10 @@ use tauri::async_runtime::JoinHandle as AsyncJoinHandle;
 use tokio::sync::mpsc::{Receiver, Sender, channel, error::TrySendError};
 use tokio_util::sync::CancellationToken;
 
-use super::capture::{report_source_failure, source_failure};
+use super::capture::{report_source_failure, source_failure, unless_stopped};
 use super::options::caption_languages;
-use super::settings::ProviderSettings;
-use super::{ActiveSession, SourceSlot};
+use super::settings::spawn_client;
+use super::{ActiveSession, RunEvents, SourceSlot};
 use crate::audio::AudioChunk;
 use crate::audio::fixture::run_rehearsal;
 use crate::audio::sink::{AudioSink, CaptureCompletion};
@@ -22,8 +22,8 @@ use crate::timing::SessionClock;
 use crate::types::{Origin, Provider, TargetLanguage};
 use crate::whisper::{self, LocalSession, spool::Spool};
 
-/// At most half a second of 100 ms chunks. The realtime consumer coalesces queued chunks
-/// to the newest one after a stall, favoring live latency over replaying stale speech.
+/// At most half a second of 100 ms chunks. A realtime client takes them as they come and holds what
+/// waits for the network itself, up to seven seconds (`Backlog` in `realtime/socket.rs`).
 pub(super) const AUDIO_CHANNEL_CAPACITY: usize = 5;
 
 /// Copy one source's audio to each of its caption-language clients. Never blocks on either:
@@ -63,7 +63,7 @@ async fn relay_audio(
 
 /// The per-source plumbing every client gets, whichever provider it speaks.
 pub(super) struct ClientIo {
-    pub(super) app: AppHandle,
+    pub(super) events: RunEvents,
     pub(super) origin: Origin,
     /// Which of the session's caption languages this client produces; see `Caption::lane`.
     lane: u8,
@@ -81,7 +81,7 @@ impl ClientIo {
         proto: P,
     ) -> AsyncJoinHandle<()> {
         tauri::async_runtime::spawn(run_session(
-            self.app,
+            self.events,
             proto,
             self.audio_rx,
             self.cancel,
@@ -99,7 +99,6 @@ impl ClientIo {
 /// what is particular to an engine; the session holds the rest.
 pub(super) struct SessionBuilder<'a> {
     pub(super) app: &'a AppHandle,
-    pub(super) settings: ProviderSettings,
     pub(super) api_key: String,
     /// Bundled Silero speech detector shared by Gemini Transcribe sources for Hybrid VAD.
     pub(super) vad: Option<Arc<whisper::vad::Vad>>,
@@ -155,17 +154,23 @@ impl SessionBuilder<'_> {
         cancel: CancellationToken,
     ) -> Result<AsyncJoinHandle<()>> {
         let io = ClientIo {
-            app: self.app.clone(),
+            events: session.run.events(self.app),
             origin: slot.origin,
             lane,
             audio_rx,
             cancel,
-            clock: session.clock,
+            clock: session.run.clock(),
             pause: session.pause.subscribe(),
             turns: slot.turns[usize::from(lane)].clone(),
         };
-        self.settings
-            .spawn_client(io, &self.api_key, target, self.vad.as_ref())
+        spawn_client(
+            slot.engine,
+            io,
+            &session.options,
+            target,
+            &self.api_key,
+            self.vad.as_ref(),
+        )
     }
 
     fn build_local_source(&self, session: &ActiveSession, slot: &mut SourceSlot) -> Result<()> {
@@ -177,7 +182,7 @@ impl SessionBuilder<'_> {
         let sink = AudioSink::Local {
             sender,
             spool: spool.clone(),
-            clock: session.clock,
+            clock: session.run.clock(),
             pause: session.pause.subscribe(),
             cancel: cancel.clone(),
         };
@@ -185,12 +190,13 @@ impl SessionBuilder<'_> {
         let model = slot.model.clone().context("Whisper model was not loaded")?;
         slot.clients
             .push(tauri::async_runtime::spawn(whisper::run(LocalSession {
-                app: self.app.clone(),
+                events: session.run.events(self.app),
                 model,
                 language: session.options.spoken_language.clone(),
                 // The only difference between the two Whisper providers.
                 translate: slot.engine.can_translate(),
                 glossary: session.options.glossary.clone(),
+                recording: session.options.recording.is_some(),
                 origin: slot.origin,
                 input,
                 spool,
@@ -220,7 +226,7 @@ fn spawn_producer(
         return Ok(());
     }
 
-    let app = app.clone();
+    let events = session.run.events(app);
     let origin = slot.origin;
     let mut capture_completion = audio_tx.completion_guard();
     let level_tx = session.level_tx.clone();
@@ -232,7 +238,7 @@ fn spawn_producer(
         Some(language) => {
             slot.fixture = Some(tauri::async_runtime::spawn(async move {
                 let result = run_rehearsal(
-                    &app,
+                    &events.app,
                     language,
                     target_rate,
                     level_tx,
@@ -240,7 +246,13 @@ fn spawn_producer(
                     cancel.clone(),
                 )
                 .await;
-                finish_producer(result, capture_completion.as_mut(), &app, origin, &cancel);
+                finish_producer(
+                    result,
+                    capture_completion.as_mut(),
+                    &events,
+                    origin,
+                    &cancel,
+                );
             }));
         }
         None => {
@@ -251,7 +263,7 @@ fn spawn_producer(
                     produce(
                         || capture.run(origin, target_rate, level_tx, audio_tx, &cancel),
                         capture_completion.as_mut(),
-                        &app,
+                        &events,
                         origin,
                         &cancel,
                     );
@@ -307,6 +319,7 @@ fn finish_producer(
     origin: Origin,
     cancel: &CancellationToken,
 ) {
+    let result = unless_stopped(result, origin, cancel);
     let local = completion.is_some();
     if let Some(completion) = completion {
         completion.finish(result.as_ref().err().map(|e| source_failure(origin, e)));
@@ -392,6 +405,53 @@ mod tests {
             message.detail.as_deref(),
             Some("the capture thread panicked: ReleaseBuffer failed: AUDCLNT_E_DEVICE_INVALIDATED")
         );
+    }
+
+    /// Stop during the last attempt at a lost device, or while a device is still being opened:
+    /// the attempt fails once the source has been told to stop. The operator was shown the error,
+    /// up to seconds after the Idle when Stop had given up on the thread, for a session they had
+    /// ended themselves.
+    #[test]
+    fn a_device_that_fails_after_stop_is_not_reported() {
+        use crate::session::tests::Statuses;
+
+        let events = Statuses::default();
+        let stopping = |cancel: &CancellationToken| {
+            cancel.cancel();
+            Err(anyhow::anyhow!("the device did not answer"))
+        };
+        let cloud = CancellationToken::new();
+        produce(
+            || stopping(&cloud),
+            None,
+            &events,
+            Origin::Microphone,
+            &cloud,
+        );
+        assert!(events.take().is_empty());
+
+        // A local source would have ended in that error too, once its audio was transcribed.
+        let (sender, _input) = channel(1);
+        let spool = Arc::new(Spool::new().unwrap());
+        let cancel = CancellationToken::new();
+        let sink = AudioSink::Local {
+            sender,
+            spool: spool.clone(),
+            clock: SessionClock::start(),
+            pause: tokio::sync::watch::channel(false).1,
+            cancel: cancel.clone(),
+        };
+        let mut completion = sink.completion_guard();
+        produce(
+            || stopping(&cancel),
+            completion.as_mut(),
+            &events,
+            Origin::Microphone,
+            &cancel,
+        );
+        drop(completion);
+        assert_eq!(*spool.capture_error.lock().unwrap(), None);
+        assert!(events.take().is_empty());
     }
 
     /// A local source's capture outcome goes on its spool, where the transcriber reports it

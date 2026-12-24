@@ -6,6 +6,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mockTauri, type TauriMock } from '#lib/testing/tauriMock.js';
 import capability from '../../../src-tauri/capabilities/overlay.json';
+import { OVERLAY_PLACED_KEY } from '#lib/appearance.js';
+import { api } from '#lib/tauri.js';
 import { createOverlayPlacement } from './overlayPlacement.svelte';
 
 /** Where move mode found the window: a strip along the bottom of the projector. */
@@ -37,8 +39,8 @@ function granted(): Set<string> {
 }
 
 /** Enter move mode and wait for the rect it records for Escape. */
-async function enterMoveMode() {
-	const placement = createOverlayPlacement();
+async function enterMoveMode(second = false) {
+	const placement = createOverlayPlacement(api, second);
 	placement.setInteractive(true);
 	await expect.poll(() => core.callsTo('get_overlay_placement')).toHaveLength(1);
 	await new Promise((resolve) => setTimeout(resolve, 0));
@@ -81,6 +83,19 @@ it('locks into place and tells the operator window through the core', async () =
 	await expect
 		.poll(() => core.callsTo('report_overlay_state'))
 		.toEqual([{ state: { interactive: false, placed: true, moveExits: 1 } }]);
+});
+
+// The pre-flight row is about the first overlay.
+it('counts as placed only when it is the first overlay', async () => {
+	for (const second of [true, false]) {
+		localStorage.removeItem(OVERLAY_PLACED_KEY);
+		const placement = await enterMoveMode(second);
+		await placement.lock();
+		expect(localStorage.getItem(OVERLAY_PLACED_KEY)).toBe(second ? null : 'true');
+		await core.dispose();
+		core = mockTauri('overlay');
+		core.handle('get_overlay_placement', () => entry);
+	}
 });
 
 // U5: a push to stay in move mode, sent by the operator (a colour drag carries move mode along)

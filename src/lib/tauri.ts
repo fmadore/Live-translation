@@ -8,25 +8,30 @@ import type {
 	WhisperModelInfo,
 	WhisperProgress,
 	WhisperEngine,
+	AppPage,
 	ApplicationList,
 	AudioDevice,
 	AudioSource,
 	AudioTestUpdate,
 	Caption,
+	CurrentRun,
+	DeepLVocabulary,
 	AudioLevel,
 	OverlayConfig,
 	OverlayStateMsg,
 	OnDeviceReadiness,
 	Provider,
+	Recording,
 	StartOptions,
 	SourceSwitch,
-	StatusUpdate,
 	StoredRecovery,
 	SystemCapture,
 	GlobalShortcutStatus,
 	TrayCommand,
 	Lane,
+	OfRun,
 	Origin,
+	RunStatus,
 	TipCatalog,
 	TipPurchaseOutcome,
 	TipTier,
@@ -76,7 +81,9 @@ export const api = {
 	removeWhisperModel: (model: WhisperModelId) => invoke<void>('remove_whisper_model', { model }),
 	discardWhisperPending: () => invoke<void>('discard_whisper_pending'),
 	renameHistory: (id: string, title: string) => invoke<void>('rename_history', { id, title }),
-	getOverlayPlacement: () => invoke<Placement>('get_overlay_placement'),
+	/** Of the first overlay, or of the second one; the overlay window itself gets its own. */
+	getOverlayPlacement: (second = false) =>
+		invoke<Placement>('get_overlay_placement', second ? { second } : {}),
 	setOverlayPlacement: (placement: Placement) =>
 		invoke<void>('set_overlay_placement', { placement }),
 	/** A signature of the connected displays, which the remembered overlay placement is kept
@@ -86,6 +93,11 @@ export const api = {
 	 *  connected display, or larger than the one it is on. True when the core moved it. Leaves
 	 *  a usable placement, visibility and click-through alone. */
 	recoverOverlayPlacement: () => invoke<boolean>('recover_overlay_placement'),
+	/** Switch the second overlay on or off, or have the core find its place again: `leftAt`,
+	 *  where it was left on these displays, or another display the first overlay is not on.
+	 *  Where it is now, or null while it is hidden because there is no such display. */
+	setSecondOverlay: (on: boolean, leftAt: Placement | null = null) =>
+		invoke<Placement | null>('set_second_overlay', { on, leftAt }),
 	writeHistory: (id: string, contents: string) => invoke<void>('write_history', { id, contents }),
 	pauseSession: (paused: boolean) => invoke<void>('pause_session', { paused }),
 	appendHistory: (id: string, contents: string) => invoke<void>('append_history', { id, contents }),
@@ -103,10 +115,16 @@ export const api = {
 	hasApiKey: (provider: Provider) => invoke<boolean>('has_api_key', { provider }),
 	setApiKey: (provider: Provider, key: string) => invoke<void>('set_api_key', { provider, key }),
 	clearApiKey: (provider: Provider) => invoke<void>('clear_api_key', { provider }),
+	/** The glossaries and spoken terms in the operator's DeepL account. */
+	deeplVocabulary: () => invoke<DeepLVocabulary>('deepl_vocabulary'),
 	onDeviceReadiness: () => invoke<OnDeviceReadiness>('ondevice_readiness'),
 
-	startSession: (options: StartOptions) => invoke<void>('start_session', { options }),
-	stopSession: () => invoke<void>('stop_session'),
+	/** Answers with the number of the run it started; see `OfRun`. */
+	startSession: (options: StartOptions) => invoke<number>('start_session', { options }),
+	/** Answers with the number of the run it ended, or null when none was running. */
+	stopSession: () => invoke<number | null>('stop_session'),
+	/** The run going on, or null: it outlives a reload of this window. */
+	currentRun: () => invoke<CurrentRun | null>('current_run'),
 	/** Continue one source of the running session with another engine; see `SourceSwitch`. */
 	switchSourceEngine: (request: SourceSwitch) => invoke<void>('switch_source_engine', { request }),
 
@@ -120,8 +138,8 @@ export const api = {
 	) => invoke<void>('start_audio_test', { source, micDevice, systemDeviceId, systemCapture }),
 	stopAudioTest: () => invoke<void>('stop_audio_test'),
 
-	setOverlayClickThrough: (enabled: boolean) =>
-		invoke<void>('set_overlay_click_through', { enabled }),
+	setOverlayClickThrough: (enabled: boolean, second = false) =>
+		invoke<void>('set_overlay_click_through', second ? { enabled, second } : { enabled }),
 	showOverlay: (visible: boolean) => invoke<void>('show_overlay', { visible }),
 
 	/** Push live overlay appearance (font size) to the overlay window. */
@@ -144,6 +162,10 @@ export const api = {
 	/** Put the overlay back at `entry`, unless that is on a display that has gone; whether it
 	 *  was moved. Escape in move mode. */
 	undoOverlayMove: (entry: Placement) => invoke<boolean>('undo_overlay_move', { entry }),
+
+	/** Ask for a recording to caption, which `startSession` takes as `recording`; null when the
+	 *  dialog is cancelled. `kind` says what the dialog lists. */
+	chooseRecording: (kind: string) => invoke<Recording | null>('choose_recording', { kind }),
 
 	/** Write the transcript to disk; returns the saved file path. */
 	saveTranscript: (content: string, filename: string) =>
@@ -200,8 +222,8 @@ export const api = {
 	 *  cannot answer from the tray. */
 	showOperator: () => invoke<void>('show_operator'),
 
-	/** Open the Buy Me a Coffee page in the default browser; see `support.ts`. */
-	openSupportPage: () => invoke<void>('open_support_page'),
+	/** Open one of the app's own pages in the default browser; see `pages.svelte.ts`. */
+	openPage: (page: AppPage) => invoke<void>('open_page', { page }),
 
 	/** Whether the support link may be shown: false only in the Mac App Store build. */
 	supportLinkAllowed: () => invoke<boolean>('support_link_allowed'),
@@ -224,8 +246,6 @@ export const api = {
 	sendZoomTestCaption: (text: string) => invoke<void>('send_zoom_test_caption', { text }),
 	/** Where sharing stands, for a window that has just loaded or reloaded. */
 	zoomCaptionsStatus: () => invoke<ZoomStatus>('zoom_captions_status'),
-	/** Open the setup guide (`ZOOM_GUIDE_URL`) in the default browser. */
-	openZoomGuide: () => invoke<void>('open_zoom_guide'),
 
 	// The new-version notice for copies installed from GitHub (`update.rs`, issue #217). The
 	// core decides whether a request goes out; none of these can make one on a store build.
@@ -267,10 +287,10 @@ export const on = {
 	/** Where local Whisper decodes, as each source starts and if the graphics processor fails. */
 	whisperEngine: (h: (e: WhisperEngine) => void) => listen<WhisperEngine>(EVT.whisperEngine, h),
 	devicesChanged: (h: () => void) => listen<null>(EVT.devicesChanged, h),
-	caption: (h: (c: Caption) => void) => listen<Caption>(EVT.caption, h),
-	usage: (h: (u: UsageUpdate) => void) => listen<UsageUpdate>(EVT.usage, h),
+	caption: (h: (c: Caption & OfRun) => void) => listen<Caption & OfRun>(EVT.caption, h),
+	usage: (h: (u: UsageUpdate & OfRun) => void) => listen<UsageUpdate & OfRun>(EVT.usage, h),
 	level: (h: (l: AudioLevel) => void) => listen<AudioLevel>(EVT.level, h),
-	status: (h: (s: StatusUpdate) => void) => listen<StatusUpdate>(EVT.status, h),
+	status: (h: (s: RunStatus) => void) => listen<RunStatus>(EVT.status, h),
 	audioTest: (h: (t: AudioTestUpdate) => void) => listen<AudioTestUpdate>(EVT.audioTest, h),
 	/** The operator tried to close the window and the core held it open for an answer. */
 	closeRequested: (h: () => void) => listen<null>(EVT.closeRequested, () => h()),

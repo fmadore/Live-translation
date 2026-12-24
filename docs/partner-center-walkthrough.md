@@ -1,34 +1,19 @@
 # Partner Center submission walkthrough
 
-The screens of a Microsoft Store submission, in order, with what goes in each. It describes the
-current submission, **2.6.0** (prepared on 22 December 2026; the Store has 2.4.0.0). For the next
-release, change the version here and the list under [What changes in 2.6.0](#what-changes-in-260);
-the rest holds until the app or Partner Center changes. What earlier submissions changed is in
-[store-listing-next.md](store-listing-next.md) and in this file's
-[history](https://github.com/fmadore/Live-translation/commits/main/docs/partner-center-walkthrough.md).
+The screens of a Microsoft Store submission, in order, with what goes in each. They are the same for
+every version; `X.Y.Z` below is the one being submitted. What it changes is at the top of
+[store-listing.md](store-listing.md#what-to-replace); what earlier submissions changed is in this
+file's [history](https://github.com/fmadore/Live-translation/commits/main/docs/partner-center-walkthrough.md).
 
 - **Product:** Live Translation & Subtitles, Product ID `9PFB8LR3RR9X`.
-- **Package:** `https://github.com/fmadore/Live-translation/releases/download/v2.6.0/Live.Translation_2.6.0.msixbundle`,
-  there once the tag is built.
-- **Evidence and open checks:** the [release handoff](store-updates.md#release-260-handoff).
-
-## What changes in 2.6.0
-
-| Where | Change |
-| --- | --- |
-| Packages | `Live.Translation_2.6.0.msixbundle`, 2.6.0.0 |
-| What's new | Replaced, in each language |
-| Description | Four paragraphs, in each language: named overlay positions, and Cohere named beside Whisper; paste the whole text again |
-| Additional system requirements | A line for Cohere Transcribe; AVX2 applies to both local engines |
-| Screenshots | Nine of the ten, in each language; `2-overlay.png` and all captions stay |
-| Notes for certification | Replaced |
-| Features, short description, keywords | No change |
-| Properties | *Personal-information transmission* below names Gemini translation among the engines that receive names and terms, and Gemini and Mistral subtitles among those that receive the spoken language: check that yours does |
-| Privacy URL | No change; the policy behind it is dated 22 December 2026 |
+- **Package:** `Live.Translation_X.Y.Z.msixbundle`, on the version's
+  [release page](https://github.com/fmadore/Live-translation/releases/latest) once the tag is built.
+- **What is left to try:** *Open verification* in the
+  [roadmap](https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md#open-verification).
 
 ## Before Partner Center
 
-1. Check that the unsigned bundle holds both native packages at **2.6.0.0** with the assigned
+1. Check that the unsigned bundle holds both native packages at **X.Y.Z.0** with the assigned
    [Store identity](microsoft-store.md#store-identity-assigned), and that each package holds
    `whisper-vulkan.exe`, `transcribe-helper.exe`, `models/ggml-silero-v5.1.2.bin`, the
    wave-to-words icon assets, the [icon variants](packaging-msix.md#icon-variants-and-resourcespri)
@@ -40,8 +25,8 @@ the rest holds until the app or Partner Center changes. What earlier submissions
 4. Compare the new [screenshots](store-screenshots/README.md) with the installed app. They must show
    no Zoom window or artwork, no real meeting and no API key.
 5. Check that the published
-   [privacy policy](https://live-translation.frederickmadore.com/privacy.html) reads
-   **22 December 2026**. It is published from `docs/privacy.md` on `main`.
+   [privacy policy](https://live-translation.frederickmadore.com/privacy.html) has the effective date
+   of `docs/privacy.md` on `main`, which it is published from.
 
 ## Pricing and properties
 
@@ -98,7 +83,7 @@ downloads the user asks for use the network.
 ## Packages
 
 Delete every package already listed, then upload the single unsigned
-`Live.Translation_2.6.0.msixbundle`. The Store signs accepted packages. Never upload an NSIS, MSI,
+`Live.Translation_X.Y.Z.msixbundle`. The Store signs accepted packages. Never upload an NSIS, MSI,
 locally signed or Whisper Test file here.
 
 | Manifest element | Value |
@@ -106,7 +91,7 @@ locally signed or Whisper Test file here.
 | Identity name | `49346FMadore.LiveTranslationSubtitles` |
 | Publisher | `CN=5D0ECC96-3998-452E-B7E9-29BE9B576F86` |
 | Publisher display name | `FMadore` |
-| Version | `2.6.0.0` |
+| Version | `X.Y.Z.0` |
 | Architectures / family | `x64`, `arm64` / `Windows.Desktop` |
 
 Suggested `runFullTrust` justification:
@@ -119,8 +104,8 @@ The three listings are English (United States), French (France) and German (Germ
 paste from [store-listing.md](store-listing.md):
 
 1. **Description**: the full text, up to 10,000 characters.
-2. **What's new**: the 2.6.0 block, up to 1,500 characters. It covers the changes since 2.4.0, the
-   version the Store serves.
+2. **What's new**: up to 1,500 characters. It covers what changed since the version the Store
+   [has](release-notes.md#published-releases), which is not always the last one on GitHub.
 3. **Features**: one line per entry, at most 20 entries of 200 characters.
 4. **Short description**: under 270 characters, which is what compact views show.
 5. **Additional system requirements**: separate lines, each under 200 characters.
@@ -134,8 +119,10 @@ paste from [store-listing.md](store-listing.md):
    language, unchanged since 24 November 2026. Leave the **Xbox images** slots empty: their hero art
    must carry the product title.
 
-The public Store page lists English as the only *supported language*. That comes from the package,
-whose manifest declares `en-us` alone, and not from these three listings.
+The *supported languages* on the public Store page come from the package, not from these three
+listings: English alone up to 2.6.0, whose manifest declares `en-us` only, then the three. When the
+first package that declares French and German is uploaded, both appear under **Languages supported in
+packages**, with the listings they already have.
 
 ## Submission options
 
@@ -151,17 +138,15 @@ existing installation keeps its engine and audio choices.
 
 ## Final review and submission
 
-- Packages and copy agree on 2.6.0.0.
+- Packages and copy agree on the version.
 - The Product declaration for purchases outside Microsoft commerce is still ticked.
 - Each description ends with the Zoom trademark line.
 - The screenshots match the installed app, and each listing carries the super hero art.
 - Both routes without an account work: Whisper after its download, and the scripted demo. Neither
   replaces testing the cloud features the listing advertises.
 
-Rollout ([route step 9](store-updates.md#the-route)): **gradual**, starting at 10%, because 2.6.0
-changes how lost microphones, outputs and connections recover, and moves Mistral subtitles to a new
-model.
+Rollout ([route step 9](store-updates.md#the-route)): **gradual**, starting at 10%, for anything that
+touches audio capture or the session lifecycle.
 
-Submit when the [handoff checklist](store-updates.md#release-260-handoff) is complete, and record
-the submission date and the certification result there. A version is live only once Partner Center or
-the public listing says so.
+A version is live only once Partner Center or the public listing says so: then write the date in its
+row of [Releases](release-notes.md#published-releases).

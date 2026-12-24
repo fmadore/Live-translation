@@ -25,6 +25,10 @@ ${codes.map((c) => `    #[serde(rename = "${c}")]\n    ${variant(c)},`).join('\n
 }
 
 impl TargetLanguage {
+    pub const ALL: [Self; ${codes.length}] = [
+${codes.map((c) => `        Self::${variant(c)},`).join('\n')}
+    ];
+
     pub fn bcp47(self) -> &'static str {
         match self {
 ${codes.map((c) => `            Self::${variant(c)} => "${c}",`).join('\n')}

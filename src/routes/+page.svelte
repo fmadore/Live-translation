@@ -2,19 +2,21 @@
 	import WhisperActivity from '#lib/WhisperActivity.svelte';
 	import { whisperModels } from '#lib/stores.js';
 	import {
-		KEEPING_UP_SECONDS,
 		noteWhisperProgress,
 		whisperEngine,
 		whisperPendingSeconds
 	} from '#lib/whisperProgress.js';
+	import { refreshWhisperModels } from '#lib/whisperDownload.js';
 	import { isLocalWhisper } from '#lib/providers.js';
-	import { ledgerCost, runTracks } from '#lib/billing.js';
+	import { ledgerCost, runStreams } from '#lib/billing.js';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import MeetingProfiles from '#lib/MeetingProfiles.svelte';
 	import OperatorToolbar from '#lib/OperatorToolbar.svelte';
 	import SessionControls from '#lib/SessionControls.svelte';
 	import DeviceRecoveryBanner from '#lib/DeviceRecoveryBanner.svelte';
 	import DictationPanel from '#lib/DictationPanel.svelte';
+	import RecordingDialog from '#lib/RecordingDialog.svelte';
+	import RecordingPanel from '#lib/RecordingPanel.svelte';
 	import SourceFallbackBanner from '#lib/SourceFallbackBanner.svelte';
 	import RunningStage from '#lib/RunningStage.svelte';
 	import IdleStage from '#lib/IdleStage.svelte';
@@ -38,6 +40,8 @@
 	import { createSetupActions } from '#lib/setupActions.js';
 	import { createDeviceFailure } from '#lib/deviceFailure.svelte.js';
 	import { createDictationController } from '#lib/dictationController.svelte.js';
+	import { createDictationRun } from '#lib/dictationRun.svelte.js';
+	import { createRecordingController } from '#lib/recordingController.svelte.js';
 	import { createSourceFallback } from '#lib/sourceFallback.svelte.js';
 	import { createRecoveryOffer } from '#lib/recoveryOffer.svelte.js';
 	import { createZoomCaptions } from '#lib/zoomCaptions.svelte.js';
@@ -57,7 +61,14 @@
 	import { describeError } from '#lib/errors.js';
 	import {
 		sessionState,
+		stateWord,
 		isRunning,
+		isPrivate,
+		run,
+		runSetup,
+		holdEvents,
+		inThisRun,
+		resumeRun,
 		statusMessage,
 		applyStatus,
 		applyUsage,
@@ -91,39 +102,22 @@
 	const session = createSessionController();
 	const dictation = createDictationController();
 	onDestroy(() => dictation.dispose());
-	let stoppingDictation = $state(false);
-	/** `ended` when the dictation ended by itself: its microphone or its engine failed. */
-	async function stopDictation(copy: boolean, ended = false) {
-		stoppingDictation = true;
-		const failure = $statusMessage;
-		try {
-			// On Cancel, drop dictation immediately so nothing flashes on the idle stage while
-			// capture drains; on Stop & copy, wait for the engine to drain final words first.
-			if (!copy) await dictation.finish(false);
-			// Nobody will read what Whisper still has to transcribe. Within a window or two the
-			// drain is short, and leaves the model loaded for the next dictation.
-			const discard = !copy && whisperRuns && $whisperPendingSeconds > KEEPING_UP_SECONDS;
-			if (discard) await api.discardWhisperPending().catch(() => {});
-			await session.stop();
-			// The core reports the audio it was told to drop as a failure.
-			if (discard) statusMessage.set('');
-			// The core's Idle can clear the reason, which nothing else on screen gives.
-			if (ended && !$statusMessage) statusMessage.set(failure);
-			// A failure that left no text has said why; "Nothing was heard" would contradict it.
-			if (copy) await dictation.finish(!ended || dictation.hasText);
-		} finally {
-			stoppingDictation = false;
-		}
-	}
 	const overlay = createOverlayController();
-	const stop = () => (dictation.active ? stopDictation(true) : session.stop());
+	const stop = () => {
+		recording.noteStop();
+		return dictation.active ? dictationRun.stop() : session.stop();
+	};
+	const settle = () => (dictation.active ? dictationRun.settle() : session.settle());
+	// Done once the core has said whether a run goes on, which outlives a reload of this window,
+	// and the window has taken it up. Asked as the page mounts.
+	let asked = Promise.resolve();
 	const quit = createQuitController({
 		stop,
 		settleDictation: dictation.settleForQuit,
 		toggleOverlayVisible: () => overlay.toggleOverlayVisible(),
 		// The system-wide Pause key, under the same conditions as the window's own.
 		togglePause: async () => {
-			if ($isRunning && !$sessionBusy && !dictationRunning) await session.pause(!$pauseRequested);
+			if ($isRunning && !$sessionBusy) await session.pause(!$pauseRequested);
 		},
 		openSettings: () => (settingsOpen = true)
 	});
@@ -189,20 +183,31 @@
 		profileBusy: () => profileBusy,
 		engineBlocker: () => engineBlocker,
 		applicationReady: (selected) => preflight.applicationReady(selected),
+		asked: () => asked,
+		settle,
 		launching: () => device.clear(),
 		onDictateBegin: dictation.begin,
 		onDictateAbort: dictation.abort
 	});
 	const rehearsalRunning = $derived(launch.rehearsalRunning);
 	const dictationRunning = $derived(launch.dictationRunning);
+	const recordingRunning = $derived(launch.recordingRunning);
+	// Captions for people to read. The runs that are for this window alone have their own stage.
+	const captioning = $derived($isRunning && !isPrivate($run.kind));
+	/** The setup in force: the run's own while one is on. */
+	const setup = $derived($isRunning ? $runSetup : $options);
 
-	// If dictation ends unexpectedly (for instance a disconnected microphone or provider error),
-	// keep and copy the speech that had arrived rather than losing it silently. Through a Stop,
-	// which waits for the words the engine still had to send.
-	$effect(() => {
-		if (dictation.active && !stoppingDictation && !$isRunning && !$sessionBusy && !launch.opening) {
-			void untrack(() => stopDictation(true, true));
-		}
+	// A recording transcribed instead of anything heard.
+	const recording = createRecordingController({ launch: launch.transcribe });
+	/** The panel of the last recording is up, running or not. Another run takes its place. */
+	const recordingShown = $derived($run.kind === 'recording' && recording.current !== null);
+
+	// Stop & copy, Cancel, and a dictation that ends by itself.
+	const dictationRun = createDictationRun({
+		dictation,
+		session,
+		launch,
+		whisperRuns: () => whisperRuns
 	});
 
 	// A cloud source that ended mid-session, continued with offline Whisper in the same run
@@ -214,25 +219,33 @@
 			setup: $options,
 			models: $whisperModels,
 			cpuSupported: preflight.whisperCpu?.supported === true,
-			rehearsal: rehearsalRunning || dictationRunning
+			rehearsal: rehearsalRunning || !captioning
 		})
 	});
 	onDestroy(() => fallback.dispose());
+	// The core goes on holding a run whose sources have all ended by themselves, so it is stopped
+	// here, which also brings the words they still had to say. A dictation sees to its own, and one
+	// source may be on its way to Whisper as the other ends.
+	$effect(() => {
+		if ($run.phase === 'ending' && !dictation.active && !$sessionBusy && !fallback.switching)
+			void untrack(session.settle);
+	});
 	// Whisper runs in this session, from the start or since a source was continued with it.
 	const whisperRuns = $derived(
-		isLocalWhisper($options.provider) ||
+		isLocalWhisper(setup.provider) ||
 			Object.values($trackEngines).some((engine) => engine && isLocalWhisper(engine))
 	);
 
-	// A rehearsal is a single System-origin stream no matter what source is saved, and quick
-	// dictation is a single Microphone-origin stream. Idle is unaffected (both flags are false
-	// there, so the pre-flight audio check keeps its semantics).
-	const usesMic = $derived(!rehearsalRunning && (dictationRunning || $options.source !== 'system'));
-	const usesSystem = $derived(
-		rehearsalRunning || (!dictationRunning && $options.source !== 'microphone')
-	);
-	const billedOptions = $derived(
-		dictationRunning ? { ...$options, secondTargetLanguage: null } : $options
+	// What the run streams, or a live start would: the meters, the cost and its tags follow it.
+	const {
+		usesMic,
+		usesSystem,
+		tracks,
+		tags: costTags
+	} = $derived(runStreams($isRunning ? $run.kind : 'live', setup));
+	// The estimate so far, worked out once: the rail shows it and the spending guard warns by it.
+	const costUsd = $derived(
+		ledgerCost(tracks, setup.provider, $billingChanges, clock.elapsedMs, $reportedUsage)
 	);
 
 	// The spending guard for cloud engines: pause a session nothing has been captioned in for a
@@ -240,14 +253,7 @@
 	// default). It reads the cost the live rail shows and pauses as the Pause button does.
 	const guard = createSpendingGuard({
 		clock,
-		cost: () =>
-			ledgerCost(
-				runTracks(usesMic, usesSystem, billedOptions),
-				$options.provider,
-				$billingChanges,
-				clock.elapsedMs,
-				$reportedUsage
-			),
+		cost: () => costUsd,
 		pause: () => session.pause(true)
 	});
 
@@ -266,7 +272,7 @@
 		void preflight.refresh();
 		void preflight.refreshLocalReadiness();
 		void preflight.refreshWhisperCpu();
-		void recoveryOffer.load();
+		void refreshWhisperModels();
 		// A few seconds after launch, and not while a session runs.
 		void updates.load().then(() => updates.schedule(() => $isRunning));
 		overlay.initialize();
@@ -281,37 +287,37 @@
 			if (listening) void zoom.resync();
 		});
 
+		const noteStatus = (s: Parameters<typeof applyStatus>[0]) => {
+			applyStatus(s);
+			device.noteStatus(s);
+			fallback.noteStatus(s);
+		};
 		const events = listenAll([
 			// Windows' accessibility text size, which WebView2 does not pass on by itself.
 			// This window honours it; the overlay deliberately does not — see
-			// `docs/accessibility.md`.
+			// `docs/accessibility-checks.md`.
 			followTextScale(),
-			on.caption((c) => {
-				if (launch.kind === 'dictation') {
-					if (dictation.active) {
-						if (!(c.final && !c.text.trim())) noteActivity(c.origin, 'caption');
-						dictation.noteCaption(c);
-					}
-					return;
-				}
-				pushCaption(c);
-				// A notice on the overlay waits for this after a break; free while there is none.
-				overlay.noteCaption();
-			}),
-			on.usage(applyUsage),
+			on.caption(
+				inThisRun((c) => {
+					if (dictationRun.noteCaption(c)) return;
+					pushCaption(c);
+					// A notice on the overlay waits for this after a break; free while there is none.
+					overlay.noteCaption();
+				})
+			),
+			on.usage(inThisRun(applyUsage)),
 			on.level((l) => {
 				preflight.noteLevel(l);
 				if (l.rms > 0.02 && $isRunning) noteActivity(l.source, 'audio');
 				if (l.silenced && $isRunning) noteActivity(l.source, 'silenced');
 			}),
-			on.status((s) => {
-				applyStatus(s);
-				device.noteStatus(s);
-				fallback.noteStatus(s);
-			}),
+			on.status(inThisRun(noteStatus)),
 			// Here rather than in `WhisperActivity`, which is mounted only once a run uses Whisper:
 			// the engine is reported as the model loads, before the first status.
-			on.whisperProgress(noteWhisperProgress),
+			on.whisperProgress((progress) => {
+				noteWhisperProgress(progress);
+				recording.noteProgress(progress);
+			}),
 			on.whisperEngine((update) => whisperEngine.set(update)),
 			on.tipCompleted((tier) => tipJar.noteCompleted(tier)),
 			on.devicesChanged(() => void preflight.refresh()),
@@ -336,6 +342,24 @@
 		// earlier run left behind, and announce it.
 		void events.ready.then(() => tipJar.load());
 
+		asked = holdEvents(async () => {
+			await events.ready;
+			const current = await api.currentRun().catch(() => null);
+			if (!current) {
+				void recoveryOffer.load();
+				return;
+			}
+			// The recovery copy is of this run, so its lines come back without asking.
+			await recoveryOffer.load(true);
+			resumeRun(current);
+			if (current.options.dictate) dictation.begin();
+			if (current.options.recording) recording.follow(current.options.recording);
+			// Before the statuses, so that why a source has ended stands in its place.
+			statusMessage.set((m) => m.window.reloaded);
+			for (const status of current.statuses)
+				noteStatus({ ...status, elapsedMs: current.elapsedMs });
+		});
+
 		return () => {
 			preflight.dispose();
 			zoomEvents.stop();
@@ -353,7 +377,7 @@
 	// window's state.
 	syncNative({ desktop: !browserMode, overlay, clock, dictation });
 
-	const cancelDictation = () => void stopDictation(false);
+	const cancelDictation = () => void dictationRun.cancel();
 	const togglePause = () => void session.pause(!$pauseRequested);
 
 	const actions = createSetupActions({
@@ -378,6 +402,13 @@
 	// the technical detail, a message of the window's own as the catalog words it. Derived
 	// rather than stored, so switching language re-words a message that is already on screen.
 	const statusText = $derived($statusMessage ? describeStatus($statusMessage, $t, $locale) : '');
+	// What the stage prints of it: nothing a banner above is already saying.
+	const stageStatus = $derived(
+		$statusMessage === device.reason ||
+			(fallback.offer && fallback.origins.some((o) => fallback.reason(o) === $statusMessage))
+			? ''
+			: statusText
+	);
 	// The quit prompt's failed save, likewise.
 	const closeErrorText = $derived(quit.closeError ? describeError(quit.closeError, $t) : '');
 
@@ -389,10 +420,11 @@
 	// What a screen reader hears when the session changes state. Deliberately separate from the
 	// pill: the pill carries a clock that reprints every second, and a live region wrapped
 	// around a ticking clock announces the whole session state every second with it.
-	// The running stage is reading the whole transcript rather than the turns on screen.
-	const reading = $derived($isRunning && !dictationRunning && $stageView === 'transcript');
-
 	const stateAnnouncement = $derived<Record<SessionState, string>>($t.announce);
+
+	// The running stage is reading the whole transcript rather than the turns on screen: a
+	// recording's has nothing else to show.
+	const reading = $derived(recordingRunning || (captioning && $stageView === 'transcript'));
 </script>
 
 <svelte:window
@@ -408,21 +440,14 @@
 		if (!command) return;
 		e.preventDefault();
 		if (command === 'direction') actions.flipDirection();
-		if (command === 'addMarker' && $isRunning && !dictationRunning) markerRequest++;
+		if (command === 'addMarker' && captioning) markerRequest++;
 		if (command === 'find' && reading) findRequest++;
 		if (command === 'larger') overlay.setFont($overlayFontSize + 2);
 		if (command === 'smaller') overlay.setFont($overlayFontSize - 2);
 		if (command === 'toggleOverlay' && !browserMode) void overlay.toggleOverlayVisible();
-		if (
-			command === 'togglePause' &&
-			!browserMode &&
-			$isRunning &&
-			!$sessionBusy &&
-			!dictationRunning
-		)
-			togglePause();
+		if (command === 'togglePause' && !browserMode && $isRunning && !$sessionBusy) togglePause();
 		if (command === 'toggleDictate' && !browserMode && !profileBusy && !$sessionBusy) {
-			if (dictation.active) void stopDictation(true);
+			if (dictation.active) void dictationRun.stop();
 			else if (!$isRunning) void launch.dictate();
 		}
 		if (command === 'toggleSession' && !browserMode && !profileBusy && !$sessionBusy) {
@@ -440,7 +465,6 @@
 >
 	<OperatorToolbar
 		elapsed={clock.elapsed}
-		dictating={dictationRunning}
 		{settingsOpen}
 		onOpenSettings={() => (settingsOpen = true)}
 		zoomState={zoom.status.state}
@@ -454,7 +478,6 @@
 				startReason={launch.startReason}
 				rehearseDisabled={!launch.canRehearse}
 				dictateDisabled={!launch.canDictate}
-				dictating={dictationRunning}
 				paused={$pauseRequested}
 				onStart={launch.start}
 				onRehearse={launch.rehearse}
@@ -466,19 +489,18 @@
 		{/snippet}
 	</OperatorToolbar>
 
-	<div class="rule" class:live={$isRunning} class:failed={$isRunning && $sessionState === 'error'}>
-		{#if $isRunning && $sessionState !== 'error'}<span class="sweep"></span>{/if}
-	</div>
-
 	<!-- The two regions that speak for the session. Neither holds anything that changes on a
 	     timer, so they announce on real changes only, and both are in the DOM from the first
 	     render — a live region inserted at the same moment as its text is often missed. The
 	     visible copies of this text below are `aria-hidden`, so nothing is announced twice. -->
-	<p class="sr-only" role="status">{stateAnnouncement[$sessionState]}</p>
+	<p class="sr-only" role="status">
+		{recordingRunning ? $t.state[$stateWord] : stateAnnouncement[$sessionState]}
+	</p>
 	<p class="sr-only" role="status">{statusText}</p>
 	{#if device.failed}
 		<DeviceRecoveryBanner
 			failed={device.failed}
+			reason={device.reason}
 			busy={$sessionBusy || device.retrying}
 			onRetry={() => device.retry(false)}
 			onFallback={() => device.retry(true)}
@@ -491,6 +513,10 @@
 			origins={fallback.origins}
 			from={(origin) => $trackEngines[origin] ?? $options.provider}
 			reconnecting={fallback.reconnecting}
+			reason={(origin) => {
+				const why = fallback.reason(origin);
+				return why ? describeStatus(why, $t, $locale) : '';
+			}}
 			switching={fallback.switching}
 			onContinue={() => void fallback.proceed()}
 			onDismiss={fallback.dismiss}
@@ -511,17 +537,12 @@
 				/>
 			{/if}
 			{#if $isRunning}
-				<LiveRail
-					{clock}
-					rehearsing={rehearsalRunning}
-					dictating={dictationRunning}
-					{usesMic}
-					{usesSystem}
-				/>
+				<LiveRail {clock} {usesMic} {usesSystem} {costUsd} {costTags} />
 			{:else}
 				<SetupSheet
 					{actions}
-					locked={controlsLocked}
+					{recording}
+					locked={controlsLocked || launch.opening}
 					{browserMode}
 					{usesMic}
 					{usesSystem}
@@ -532,7 +553,9 @@
 
 		<!-- Focusable from code only: where the keyboard goes when a banner in it is dismissed. -->
 		<main class="stage" tabindex="-1">
-			{#if whisperRuns}<WhisperActivity />{/if}
+			{#if whisperRuns}
+				<WhisperActivity backlog={!recordingRunning || recording.stopped} />
+			{/if}
 			{#if browserMode}
 				<div class="banner">
 					{$t.stage.browserBanner.before}
@@ -547,10 +570,10 @@
 					overlayNoticeShown={!!overlay.notice}
 					onResume={() => void session.pause(false)}
 					{pausedNotice}
-					onShowNotice={() => overlay.setNotice(pausedNotice)}
+					onShowNotice={captioning ? () => overlay.setNotice(pausedNotice) : undefined}
 				/>
 			{/if}
-			{#if $isRunning && !dictationRunning}
+			{#if captioning}
 				<!-- Issue #124: the turns on screen, or the whole transcript to read back and copy
 				     from while the meeting goes on. -->
 				<Tabs
@@ -569,19 +592,26 @@
 			     under way all carry over. While a session runs it is the view tabs' panel. -->
 			<div
 				class="stage-panel"
-				class:running={$isRunning && !dictationRunning}
+				class:running={captioning}
 				class:reading
 				id="stage-panel"
-				role={$isRunning && !dictationRunning ? 'tabpanel' : undefined}
-				aria-labelledby={$isRunning && !dictationRunning ? `stage-view-${$stageView}` : undefined}
+				role={captioning ? 'tabpanel' : undefined}
+				aria-labelledby={captioning ? `stage-view-${$stageView}` : undefined}
 			>
 				{#if dictationRunning}
-					{#if $statusMessage && statusText}
-						<p class="status-msg" aria-hidden="true">{statusText}</p>
+					{#if stageStatus}
+						<p class="status-msg" aria-hidden="true">{stageStatus}</p>
 					{/if}
 					<DictationPanel {dictation} />
+				{:else if recordingShown}
+					<!-- Kept once it is over, with its transcript right under it: saving that is what comes
+					     next, rather than checking the setup for a session. -->
+					{#if stageStatus}
+						<p class="status-msg" aria-hidden="true">{stageStatus}</p>
+					{/if}
+					<RecordingPanel {recording} />
 				{:else if $isRunning}
-					<RunningStage {statusText} />
+					<RunningStage statusText={stageStatus} />
 				{:else}
 					<DictationPanel {dictation} />
 					<IdleStage
@@ -591,14 +621,14 @@
 						{usesSystem}
 						ready={launch.canStart}
 						languageError={launch.languageError}
-						{statusText}
+						statusText={stageStatus}
 					/>
 				{/if}
 
 				<!-- Idle, the saved transcript follows the pre-flight check, once there is one. -->
 				{#if !dictationRunning && ($isRunning || $transcript.length > 0 || $markers.length > 0)}
 					<TranscriptMonitor
-						mode={$options.mode}
+						mode={setup.mode}
 						transcript={$transcript}
 						onError={(message) => statusMessage.set(message)}
 						live={$isRunning}
@@ -657,11 +687,17 @@
 	/>
 {/if}
 
-{#if launch.consentAsk}
-	<ProviderConsentPrompt
-		vendor={$t.provider.vendor[launch.consentAsk]}
-		onChoice={launch.answerConsent}
+{#if recording.asked}
+	<RecordingDialog
+		{recording}
+		cpuUnsupported={preflight.whisperRefused
+			? $t.whisper.cpuUnsupported(preflight.whisperCpuMissing)
+			: ''}
 	/>
+{/if}
+
+{#if launch.consentAsk}
+	<ProviderConsentPrompt provider={launch.consentAsk} onChoice={launch.answerConsent} />
 {/if}
 
 {#if quit.hidePrompt}
@@ -672,7 +708,7 @@
 	<ActiveSessionPrompt
 		elapsed={clock.elapsed}
 		fromTray={quit.sessionPromptFromTray}
-		pendingSeconds={whisperRuns ? $whisperPendingSeconds : 0}
+		pendingSeconds={whisperRuns && !recordingRunning ? $whisperPendingSeconds : 0}
 		onChoice={(stopIt) => void quit.onSessionChoice(stopIt)}
 	/>
 {/if}
@@ -693,7 +729,7 @@
 		display: grid;
 		/* The bar sizes to its own content rather than to a slot: at 225% its buttons are twice
 		   as tall, and a narrow window wraps it onto a second line. */
-		grid-template-rows: auto 2px minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr);
 		background: var(--surface-0);
 		/* The query container for the column rule below. Its `em` is the scaled root, which
 		   is what lets a text-size change move the breakpoint. */
@@ -701,30 +737,10 @@
 	}
 	.app.device-error,
 	.app.fallback {
-		grid-template-rows: auto 2px auto minmax(0, 1fr);
+		grid-template-rows: auto auto minmax(0, 1fr);
 	}
 	.app.device-error.fallback {
-		grid-template-rows: auto 2px auto auto minmax(0, 1fr);
-	}
-
-	/* ---- Header ------------------------------------------------------------- */
-
-	.rule {
-		background: var(--line);
-	}
-	.rule.live {
-		background: var(--accent-chip);
-		position: relative;
-		overflow: hidden;
-	}
-	.rule.failed {
-		background: var(--danger);
-	}
-	.sweep {
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(90deg, transparent, var(--accent), transparent);
-		animation: sweep 2.6s linear infinite;
+		grid-template-rows: auto auto auto minmax(0, 1fr);
 	}
 
 	/* ---- Layout ------------------------------------------------------------- */
@@ -857,12 +873,6 @@
 		.stage {
 			padding-top: var(--space-5);
 			padding-bottom: var(--space-5);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.sweep {
-			animation: none;
 		}
 	}
 

@@ -12,10 +12,6 @@ import type { Provider } from './types';
  *  `Mistral`, `DeepL`). */
 export const AI_CONSENT_KEY = 'privacy.aiConsent';
 
-/** Shown in the question, as text: the operator can read or copy it without leaving the
- *  prompt. */
-export const PRIVACY_POLICY_URL = 'https://live-translation.frederickmadore.com/privacy.html';
-
 const PROVIDERS = new Set(['Gemini', 'OpenAI', 'Mistral', 'DeepL', 'Qwen']);
 
 /** What was agreed to, validated: storage outlives updates and can hold anything. */

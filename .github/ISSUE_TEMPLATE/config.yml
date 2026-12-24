@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Something does not work
+    url: https://live-translation.frederickmadore.com/troubleshooting.html
+    about: What to do when captions do not appear, a source stops, a key is refused or the overlay hides.
   - name: Security vulnerability
     url: https://github.com/fmadore/Live-translation/security/advisories/new
     about: Report vulnerabilities privately; do not open a public issue containing secrets or exploit details.

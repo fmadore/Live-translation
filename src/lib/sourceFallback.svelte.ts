@@ -11,9 +11,8 @@ import {
 	addMarker,
 	endHeldRun,
 	endsForFallback,
-	heldSince,
-	sessionStartedAt,
-	sourcesActive,
+	run,
+	runElapsedMs,
 	statusMessage,
 	trackEngines
 } from './stores';
@@ -119,6 +118,8 @@ export interface SourceFallbackDeps {
 export function createSourceFallback({ switchEngine, context }: SourceFallbackDeps) {
 	/** Sources that ended on a failure Whisper can take over from, in the order they ended. */
 	let ended = $state<Origin[]>([]);
+	/** What the core said of each source that ended. */
+	let reasons = $state.raw<Partial<Record<Origin, StatusUpdate['message']>>>({});
 	/** Sources reconnecting now, whose outage has lasted `RECONNECT_OFFER_MS`. */
 	let reconnecting = $state<Origin[]>([]);
 	let switching = $state(false);
@@ -193,6 +194,7 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 	function reset() {
 		for (const origin of [...outages.keys()]) endOutage(origin);
 		ended = [];
+		reasons = {};
 		reconnecting = [];
 		tried = [];
 		switching = false;
@@ -200,7 +202,7 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 
 	/** A held run nothing will continue goes back to ending as it always did. */
 	function releaseIfNothingToOffer() {
-		if (get(heldSince) === null || get(sourcesActive)) return;
+		if (get(run).phase !== 'held') return;
 		const now = whisperOffer(context());
 		const open = ended.some((origin) => now && !tried.includes(`${origin}:${now.to}`));
 		if (!open) endHeldRun();
@@ -216,6 +218,7 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 		if (endsForFallback(status)) {
 			forget(origin);
 			ended = [...ended, origin];
+			reasons = { ...reasons, [origin]: status.message };
 		} else if (status.state === 'reconnecting') {
 			noteReconnecting(origin);
 		} else if (status.state === 'running') {
@@ -262,13 +265,12 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 				trackEngines.update((engines) => ({ ...engines, [origin]: chosen.to }));
 				// Labelled in the interface language of the moment, as a marker typed then would be.
 				const m = get(t);
-				const started = get(sessionStartedAt);
 				addMarker(
 					m.fallback.marker(
 						m.source[origin],
 						m.fallback.offline(engineName(m, chosen.to, chosen.model))
 					),
-					started === null ? 0 : Date.now() - started
+					runElapsedMs()
 				);
 				statusMessage.set((words) =>
 					words.fallback.continued(
@@ -304,6 +306,10 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 		/** Whether `origin` is waiting because it is still reconnecting, rather than ended. */
 		reconnecting(origin: Origin) {
 			return reconnecting.includes(origin);
+		},
+		/** Why `origin` ended, when the core said. */
+		reason(origin: Origin) {
+			return ended.includes(origin) ? reasons[origin] : undefined;
 		},
 		get switching() {
 			return switching;

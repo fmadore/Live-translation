@@ -7,6 +7,7 @@ import {
 	faceIsAvailable,
 	isCaptionFace,
 	loadCaptionFace,
+	loadCaptionFont,
 	type MeasureText
 } from './captionFont';
 
@@ -142,5 +143,43 @@ describe('the offered list on a given machine', () => {
 	// withheld is a choice the operator cannot get back.
 	it('offers everything when there is no way to measure', () => {
 		expect(availableCaptionFaces(null)).toEqual(CAPTION_FACES);
+	});
+});
+
+describe('loading the font of a caption', () => {
+	/** A window that has the files of `there` only, and is given the others when it asks. */
+	function windowWith(there: (font: string, text: string) => boolean) {
+		const asked: [string, string][] = [];
+		return {
+			asked,
+			check: (font: string, text = ' ') => there(font, text),
+			load: async (font: string, text = ' ') => {
+				asked.push([font, text]);
+				return [];
+			}
+		};
+	}
+
+	it('asks for both weights of the face, and says that something was missing', async () => {
+		const files = windowWith(() => false);
+		expect(await loadCaptionFont(files, 'verdana', 'Hello')).toBe(true);
+		expect(files.asked).toEqual([
+			[`600 16px ${captionFaceStack('verdana')}`, 'Hello'],
+			[`500 16px ${captionFaceStack('verdana')}`, 'Hello']
+		]);
+	});
+
+	it('asks for nothing that is there already', async () => {
+		const files = windowWith(() => true);
+		expect(await loadCaptionFont(files, 'archivo', 'Hello')).toBe(false);
+		expect(files.asked).toEqual([]);
+	});
+
+	// The bundled face comes in a file for each group of letters, fetched when one is needed.
+	it('asks again for letters that are in another file', async () => {
+		const files = windowWith((_, text) => !text.includes('ł'));
+		expect(await loadCaptionFont(files, 'archivo', 'Dzień dobry')).toBe(false);
+		expect(await loadCaptionFont(files, 'archivo', 'Było miło')).toBe(true);
+		expect(files.asked.map(([, text]) => text)).toEqual(['Było miło', 'Było miło']);
 	});
 });

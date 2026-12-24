@@ -24,7 +24,14 @@ the realtime models generated in the `mistralai` Python SDK 3.2.0 and the offici
 The same day, a [live check](#live-check-21-october-2026) ran both models. The 1 August 2026
 verification of Realtime 2602 used Mistral's earlier guide, which Mistral now files under
 [deprecated pages](https://docs.mistral.ai/studio/audio/deprecated/speech_to_text/realtime_transcription),
-and its [client-auth page](https://docs.mistral.ai/studio/audio/deprecated/speech_to_text/realtime_transcription/client_auth).
+and its client-auth page, which it has since taken down.
+
+**What Mistral may do with the audio** (read 23 December 2026). It may use API input and output to
+improve its services, and in free mode to train its models; the customer can refuse at any time, in
+the Admin panel under *Privacy*, *Anonymous improvement data*
+([opting out](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training),
+[training](https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models)).
+The consent dialog, the home page and the [privacy policy](privacy.md#third-party-processing) say so.
 
 ## Scope
 
@@ -39,8 +46,8 @@ a multiple of 80 from 80 to 1200, or 2400. Any other value gets an `error` event
 the trained values") that stops the source.
 
 Two earlier models speak the same protocol. Set `MISTRAL_TRANSCRIBE_MODEL` in the environment to
-compare them (model overrides work in any build; only `.env` loading and `*_WS_HOST` /
-`*_API_HOST` overrides are restricted to debug builds):
+compare them (model overrides work in any build; `.env` loading, keys from the environment and
+`*_WS_HOST` / `*_API_HOST` overrides are restricted to debug builds):
 
 - `voxtral-mini-transcribe-realtime-3-0`, released 20 October 2026: same price, not deprecated.
 - `voxtral-mini-transcribe-realtime-2602`: $0.006 per minute ($0.36 an hour), 13 languages, open
@@ -139,9 +146,24 @@ comes first ([architecture](architecture.md#provider-contracts) has the runner's
    checks again after another 900 ms. The line closes anyway once its text has been still
    for four seconds. Text stalls for more than 900 ms inside sentences on both models: on the
    rehearsal recordings, `Une | oratrice` and `Utilisez cet | enregistrement`. A line that
-   ends a sentence still closes at the idle boundary. Otherwise a speaker who never pauses long
-   enough for a `turn.end` would fill one line for minutes: the English rehearsal recording
-   has a single `turn.end`, at its very end.
+   ends a sentence still closes at the idle boundary.
+4. **Long line.** Sentences less than 900 ms apart reach neither boundary, and Mistral sends no
+   `turn.end` for a speaker who goes on: the English rehearsal recording has a single one, at its
+   very end. Until 23 December 2026 such a speaker filled one line for as long as they spoke. Now a
+   line of 160 characters (80 of Chinese or Japanese) closes where its last sentence ended, as
+   soon as the next one begins: the runner's rule for every engine whose text is never revised.
+
+A line closed at the idle boundary can lack its full stop, which Mistral may write only after the
+`turn.end`. The runner leaves out one that comes alone once its line has closed; through 2.6.0 it
+was a line of its own, in the transcript and the exports too.
+
+All of it follows audio: a word is written once a streaming delay of audio has come after it, and
+turn detection needs silence to hear a pause. A Windows system source delivers none when nothing
+plays, so half a second after its audio stops the runner sends three seconds of silence, as a
+microphone would, or less if audio is back sooner (`silence_after_audio`). Without it the last
+words waited for the next speaker and opened that line. The silence is billed like any audio, about
+$0.0004 a pause. 3.1's `input_audio.flush_now` asks for the words at once, but its effect beside
+turn detection is not documented (see [the pending check](#live-check-pending-on-31)).
 
 ## Glossary
 

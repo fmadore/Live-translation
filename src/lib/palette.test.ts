@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 //
 // It covers the tokens and the tinted washes they name. Text on a wash the stylesheet does
 // not name (a gradient, an opacity) is verified against the rendered window instead — see
-// `docs/accessibility.md`.
+// `docs/accessibility-checks.md`.
 
 const CSS = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
 /** The body of the first rule whose selector starts at `selector`. */

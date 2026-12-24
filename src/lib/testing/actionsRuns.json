@@ -1,0 +1,222 @@
+[
+	{
+		"is": "starved",
+		"id": 51011929766,
+		"name": "Release installers",
+		"event": "push",
+		"head_branch": "v2.6.0",
+		"run_number": 66,
+		"run_attempt": 1,
+		"conclusion": "failure",
+		"jobs": [
+			["Version check and draft release", "success", "GitHub Actions", 7],
+			["Whisper Vulkan and Cohere helpers (arm64)", "success", "GitHub Actions", 12],
+			["Whisper Vulkan and Cohere helpers (x64)", "success", "GitHub Actions", 12],
+			["Disk image (Apple silicon)", "cancelled", "", 0],
+			["Linux packages / Build, start and upload (x64)", "success", "GitHub Actions", 19],
+			["MSIX package (x64)", "success", "GitHub Actions", 15],
+			["build (windows-latest, x86_64-pc-windows-msvc)", "success", "GitHub Actions", 12],
+			["MSIX package (arm64)", "success", "GitHub Actions", 15],
+			["Attach the Linux packages", "success", "GitHub Actions", 6],
+			["Store bundle (x64 + ARM64)", "skipped", "", 0],
+			["Homebrew cask", "skipped", "", 0]
+		]
+	},
+	{
+		"is": "passed",
+		"id": 51011929766,
+		"name": "Release installers",
+		"event": "push",
+		"head_branch": "v2.6.0",
+		"run_number": 66,
+		"run_attempt": 5,
+		"conclusion": "success",
+		"jobs": [
+			["Disk image (Apple silicon)", "success", "GitHub Actions", 14],
+			["Version check and draft release", "success", "GitHub Actions", 7],
+			["Whisper Vulkan and Cohere helpers (arm64)", "success", "GitHub Actions", 12],
+			["build (windows-latest, x86_64-pc-windows-msvc)", "success", "GitHub Actions", 12],
+			["Attach the Linux packages", "success", "GitHub Actions", 6],
+			["Linux packages / Build, start and upload (x64)", "success", "GitHub Actions", 19],
+			["MSIX package (arm64)", "success", "GitHub Actions", 15],
+			["Whisper Vulkan and Cohere helpers (x64)", "success", "GitHub Actions", 12],
+			["MSIX package (x64)", "success", "GitHub Actions", 15],
+			["Store bundle (x64 + ARM64)", "success", "GitHub Actions", 8],
+			["Homebrew cask", "success", "GitHub Actions", 3]
+		]
+	},
+	{
+		"is": "starved",
+		"id": 51315996280,
+		"name": "CI",
+		"event": "push",
+		"head_branch": "main",
+		"run_number": 752,
+		"run_attempt": 1,
+		"conclusion": "failure",
+		"jobs": [
+			["workflow-lint", "success", "GitHub Actions", 6],
+			["frontend (24)", "success", "GitHub Actions", 17],
+			["frontend (22)", "success", "GitHub Actions", 17],
+			["frontend (26)", "success", "GitHub Actions", 17],
+			["changes", "success", "GitHub Actions", 4],
+			["rust-security", "success", "GitHub Actions", 6],
+			["styles", "success", "GitHub Actions", 10],
+			["e2e", "success", "GitHub Actions", 15],
+			["rust (macos-26)", "cancelled", "", 0],
+			["rust (ubuntu-24.04)", "success", "GitHub Actions", 34],
+			["rust (windows-latest)", "success", "GitHub Actions", 34],
+			["rust (windows-11-arm)", "success", "GitHub Actions", 34]
+		]
+	},
+	{
+		"is": "starved",
+		"id": 51315996223,
+		"name": "macOS test build",
+		"event": "push",
+		"head_branch": "main",
+		"run_number": 275,
+		"run_attempt": 1,
+		"conclusion": "failure",
+		"jobs": [["Build, start and upload (Apple silicon)", "cancelled", "", 0]]
+	},
+	{
+		"is": "starved",
+		"id": 51012075895,
+		"name": "Mac App Store",
+		"event": "workflow_dispatch",
+		"head_branch": "v2.6.0",
+		"run_number": 39,
+		"run_attempt": 1,
+		"conclusion": "failure",
+		"jobs": [
+			["Sandboxed build starts (Apple silicon)", "success", "GitHub Actions", 15],
+			["Sign and upload to App Store Connect", "cancelled", "", 0]
+		]
+	},
+	{
+		"is": "failed",
+		"id": 51284564808,
+		"name": "CI",
+		"event": "pull_request",
+		"head_branch": "audit-fixes",
+		"run_number": 751,
+		"run_attempt": 1,
+		"conclusion": "failure",
+		"jobs": [
+			["rust-security", "success", "GitHub Actions", 6],
+			["frontend (24)", "success", "GitHub Actions", 17],
+			["changes", "success", "GitHub Actions", 5],
+			["frontend (26)", "success", "GitHub Actions", 17],
+			["frontend (22)", "success", "GitHub Actions", 17],
+			["workflow-lint", "success", "GitHub Actions", 6],
+			["e2e", "success", "GitHub Actions", 15],
+			["styles", "success", "GitHub Actions", 10],
+			["rust (macos-26)", "cancelled", "", 0],
+			["rust (ubuntu-24.04)", "cancelled", "GitHub Actions", 34],
+			["rust (windows-11-arm)", "success", "GitHub Actions", 34],
+			["rust (windows-latest)", "success", "GitHub Actions", 34]
+		]
+	},
+	{
+		"is": "failed",
+		"id": 48275722018,
+		"name": "CI",
+		"event": "pull_request",
+		"head_branch": "ccr-7f4ebf89-9nb5xk",
+		"run_number": 622,
+		"run_attempt": 1,
+		"conclusion": "failure",
+		"jobs": [
+			["rust-security", "success", "GitHub Actions", 6],
+			["changes", "success", "GitHub Actions", 5],
+			["workflow-lint", "success", "GitHub Actions", 6],
+			["frontend (24)", "success", "GitHub Actions", 17],
+			["frontend (22)", "success", "GitHub Actions", 17],
+			["styles", "success", "GitHub Actions", 10],
+			["e2e", "success", "GitHub Actions", 15],
+			["rust (windows-11-arm)", "success", "GitHub Actions", 31],
+			["rust (macos-26)", "failure", "GitHub Actions", 30],
+			["rust (windows-latest)", "success", "GitHub Actions", 31],
+			["rust (ubuntu-24.04)", "success", "GitHub Actions", 31]
+		]
+	},
+	{
+		"is": "failed",
+		"id": 49279970513,
+		"name": "Release installers",
+		"event": "push",
+		"head_branch": "v2.3.0",
+		"run_number": 61,
+		"run_attempt": 1,
+		"conclusion": "failure",
+		"jobs": [
+			["Version check and draft release", "failure", "GitHub Actions", 7],
+			["Whisper Vulkan and Cohere helpers (${{ matrix.arch }})", "skipped", "", 0],
+			["Disk image (Apple silicon)", "skipped", "", 0],
+			["build", "skipped", "", 0],
+			["Linux packages", "skipped", "", 0],
+			["MSIX package (${{ matrix.arch }})", "skipped", "", 0],
+			["Attach the Linux packages", "skipped", "", 0],
+			["Store bundle (x64 + ARM64)", "skipped", "", 0]
+		]
+	},
+	{
+		"is": "cancelled",
+		"id": 50993127701,
+		"name": "CI",
+		"event": "pull_request",
+		"head_branch": "claude/lucid-mayer-s14jp7",
+		"run_number": 746,
+		"run_attempt": 1,
+		"conclusion": "cancelled",
+		"jobs": [
+			["changes", "success", "GitHub Actions", 5],
+			["frontend (24)", "cancelled", "", 0],
+			["frontend (22)", "cancelled", "", 0],
+			["workflow-lint", "success", "GitHub Actions", 6],
+			["frontend (26)", "cancelled", "", 0],
+			["rust-security", "cancelled", "", 0],
+			["styles", "cancelled", "", 0],
+			["e2e", "cancelled", "", 0],
+			["rust", "skipped", "", 0]
+		]
+	},
+	{
+		"is": "cancelled",
+		"id": 50911062666,
+		"name": "Mac App Store",
+		"event": "pull_request",
+		"head_branch": "claude/lucid-mayer-s14jp7",
+		"run_number": 36,
+		"run_attempt": 1,
+		"conclusion": "cancelled",
+		"jobs": [
+			["Sandboxed build starts (Apple silicon)", "cancelled", "", 0],
+			["Sign and upload to App Store Connect", "cancelled", "", 0]
+		]
+	},
+	{
+		"is": "cancelled",
+		"id": 47883263661,
+		"name": "CI",
+		"event": "pull_request",
+		"head_branch": "feat/linux-releases",
+		"run_number": 612,
+		"run_attempt": 1,
+		"conclusion": "cancelled",
+		"jobs": [
+			["rust-security", "success", "GitHub Actions", 6],
+			["frontend (24)", "success", "GitHub Actions", 17],
+			["frontend (22)", "success", "GitHub Actions", 17],
+			["workflow-lint", "failure", "GitHub Actions", 6],
+			["changes", "success", "GitHub Actions", 5],
+			["e2e", "success", "GitHub Actions", 15],
+			["styles", "success", "GitHub Actions", 10],
+			["rust (windows-11-arm)", "success", "GitHub Actions", 28],
+			["rust (windows-latest)", "success", "GitHub Actions", 28],
+			["rust (ubuntu-24.04)", "cancelled", "GitHub Actions", 27],
+			["rust (macos-26)", "cancelled", "", 0]
+		]
+	}
+]

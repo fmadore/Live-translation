@@ -1,67 +1,43 @@
 <script lang="ts">
 	import ToolButton from './ui/ToolButton.svelte';
 	import { t } from './i18n';
-	import { overlayPlaced } from './stores';
 	import { overlayContext } from './operatorContext';
 
-	/** The one button that puts the overlay into move mode and takes it out again, wherever it
+	/** The one button that puts an overlay into move mode and takes it out again, wherever it
 	 *  is offered: the running rail, the pre-flight check and the settings panel.
 	 *
 	 *  Its name changes with the state, so it is not also a pressed toggle (see
-	 *  `docs/accessibility.md`); while moving, "Done" is the primary action instead. */
+	 *  `docs/accessibility-checks.md`); while moving, "Done" is the primary action instead. */
 	let {
-		wording,
 		idleVariant = 'default',
 		size = 'md',
 		wide = false,
 		icon = true,
-		disabled = false
+		disabled = false,
+		second = false
 	}: {
-		/** Whose words it uses: `move` is the running rail's (moving, then finishing moving),
-		 *  `place` the pre-flight row's and Settings' (placing or adjusting, then finishing
-		 *  placing), each from its own part of the catalog. */
-		wording: 'move' | 'place';
 		/** How the button is drawn while not moving. */
 		idleVariant?: 'default' | 'ghost' | 'warn';
 		size?: 'sm' | 'md';
 		wide?: boolean;
 		icon?: boolean;
 		disabled?: boolean;
+		/** Move the overlay on the second display instead. */
+		second?: boolean;
 	} = $props();
 
 	const overlay = overlayContext();
-
-	const label = $derived(
-		wording === 'move'
-			? overlay.moveOverlay
-				? $t.overlayControls.moveDoneLabel
-				: $t.overlayControls.moveLabel
-			: overlay.moveOverlay
-				? $t.preflight.overlay.doneLabel
-				: $overlayPlaced
-					? $t.preflight.overlay.adjustLabel
-					: $t.preflight.overlay.placeLabel
-	);
-	const text = $derived(
-		wording === 'move'
-			? overlay.moveOverlay
-				? $t.overlayControls.done
-				: $t.overlayControls.move
-			: overlay.moveOverlay
-				? $t.preflight.overlay.done
-				: $overlayPlaced
-					? $t.preflight.overlay.adjust
-					: $t.preflight.overlay.place
-	);
+	const moving = $derived(second ? overlay.second.moving : overlay.moveOverlay);
+	const labels = $derived(second ? $t.secondOverlay : $t.overlayControls);
 </script>
 
 <ToolButton
 	{wide}
 	{size}
 	{disabled}
-	variant={overlay.moveOverlay ? 'primary' : idleVariant}
-	aria-label={label}
-	onclick={overlay.toggleMoveOverlay}
+	variant={moving ? 'primary' : idleVariant}
+	aria-label={moving ? labels.doneLabel : undefined}
+	onclick={second ? overlay.second.toggleMove : overlay.toggleMoveOverlay}
 >
 	{#if icon}
 		<svg
@@ -80,5 +56,5 @@
 			/>
 		</svg>
 	{/if}
-	{text}
+	{moving ? $t.overlayControls.done : labels.move}
 </ToolButton>

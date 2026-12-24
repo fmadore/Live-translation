@@ -24,14 +24,14 @@ those runs, not a real meeting.
 | Device changes | Core Audio notifications, as Windows' endpoint notifications | tested |
 | Caption overlay | screen-saver window level, every Space, beside full-screen apps; not key while click-through | level, transparency, move mode, click-through, full screen tested; Spaces to test |
 | Transcript export | native Save panel (`NSSavePanel`, through rfd); atomic write | tested, direct and sandboxed |
-| External links | `NSWorkspace` opens the support page and the Zoom guide | tested (notarised) |
+| External links | `NSWorkspace` opens the support page, the Zoom guide, the privacy policy and the page where a provider's keys are made | support page and guide tested (notarised); the others not |
 | API keys | login Keychain (keyring's Apple backend) | tested, direct and sandboxed |
 | Local Whisper | Metal on the graphics processor (switch in the setup), CPU fallback with ARMv8.2 dot-product and FP16, and Accelerate's BLAS | tested (Metal, Base model) |
 | Cohere Transcribe | `transcribe-helper` in `Contents/MacOS`, on the processor; signed by the bundler, and into the inherited sandbox (`macos/Helper.plist`) in the store build | tested on Apple silicon (sandboxed, Cohere Nano) |
 | Quit and Dock | ⌘Q runs the tray's Quit (stop, finalise, ask); Dock icon reopens the window | tested |
 | Interface | macOS's words in EN/FR/DE (`i18n/mac.ts`); ⌘ shortcuts written ⇧⌘P | tested |
 | Packaging | `.app` and `.dmg`, ad hoc in CI; signed and notarised in each release | built locally; notarised 1.18.0 tested |
-| Mac App Store | free; sandboxed build, signing and upload workflow; optional StoreKit 2 tip jar (no external support link) | **2.4.0 live** ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754)) since 22 December 2026; the tip jar checked on TestFlight build 33 (macOS 27.2); **2.6.0** prepared |
+| Mac App Store | free; sandboxed build, signing and upload workflow; optional StoreKit 2 tip jar (no external support link) | live since 21 December 2026 ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754), [which version](release-notes.md#published-releases)); the tip jar checked on TestFlight build 33 (macOS 27.2) |
 
 ## Decisions
 
@@ -59,12 +59,13 @@ those runs, not a real meeting.
     is one whose format changes, checked every second: a headset taken to its call profile
     changes its sample rate, and the tap would go on at the wrong speed. Neither has been tried
     on a Mac.
-    Windows has followed a new default since 2.3.0, when no output was chosen; doing the same
-    here is [#386](https://github.com/fmadore/Live-translation/issues/386).
+    Windows has followed a new default since 2.3.0, when no output was chosen, and Linux does too;
+    doing the same here is [#386](https://github.com/fmadore/Live-translation/issues/386).
   - **The application mode** taps a stereo mix of the selected application's own process and
     its helpers, the processes whose bundle identifier extends the application's
     (`com.google.Chrome.helper` for `com.google.Chrome`), which is where browsers and Electron
-    apps play. The list is checked every second, so a helper that starts playing later joins.
+    apps play. The list is checked every second, so a helper that starts playing later joins;
+    a check that fails is made again, and only the third in a row ends the source.
     The application is identified by PID and start time (`proc_pidinfo`), so a recycled PID
     never stands in for it, and its exit ends the source with an error: it never widens to the
     whole output. Safari plays through a WebKit process macOS shares with other apps, so it is
@@ -100,8 +101,9 @@ those runs, not a real meeting.
   menu: AppKit asks the application delegate `applicationShouldTerminate:`, which tao does not
   implement, so the app ended at once and an unsaved transcript went with it.
   `lifecycle::guard_termination` adds the method to tao's delegate. With nothing to lose, or once
-  the operator has answered, the app ends straight away. With a live session or unsaved lines the
-  request is refused and the tray's Quit runs instead: the window comes to the front and asks.
+  the operator has answered, the app ends straight away. With a live session, or lines that are
+  neither saved nor in the history, the request is refused and the tray's Quit runs instead: the
+  window comes to the front and asks.
   For a **log-out, restart or shutdown** that means macOS stops it and says that Live Translation
   interrupted it, as it does for any application with an unsaved document; once the question is
   answered the app quits by itself, and the log-out has to be asked for again. A window that has
@@ -119,7 +121,7 @@ those runs, not a real meeting.
   beside the shared logic of its feature (`loopback.rs`, `overlay.rs`, `export.rs`,
   `support.rs`); macOS follows the same pattern rather than a new `platform/` layer.
 - **Distribution.** Each GitHub release attaches an Apple silicon disk image signed with the
-  Developer ID and notarised (`release.yml`, job `macos`), and is published only once it is
+  Developer ID, notarised and started once (`release.yml`, job `macos`), and is published only once it is
   there; its `homebrew` job then points the `live-translation` cask in
   [`fmadore/homebrew-tap`](https://github.com/fmadore/homebrew-tap) at that image
   ([Homebrew](#homebrew)). The Mac App Store version is free, like Windows; the trial and unlock proposed in #195
@@ -150,8 +152,8 @@ from it: `Contents/MacOS` should hold both `live-translation` and `transcribe-he
 
 ## Getting a test build
 
-1. GitHub → **Actions → macOS test build**. Every push to a branch of the repository that
-   touches the app builds one. For a signed and notarised build, **Run workflow** on the branch
+1. GitHub → **Actions → macOS test build**. Every change to the app on `main` builds one, and
+   **Run workflow** any other branch. For a signed and notarised build, **Run workflow** on the branch
    with *sign* ticked (needs the secrets below).
 2. Download the artifact `live-translation-macos-<commit>` (kept 14 days). It holds:
    - `Live Translation_<version>_aarch64.dmg`, the direct app;
@@ -269,16 +271,21 @@ The speech samples ship inside the app:
 - [ ] **Full screen:** open a file in Keynote or a video in Safari full screen; the overlay
       stays above it. Switch Spaces (Control-→): it follows. ⌘H on Live Translation: the
       overlay stays.
+- [ ] **Second display:** with **Captions on a second display** on, each display has an overlay above
+      a full-screen app. Unplug that display: its overlay goes, and comes back with it. Turn the
+      setting off: the second overlay closes and the app carries on.
 - [ ] **Export:** save the transcript as TXT, Markdown, WebVTT and SRT: the Save panel opens,
       remembers the folder, asks before replacing an existing file, and writes a folder and file
       name with accents (`~/Documents/Données Frédérick/transcription.md`).
 - [ ] **Links:** the support link and the Zoom guide open in Safari.
-- [ ] **Quit:** with unsaved lines, ⌘Q asks about them; with a live session, it stops it first.
+- [ ] **Quit:** with unsaved lines and History off, ⌘Q asks about them; with a live session, it
+      stops it first.
       With *Keep running in the menu bar when I close this window* on, the red button hides the
       window; the menu-bar icon and the Dock icon bring it back.
 - [ ] **Quit from outside the app:** Quit in the Dock icon's menu, `osascript -e 'quit app "Live
-      Translation"'` and Apple menu → Log Out, each with nothing to lose (the app ends at once),
-      with unsaved lines and with a live session (the window comes forward and asks; macOS says
+      Translation"'` and Apple menu → Log Out, each with nothing to lose (the app ends at once; with
+      History on, unsaved lines count as nothing to lose), with unsaved lines and History off, and
+      with a live session (the window comes forward and asks; macOS says
       the log-out was interrupted). After Save or Discard the app quits, and the log-out then
       goes through. Cancel keeps the app and its transcript.
 - [ ] **Sleep:** with a session running, sleep the Mac (Apple menu → Sleep) and wake it over
@@ -540,5 +547,5 @@ ran, and completed a Sandbox purchase; the compact `ExportFormatSelect` dropdown
 1. **The rest of the first-run checklist** (above); then the decisions the issue leaves to
    evidence: the oldest macOS supported (14.6 if it runs there), and Whisper's speed on Metal,
    now on by default, measured against the CPU with the setup's graphics-processor switch.
-2. **Mac App Store 2.6.0**: upload it from tag `v2.6.0`, attach the three tip products, add the
-   French and German listings and submit for App Review ([mac-app-store.md](mac-app-store.md)).
+2. **Mac App Store**: 2.6.0 has been submitted. If it went without the three tip products or the
+   French and German listings, they go with 2.7.0 ([mac-app-store.md](mac-app-store.md)).

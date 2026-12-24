@@ -78,6 +78,12 @@ enum Backend {
     /// whisper.cpp in this process: on the processor, or on a Mac's graphics processor (Metal).
     InProcess {
         context: WhisperContext,
+        /// The memory whisper.cpp works in, 230 to 410 MB with the app's models. One serves every
+        /// source: they take turns, and each window starts afresh, with its own language, prompt
+        /// and discard token (`engine::params` keeps out the text before it), so nothing that was
+        /// said on one source reaches another. Made for the first window, given back between
+        /// sessions.
+        state: Option<WhisperState>,
         device: &'static str,
     },
     /// The Vulkan helper, on the graphics processor it chose.
@@ -154,6 +160,7 @@ impl ModelCache {
         if !model.is_healthy_for_cache() {
             return;
         }
+        model.release_state();
         let displaced = {
             let mut slot = lock(&self.0.slot);
             let displaced = slot.take();
@@ -390,11 +397,13 @@ fn in_process(lease: &ModelLease, metal: bool) -> Result<Backend> {
         .context("Could not load Whisper model")?;
     Ok(Backend::InProcess {
         context,
+        state: None,
         device: if metal { "metal" } else { "cpu" },
     })
 }
 
 /// What one window decoded to: its segments, and the language whisper.cpp decoded it in.
+#[derive(Debug, PartialEq)]
 pub(super) struct Decoded {
     pub(super) segments: Vec<RawSegment>,
     pub(super) language: i32,
@@ -423,6 +432,14 @@ impl LoadedModel {
 
     fn release_lease(&self) {
         *lock(&self.lease) = None;
+    }
+
+    /// Keep only the model itself in memory: the next session makes its state again in tens of
+    /// milliseconds.
+    fn release_state(&self) {
+        if let Backend::InProcess { state, .. } = &mut *lock(&self.inference) {
+            *state = None;
+        }
     }
 
     fn attach_lease(&self, lease: ModelLease) {
@@ -498,14 +515,12 @@ impl LoadedModel {
         }
     }
 
-    /// Decode one window. `state` is the source's own whisper.cpp state, made on first use in
-    /// this process. `None` when the operator discarded the remaining audio meanwhile. A helper
-    /// that fails (one window failing twice, or the helper itself failing; see
+    /// Decode one window. `None` when the operator discarded the remaining audio meanwhile. A
+    /// helper that fails (one window failing twice, or the helper itself failing; see
     /// `helper::Worker::decode`) is replaced, for the rest of the session, by the model on the
     /// processor, and the window is decoded there.
     pub(super) fn decode(
         &self,
-        state: &mut Option<WhisperState>,
         decode: &engine::Decode,
         samples: &[f32],
         abort: &CancellationToken,
@@ -546,13 +561,12 @@ impl LoadedModel {
             }
         }
         // After a move, the same window, decoded on the processor.
-        let Backend::InProcess { context, .. } = &*backend else {
+        let Backend::InProcess { context, state, .. } = &mut *backend else {
             anyhow::bail!("Whisper has no model to decode with");
         };
-        let state = match state {
-            Some(state) => state,
-            None => state.insert(context.create_state()?),
-        };
+        // Put back once the window is decoded: another source is not to go on with what a failed
+        // or discarded one left.
+        let mut working = state.take().map_or_else(|| context.create_state(), Ok)?;
         let mut params = engine::params(decode);
         // whisper-rs 0.16's closure helper has an incorrect user-data cast and leaks its
         // allocation. Use the C callback with a borrowed, thread-safe token instead.
@@ -562,11 +576,15 @@ impl LoadedModel {
             params.set_abort_callback(Some(abort_requested));
             params.set_abort_callback_user_data(std::ptr::from_ref(abort).cast_mut().cast());
         }
-        match state.full(params, samples) {
-            Ok(()) => Ok(Some(Decoded {
-                segments: engine::segments(state),
-                language: state.full_lang_id_from_state(),
-            })),
+        match working.full(params, samples) {
+            Ok(()) => {
+                let decoded = Decoded {
+                    segments: engine::segments(&working),
+                    language: working.full_lang_id_from_state(),
+                };
+                *state = Some(working);
+                Ok(Some(decoded))
+            }
             Err(_) if abort.is_cancelled() => Ok(None),
             Err(error) => Err(error.into()),
         }
@@ -679,6 +697,7 @@ unsafe extern "C" fn abort_requested(data: *mut std::ffi::c_void) -> bool {
 mod tests {
     use std::cell::RefCell;
 
+    use super::super::tiny_model::tiny_model;
     use super::*;
 
     /// A backend as the move sees it, without a model.
@@ -804,6 +823,84 @@ mod tests {
     fn a_long_failure_is_cut_to_its_first_characters() {
         let error = anyhow::anyhow!("é".repeat(MAX_FAILURE_CHARS * 2));
         assert_eq!(failure_text(&error).chars().count(), MAX_FAILURE_CHARS);
+    }
+
+    /// A model that does decode, in this process.
+    fn decoding_model() -> LoadedModel {
+        LoadedModel {
+            inference: Mutex::new(Backend::InProcess {
+                context: tiny_model(),
+                state: None,
+                device: "cpu",
+            }),
+            ..Arc::into_inner(LoadedModel::dummy(ModelId::Tiny, None)).unwrap()
+        }
+    }
+
+    fn tone(hertz: f32) -> Vec<f32> {
+        (0..160_000)
+            .map(|i| (i as f32 * hertz * std::f32::consts::TAU / 16_000.0).sin() * 0.3)
+            .collect()
+    }
+
+    /// Both sources decode with one whisper.cpp state, a window each in turn, in their own
+    /// languages. Each window must come out as it would alone, also after one that was discarded.
+    #[test]
+    fn a_window_decodes_the_same_whatever_the_other_source_said_before_it() {
+        let microphone = engine::Decode {
+            threads: 2,
+            ..Default::default()
+        };
+        let system = engine::Decode {
+            language: Some("fr".into()),
+            translate: true,
+            threads: 2,
+            prompt: vec![1_001, 1_002, 1_003],
+        };
+        let windows = [(microphone, tone(440.0)), (system, tone(2_500.0))];
+        let read = |model: &LoadedModel, (decode, samples): &(engine::Decode, Vec<f32>)| {
+            let kept = CancellationToken::new();
+            let mut decoded = model.decode(decode, samples, &kept).unwrap().unwrap();
+            // Left out: with a language that is named rather than detected, whisper.cpp 1.8.3
+            // takes it from the end of the window before, whichever source that was.
+            decoded.segments.iter_mut().for_each(|s| s.no_speech = 0.0);
+            decoded
+        };
+        let alone = windows
+            .each_ref()
+            .map(|window| read(&decoding_model(), window));
+        assert_ne!(alone[0].segments, alone[1].segments);
+
+        let shared = decoding_model();
+        let discarded = CancellationToken::new();
+        discarded.cancel();
+        for turn in 0..3 {
+            for (window, alone) in windows.iter().zip(&alone) {
+                assert_eq!(&read(&shared, window), alone, "turn {turn}");
+            }
+            let (decode, samples) = &windows[0];
+            assert_eq!(shared.decode(decode, samples, &discarded).unwrap(), None);
+        }
+    }
+
+    /// The state weighs several times what a small model does: a parked model keeps only itself.
+    #[test]
+    fn a_parked_model_gives_back_the_memory_it_decoded_in() {
+        let model = Arc::new(decoding_model());
+        let has_state = || {
+            let backend = lock(&model.inference);
+            matches!(&*backend, Backend::InProcess { state: Some(_), .. })
+        };
+        let decode = engine::Decode {
+            threads: 2,
+            ..Default::default()
+        };
+        model
+            .decode(&decode, &tone(440.0), &CancellationToken::new())
+            .unwrap();
+        assert!(has_state());
+        ModelCache::default().park(model.clone());
+        assert!(!has_state());
     }
 
     fn dummy_model(

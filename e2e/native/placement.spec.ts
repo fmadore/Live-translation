@@ -2,7 +2,7 @@
 // a new rectangle, Done — then the app is quit and started again on the same profile, and the
 // core reports that rectangle once the operator window has restored it. A runner has one
 // display, so this is the same-layout case; other layouts, the eight-layout cap and mixed DPI
-// are left to the unit tests and the manual checklist in docs/caption-layout.md.
+// are left to the unit tests and the manual checklist in docs/release-checks.md.
 //
 // And Move overlay finds an overlay stranded off every display (issue #137). A runner cannot
 // unplug a monitor, so the overlay strands itself, as a projector pulled out from under it
@@ -57,7 +57,7 @@ test('the overlay reopens where it was last placed', async ({ app }) => {
 	// Only once move mode is on, as an operator can only drag then: entering it first makes sure
 	// the overlay is reachable, and on a runner narrower than the created overlay that clamps
 	// and moves it — a move that would land on top of a placement sent while it was under way.
-	const done = app.operator.getByRole('button', { name: 'Finish placing the overlay' });
+	const done = app.operator.getByRole('button', { name: 'Done moving the overlay' });
 	await expect(done).toBeVisible();
 	// The drag: the window moves and resizes itself in move mode, through the placement command.
 	await invoke(app.operator, 'set_overlay_placement', { placement: placed });
@@ -116,7 +116,7 @@ test('Move overlay brings back an overlay stranded off every display', async ({ 
 		await invoke<boolean>(app.operator, 'plugin:window|is_visible', { label: 'overlay' })
 	).toBe(true);
 
-	await app.operator.getByRole('button', { name: 'Finish placing the overlay' }).click();
+	await app.operator.getByRole('button', { name: 'Done moving the overlay' }).click();
 	await expect(app.operator.getByRole('button', { name: 'Move overlay' })).toBeVisible();
 });
 

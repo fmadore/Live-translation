@@ -1,0 +1,6 @@
+# On Linux a cpal host is a connection to the sound server. Callers that made their own used up
+# the 64 it accepts, in release builds only (`src/audio/host.rs`), so Clippy points them to the
+# shared one. The helper crates read this file too, without cpal: hence `allow-invalid`.
+disallowed-methods = [
+  { path = "cpal::default_host", reason = "ask through `audio::host::ask`, which keeps one connection", allow-invalid = true },
+]

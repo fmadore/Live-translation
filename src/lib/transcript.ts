@@ -1,6 +1,8 @@
 import type { Lane, Origin, TargetLanguage, TranscriptLine, TranscriptMarker } from './types';
 
-export type TranscriptFormat = 'markdown' | 'text' | 'vtt' | 'srt';
+export type TranscriptFormat = 'markdown' | 'docx' | 'text' | 'vtt' | 'srt';
+/** The formats that are text files. A Word document is `wordDocument`'s. */
+type TextFormat = Exclude<TranscriptFormat, 'docx'>;
 
 /** Older recovery files have no timing; never silently omit their text from an export. */
 export function hasTranscriptTiming(lines: TranscriptLine[]): boolean {
@@ -41,7 +43,7 @@ export function recentMarkers(
 	return markers.filter((marker) => marker.atMs >= latest - windowMs);
 }
 
-/** A marker's moment as a reader of the document reads it: `0:42:10`, from the start. */
+/** A moment as a reader of the document reads it: `0:42:10`, from the start. */
 export function markerTime(ms: number): string {
 	const total = Math.max(0, Math.floor(ms / 1000));
 	const pad = (n: number) => String(n).padStart(2, '0');
@@ -61,17 +63,17 @@ export function markerTitle(
 /** The paragraphs with the markers between them, in document order (by id: lines and markers
  *  share one counter), each marker with its number. `groupTranscript` given the same markers
  *  has already broken every paragraph a marker falls inside. */
-export type TranscriptItem =
-	| { kind: 'paragraph'; paragraph: TranscriptParagraph }
+export type TranscriptItem<P = TranscriptParagraph> =
+	| { kind: 'paragraph'; paragraph: P }
 	| { kind: 'marker'; marker: TranscriptMarker; number: number };
 
-export function withMarkers(
-	paragraphs: TranscriptParagraph[],
+export function withMarkers<P extends { id: number }>(
+	paragraphs: P[],
 	markers: readonly TranscriptMarker[]
-): TranscriptItem[] {
+): TranscriptItem<P>[] {
 	if (!markers.length) return paragraphs.map((paragraph) => ({ kind: 'paragraph', paragraph }));
 	const ordered = [...markers].sort((a, b) => a.id - b.id);
-	const items: TranscriptItem[] = [];
+	const items: TranscriptItem<P>[] = [];
 	let next = 0;
 	for (const paragraph of paragraphs) {
 		while (next < ordered.length && ordered[next].id < paragraph.id) {
@@ -102,7 +104,8 @@ export function createItemReuse(): (items: TranscriptItem[]) => TranscriptItem[]
 				before.sourceText === now.sourceText &&
 				before.origin === now.origin &&
 				before.lane === now.lane &&
-				before.language === now.language;
+				before.language === now.language &&
+				before.played === now.played;
 			const chosen = old && same ? old : item;
 			next.set(now.id, chosen);
 			return chosen;
@@ -152,8 +155,9 @@ function timedTranscript(
 			// One line per part: a line break, a blank one above all, would end the cue.
 			const oneLine = (value: string) => escape(value.trim().replace(/\s*\r?\n\s*/g, ' '));
 			const text = oneLine(line.text);
-			const origin = escape(speakerLabel(labels, line));
-			const payload = format === 'vtt' ? `<v ${origin}>${text}</v>` : `[${origin}] ${text}`;
+			const speaker = escape(speakerLabel(labels, line));
+			const named = format === 'vtt' ? `<v ${speaker}>${text}</v>` : `[${speaker}] ${text}`;
+			const payload = speaker ? named : text;
 			// The original speech as the cue's second line, in italics, the way bilingual
 			// subtitles are usually set. Both players and editors take `<i>` in either format.
 			const source = oneLine(originalOf(line, original));
@@ -198,6 +202,25 @@ export interface TranscriptParagraph {
 	language?: TargetLanguage;
 	/** Which of the session's languages: the second never repeats the original speech. */
 	lane: Lane;
+	/** What it was played from, when it was not heard. */
+	played?: TranscriptLine['played'];
+	/** When it began, as its first line's `startMs`, and when its last line ended; absent when
+	 *  that line has no timing. */
+	startMs?: number;
+	endMs?: number;
+}
+
+/** What the sources are called, and the built-in demonstration. */
+type SpeakerNames = Record<Origin | 'demo', string>;
+
+/** Who speaks a line, by where it was heard. Nobody in a recording: everyone in it comes from the
+ *  one file, and a name on every subtitle would only be in the way. */
+export function speakerName(
+	names: SpeakerNames,
+	{ origin, played }: Pick<TranscriptLine, 'origin' | 'played'>
+): string {
+	if (played === 'recording') return '';
+	return names[played ?? origin];
 }
 
 /** What the saved file calls each audio source, and what it calls itself. Passed in rather
@@ -205,9 +228,11 @@ export interface TranscriptParagraph {
  *  document it writes still follows the interface language. */
 export interface TranscriptLabels {
 	title: string;
-	origin: Record<Origin, string>;
-	/** What introduces the original speech in a bilingual text or Markdown export. */
+	origin: SpeakerNames;
+	/** What introduces the original speech in a bilingual export. */
 	original: string;
+	/** What stands beside it in a Word document. */
+	translation: string;
 	/** A caption language's name, for a transcript in two of them. */
 	language?: (code: TargetLanguage) => string;
 	/** BCP 47 tag for the header's timestamp. */
@@ -219,8 +244,9 @@ export interface TranscriptLabels {
 /** English, for tests and for any caller with nothing better to pass. */
 export const DEFAULT_LABELS: TranscriptLabels = {
 	title: 'Live captions transcript',
-	origin: { microphone: 'Room', system: 'Remote' },
+	origin: { microphone: 'Room', system: 'Remote', demo: 'Demo' },
 	original: 'Original',
+	translation: 'Translation',
 	tag: 'en-GB',
 	section: (n) => `Section ${n}`
 };
@@ -228,9 +254,15 @@ export const DEFAULT_LABELS: TranscriptLabels = {
 export interface TranscriptOptions {
 	/** Write the original speech under each translation. Lines without any are unchanged. */
 	original?: boolean;
-	/** The operator's markers: a heading in text and Markdown, a NOTE in WebVTT, nothing in
+	/** Write when each paragraph begins beside its speaker, in text and Markdown. The timed
+	 *  formats have the time of every line in any case. */
+	times?: boolean;
+	/** The operator's markers: a heading in text, Markdown and Word, a NOTE in WebVTT, nothing in
 	 *  SRT. */
 	markers?: readonly TranscriptMarker[];
+	/** The language of a paragraph whose session had only one, where it is known. Word checks
+	 *  spelling by it. */
+	languageOf?: (paragraph: TranscriptParagraph) => string | undefined;
 }
 
 /** Whether any line carries original speech, which is what makes a bilingual export
@@ -239,14 +271,11 @@ export function hasOriginalSpeech(lines: TranscriptLine[]): boolean {
 	return lines.some((line) => line.sourceText.trim() !== '');
 }
 
-/** A source's label, with its caption language when the line records one. */
-function speakerLabel(
-	labels: TranscriptLabels,
-	line: { origin: Origin; language?: TargetLanguage }
-): string {
-	const origin = labels.origin[line.origin];
-	if (!line.language) return origin;
-	return `${origin} · ${labels.language?.(line.language) ?? line.language.toUpperCase()}`;
+/** A line's speaker, with its caption language when the line records one. */
+function speakerLabel(labels: TranscriptLabels, line: TranscriptLine): string {
+	const speaker = speakerName(labels.origin, line);
+	if (!line.language) return speaker;
+	return `${speaker} · ${labels.language?.(line.language) ?? line.language.toUpperCase()}`;
 }
 
 /** The original speech worth writing beside a line: only when asked, and only once — the
@@ -316,12 +345,14 @@ function groupStream(
 			last &&
 			last.origin === line.origin &&
 			last.language === line.language &&
+			last.played === line.played &&
 			!pause &&
 			last.text.length + text.length + 1 <= 600
 		) {
 			last.text += ` ${text}`;
 			if (sourceText)
 				last.sourceText = last.sourceText ? `${last.sourceText} ${sourceText}` : sourceText;
+			if (line.endMs !== undefined) last.endMs = line.endMs;
 		} else
 			paragraphs.push({
 				id: line.id,
@@ -329,7 +360,10 @@ function groupStream(
 				text,
 				sourceText,
 				lane,
-				...(line.language ? { language: line.language } : {})
+				...(line.language ? { language: line.language } : {}),
+				...(line.played ? { played: line.played } : {}),
+				...(line.startMs === undefined ? {} : { startMs: line.startMs }),
+				...(line.endMs === undefined ? {} : { endMs: line.endMs })
 			});
 		previousEnd = line.endMs;
 	}
@@ -351,10 +385,10 @@ function sections(paragraphs: TranscriptParagraph[]) {
 /** Produce a chronological, portable transcript without depending on Svelte or Tauri. */
 export function formatTranscript(
 	newestFirst: TranscriptLine[],
-	format: TranscriptFormat,
+	format: TextFormat,
 	createdAt = new Date(),
 	labels: TranscriptLabels = DEFAULT_LABELS,
-	{ original = false, markers = [] }: TranscriptOptions = {}
+	{ original = false, times = false, markers = [] }: TranscriptOptions = {}
 ): string {
 	if (format === 'srt' || format === 'vtt')
 		return timedTranscript(newestFirst, format, labels, original, markers);
@@ -363,8 +397,14 @@ export function formatTranscript(
 	if (!parts.length && markers.length) parts.push({ language: undefined, paragraphs: [] });
 	const languageName = (language: TargetLanguage) =>
 		labels.language?.(language) ?? language.toUpperCase();
-	// Within a section the language is its heading, so paragraphs name only their source.
-	const label = (p: TranscriptParagraph) => labels.origin[p.origin];
+	// Who speaks a paragraph and when it began, on a line above it. Within a section the language is
+	// its heading, so it is not said here. The time is written as a marker's is, so that both are
+	// looked up the same way.
+	const above = (p: TranscriptParagraph, emphasis: string) => {
+		const speaker = speakerName(labels.origin, p);
+		const time = times && p.startMs !== undefined ? markerTime(p.startMs) : '';
+		return [speaker && emphasis + speaker + emphasis, time].filter(Boolean).join(' · ');
+	};
 	// Every section shows every marker, so a document in two languages has each talk's start in
 	// both; the numbers are the document's, so a blank marker has the same one in both.
 	const title = (marker: TranscriptMarker, number: number) =>
@@ -379,7 +419,11 @@ export function formatTranscript(
 						if (item.kind === 'marker') return `--- ${title(item.marker, item.number)} ---\n`;
 						const p = item.paragraph;
 						const source = originalOf(p, original);
-						return `${label(p)}\n${p.text}\n` + (source ? `${labels.original}: ${source}\n` : '');
+						const heading = above(p, '');
+						return (
+							`${heading && `${heading}\n`}${p.text}\n` +
+							(source ? `${labels.original}: ${source}\n` : '')
+						);
 					})
 					.join('\n');
 				return heading + body;
@@ -401,8 +445,9 @@ export function formatTranscript(
 						if (item.kind === 'marker') return `\n${level} ${title(item.marker, item.number)}\n`;
 						const p = item.paragraph;
 						const source = originalOf(p, original);
+						const heading = above(p, '**');
 						return (
-							`\n**${label(p)}**\n\n${p.text}\n` +
+							`${heading && `\n${heading}\n`}\n${p.text}\n` +
 							(source ? `\n> *${labels.original}:* ${source}\n` : '')
 						);
 					})
@@ -416,6 +461,6 @@ export function formatTranscript(
 export function transcriptFilename(createdAt: Date, format: TranscriptFormat): string {
 	const pad = (value: number) => String(value).padStart(2, '0');
 	const stamp = `${createdAt.getFullYear()}${pad(createdAt.getMonth() + 1)}${pad(createdAt.getDate())}-${pad(createdAt.getHours())}${pad(createdAt.getMinutes())}${pad(createdAt.getSeconds())}`;
-	const extension = { markdown: 'md', text: 'txt', vtt: 'vtt', srt: 'srt' }[format];
+	const extension = { markdown: 'md', docx: 'docx', text: 'txt', vtt: 'vtt', srt: 'srt' }[format];
 	return `transcript-${stamp}.${extension}`;
 }

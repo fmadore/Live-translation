@@ -9,9 +9,9 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{ServerEvent, SessionUpdate};
 use crate::realtime::{
-    CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, ReportedUsage,
-    Signal, TurnAccumulator, bearer_request, ends_sentence, idle_keepalive, parse_or_log,
-    provider_error, ws_url,
+    AUDIO_IDLE_AFTER, CaptionUpdate, FATAL_WORDING, Keepalive, MessageControl, MessageOutcome,
+    RealtimeProtocol, ReportedUsage, SILENCE_AFTER_AUDIO, Signal, TurnAccumulator, bearer_request,
+    ends_sentence, idle_keepalive, parse_or_log, provider_error, ws_url,
 };
 use crate::types::Origin;
 
@@ -112,6 +112,7 @@ impl RealtimeProtocol for MistralClient {
     const NAME: &'static str = "Mistral";
     const AUDIO_FRAME: (&'static str, &'static str) =
         (r#"{"type":"input_audio.append","audio":""#, r#""}"#);
+    const APPENDS: bool = true;
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -153,6 +154,17 @@ impl RealtimeProtocol for MistralClient {
     /// November 2026 on the system source of a quiet meeting). Silence goes out well before.
     fn keepalive(&self) -> Option<Keepalive> {
         Some(idle_keepalive())
+    }
+
+    fn audio_idle_after(&self) -> Option<Duration> {
+        Some(AUDIO_IDLE_AFTER)
+    }
+
+    /// A word is written once a streaming delay of audio has followed it, and turn detection
+    /// needs half a second of silence to end the turn. 3.1's `input_audio.flush_now` would ask for
+    /// the words at once, but nothing says that it works beside turn detection.
+    fn silence_after_audio(&self) -> Duration {
+        SILENCE_AFTER_AUDIO
     }
 
     fn closing_json(&mut self) -> Result<Vec<String>> {
@@ -284,9 +296,8 @@ impl RealtimeProtocol for MistralClient {
 
     /// Text can stall for longer than the idle boundary in the middle of a sentence. When turn
     /// detection says the speaker is still talking and the text has not ended a sentence, the
-    /// line stays open; a sentence that has ended still closes at the boundary, so a speaker
-    /// who never pauses for a turn end does not make one endless line. An empty turn holds
-    /// nothing open: after `MAX_HOLD` closed an unpunctuated line, turn detection can still say
+    /// line stays open; a sentence that has ended still closes at the boundary, though the turn
+    /// goes on. An empty turn holds nothing open: after `MAX_HOLD` closed an unpunctuated line, turn detection can still say
     /// mid-turn, and a Pause or Stop in a quiet room would wait for words that are not coming.
     fn keeps_turn_open(&self, acc: &TurnAccumulator) -> bool {
         !acc.is_empty() && self.mid_turn && !ends_sentence(&acc.text)
@@ -297,17 +308,7 @@ impl RealtimeProtocol for MistralClient {
 /// billing, or auth failures, which stay fatal).
 fn is_context_window_error(error: &serde_json::Value) -> bool {
     let text = error.to_string().to_lowercase();
-    let blocked = [
-        "quota",
-        "billing",
-        "payment",
-        "credit",
-        "api key",
-        "api_key",
-        "unauthorized",
-        "unauthenticated",
-    ];
-    if blocked.iter().any(|word| text.contains(word)) {
+    if FATAL_WORDING.iter().any(|word| text.contains(word)) {
         return false;
     }
     [
@@ -325,7 +326,7 @@ fn is_context_window_error(error: &serde_json::Value) -> bool {
 mod tests {
     use super::*;
     use crate::realtime::Signal;
-    use crate::realtime::test_support::{Emitted, Harness, handshake};
+    use crate::realtime::test_support::{Client, Emitted, Harness, handshake, interim, show};
 
     fn config(api_key: &str) -> MistralConfig {
         MistralConfig {
@@ -724,34 +725,21 @@ mod tests {
             MessageControl::Handover { time_left: None }
         ));
 
-        // Quota/billing wording mentioning tokens stays fatal even mid-session.
-        let quota = r#"{"type":"error","error":{"code":429,"message":"Monthly token limit quota exceeded"}}"#;
-        assert!(matches!(h.send(quota).control, MessageControl::Fatal(_)));
+        // A limit that a fresh session would meet again stays fatal even mid-session.
+        for word in FATAL_WORDING {
+            let message = format!("Monthly token limit: {word}");
+            let error =
+                format!(r#"{{"type":"error","error":{{"code":429,"message":"{message}"}}}}"#);
+            let control = h.send(&error).control;
+            assert!(
+                matches!(control, MessageControl::Fatal(_)),
+                "{word}: {control:?}"
+            );
+        }
 
         // A fresh session resets `setup_done` so setup-time overflow is fatal again.
         h.send(r#"{"type":"session.created"}"#);
         assert!(matches!(h.send(overflow).control, MessageControl::Fatal(_)));
-    }
-
-    /// Records what `run_session` reports, with when, for the live check below.
-    struct Live(std::sync::mpsc::Sender<(std::time::Instant, String, bool)>);
-
-    impl crate::realtime::Events for Live {
-        fn caption(&self, caption: crate::types::Caption<'_>) {
-            let event = (
-                std::time::Instant::now(),
-                caption.text.to_string(),
-                caption.final_,
-            );
-            let _ = self.0.send(event);
-        }
-
-        fn status(&self, update: crate::types::StatusUpdate) {
-            if let Some(error) = update.message {
-                let detail = format!("{:?}: {}", update.state, error.detail.unwrap_or_default());
-                let _ = self.0.send((std::time::Instant::now(), detail, false));
-            }
-        }
     }
 
     /// The French recording through the real runner, with Realtime 3 accepting turn detection
@@ -761,60 +749,37 @@ mod tests {
     #[tokio::test]
     #[ignore = "streams the bundled fixture to Mistral and bills the key; run with --ignored"]
     async fn realtime_3_closes_a_sentence_at_its_detected_end() {
-        use crate::audio::fixture::load_fixture;
-        use crate::audio::{AudioChunk, chunk_samples, resample::f32_to_pcm16_le};
-
         let _ = dotenvy::dotenv();
         let mut config = config(
             &std::env::var("MISTRAL_API_KEY")
                 .expect("set MISTRAL_API_KEY, or copy .env.example to .env at the repo root"),
         );
         config.context_bias = vec!["Voxtral".into(), "sous-titres".into()];
-        let samples = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-fr.wav"))
-            .expect("the bundled rehearsal fixture should load");
+        let speech = crate::audio::fixture::load_fixture(std::path::Path::new(
+            "resources/fixtures/rehearsal-fr.wav",
+        ))
+        .expect("the bundled rehearsal fixture should load");
 
-        let (events, recorded) = std::sync::mpsc::channel();
-        let (audio, audio_rx) = tokio::sync::mpsc::channel(5);
-        let (_pause, pause_rx) = tokio::sync::watch::channel(false);
-        let cancel = tokio_util::sync::CancellationToken::new();
-        let session = tokio::spawn(crate::realtime::run_session(
-            Live(events),
-            config.into_client(),
-            audio_rx,
-            cancel.clone(),
-            crate::timing::SessionClock::start(),
-            pause_rx,
-            crate::realtime::Track::default(),
-        ));
-        // At the pace of speech: a recording sent at once is not what a room sounds like.
-        for chunk in samples.chunks(chunk_samples(16_000)) {
-            let mut pcm_le = Vec::new();
-            f32_to_pcm16_le(chunk, &mut pcm_le);
-            audio.send(AudioChunk { pcm_le }).await.unwrap();
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
-        cancel.cancel();
-        session.await.unwrap();
+        let started = tokio::time::Instant::now();
+        let client = Client::start(config.into_client());
+        client.play(&speech, 16_000).await;
+        let reports = client.stop().await;
 
-        let events: Vec<_> = recorded.try_iter().collect();
-        let finals: Vec<_> = events.iter().filter(|(_, _, final_)| *final_).collect();
-        for (at, text, _) in &finals {
-            println!("{:>12?} {text}", at.duration_since(events[0].0));
-        }
+        let lines = show(&reports, started);
         assert!(
-            finals.len() >= 2,
-            "expected the first sentence as a caption of its own: {events:#?}"
+            lines.len() >= 2,
+            "expected the first sentence as a caption of its own: {reports:#?}"
         );
-        for (_, text, _) in &finals {
+        for text in lines.iter().filter_map(|report| report.line()) {
             assert!(ends_sentence(text), "cut mid-sentence: {text}");
         }
-        let (closed, first, _) = finals[0];
+        let first = lines[0].line().unwrap();
         assert!(first.contains("en direct"), "{first}");
-        let (spoken, _, _) = events
+        let spoken = reports
             .iter()
-            .rfind(|(at, text, final_)| !final_ && at < closed && text == first)
+            .rfind(|report| report.at < lines[0].at && report.event == interim(first))
             .expect("the sentence was shown before it was closed");
-        let after = closed.duration_since(*spoken);
+        let after = lines[0].at - spoken.at;
         println!("closed {after:?} after its last word");
         assert!(
             after < FINALIZE_AFTER,

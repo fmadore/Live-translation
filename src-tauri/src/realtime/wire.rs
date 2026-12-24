@@ -44,6 +44,17 @@ pub fn idle_keepalive_at(after: Duration, sample_rate: u32, duration_ms: usize) 
     }
 }
 
+/// `RealtimeProtocol::audio_idle_after` where the provider names no figure of its own: capture
+/// delivers a chunk every 100 ms, so half a second without one is not a late chunk.
+pub const AUDIO_IDLE_AFTER: Duration = Duration::from_millis(500);
+
+/// `RealtimeProtocol::silence_after_audio` for the three providers that take silence: more than
+/// any of them is known to wait for. Mistral writes a word its streaming delay after it, half a
+/// second unless `MISTRAL_TARGET_STREAMING_DELAY_MS` asks for up to 2.4 seconds; Qwen's server
+/// ends a response after 2.5 seconds of silence; DeepL does not say what makes it conclude a
+/// sentence.
+pub const SILENCE_AFTER_AUDIO: Duration = Duration::from_secs(3);
+
 /// `wss://{host}{path}`, or plain `ws` in the tests for the loopback servers they run, which speak
 /// no TLS. Never in a build that ships: the key goes in the handshake.
 pub fn ws_url(host: &str, path: &str) -> String {
@@ -112,7 +123,7 @@ impl Verdict {
 
 /// Wording that no reconnect fixes, whatever code it comes under: a 429 is also how an exhausted
 /// quota or plan limit is reported, and a "try again" close can carry a rejected key.
-const FATAL_WORDING: [&str; 9] = [
+pub const FATAL_WORDING: [&str; 9] = [
     "quota",
     "billing",
     "payment",

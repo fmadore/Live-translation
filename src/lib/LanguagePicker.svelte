@@ -141,31 +141,44 @@
 		if (!root.contains(event.relatedTarget as Node)) close();
 	}}
 >
-	<input
-		bind:this={input}
-		role="combobox"
-		aria-label={label ?? $t.usability.language}
-		aria-expanded={open}
-		aria-controls={`${id}-list`}
-		aria-activedescendant={open && active !== undefined ? optionId(active) : undefined}
-		aria-autocomplete="list"
-		aria-invalid={!!error}
-		aria-describedby={`${id}-help${error ? ` ${id}-error` : ''}`}
-		{disabled}
-		value={open && edited ? query : display}
-		autocomplete="off"
-		spellcheck="false"
-		onclick={show}
-		onfocus={show}
-		onkeydown={keydown}
-		oninput={(event) => {
-			open = true;
-			edited = true;
-			query = event.currentTarget.value;
-			// The best match leads, and stays active if a pin then reorders the list.
-			chosen = rows[0]?.code;
-		}}
-	/>
+	<span class="ui-select">
+		<input
+			bind:this={input}
+			role="combobox"
+			aria-label={label ?? $t.usability.language}
+			aria-expanded={open}
+			aria-controls={`${id}-list`}
+			aria-activedescendant={open && active !== undefined ? optionId(active) : undefined}
+			aria-autocomplete="list"
+			aria-invalid={!!error}
+			aria-describedby={`${id}-help${error ? ` ${id}-error` : ''}`}
+			{disabled}
+			value={open && edited ? query : display}
+			autocomplete="off"
+			spellcheck="false"
+			onclick={show}
+			onfocus={show}
+			onkeydown={keydown}
+			oninput={(event) => {
+				open = true;
+				edited = true;
+				query = event.currentTarget.value;
+				// The best match leads, and stays active if a pin then reorders the list.
+				chosen = rows[0]?.code;
+			}}
+		/>
+		<svg
+			width="0.75rem"
+			height="0.75rem"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			aria-hidden="true"
+		>
+			<path d="m6 9 6 6 6-6" />
+		</svg>
+	</span>
 	<!-- Kept in the DOM so `aria-describedby` always resolves for screen readers, and shown
 	     visually only while the list is open so two pickers do not repeat the same help text. -->
 	<p class="hint" class:sr-only={!open} id={`${id}-help`}>{$t.language.searchHint}</p>
@@ -274,7 +287,7 @@
 		width: 100%;
 		min-width: 0;
 		min-height: var(--control-md);
-		padding: var(--space-2) var(--space-3);
+		padding: var(--space-2) var(--space-6) var(--space-2) var(--space-3);
 		color: var(--text-secondary);
 		background: var(--surface-1);
 		border: 1px solid var(--line-strong);

@@ -1,0 +1,1135 @@
+<!doctype html>
+<!--
+	The home page in German. The notes at the top of ../index.html hold for it too: change the
+	pages of the three languages together. src/lib/homePages.test.ts holds them to the same parts,
+	links, pictures, rates and dates, in the same order.
+-->
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="light dark" />
+		<title>Live Translation &amp; Subtitles: Live-Untertitel für Windows, Mac und Linux</title>
+		<meta
+			name="description"
+			content="Kostenlose Live-Untertitel über Besprechungen, Vorträgen, Anrufen und Folien. Transkribieren Sie offline mit Whisper in 99 Sprachen oder mit Cohere Transcribe in 14, übersetzen Sie lokal ins Englische oder nutzen Sie Ihren eigenen API-Schlüssel."
+		/>
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="Live Translation &amp; Subtitles" />
+		<meta
+			property="og:description"
+			content="Kostenlose Live-Untertitel über Besprechungen, Anrufen und Folien: offline mit Whisper oder Cohere Transcribe oder live übersetzt mit Ihrem eigenen API-Schlüssel von Gemini, OpenAI, DeepL oder Qwen."
+		/>
+		<meta
+			property="og:image"
+			content="https://live-translation.frederickmadore.com/assets/social-card.jpg"
+		/>
+		<meta property="og:image:width" content="1280" />
+		<meta property="og:image:height" content="640" />
+		<meta
+			property="og:image:alt"
+			content="Live Translation &amp; Subtitles: Metallstäbe in Form einer Schallwelle legen sich zu Zeilen gläserner Untertitel."
+		/>
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta property="og:url" content="https://live-translation.frederickmadore.com/de/" />
+		<meta property="og:site_name" content="Live Translation &amp; Subtitles" />
+		<meta property="og:locale" content="de_DE" />
+		<meta property="og:locale:alternate" content="en_GB" />
+		<meta property="og:locale:alternate" content="fr_FR" />
+		<meta name="author" content="Frédérick Madore" />
+		<link rel="canonical" href="https://live-translation.frederickmadore.com/de/" />
+		<link rel="alternate" hreflang="en" href="https://live-translation.frederickmadore.com/" />
+		<link rel="alternate" hreflang="fr" href="https://live-translation.frederickmadore.com/fr/" />
+		<link rel="alternate" hreflang="de" href="https://live-translation.frederickmadore.com/de/" />
+		<link
+			rel="alternate"
+			hreflang="x-default"
+			href="https://live-translation.frederickmadore.com/"
+		/>
+		<!--
+			Structured data for search results: the site and the app. Keep it to what the page says
+			(free, Windows 11, macOS 15 on Apple silicon and Linux, the Store and GitHub downloads); no
+			version number or rating, which would go stale or could not be backed up.
+		-->
+		<script type="application/ld+json">
+			{
+				"@context": "https://schema.org",
+				"@graph": [
+					{
+						"@type": "WebPage",
+						"@id": "https://live-translation.frederickmadore.com/de/",
+						"url": "https://live-translation.frederickmadore.com/de/",
+						"name": "Live Translation & Subtitles",
+						"inLanguage": "de",
+						"isPartOf": { "@id": "https://live-translation.frederickmadore.com/#website" },
+						"publisher": { "@id": "https://www.frederickmadore.com/#person" }
+					},
+					{
+						"@type": "Person",
+						"@id": "https://www.frederickmadore.com/#person",
+						"name": "Frédérick Madore",
+						"url": "https://www.frederickmadore.com/"
+					},
+					{
+						"@type": "SoftwareApplication",
+						"name": "Live Translation & Subtitles",
+						"url": "https://live-translation.frederickmadore.com/",
+						"description": "Kostenlose Live-Untertitel über Besprechungen, Vorträgen, Anrufen und Folien. Transkribieren Sie offline mit Whisper in 99 Sprachen oder mit Cohere Transcribe in 14, übersetzen Sie lokal ins Englische oder nutzen Sie Ihren eigenen API-Schlüssel von Google Gemini, OpenAI, DeepL, Qwen oder Mistral.",
+						"applicationCategory": "MultimediaApplication",
+						"operatingSystem": "Windows 11, macOS 15, Linux",
+						"image": "https://live-translation.frederickmadore.com/assets/social-card.jpg",
+						"installUrl": [
+							"https://apps.microsoft.com/detail/9PFB8LR3RR9X",
+							"https://apps.apple.com/app/live-translation-subtitles/id6831243754"
+						],
+						"downloadUrl": "https://github.com/fmadore/Live-translation/releases/latest",
+						"license": "https://opensource.org/licenses/MIT",
+						"isAccessibleForFree": true,
+						"offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+						"author": { "@id": "https://www.frederickmadore.com/#person" }
+					}
+				]
+			}
+		</script>
+		<link rel="icon" href="../favicon.ico" sizes="any" />
+		<link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+		<link rel="stylesheet" href="../assets/site.css" />
+		<link rel="stylesheet" href="../assets/home.css" />
+		<script src="../assets/site.js" defer></script>
+	</head>
+	<body>
+		<a class="skip" href="#main">Zum Inhalt springen</a>
+		<div class="sticky-top">
+			<div class="masthead">
+				<header class="wrap top">
+					<a class="logo" href="./" aria-label="Live Translation &amp; Subtitles, Startseite">
+						<svg viewBox="0 0 1024 1024" aria-hidden="true">
+							<rect width="1024" height="1024" rx="224" fill="#111419" />
+							<g fill="none" stroke-width="72" stroke-linecap="round" stroke-linejoin="round">
+								<path
+									stroke="#5ad1a0"
+									d="M184 496 C222 496 232 344 280 344 C330 344 340 648 390 648 C436 648 444 428 486 428 C524 428 530 544 562 544 C586 544 592 496 620 496 L840 496"
+								/>
+								<path stroke="#e9ebef" d="M500 680 L840 680" />
+							</g>
+						</svg>
+						<span>Live Translation &amp; Subtitles</span>
+					</a>
+					<nav aria-label="Abschnitte">
+						<ul>
+							<li class="wide"><a href="#features">Funktionen</a></li>
+							<li class="wide"><a href="#tour">Rundgang</a></li>
+							<li class="wide"><a href="#engines">Engines und Kosten</a></li>
+							<li><a href="#privacy">Datenschutz</a></li>
+							<li><a href="#guides">Anleitungen</a></li>
+							<li><a href="#download">Download</a></li>
+						</ul>
+					</nav>
+				</header>
+			</div>
+		</div>
+		<div class="brand">
+			<div class="wrap hero">
+				<div>
+					<nav class="languages" aria-label="Sprache">
+						<a href="../" lang="en" hreflang="en">English</a>
+						<a href="../fr/" lang="fr" hreflang="fr">Français</a>
+						<a href="./" lang="de" aria-current="page">Deutsch</a>
+					</nav>
+					<h1>
+						Live-Untertitel für <em>Besprechungen, Vorträge, Videoanrufe</em> und Präsentationen.
+					</h1>
+					<p class="intro">
+						Whisper oder Cohere Transcribe läuft lokal auf Ihrem Computer: Laden Sie einmal ein
+						Modell herunter und untertiteln Sie offline, ohne Konto und ohne Abo. Liest Ihr Publikum
+						eine andere Sprache, nutzen Sie für die Live-Übersetzung Ihren eigenen API-Schlüssel von
+						Google Gemini, OpenAI, DeepL oder Qwen.
+					</p>
+					<div class="get">
+						<a
+							class="badge"
+							href="https://apps.microsoft.com/detail/9PFB8LR3RR9X?referrer=appbadge&amp;mode=direct"
+						>
+							<img
+								src="https://get.microsoft.com/images/de%20dark.svg"
+								alt="Vom Microsoft Store herunterladen"
+								width="233"
+								height="56"
+							/>
+						</a>
+						<a
+							class="badge"
+							href="https://apps.apple.com/app/live-translation-subtitles/id6831243754"
+						>
+							<img
+								src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-mac-app-store/black/de-de"
+								alt="Laden im Mac App Store"
+								width="219"
+								height="56"
+							/>
+						</a>
+						<a
+							class="download-button"
+							href="https://github.com/fmadore/Live-translation/releases/latest"
+							data-asset="_amd64.AppImage"
+						>
+							<strong>Für Linux herunterladen</strong>
+							<span>AppImage · x64 · .deb und .rpm weiter unten</span>
+						</a>
+					</div>
+					<ul class="facts" aria-label="Auf einen Blick">
+						<li>Kostenlos, mit allen Funktionen</li>
+						<li>Windows 11, x64 und ARM64</li>
+						<li>macOS auf Apple-Chips</li>
+						<li>Linux x64: AppImage, .deb, .rpm</li>
+						<li>Oberfläche auf Deutsch, Englisch und Französisch</li>
+					</ul>
+					<p class="byline">
+						Entwickelt von
+						<a href="https://www.frederickmadore.com/" rel="author">Frédérick Madore</a>, kostenlos
+						und quelloffen.
+					</p>
+				</div>
+				<figure class="hero-art">
+					<img
+						src="../assets/tour/de/2-overlay.webp"
+						width="1920"
+						height="1080"
+						alt="Eine Folie mit dem Titel Gemeinschaftsgärten, darauf im unteren Teil die Untertitel des Overlays, weiß auf einem schwarzen Balken."
+						fetchpriority="high"
+					/>
+				</figure>
+			</div>
+		</div>
+
+		<main id="main">
+			<section id="features" aria-labelledby="features-title">
+				<div class="wrap">
+					<p class="kicker">Was die App macht</p>
+					<h2 id="features-title">Untertitel im Blickfeld, in der Sprache Ihres Publikums</h2>
+					<p class="lede">
+						Halten Sie das Gesprochene für alle im Raum oder im Anruf auf dem Bildschirm lesbar, ob
+						offline mit Whisper oder Cohere Transcribe oder live übersetzt für ein mehrsprachiges
+						Publikum.
+					</p>
+					<div class="cards">
+						<article class="card">
+							<span class="mark" aria-hidden="true"></span>
+							<h3>Offline-Untertitel</h3>
+							<p>
+								Wählen Sie ein Whisper-Modell und eine von 99 gesprochenen Sprachen, oder lassen Sie
+								die App die Sprache erkennen; in 14 davon ist Cohere Transcribe genauer und
+								schneller. Ist ein Modell installiert, läuft die Erkennung lokal, ohne Konto,
+								API-Schlüssel oder Internetverbindung, und Whisper nutzt die Grafikkarte, wenn es
+								kann.
+							</p>
+						</article>
+						<article class="card">
+							<span class="mark" aria-hidden="true"></span>
+							<h3>Übersetzung für Ihr Publikum</h3>
+							<p>
+								Whisper übersetzt offline ins Englische. Für andere Sprachen übersetzen Sie mit
+								Ihrem eigenen API-Schlüssel und Gemini (78 Sprachen), Qwen LiveTranslate (60), DeepL
+								(48) oder OpenAI (13). Zeigen Sie zwei Sprachen zugleich oder den Originaltext unter
+								der Übersetzung. Fällt eine Cloud-Engine mitten in der Veranstaltung aus, stellen
+								Sie diese Quelle mit einem Klick in derselben Sitzung auf Whisper oder Cohere um,
+								offline.
+							</p>
+						</article>
+						<article class="card">
+							<span class="mark" aria-hidden="true"></span>
+							<h3>Über allem</h3>
+							<p>
+								Die Untertitel schweben in einem transparenten Overlay über Folien, Anruf oder jeder
+								anderen App, und Klicks gehen direkt an das Fenster darunter. Das Overlay merkt sich
+								seinen Platz für jede Bildschirmanordnung, und mit einem Klick springen Sie zwischen
+								gespeicherten Positionen. Ein zweiter Bildschirm kann eigene Untertitel haben, in
+								derselben oder einer anderen Sprache.
+							</p>
+						</article>
+						<article class="card">
+							<span class="mark" aria-hidden="true"></span>
+							<h3>Ton nach Wahl</h3>
+							<p>
+								Hören Sie ein Raummikrofon, das Systemaudio Ihres Computers, eine einzelne Anwendung
+								(Windows und macOS) oder Mikrofon und Systemaudio zusammen.
+							</p>
+						</article>
+						<article class="card">
+							<span class="mark" aria-hidden="true"></span>
+							<h3>Auf den Raum abgestimmt</h3>
+							<p>
+								Stellen Sie Schriftart, Größe, Farben, Hintergrund und Lesetempo ein, in den Modi An
+								Fenster anpassen, Kompakt oder Ruhiger Lesemodus, auch für Schriften von rechts nach
+								links. Speichern Sie Profile für wiederkehrende Räume, und zeigen Sie in der Pause
+								einen Hinweis wie „Gleich geht es weiter“.
+							</p>
+						</article>
+						<article class="card">
+							<span class="mark" aria-hidden="true"></span>
+							<h3>Ein Transkript, das bleibt</h3>
+							<p>
+								Durchsuchen Sie das Live-Transkript und setzen Sie Marken, wenn ein neuer Vortrag
+								beginnt. Kopieren Sie die letzten 5, 10 oder 30 Minuten, exportieren Sie nach Word,
+								Markdown, reinem Text, SRT oder WebVTT, schalten Sie den lokalen Verlauf ein, um
+								frühere Sitzungen zu durchsuchen und wieder zu öffnen, oder nutzen Sie
+								<strong>Diktieren</strong> für eine schnelle Notiz von der Stimme in die
+								Zwischenablage, ohne Overlay und Transkript zu berühren.
+							</p>
+						</article>
+						<article class="card">
+							<span class="mark" aria-hidden="true"></span>
+							<h3>Auch für Aufnahmen</h3>
+							<p>
+								Machen Sie aus einem Interview, einem Vortrag oder einem Video ein Transkript mit
+								Zeiten, auf Ihrem Computer, ohne Schlüssel und ohne Kosten. Speichern Sie es als
+								Word-Dokument oder als Untertitel für das Video.
+							</p>
+						</article>
+						<article class="card">
+							<span class="mark" aria-hidden="true"></span>
+							<h3>Untertitel in Zoom</h3>
+							<p>
+								Senden Sie eine Untertitelsprache direkt in die Untertitelleiste eines
+								Zoom-Meetings, mit dem API-Token, das der Host kopiert. Die Teilnehmenden schalten
+								die Untertitel in Zoom ein und müssen nichts installieren.
+							</p>
+						</article>
+						<article class="card">
+							<span class="mark" aria-hidden="true"></span>
+							<h3>Sprachchat in Spielen</h3>
+							<p>
+								Folgen Sie einem Sprachchat in einer anderen Sprache, während Sie im Fenstermodus
+								oder randlos spielen. Das Overlay ist ein eigenes Fenster und greift nicht in das
+								Spiel ein.
+							</p>
+						</article>
+					</div>
+					<p class="small">
+						Aufnahmen, der Word-Export, Untertitel auf einem zweiten Bildschirm und sechs der
+						DeepL-Sprachen kommen mit der Version 2.7.0.
+					</p>
+				</div>
+			</section>
+
+			<section id="tour" class="tour" aria-labelledby="tour-title">
+				<div class="wrap">
+					<p class="kicker">Rundgang</p>
+					<h2 id="tour-title">Von der Einrichtung zum gespeicherten Transkript</h2>
+					<fieldset class="switch">
+						<legend>Bildschirmfotos von</legend>
+						<input type="radio" name="os" id="os-win" checked />
+						<label for="os-win">Windows</label>
+						<input type="radio" name="os" id="os-mac" />
+						<label for="os-mac">macOS</label>
+					</fieldset>
+					<ol class="steps">
+						<li>
+							<a class="shot shot-win" href="../assets/tour/de/1-whisper.webp">
+								<img
+									src="../assets/tour/de/1-whisper.webp"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="Die Einrichtung unter Windows nach einer Offline-Sitzung: Auf diesem Computer (Whisper oder Cohere Transcribe), Systemaudio, alle Prüfungen grün, darunter das Transkript."
+								/>
+							</a>
+							<a class="shot shot-mac" href="../assets/tour/mac/de/1-whisper.webp">
+								<img
+									src="../assets/tour/mac/de/1-whisper.webp"
+									width="1280"
+									height="800"
+									loading="lazy"
+									alt="Die Einrichtung auf einem Mac nach einer Offline-Sitzung: Auf diesem Computer (Whisper oder Cohere Transcribe), Systemaudio, alle Prüfungen grün, darunter das Transkript."
+								/>
+							</a>
+							<h3>Offline-Untertitel einrichten</h3>
+							<p>
+								Wählen Sie Whisper oder Cohere Transcribe auf Ihrem Computer und Ihre Audioquelle,
+								und starten Sie, sobald alle Prüfungen grün sind.
+							</p>
+						</li>
+						<li>
+							<a class="shot shot-win" href="../assets/tour/de/2-overlay.webp">
+								<img
+									src="../assets/tour/de/2-overlay.webp"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="Untertitel im durchklickbaren Overlay, während einer Sitzung unten auf einer Folie fixiert."
+								/>
+							</a>
+							<a class="shot shot-mac" href="../assets/tour/mac/de/2-overlay.webp">
+								<img
+									src="../assets/tour/mac/de/2-overlay.webp"
+									width="1280"
+									height="800"
+									loading="lazy"
+									alt="Untertitel im durchklickbaren Overlay über einer Folie auf einem Mac."
+								/>
+							</a>
+							<h3>Untertitel im Blick behalten</h3>
+							<p>
+								Lassen Sie einen transparenten, durchklickbaren Untertitelstreifen über Folien,
+								Anrufen oder Videos schweben.
+							</p>
+						</li>
+						<li>
+							<a class="shot shot-win" href="../assets/tour/de/3-bilingual.webp">
+								<img
+									src="../assets/tour/de/3-bilingual.webp"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="Eine Übersetzungssitzung mit Gemini ins Deutsche und Englische, mit dem französischen Originaltext über dem deutschen, den geschätzten Kosten und gespeicherten Overlay-Positionen in der linken Spalte."
+								/>
+							</a>
+							<a class="shot shot-mac" href="../assets/tour/mac/de/3-bilingual.webp">
+								<img
+									src="../assets/tour/mac/de/3-bilingual.webp"
+									width="1280"
+									height="800"
+									loading="lazy"
+									alt="Eine Übersetzungssitzung mit Gemini auf einem Mac ins Deutsche und Englische, mit dem französischen Originaltext über dem deutschen, den geschätzten Kosten und gespeicherten Overlay-Positionen in der linken Spalte."
+								/>
+							</a>
+							<h3>Zwei Sprachen und gespeicherte Positionen</h3>
+							<p>
+								Zeigen Sie zwei Übersetzungssprachen mit dem Originaltext, den geschätzten Kosten
+								und Ihren gespeicherten Positionen, einen Klick entfernt.
+							</p>
+						</li>
+						<li>
+							<a class="shot shot-win" href="../assets/tour/de/4-engines-glossary.webp">
+								<img
+									src="../assets/tour/de/4-engines-glossary.webp"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="Die Einrichtung der Übersetzung mit Cloud- und Offline-Engines, einer zweiten Untertitelsprache und der aufgeklappten Liste Namen und Begriffe."
+								/>
+							</a>
+							<a class="shot shot-mac" href="../assets/tour/mac/de/4-engines-glossary.webp">
+								<img
+									src="../assets/tour/mac/de/4-engines-glossary.webp"
+									width="1280"
+									height="800"
+									loading="lazy"
+									alt="Die Einrichtung der Übersetzung auf einem Mac mit Cloud- und Offline-Engines, dem Gemini-Schlüssel im Schlüsselbund, einer zweiten Untertitelsprache und der aufgeklappten Liste Namen und Begriffe."
+								/>
+							</a>
+							<h3>Engine und Glossar wählen</h3>
+							<p>
+								Wechseln Sie zwischen Gemini, OpenAI, DeepL, Qwen und Whisper offline, und ergänzen
+								Sie Namen und Begriffe, damit Namen und Abkürzungen stimmen.
+							</p>
+						</li>
+						<li>
+							<a class="shot shot-win" href="../assets/tour/de/5-transcript-markers.webp">
+								<img
+									src="../assets/tour/de/5-transcript-markers.webp"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="Der Tab Transkript während einer Sitzung, mit markierten Suchtreffern, einer Marke mit Uhrzeit, dem auf SRT gestellten Menü Exportieren und dem Formular für einen Hinweis im Overlay."
+								/>
+							</a>
+							<a class="shot shot-mac" href="../assets/tour/mac/de/5-transcript-markers.webp">
+								<img
+									src="../assets/tour/mac/de/5-transcript-markers.webp"
+									width="1280"
+									height="800"
+									loading="lazy"
+									alt="Der Tab Transkript während einer Sitzung auf einem Mac, mit markierten Suchtreffern, einer Marke mit Uhrzeit, dem auf SRT gestellten Menü Exportieren und dem Formular für einen Hinweis im Overlay."
+								/>
+							</a>
+							<h3>Suchen, Marken setzen, Pausen ankündigen</h3>
+							<p>
+								Durchsuchen Sie das Live-Transkript, setzen Sie Marken, exportieren Sie nach SRT
+								oder Markdown und zeigen Sie im Overlay einen Pausenhinweis.
+							</p>
+						</li>
+						<li>
+							<a class="shot shot-win" href="../assets/tour/de/6-zoom-captions.webp">
+								<img
+									src="../assets/tour/de/6-zoom-captions.webp"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="Das Fenster Untertitel in Zoom während einer Sitzung, mit dem verdeckten Feld für das API-Token, der Untertitelsprache und der Schaltfläche zum Teilen."
+								/>
+							</a>
+							<a class="shot shot-mac" href="../assets/tour/mac/de/6-zoom-captions.webp">
+								<img
+									src="../assets/tour/mac/de/6-zoom-captions.webp"
+									width="1280"
+									height="800"
+									loading="lazy"
+									alt="Das Fenster Untertitel in Zoom auf einem Mac während einer Sitzung, mit dem verdeckten Feld für das API-Token, der Sprachauswahl und der Schaltfläche zum Teilen."
+								/>
+							</a>
+							<h3>Direkt in Zoom teilen</h3>
+							<p>
+								Fügen Sie den Untertitel-Link des Hosts ein, um eine Untertitelsprache direkt in die
+								Untertitelleiste von Zoom zu senden – nur Text, niemals Ton.
+							</p>
+						</li>
+						<li>
+							<a class="shot shot-win" href="../assets/tour/de/7-appearance.webp">
+								<img
+									src="../assets/tour/de/7-appearance.webp"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="Die Untertitel-Einstellungen: Voreinstellungen, Größe, Schriftart, Farben und Kontrast, mit Vorschau auf einer hellen und einer dunklen Folie."
+								/>
+							</a>
+							<a class="shot shot-mac" href="../assets/tour/mac/de/7-appearance.webp">
+								<img
+									src="../assets/tour/mac/de/7-appearance.webp"
+									width="1280"
+									height="800"
+									loading="lazy"
+									alt="Die Untertitel-Einstellungen auf einem Mac: Voreinstellungen, Größe, Schriftart, Farben und Hintergrund, mit Vorschau auf einer hellen und einer dunklen Folie."
+								/>
+							</a>
+							<h3>Gut lesbar machen</h3>
+							<p>
+								Stellen Sie Größe, Schriftart, Farben und Kontrast ein, mit einer Vorschau der
+								Voreinstellungen auf einer hellen und einer dunklen Folie.
+							</p>
+						</li>
+						<li>
+							<a class="shot shot-win" href="../assets/tour/de/8-reading.webp">
+								<img
+									src="../assets/tour/de/8-reading.webp"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="Die Lese-Einstellungen: der Ruhige Lesemodus und die bearbeitbare Füllwortliste."
+								/>
+							</a>
+							<a class="shot shot-mac" href="../assets/tour/mac/de/8-reading.webp">
+								<img
+									src="../assets/tour/mac/de/8-reading.webp"
+									width="1280"
+									height="800"
+									loading="lazy"
+									alt="Die Lese-Einstellungen auf einem Mac: der Ruhige Lesemodus und die bearbeitbare Füllwortliste."
+								/>
+							</a>
+							<h3>Das Lesetempo einstellen</h3>
+							<p>
+								Wechseln Sie für eine ruhige Ansicht wie auf einem Teleprompter in den Ruhigen
+								Lesemodus, und blenden Sie Zögerlaute wie „äh“ und „ähm“ mit Ihrer eigenen Liste
+								aus.
+							</p>
+						</li>
+						<li>
+							<a class="shot shot-win" href="../assets/tour/de/9-history.webp">
+								<img
+									src="../assets/tour/de/9-history.webp"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="Der Transkriptverlauf: gespeicherte Sitzungen mit Titeln, Filtern, Schaltflächen zum Kopieren und Exportieren und der Vorschau einer Sitzung."
+								/>
+							</a>
+							<a class="shot shot-mac" href="../assets/tour/mac/de/9-history.webp">
+								<img
+									src="../assets/tour/mac/de/9-history.webp"
+									width="1280"
+									height="800"
+									loading="lazy"
+									alt="Der Transkriptverlauf auf einem Mac: betitelte Sitzungen mit Filtern, Schaltflächen zum Kopieren und Exportieren und der Vorschau einer Sitzung."
+								/>
+							</a>
+							<h3>Das Transkript behalten</h3>
+							<p>
+								Durchsuchen Sie gespeicherte Sitzungen, lesen Sie frühere Transkripte nach und
+								exportieren Sie sie als reinen Text, Markdown oder Untertitel mit Zeiten.
+							</p>
+						</li>
+						<li>
+							<a class="shot shot-win" href="../assets/tour/de/10-app-settings.webp">
+								<img
+									src="../assets/tour/de/10-app-settings.webp"
+									width="1920"
+									height="1080"
+									loading="lazy"
+									alt="Die App-Einstellungen: der Infobereich, die Kostenbremse für Cloud-Sitzungen (Pause bei Stille, Warnung bei Kosten oder Dauer) und die Tastenkombinationen."
+								/>
+							</a>
+							<a class="shot shot-mac" href="../assets/tour/mac/de/10-app-settings.webp">
+								<img
+									src="../assets/tour/mac/de/10-app-settings.webp"
+									width="1280"
+									height="800"
+									loading="lazy"
+									alt="Die App-Einstellungen auf einem Mac: die Menüleiste, die Kostenbremse für Cloud-Sitzungen (Pause bei Stille, Warnung bei Kosten oder Dauer) und die Tastenkombinationen."
+								/>
+							</a>
+							<h3>Cloud-Kosten im Griff</h3>
+							<p>
+								Lassen Sie stille Cloud-Sitzungen automatisch pausieren, sich bei Kosten oder Dauer
+								warnen, die App im Infobereich weiterlaufen und steuern Sie Sitzungen mit der
+								Tastatur.
+							</p>
+						</li>
+					</ol>
+					<p class="small">
+						Die Bilder zeigen die Oberfläche von Version 2.6.0 (Dezember 2026). Gesprochen wird ein
+						erfundener Vortrag; keine echte Besprechung und kein API-Schlüssel sind zu sehen.
+					</p>
+				</div>
+			</section>
+
+			<section id="engines" aria-labelledby="engines-title">
+				<div class="wrap">
+					<p class="kicker">Engines und Kosten</p>
+					<h2 id="engines-title">Offline oder mit Ihrem eigenen Cloud-Schlüssel</h2>
+					<p class="lede">
+						Whisper und Cohere Transcribe laufen kostenlos auf Ihrem Computer. Cloud-Engines nutzen
+						Ihr eigenes Konto und Ihren API-Schlüssel, und der Anbieter rechnet direkt mit Ihnen ab;
+						die App verkauft keine Abos, Guthaben oder API-Zugänge.
+					</p>
+					<table class="engines">
+						<caption>
+							Ungefähre Kosten für eine Stunde einer Audioquelle, in US-Dollar, wie sie jeder
+							Anbieter an dem unter der Tabelle genannten Tag veröffentlicht hatte. Mikrofon und
+							Systemaudio zusammen oder eine zweite Untertitelsprache öffnen eine weitere Sitzung
+							und erhöhen die Kosten.
+						</caption>
+						<thead>
+							<tr>
+								<th scope="col">Engine</th>
+								<th scope="col">Was sie macht und in welchen Sprachen</th>
+								<th scope="col">Ungefähre Kosten pro Stunde</th>
+								<th scope="col">Wohin der Ton geht</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr class="row-local">
+								<th scope="row">
+									Whisper und Cohere Transcribe
+									<small>Offline, auf Ihrem Computer</small>
+									<span class="tag tag-free">Ohne Schlüssel</span>
+								</th>
+								<td data-label="Was sie macht">
+									<p>
+										Untertitel in der gesprochenen Sprache, live oder aus einer Aufnahme: 99
+										Sprachen oder automatische Erkennung. Übersetzung nur ins Englische, aus jeder
+										davon, mit Whisper.
+									</p>
+									<p>
+										Laden Sie einmal Tiny, Base, Small oder Large v3 Turbo von Whisper herunter
+										(etwa 31, 57, 182 oder 547 MB) oder Cohere Nano oder 2B (etwa 503 oder
+										1.340 MB), die genauesten in ihren 14 Sprachen.
+									</p>
+								</td>
+								<td data-label="Kosten pro Stunde"><span class="rate">Kostenlos</span></td>
+								<td data-label="Wohin der Ton geht">
+									Er bleibt auf Ihrem Computer. Sprache, die auf die Verarbeitung wartet, liegt in
+									einer temporären Datei, die automatisch gelöscht wird. Nur der Modelldownload geht
+									ins Internet, zu Hugging Face.
+								</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									Google Gemini
+									<small><a href="https://aistudio.google.com/api-keys">Schlüssel holen</a></small>
+								</th>
+								<td data-label="Was sie macht">
+									<p>
+										Übersetzung in 78 Sprachen mit
+										<a href="https://aistudio.google.com/docs/models/gemini-4-live-translate"
+											>Gemini 4 Live Translate</a
+										>
+										<span class="model mono">gemini-4-live-translate</span>
+									</p>
+									<p>
+										Untertitel in der gesprochenen Sprache, vom Modell erkannt oder von Ihnen
+										gewählt, mit
+										<a href="https://aistudio.google.com/docs/models/gemini-transcribe-live-1"
+											>Gemini Transcribe Live 1</a
+										>
+										<span class="model mono">gemini-transcribe-live-1</span>
+									</p>
+								</td>
+								<td data-label="Kosten pro Stunde">
+									<p><span class="rate">1,25–2,21 $</span> Übersetzung</p>
+									<p><span class="rate">0,23–0,38 $</span> Untertitel</p>
+								</td>
+								<td data-label="Wohin der Ton geht">
+									Direkt an Google gestreamt, mit Ihrem eigenen Schlüssel und nach den Bedingungen
+									von Google. Bei einem kostenlosen Schlüssel
+									<a href="https://aistudio.google.com/docs/terms"
+										>nutzt Google den Ton, um seine Produkte zu verbessern</a
+									>, und Menschen können ihn anhören, außer im EWR, in der Schweiz und im
+									Vereinigten Königreich.
+								</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									OpenAI
+									<small><a href="https://platform.openai.com/api-keys">Schlüssel holen</a></small>
+								</th>
+								<td data-label="Was sie macht">
+									<p>
+										Übersetzung in 13 Sprachen
+										<span class="model mono">gpt-realtime-translate</span>
+									</p>
+									<p>
+										Untertitel in der gesprochenen Sprache, vom Modell erkannt oder von Ihnen
+										gewählt
+										<span class="model mono">gpt-live-transcribe</span>
+									</p>
+								</td>
+								<td data-label="Kosten pro Stunde">
+									<p><span class="rate">3,06 $</span> Übersetzung</p>
+									<p><span class="rate">1,02 $</span> Untertitel</p>
+								</td>
+								<td data-label="Wohin der Ton geht">
+									Direkt an OpenAI gestreamt, mit Ihrem eigenen Schlüssel und nach den Bedingungen
+									von OpenAI.
+								</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									DeepL
+									<small
+										><a href="https://www.deepl.com/your-account/keys">Schlüssel holen</a></small
+									>
+									<span class="tag tag-exp">Experimentell</span>
+								</th>
+								<td data-label="Was sie macht">
+									<p>
+										Übersetzung in 48 Sprachen; die gesprochene Sprache wird erkannt. Folgt einem
+										Glossar und gesprochenen Begriffen aus Ihrem DeepL-Konto. Erfordert einen
+										kostenpflichtigen DeepL-API-Tarif: Kostenlose DeepL-API-Schlüssel werden
+										abgelehnt.
+									</p>
+								</td>
+								<td data-label="Kosten pro Stunde"><span class="rate">≈ 1,85 $</span></td>
+								<td data-label="Wohin der Ton geht">
+									Direkt an DeepL SE (Köln) gestreamt, mit Ihrem eigenen DeepL-Konto und nach dessen
+									Bedingungen.
+								</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									Qwen LiveTranslate
+									<small
+										><a
+											href="https://modelstudio.console.alibabacloud.com/ap-southeast-1/?tab=model#/api-key"
+											>Schlüssel holen</a
+										></small
+									>
+								</th>
+								<td data-label="Was sie macht">
+									<p>
+										Übersetzung in 60 Sprachen (darunter Chinesisch, Kantonesisch, Japanisch,
+										Koreanisch, Thailändisch, Vietnamesisch, Indonesisch, Malaiisch, Filipino,
+										Hindi, Bengalisch und Urdu); die gesprochene Sprache wird erkannt. Nur
+										Untertitel als Text
+										<span class="model mono">qwen3.8-livetranslate-flash-realtime</span>
+									</p>
+								</td>
+								<td data-label="Kosten pro Stunde"><span class="rate">0,30–0,51 $</span></td>
+								<td data-label="Wohin der Ton geht">
+									Direkt an Alibaba Cloud Model Studio (Singapur) gestreamt, mit Ihrem eigenen
+									Schlüssel und nach den Bedingungen von Alibaba Cloud.
+								</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									Mistral
+									<small><a href="https://console.mistral.ai/api-keys">Schlüssel holen</a></small>
+								</th>
+								<td data-label="Was sie macht">
+									<p>
+										Untertitel in der gesprochenen Sprache, vom Modell erkannt oder von Ihnen
+										gewählt; Mistral zählt 46 Sprachen und Dialekte
+										<span class="model mono">voxtral-mini-transcribe-realtime-3-1</span>
+									</p>
+								</td>
+								<td data-label="Kosten pro Stunde"><span class="rate">0,48 $</span></td>
+								<td data-label="Wohin der Ton geht">
+									Direkt an Mistral gestreamt, mit Ihrem eigenen Schlüssel und nach den Bedingungen
+									von Mistral. Mistral kann ihn zur Verbesserung seiner Dienste nutzen, sofern Sie
+									das nicht
+									<a
+										href="https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training"
+										>ausschalten</a
+									>.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+
+					<div class="sources">
+						<h3>Woher die Preise stammen</h3>
+						<p>
+							Anbieter ändern ihre Preise: Sehen Sie vor einer langen Sitzung bei ihnen nach. Die
+							App zeigt den Preis, den Tag seiner letzten Prüfung und eine laufende Kostenschätzung,
+							und eine optionale Kostenbremse kann Sie warnen, wenn diese Ihr Limit überschreitet.
+						</p>
+						<ul>
+							<li>
+								Gemini:
+								<a href="https://aistudio.google.com/docs/pricing">Preise der Gemini-API</a>
+								(geprüft am 23. Dezember 2026). Bei Gemini ist es eine Spanne, weil die Ausgabe nur
+								berechnet wird, während übersetzt oder transkribiert wird.
+							</li>
+							<li>
+								OpenAI: die Seite
+								<a href="https://developers.openai.com/api/docs/pricing">Preise der OpenAI-API</a>
+								(geprüft am 23. Dezember 2026). Der Preis der OpenAI-Übersetzung enthält das
+								Transkript des Originals, das zusätzlich zur Übersetzung berechnet wird;
+								OpenAI-Untertitel kosten 0,017 $ pro Minute.
+							</li>
+							<li>
+								Mistral: die Seite von
+								<a href="https://docs.mistral.ai/models/voxtral-mini-transcribe-realtime-3-1"
+									>Voxtral Realtime 3.1</a
+								>, 0,008 $ pro Minute (geprüft am 23. Dezember 2026). Mistral führt das Modell als
+								öffentliche Vorschau.
+							</li>
+							<li>
+								DeepL: nicht auf der öffentlichen Preisseite von DeepL, das Sprachstunden in seinen
+								API-Tarifen verkauft. Der Wert ist der Preis pro zusätzlicher Stunde Transkription,
+								wie ihn Dritte angeben (geprüft am 11. November 2026).
+							</li>
+							<li>
+								Qwen LiveTranslate:
+								<a href="https://www.alibabacloud.com/help/en/model-studio/model-pricing"
+									>Preise von Alibaba Cloud Model Studio</a
+								>
+								(Region Singapur, geprüft am 23. Dezember 2026): 7,50 $ pro Million Audio-Token in
+								der Eingabe und 20 $ pro Million Text-Token in der Ausgabe; Stille filtert die
+								Spracherkennung des Servers heraus.
+							</li>
+						</ul>
+					</div>
+				</div>
+			</section>
+
+			<section id="privacy" aria-labelledby="privacy-title">
+				<div class="wrap split">
+					<div>
+						<p class="kicker">Datenschutz</p>
+						<h2 id="privacy-title">Ihr Ton geht nur dorthin, wohin Sie ihn schicken</h2>
+						<p class="lede">
+							Der Entwickler betreibt für diese App weder Server noch Konten noch Telemetrie und
+							erhält weder Ton noch Untertitel, Transkripte, API-Schlüssel oder Nutzungsdaten.
+						</p>
+						<div class="cta">
+							<a class="button" href="../privacy.html" hreflang="en"
+								>Datenschutzerklärung lesen (auf Englisch)</a
+							>
+						</div>
+					</div>
+					<ul class="points">
+						<li>
+							<strong>Whisper und Cohere bleiben auf Ihrem Computer.</strong> Ist ein Modell
+							heruntergeladen, untertiteln sie und transkribieren Ihre Aufnahmen, ohne das Netz zu
+							berühren.
+						</li>
+						<li>
+							<strong>Cloud-Engines sprechen direkt mit Ihrem Anbieter.</strong> Vor Ihrer ersten
+							Sitzung mit jedem Anbieter fragt die App, ob sie ihm Ton senden darf, und sagt, was
+							Google oder Mistral über die Untertitel hinaus damit tun können.
+						</li>
+						<li>
+							<strong>API-Schlüssel bleiben im System.</strong> Sie liegen in der
+							Windows-Anmeldeinformationsverwaltung, im macOS-Schlüsselbund oder unter Linux im
+							Schlüsselbund des Desktops (Secret Service) und gehen nur an den Anbieter, der sie
+							ausgestellt hat. Entfernen fragt nach, bevor ein Schlüssel gelöscht wird.
+						</li>
+						<li>
+							<strong>Transkripte bleiben bei Ihnen.</strong> Nichts wird auf die Festplatte
+							geschrieben, solange Sie keinen Export speichern und weder den lokalen Verlauf noch
+							die Wiederherstellung nach einem Absturz einschalten.
+						</li>
+						<li>
+							<strong>Zoom nur auf Wunsch.</strong> Wenn Sie das Teilen für ein Meeting starten,
+							geht nur der Untertiteltext direkt an Zoom, niemals Ton.
+						</li>
+					</ul>
+				</div>
+			</section>
+
+			<section id="guides" aria-labelledby="guides-title">
+				<div class="wrap">
+					<p class="kicker">Anleitungen</p>
+					<h2 id="guides-title">So funktioniert es im Einzelnen (Anleitungen auf Englisch)</h2>
+					<ul class="guides">
+						<li>
+							<a href="../installing.html" hreflang="en">
+								<strong>Installieren und aktualisieren</strong>
+								<span
+									>Welche Datei Sie brauchen, was Windows und macOS fragen, der erste Start und das
+									Entfernen der App.</span
+								>
+							</a>
+						</li>
+						<li>
+							<a href="../local-whisper.html" hreflang="en">
+								<strong>Offline-Untertitel mit Whisper und Cohere</strong>
+								<span
+									>Whisper- und Cohere-Modelle, Sprachen, Offline-Übersetzung ins Englische,
+									Grafikkarte und Ersatz für die Cloud.</span
+								>
+							</a>
+						</li>
+						<li>
+							<a href="../recordings.html" hreflang="en">
+								<strong>Eine Aufnahme transkribieren</strong>
+								<span
+									>Aus einer Audio- oder Videodatei ein Transkript mit Zeiten machen, auf Ihrem
+									Computer, kostenlos.</span
+								>
+							</a>
+						</li>
+						<li>
+							<a href="../application-capture.html" hreflang="en">
+								<strong>Eine einzelne Anwendung erfassen</strong>
+								<span>Den Ton einer einzigen App untertiteln statt des ganzen Systems.</span>
+							</a>
+						</li>
+						<li>
+							<a href="../zoom-captions.html" hreflang="en">
+								<strong>Untertitel in Zoom</strong>
+								<span
+									>Eine Untertitelsprache direkt in die Untertitelleiste eines Zoom-Meetings
+									senden.</span
+								>
+							</a>
+						</li>
+						<li>
+							<a href="../qwen-livetranslate.html" hreflang="en">
+								<strong>Qwen LiveTranslate einrichten</strong>
+								<span
+									>API-Schlüssel von Alibaba Cloud Model Studio (Region Singapur) für 60
+									Sprachen.</span
+								>
+							</a>
+						</li>
+						<li>
+							<a href="../usability.html" hreflang="en">
+								<strong>Bedienung in der Sitzung und Profile</strong>
+								<span
+									>Pause, schnelles Diktat, zwei Untertitelsprachen, Kostenbremse, Profile und
+									Tastenkombinationen.</span
+								>
+							</a>
+						</li>
+						<li>
+							<a href="../names-and-terms.html" hreflang="en">
+								<strong>Namen und Begriffe</strong>
+								<span
+									>Der Engine Namen und Fachbegriffe beibringen, einzeln oder als Liste mit bis zu
+									1.000.</span
+								>
+							</a>
+						</li>
+						<li>
+							<a href="../caption-layout.html" hreflang="en">
+								<strong>Anordnung der Untertitel</strong>
+								<span
+									>Platzierung des Overlays, gespeicherte Positionen, Lesemodi und eigene
+									Füllwortlisten.</span
+								>
+							</a>
+						</li>
+						<li>
+							<a href="../language-coverage.html" hreflang="en">
+								<strong>Untertitelsprachen</strong>
+								<span>Gesprochene Sprachen und Zielsprachen jeder Engine.</span>
+							</a>
+						</li>
+						<li>
+							<a href="../transcript-export.html" hreflang="en">
+								<strong>Transkript exportieren</strong>
+								<span
+									>Word, Markdown, reiner Text, SRT und WebVTT, mit Zeiten, Originaltext und
+									Marken.</span
+								>
+							</a>
+						</li>
+						<li>
+							<a href="../transcript-history.html" hreflang="en">
+								<strong>Transkriptverlauf</strong>
+								<span
+									>Automatisches lokales Speichern, Suche, Sammelaktionen und Öffnen früherer
+									Sitzungen.</span
+								>
+							</a>
+						</li>
+						<li>
+							<a href="../accessibility.html" hreflang="en">
+								<strong>Barrierefreiheit</strong>
+								<span
+									>Tastaturbedienung, Sprachausgabe, einstellbare Textgröße und
+									Kontrastdesigns.</span
+								>
+							</a>
+						</li>
+						<li>
+							<a href="../troubleshooting.html" hreflang="en">
+								<strong>Problembehandlung</strong>
+								<span
+									>Keine Untertitel, eine Quelle, die stoppt, ein abgelehnter Schlüssel, späte
+									Untertitel, ein verdecktes Overlay, und was dann hilft.</span
+								>
+							</a>
+						</li>
+					</ul>
+				</div>
+			</section>
+
+			<section id="download" aria-labelledby="download-title">
+				<div class="wrap">
+					<p class="kicker">Download</p>
+					<h2 id="download-title">Die App holen</h2>
+					<div class="requirements">
+						<div class="card">
+							<h3>Windows</h3>
+							<ul>
+								<li>Windows 11, mit nativen Paketen für x64 und ARM64.</li>
+								<li>Die Microsoft Edge WebView2-Runtime.</li>
+								<li>
+									Auf x64 brauchen die lokalen Engines (Whisper und Cohere Transcribe) einen
+									Prozessor mit AVX2; Cloud-Engines laufen auch ohne.
+								</li>
+								<li>
+									Im Terminal installiert <code>winget install 9PFB8LR3RR9X</code> das Store-Paket.
+								</li>
+								<li>
+									Das Installationsprogramm auf GitHub ist für x64 und nicht signiert, daher zeigt
+									Windows zuerst eine Warnung; auf einem ARM-PC nehmen Sie den Store.
+								</li>
+							</ul>
+							<div class="cta">
+								<a
+									class="button"
+									href="https://apps.microsoft.com/detail/9PFB8LR3RR9X?referrer=appbadge&amp;mode=direct"
+									>Microsoft Store</a
+								>
+								<a
+									class="button"
+									href="https://github.com/fmadore/Live-translation/releases/latest"
+									data-asset="_x64-setup.exe"
+									>Installationsprogramm (x64)</a
+								>
+							</div>
+						</div>
+						<div class="card">
+							<h3>macOS</h3>
+							<ul>
+								<li>Ein Mac mit Apple-Chip und macOS 15 oder neuer.</li>
+								<li>
+									macOS fragt beim ersten Mal nach dem Zugriff auf Mikrofon und Systemaudioaufnahme;
+									der Bildschirminhalt wird nie aufgenommen.
+								</li>
+								<li>
+									Kostenlos im Mac App Store (automatische Updates) oder als signiertes und
+									notarisiertes Disk-Image auf GitHub.
+								</li>
+								<li>
+									Im Terminal installiert und aktualisiert
+									<code>brew install --cask fmadore/tap/live-translation</code> die App mit
+									Homebrew.
+								</li>
+							</ul>
+							<div class="cta">
+								<a
+									class="button"
+									href="https://apps.apple.com/app/live-translation-subtitles/id6831243754"
+									>Mac App Store</a
+								>
+								<a
+									class="button"
+									href="https://github.com/fmadore/Live-translation/releases/latest"
+									data-asset="_aarch64.dmg"
+									>Disk-Image herunterladen</a
+								>
+							</div>
+						</div>
+						<div class="card">
+							<h3>Linux</h3>
+							<ul>
+								<li>x64, als <code>.deb</code>, als <code>.rpm</code> oder als AppImage.</li>
+								<li>
+									Ein PulseAudio- oder PipeWire-Soundserver; am besten läuft das Overlay in einer
+									X11-Sitzung.
+								</li>
+								<li>
+									Ausprobiert unter Ubuntu 24.04 mit GNOME;
+									<a href="../linux.html" hreflang="en">die Linux-Hinweise</a> sagen, was noch zu
+									testen ist.
+								</li>
+								<li>Unsignierte Pakete unter GitHub Releases.</li>
+							</ul>
+							<div class="cta">
+								<a
+									class="button"
+									href="https://github.com/fmadore/Live-translation/releases/latest"
+									data-asset="_amd64.deb"
+									>.deb</a
+								>
+								<a
+									class="button"
+									href="https://github.com/fmadore/Live-translation/releases/latest"
+									data-asset="_x86_64.rpm"
+									>.rpm</a
+								>
+								<a
+									class="button"
+									href="https://github.com/fmadore/Live-translation/releases/latest"
+									data-asset="_amd64.AppImage"
+									>AppImage</a
+								>
+							</div>
+						</div>
+					</div>
+					<p class="lede">
+						<a href="../installing.html" hreflang="en">Installieren und aktualisieren</a> geht jedes
+						System durch, und
+						<a href="../troubleshooting.html" hreflang="en">Problembehandlung</a> hilft, wenn etwas
+						nicht funktioniert. Fragen, Fehler oder Vorschläge? Eröffnen Sie ein Issue unter
+						<a href="https://github.com/fmadore/Live-translation/issues">GitHub Issues</a>, oder
+						lesen Sie alle
+						<a href="https://github.com/fmadore/Live-translation/releases">Versionshinweise</a>.
+					</p>
+				</div>
+			</section>
+		</main>
+
+		<footer>
+			<div class="wrap">
+				<ul>
+					<li><a href="../privacy.html" hreflang="en">Datenschutzerklärung</a></li>
+					<li><a href="https://github.com/fmadore/Live-translation/issues">Hilfe</a></li>
+					<li><a href="https://github.com/fmadore/Live-translation">Quellcode</a></li>
+					<li>
+						<a href="https://github.com/fmadore/Live-translation/blob/main/docs/README.md"
+							>Entwicklerdokumentation</a
+						>
+					</li>
+				</ul>
+				<p class="credit">
+					Entwickelt von
+					<a href="https://www.frederickmadore.com/" rel="author">Frédérick Madore</a>. Live
+					Translation &amp; Subtitles ist kostenlos und quelloffen, unter der MIT-Lizenz.
+				</p>
+				<p>Das Bild, das Links auf diese Seite begleitet, wurde mit OpenAI GPT Image erzeugt.</p>
+				<p>
+					Zoom ist eine Marke von Zoom Communications, Inc. Live Translation &amp; Subtitles ist
+					nicht mit Zoom verbunden und wird nicht von Zoom unterstützt.
+				</p>
+			</div>
+		</footer>
+	</body>
+</html>

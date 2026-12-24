@@ -9,7 +9,9 @@ use tokio::sync::mpsc::channel;
 use tokio_util::sync::CancellationToken;
 
 use super::builder::{AUDIO_CHANNEL_CAPACITY, catching_panics};
-use super::capture::{CaptureTarget, join_threads, source_failure, spawn_level_forwarder};
+use super::capture::{
+    CaptureTarget, join_threads, source_failure, spawn_level_forwarder, unless_stopped,
+};
 use super::options::live_origins;
 use super::{SessionManager, SourceSlot, lock};
 use crate::audio::AudioChunk;
@@ -34,7 +36,7 @@ fn complete_probe(
     cancel: &CancellationToken,
     publish: impl FnOnce(AudioTestUpdate),
 ) {
-    if let Err(error) = result {
+    if let Err(error) = unless_stopped(result, origin, cancel) {
         tracing::error!(?origin, "audio test failed: {error:#}");
         cancel.cancel();
         publish(AudioTestUpdate {
@@ -95,6 +97,7 @@ impl SessionManager {
             mic_name: mic_device,
             system_id: system_device_id,
             system_capture,
+            recording: None,
         };
         let mut capture_threads = Vec::new();
         let mut starters = Vec::new();
@@ -237,6 +240,13 @@ mod tests {
     fn a_clean_preflight_stop_does_not_publish_a_failure() {
         let test = CancellationToken::new();
         complete_probe(Ok(()), Origin::System, &test, |_| {
+            panic!("unexpected failure")
+        });
+        // A device still being opened as the test is stopped, which then fails. The next test,
+        // or a session, can have begun by then.
+        test.cancel();
+        let late = anyhow::anyhow!("the device did not answer");
+        complete_probe(Err(late), Origin::System, &test, |_| {
             panic!("unexpected failure")
         });
     }

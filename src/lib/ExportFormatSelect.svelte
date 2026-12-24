@@ -23,6 +23,7 @@
 	// The formats' own names are not translated; only "plain text" is a description.
 	const labels = $derived<Record<TranscriptFormat, string>>({
 		markdown: 'Markdown (.md)',
+		docx: 'Word (.docx)',
 		text: `${$t.transcript.plainText} (.txt)`,
 		vtt: 'WebVTT (.vtt)',
 		srt: 'SubRip (.srt)'

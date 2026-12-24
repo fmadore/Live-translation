@@ -7,11 +7,11 @@ The Microsoft Store set is in `en/`, `fr/` and `de/`, `1920×1080` at 125% scali
 [caption](../store-listing.md#screenshots).
 
 - **Nine were taken on 22 December 2026** with `npm run screenshots:store`, from the interface
-  of 2.6.0. Upload them with 2.6.0, not before: the Store must show the app people install.
+  of 2.6.0, which has been submitted. 2.7.0 looks different: retake them for it.
 - **`2-overlay.png` is from the v2.2.0 build** (11 December 2026). One speaker in one language
   looks the same since.
 
-The Store still shows the v2.2.0 set until then; it is in this folder at the tag `v2.5.0`.
+The Store shows the v2.2.0 set until 2.6.0 is live; it is in this folder at the tag `v2.5.0`.
 
 | File | Shows |
 | --- | --- |
@@ -88,9 +88,6 @@ with it.
 
 ## Recapturing
 
-The home page's hero, `docs/assets/hero.webp`, is `en/2-overlay.png` resized to 1600×900 (WebP,
-quality 86): export it again when that screenshot changes.
-
 Recapture whenever the interface these show changes. All but the Windows overlay come from a script:
 
 ```sh
@@ -100,13 +97,14 @@ npm run screenshots:store
 
 It opens the production interface in Edge, the engine WebView2 embeds, over the stand-in core of
 the style tests, plays the sample talk and writes over nine Microsoft Store files and ten Mac
-App Store ones in each language. Nothing is captured, sent or billed: the meters, captions,
-saved sessions and cost come from `e2e/store/`, where the talk is in `content.ts` and each image
-is one test in `screenshots.spec.ts`. Each set has the user agent of its own system on any
-machine, and with it that system's wording. `-- --project mac` takes one set, `-- -g " fr "` one
-language, and `BROWSER_PATH` names another Chromium where Edge is missing, as for the set of 22
-December 2026. Look at every image before uploading it, and at the app itself for what the
-script cannot show.
+App Store ones in each language. With each it writes the copy the home page's tour shows in that
+language, in `docs/assets/tour/`: WebP, in well under half the bytes. Nothing is captured, sent or
+billed: the meters, captions, saved sessions and cost come from `e2e/store/`, where the talk is in
+`content.ts` and each image is one test in `screenshots.spec.ts`. Each set has the user agent of
+its own system on any machine, and with it that system's wording. `-- --project mac` takes one
+set, `-- -g " fr "` one language, and `BROWSER_PATH` names another Chromium where Edge is missing,
+as for the set of 22 December 2026. Look at every image before uploading it, and at the app itself
+for what the script cannot show.
 
 Take the Windows `2-overlay.png` by hand, from a sideloaded MSIX or a release build of the
 release's tag rather than a dev build. Launch the app on an unlocked desktop: an overlay created
@@ -114,3 +112,14 @@ while Windows is locked can stay invisible until it is moved and locked again.
 Check the current Microsoft
 [screenshot requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images)
 and the [Store rules](../store-updates.md#screenshots) first.
+
+The home page shows that one twice, at its top and in its tour, in each of its three languages.
+`npm run screenshots:store -- --project windows -g "2-overlay"` writes its copies of the files you
+took.
+
+The guides have pictures of their own, in `docs/assets/guides/`, which
+`npm run screenshots:guides` takes in the same way: the window of Windows in English, in the Dark
+theme, each picture cut to what its guide speaks of. No store asks for them, so they are kept as
+WebP alone, at the same quality. Each is one test in `e2e/store/guides.spec.ts`, named as its file.
+A guide describes its pictures for those who do not see them: read that sentence again when a
+picture changes.

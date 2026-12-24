@@ -82,6 +82,30 @@ export function captionFaceStack(id: unknown): string {
 	return face!.stack;
 }
 
+/** The weights captions are drawn at: a line's own, and the original's under a translation. */
+const CAPTION_WEIGHTS = [600, 500];
+
+/**
+ * Load the font files `text` needs in the face `id`, and answer whether any was missing.
+ *
+ * A browser fetches a font file when text first needs it, and draws the text in another face
+ * until the file is there. The overlay measures its captions to fit them, so one it fitted in
+ * that other face has to be fitted again: the real one is wider, and the last row ended up
+ * outside the window. WebKit, which draws the overlay on a Mac and on Linux, says when a file
+ * starts to load but never that it has loaded, so the files are asked for here.
+ */
+export async function loadCaptionFont(
+	files: Pick<FontFaceSet, 'check' | 'load'>,
+	id: unknown,
+	text: string
+): Promise<boolean> {
+	const missing = CAPTION_WEIGHTS.map((weight) => `${weight} 16px ${captionFaceStack(id)}`).filter(
+		(font) => !files.check(font, text)
+	);
+	await Promise.all(missing.map((font) => files.load(font, text)));
+	return missing.length > 0;
+}
+
 /** Read the persisted face. Shared with the overlay through the same localStorage origin. */
 export function loadCaptionFace(): CaptionFaceId {
 	const stored = readStored(CAPTION_FACE_KEY);

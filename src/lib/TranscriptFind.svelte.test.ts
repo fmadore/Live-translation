@@ -11,7 +11,7 @@ vi.mock('./tauri', () => ({
 }));
 
 const TranscriptMonitor = (await import('./TranscriptMonitor.svelte')).default;
-const { clearTranscript, markers, restoreTranscript, sessionStartedAt, transcriptDirty } =
+const { clearTranscript, markers, restoreTranscript, run, transcriptDirty } =
 	await import('./stores');
 const { setLocale } = await import('./i18n');
 import type { TranscriptLine } from './types';
@@ -145,7 +145,7 @@ describe('find in the transcript reader', () => {
 
 describe('markers in the running transcript', () => {
 	it('adds one with its text at the session’s time, as a heading in the log, and says so', async () => {
-		sessionStartedAt.set(Date.now() - 125_000);
+		run.update((current) => ({ ...current, startedAt: Date.now() - 125_000 }));
 		mount({ reader: false });
 		const add = screen.getByRole('button', { name: 'Add marker' });
 		add.focus();
@@ -165,7 +165,7 @@ describe('markers in the running transcript', () => {
 				.some((s) => /Marker added at 0:02:0\d: Talk 2 starts/.test(s.textContent ?? ''))
 		).toBe(true);
 		await waitFor(() => expect(document.activeElement).toBe(add));
-		sessionStartedAt.set(null);
+		run.update((current) => ({ ...current, startedAt: null }));
 	});
 
 	it('numbers a blank one, opens from the shortcut, and puts the field away on Escape', async () => {

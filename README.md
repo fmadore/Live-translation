@@ -15,7 +15,9 @@ and into dozens of other languages with your own **Google Gemini**, **OpenAI**, 
 Free, with every feature included. If the app is useful to you, you can
 [support its development](#support-development).
 
-[Website](https://live-translation.frederickmadore.com/) ·
+[Website](https://live-translation.frederickmadore.com/), also in
+[French](https://live-translation.frederickmadore.com/fr/) and
+[German](https://live-translation.frederickmadore.com/de/) ·
 [Download](#download) ·
 [GitHub releases](https://github.com/fmadore/Live-translation/releases) ·
 [Privacy](docs/privacy.md) · [Documentation](docs/README.md)
@@ -27,7 +29,7 @@ English, French and German interface · MIT licence**
 
 | Platform | How to install | Notes |
 | --- | --- | --- |
-| **Windows 11** (x64, ARM64) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) · `winget install 9PFB8LR3RR9X` · [EXE / MSI on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Store builds are signed and update automatically; GitHub installers are unsigned with an opt-in daily version check. |
+| **Windows 11** (x64, ARM64) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) · `winget install 9PFB8LR3RR9X` · [EXE / MSI on GitHub](https://github.com/fmadore/Live-translation/releases/latest), for x64 only | Store builds are signed and update automatically; on an ARM PC, use the Store. GitHub installers are unsigned with an opt-in daily version check. |
 | **macOS 15+** (Apple silicon) | [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754) · `brew install --cask fmadore/tap/live-translation` · [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Free Mac App Store build updates automatically ([submission notes](docs/mac-app-store.md)); signed and notarised disk image also available via Homebrew or GitHub ([macOS notes](docs/macos.md)). |
 | **Linux** (x64) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
@@ -35,9 +37,8 @@ English, French and German interface · MIT licence**
   that says what Start waits for, dictation and reconnection that keep your words, and Mistral
   subtitles on Voxtral Realtime 3.1 ([release notes](docs/release-2.6.0.md),
   [earlier releases](docs/release-notes.md)).
-- **In both Stores:** **[2.4.0](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0)**
-  ([release notes](docs/release-2.4.0.md)), as of 22 December 2026. The Stores follow GitHub once
-  each version passes review.
+- **In the Stores:** each version follows once it has passed review
+  ([which one each Store has](docs/release-notes.md#published-releases)).
 
 ## What it does
 
@@ -51,23 +52,28 @@ English, French and German interface · MIT licence**
 - **Offline translation into English.** Whisper translates speech from any of its 99 languages into
   English locally, with no API key (Large v3 Turbo only transcribes). Pick Small for translation,
   as Tiny and Base translate poorly.
+- **Recordings too** *(from 2.7.0)*. Turn an audio or video file into a transcript
+  with times, with Whisper or Cohere on your computer: MP3, M4A, MP4, WAV, FLAC, Opus, WebM and more
+  ([guide](docs/recordings.md)).
 - **Cloud translation and subtitles.** Translate into 78 languages with Gemini, 60 with Qwen
-  LiveTranslate, 42 with DeepL or 13 with OpenAI using your own API key and internet connection
+  LiveTranslate, 48 with DeepL or 13 with OpenAI using your own API key and internet connection
   (provider usage charges apply). Qwen LiveTranslate, through Alibaba Cloud Model Studio's
   Singapore region, adds many Asian languages, including Chinese, Cantonese, Japanese, Korean,
   Thai, Vietnamese, Indonesian, Hindi, Bengali and Urdu, at about $0.30 to $0.51 an hour
   ([setup guide](docs/qwen-livetranslate.md)). DeepL requires a paid DeepL API plan and is marked
   experimental because it has not yet run in a live session. Gemini, Mistral and OpenAI also
   provide same-language subtitles, with OpenAI reusing its translation key. A custom list of names
-  and terms helps Gemini, Mistral, OpenAI, Qwen and Whisper spell speaker names, institutions and
-  jargon accurately. If a cloud engine stops
-  mid-session, you can switch to an offline local model (Whisper or Cohere) in one click without ending the session.
+  and terms helps Gemini, Mistral, OpenAI subtitles, Qwen and Whisper spell speaker names,
+  institutions and jargon accurately, and DeepL follows a glossary from your DeepL account. If a
+  cloud engine stops mid-session, you can switch to an offline local model (Whisper or Cohere) in
+  one click without ending the session.
 - **Flexible audio capture.** Capture a microphone, system audio, a single application (its process
   tree on Windows, or the app and its helpers on macOS; not yet on Linux), or microphone and system audio together.
   When capturing both, an echo filter suppresses the remote call picked up by the room microphone
   so the call is captioned once. Check input levels before going live.
 - **Captions where people look.** Place a transparent, always-on-top, click-through overlay over
-  slides, calls or any other window; it remembers its position for each display setup. Adjust
+  slides, calls or any other window; it remembers its position for each display setup. From
+  2.7.0, a second display can have captions too, in the same language or another. Adjust
   typeface, colour, contrast, size and reading pace, and switch between Fit window, Compact and
   Stable reading, with right-to-left script support. For game voice chat in another language, run
   the game in windowed or borderless mode so the separate overlay window sits cleanly on top.
@@ -82,9 +88,10 @@ English, French and German interface · MIT licence**
   language — and copy clean plain text straight to the clipboard on **Stop & copy**, without
   showing anything on the overlay, sharing with Zoom or touching your meeting transcript.
 - **A transcript you can keep.** Follow the full transcript in its own tab during a session, copy
-  the last 5, 10 or 30 minutes as plain text, and export to text, Markdown, SRT or WebVTT. Optional
-  local history adds session titles, search and reopening; optional crash recovery protects unsaved
-  captions. Both are off by default.
+  the last 5, 10 or 30 minutes as plain text, and export to Word, Markdown, text, SRT or WebVTT,
+  with or without times. Word sets two languages side by side. Optional local history adds session
+  titles, search and reopening; optional crash recovery protects unsaved captions. Both are off by
+  default.
 - **Captions in Zoom.** Send one caption language directly to a Zoom meeting's
   built-in caption bar using the API token copied by the host, so attendees turn captions on
   in Zoom. Only caption text leaves the app, and only once you start sharing
@@ -93,15 +100,16 @@ English, French and German interface · MIT licence**
 
 ## Start captioning
 
-1. [Download and install](#download) the app for your system (Windows, macOS or Linux). Copies
+1. [Download and install](#download) the app for your system (Windows, macOS or Linux); the
+   [installing guide](docs/installing.md) goes through each. Copies
    installed from GitHub can check for new releases once a day if you opt in (see
    [new versions](#new-versions)).
 2. For offline captions, choose **Subtitles → On this computer**, pick a Whisper or Cohere
-   Transcribe model, your audio source and spoken language, then click **Download model**. Base
+   Transcribe model, your audio source and spoken language, then click **Download**. Base
    balances speed and accuracy on Whisper; try Tiny on slower hardware, or Cohere Nano for fast CPU
    transcription in its 14 languages. For translation, choose **Live translation**, then pick
-   Gemini, OpenAI, DeepL or Qwen LiveTranslate with your API key and target language, or **Local
-   Whisper** for offline translation into English.
+   Gemini, OpenAI, DeepL or Qwen LiveTranslate with your API key and target language, or **On this
+   computer** for offline translation into English.
 3. Test the audio source, start the session, and use **Move overlay** to position the captions.
    Lock the overlay when you are ready to make it click-through again.
 4. Click **Pause** during breaks. Cloud connections close after their final turn, and local engines
@@ -111,10 +119,11 @@ English, French and German interface · MIT licence**
 
 A fresh installation opens on **Whisper** (Base, automatic language detection); existing setups are
 kept on upgrade. A scripted English/French demo lets you test the overlay with zero configuration.
+When something does not work, look in [troubleshooting](docs/troubleshooting.md) first.
 
 ## Privacy and local processing
 
-With Whisper or Cohere Transcribe, audio never leaves your computer. Pending speech sits in a temporary file that is
+With Whisper or Cohere Transcribe, audio never leaves your computer, and neither does a recording. Pending speech sits in a temporary file that is
 deleted automatically when closed, never as a saved recording. Models download from Hugging Face
 only when you ask for them and are verified by SHA-256 before use. Cloud engines stream audio
 directly to the provider you choose, and API keys stay in Windows Credential Manager, the macOS
@@ -189,14 +198,14 @@ window's styles and overflow in Edge, while `npm run test:e2e` builds a debug co
 drives it end to end (requiring the Rust toolchain); both test the output of the latest
 `npm run build`. CI checks the frontend, Rust on Linux, Windows x64/ARM64 and macOS, both
 Playwright suites, dependencies and workflows, and reports coverage (`npm run test:coverage`
-locally); every push also builds Mac and Linux test packages. Tagged releases produce Windows
-installers, a combined Store bundle, a notarised Mac disk image (also published to the Homebrew
-tap) and Linux `.deb`, `.rpm` and
-AppImage packages; Partner Center and App Store submissions are triggered
-manually.
+locally); each change merged to `main` also builds Mac and Linux test packages, and *Run workflow*
+builds them from any branch. Tagged releases produce Windows installers, a combined Store bundle, a
+notarised Mac disk image (also published to the Homebrew tap) and Linux `.deb`, `.rpm` and AppImage
+packages; Partner Center and App Store submissions are triggered manually.
 
 Originally created for the workshop *Digital Humanities and Artificial Intelligence in African
 Studies*, STIAS, Stellenbosch, 21–24 September 2026. Thanks to
 [@valentinrabot](https://github.com/valentinrabot) for proposing local transcription in
 [issue #98](https://github.com/fmadore/Live-translation/issues/98) and for his meeting feedback.
-[Citation metadata](CITATION.cff) · [MIT licence](LICENSE).
+[Citation metadata](CITATION.cff) · [MIT licence](LICENSE) · the
+[licences](src-tauri/resources/licenses) of the engines, models and decoders the app contains.

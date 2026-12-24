@@ -20,6 +20,7 @@ pub const COMMANDS: &[&str] = &[
     "has_api_key",
     "set_api_key",
     "clear_api_key",
+    "deepl_vocabulary",
     "ondevice_readiness",
     "whisper_cpu_support",
     "whisper_models",
@@ -27,8 +28,10 @@ pub const COMMANDS: &[&str] = &[
     "cancel_whisper_download",
     "remove_whisper_model",
     "discard_whisper_pending",
+    "choose_recording",
     "start_session",
     "stop_session",
+    "current_run",
     "pause_session",
     "switch_source_engine",
     "start_audio_test",
@@ -39,6 +42,7 @@ pub const COMMANDS: &[&str] = &[
     "set_overlay_placement",
     "display_layout",
     "recover_overlay_placement",
+    "set_second_overlay",
     "report_overlay_state",
     "start_overlay_drag",
     "nudge_overlay",
@@ -64,7 +68,7 @@ pub const COMMANDS: &[&str] = &[
     "confirm_close",
     "set_tray_state",
     "set_app_menu_labels",
-    "open_support_page",
+    "open_page",
     "support_link_allowed",
     "list_tips",
     "purchase_tip",
@@ -72,7 +76,6 @@ pub const COMMANDS: &[&str] = &[
     "stop_zoom_captions",
     "send_zoom_test_caption",
     "zoom_captions_status",
-    "open_zoom_guide",
     "update_status",
     "check_for_update",
     "set_update_checks",
@@ -85,6 +88,8 @@ pub const COMMANDS: &[&str] = &[
 #[cfg(test)]
 mod tests {
     use super::COMMANDS;
+    use crate::lifecycle::OPERATOR_LABEL;
+    use crate::overlay::{OVERLAY_LABEL, SECOND_OVERLAY_LABEL};
     use serde_json::Value;
 
     const OPERATOR: &str = include_str!("../capabilities/operator.json");
@@ -119,10 +124,11 @@ mod tests {
             .collect()
     }
 
+    /// The second overlay is an overlay like the first and gets what it gets, no more.
     #[test]
-    fn each_capability_covers_exactly_one_window() {
-        assert_eq!(windows(OPERATOR), ["operator"]);
-        assert_eq!(windows(OVERLAY), ["overlay"]);
+    fn each_capability_covers_exactly_its_own_windows() {
+        assert_eq!(windows(OPERATOR), [OPERATOR_LABEL]);
+        assert_eq!(windows(OVERLAY), [OVERLAY_LABEL, SECOND_OVERLAY_LABEL]);
     }
 
     /// Every entry of a capability, core and plugin permissions included.
@@ -199,6 +205,15 @@ mod tests {
                 .iter()
                 .any(|g| g == "switch_source_engine")
         );
+    }
+
+    /// A second overlay is a window, a web page and the memory they take: the operator's choice.
+    #[test]
+    fn only_the_operator_may_open_a_second_overlay() {
+        let granted =
+            |capability| granted_commands(capability).contains(&"set_second_overlay".into());
+        assert!(granted(OPERATOR));
+        assert!(!granted(OVERLAY));
     }
 
     /// The overlay talks to the operator window through `report_overlay_state` alone, so the

@@ -9,6 +9,7 @@
 	import ModalPrompt from './ModalPrompt.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
 	import { t } from './i18n';
+	import { run } from './stores';
 
 	interface Props {
 		/** Elapsed session time, already formatted, so the operator can see what they would
@@ -24,6 +25,10 @@
 
 	let { elapsed, fromTray, pendingSeconds = 0, onChoice }: Props = $props();
 
+	const words = $derived(
+		$run.kind === 'recording' ? $t.recording.activeSession : $t.prompt.activeSession
+	);
+
 	let keepEl = $state<HTMLButtonElement | null>(null);
 
 	// Focus stays on the answer that keeps the session: Enter is safe, and ending an event's
@@ -33,8 +38,8 @@
 	});
 </script>
 
-<ModalPrompt title={$t.prompt.activeSession.title} onDismiss={() => onChoice(false)}>
-	<p>{$t.prompt.activeSession.body(elapsed)}</p>
+<ModalPrompt title={words.title} onDismiss={() => onChoice(false)}>
+	<p>{words.body(elapsed)}</p>
 	{#if pendingSeconds > 0}
 		<p>{$t.prompt.activeSession.whisperPending(pendingSeconds)}</p>
 	{/if}
@@ -47,7 +52,7 @@
 
 	<div class="actions">
 		<ToolButton variant="primary" size="lg" bind:element={keepEl} onclick={() => onChoice(false)}>
-			{$t.prompt.activeSession.keep}
+			{words.keep}
 		</ToolButton>
 		<ToolButton variant="danger" size="lg" onclick={() => onChoice(true)}>
 			{$t.prompt.activeSession.stop}

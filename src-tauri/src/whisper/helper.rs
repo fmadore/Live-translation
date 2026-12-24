@@ -80,6 +80,10 @@ const POLL: Duration = Duration::from_millis(100);
 const RECENT_LINES: usize = 40;
 /// How long to wait for the last of those lines once the helper has ended.
 const LAST_WORDS: Duration = Duration::from_millis(300);
+/// How long a helper that was killed is waited for. It goes in a moment, unless it is stuck in a
+/// call to the graphics driver: the kill then takes effect only when the call returns, and the
+/// session's stop must not wait for that.
+const GONE_WITHIN: Duration = Duration::from_secs(5);
 /// How long the lines written before an answer may take to be read, once the answer has been:
 /// they come through another pipe, on another thread.
 const LOG_LAG: Duration = Duration::from_millis(100);
@@ -121,7 +125,8 @@ pub struct Worker {
     /// Requests for the thread that owns the helper's input. Writing there rather than here
     /// keeps every request's timeout and discard over the write too: a helper that is alive
     /// but not reading would otherwise block a window's 1.8 MB in a pipe write, with the
-    /// inference lock held, before any wait began. `None` once dropped, which closes the input.
+    /// inference lock held, before any wait began. `None` once the helper was ended, which closes
+    /// the input.
     outgoing: Option<mpsc::Sender<Outgoing>>,
     /// What became of each write, by serial.
     written: Receiver<(u64, io::Result<()>)>,
@@ -200,7 +205,7 @@ impl Worker {
             match (child.stdin.take(), child.stdout.take(), child.stderr.take()) {
                 (Some(stdin), Some(stdout), Some(stderr)) => (stdin, stdout, stderr),
                 _ => {
-                    end_child(&mut child);
+                    end_child(&mut child, helper.label);
                     bail!("The {} started without its pipes", helper.label);
                 }
             };
@@ -290,7 +295,7 @@ impl Worker {
             });
         let mut worker = Self {
             child,
-            outgoing: None,
+            outgoing: Some(outgoing),
             written,
             serial: 0,
             answers,
@@ -304,7 +309,6 @@ impl Worker {
         // Returning the error drops the worker, which ends the helper.
         worker.log = Some(log?);
         writer?;
-        worker.outgoing = Some(outgoing);
         Ok(worker)
     }
 
@@ -454,10 +458,7 @@ impl Worker {
         let Some(child) = self.child.as_mut() else {
             return;
         };
-        let deadline = Instant::now() + LAST_WORDS;
-        while matches!(poll_exit(child), Ok(None)) && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        ends_within(child, LAST_WORDS);
     }
 
     /// `text` as the model's tokens; `None` when the tokenizer refuses it or the helper fails.
@@ -521,18 +522,25 @@ impl Worker {
         }
     }
 
-    /// Whether the helper process is still alive (or has no OS child, as in unit tests).
+    /// Whether the helper can take another request: it was not ended, and its process is still
+    /// alive (or it has no OS child, as in unit tests).
     pub fn is_alive(&mut self) -> bool {
-        self.child
-            .as_mut()
-            .is_none_or(|child| matches!(poll_exit(child), Ok(None)))
+        self.outgoing.is_some()
+            && self
+                .child
+                .as_mut()
+                .is_none_or(|child| matches!(poll_exit(child), Ok(None)))
     }
 
     /// Stop the helper now, freeing the graphics processor and the memory it holds. Ending the
     /// process also fails a write to its input that was blocked, which frees the writing thread.
+    /// The helper takes no request afterwards, even if it is stuck and has not gone yet.
     pub fn end(&mut self) {
-        if let Some(child) = self.child.as_mut() {
-            end_child(child);
+        let ended_before = self.outgoing.take().is_none();
+        if let Some(child) = self.child.as_mut()
+            && !ended_before
+        {
+            end_child(child, self.helper.label);
         }
     }
 
@@ -627,17 +635,32 @@ fn poll_exit(child: &mut Child) -> io::Result<Option<ExitStatus>> {
     status
 }
 
-/// Kill `child` and reap it. On Unix its id is forgotten before it is reaped, and the wait is
-/// outside the lock.
-fn end_child(child: &mut Child) {
+/// Whether `child` ends, and is reaped, before `limit` is over.
+fn ends_within(child: &mut Child, limit: Duration) -> bool {
+    let deadline = Instant::now() + limit;
+    while matches!(poll_exit(child), Ok(None)) {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    true
+}
+
+/// Kill `child` and reap it, or leave it behind when it does not go. On Unix it then stays
+/// tracked, and its id its own, for as long as it is not reaped.
+fn end_child(child: &mut Child, label: &str) {
     {
         #[cfg(unix)]
-        let mut running = lock(&RUNNING_HELPERS);
+        let _running = lock(&RUNNING_HELPERS);
         let _ = child.kill();
-        #[cfg(unix)]
-        running.remove(&child.id());
     }
-    let _ = child.wait();
+    if !ends_within(child, GONE_WITHIN) {
+        tracing::warn!(
+            "the {label} was killed and has not gone after {GONE_WITHIN:?}, as when its driver \
+             hangs; going on without it"
+        );
+    }
 }
 
 /// Ends every helper process still tracked on Unix; Windows uses its Job Object.
@@ -866,7 +889,7 @@ mod tests {
             matches!(poll_exit(&mut child), Ok(None)),
             "killed with its thread"
         );
-        end_child(&mut child);
+        end_child(&mut child, "helper");
     }
 
     /// A helper's id is forgotten as it is reaped, whichever way that happens, so exit cleanup
@@ -889,10 +912,12 @@ mod tests {
         }
         assert!(!lock(&RUNNING_HELPERS).contains(&ended.id()));
 
+        // One that does not end, as when its driver holds it, is waited for only so long, and
+        // stays tracked.
         let mut running = start("cat");
-        assert!(matches!(poll_exit(&mut running), Ok(None)));
+        assert!(!ends_within(&mut running, Duration::from_millis(50)));
         assert!(lock(&RUNNING_HELPERS).contains(&running.id()));
-        end_child(&mut running);
+        end_child(&mut running, "helper");
         assert!(!lock(&RUNNING_HELPERS).contains(&running.id()));
     }
 
@@ -1221,6 +1246,25 @@ mod tests {
             "{error:#}"
         );
         assert!(started.elapsed() < Duration::from_secs(3));
+    }
+
+    /// A helper stuck in its driver outlives the kill, as this one does, a thread that nothing
+    /// ends. It gets no more work: a parked model must not be taken up again with it, nor a
+    /// window wait out its time limit for it.
+    #[test]
+    fn an_ended_helper_gets_no_more_work_even_while_it_is_still_there() {
+        let patient = Timeouts {
+            decode: Duration::from_secs(10),
+            ..QUICK
+        };
+        let (mut worker, _) = scripted(vec![Reply::Silence], patient);
+        assert!(worker.is_alive());
+        worker.end();
+        assert!(!worker.is_alive());
+        let asked = Instant::now();
+        let error = window(&mut worker).unwrap_err().to_string();
+        assert!(error.contains("helper stopped"), "{error}");
+        assert!(asked.elapsed() < patient.decode);
     }
 
     /// Discard ends a window whose write is blocked, as it ends one whose answer is late.

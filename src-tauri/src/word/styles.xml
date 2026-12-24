@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- Sizes are in half points, distances in twentieths of a point. -->
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+	<w:docDefaults>
+		<w:rPrDefault>
+			<w:rPr>
+				<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Arial"/>
+				<w:sz w:val="22"/>
+				<w:szCs w:val="22"/>
+			</w:rPr>
+		</w:rPrDefault>
+		<w:pPrDefault/>
+	</w:docDefaults>
+	<w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+		<w:name w:val="Normal"/>
+		<w:qFormat/>
+	</w:style>
+	<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont">
+		<w:name w:val="Default Paragraph Font"/>
+		<w:semiHidden/>
+	</w:style>
+	<w:style w:type="table" w:default="1" w:styleId="TableNormal">
+		<w:name w:val="Normal Table"/>
+		<w:semiHidden/>
+		<w:tblPr>
+			<w:tblInd w:w="0" w:type="dxa"/>
+			<w:tblCellMar>
+				<w:top w:w="0" w:type="dxa"/>
+				<w:left w:w="108" w:type="dxa"/>
+				<w:bottom w:w="0" w:type="dxa"/>
+				<w:right w:w="108" w:type="dxa"/>
+			</w:tblCellMar>
+		</w:tblPr>
+	</w:style>
+	<w:style w:type="paragraph" w:styleId="Title">
+		<w:name w:val="Title"/>
+		<w:basedOn w:val="Normal"/>
+		<w:next w:val="Normal"/>
+		<w:qFormat/>
+		<w:pPr>
+			<w:keepNext/>
+			<w:spacing w:after="60"/>
+		</w:pPr>
+		<w:rPr>
+			<w:b/>
+			<w:bCs/>
+			<w:sz w:val="40"/>
+			<w:szCs w:val="40"/>
+		</w:rPr>
+	</w:style>
+	<w:style w:type="paragraph" w:styleId="Subtitle">
+		<w:name w:val="Subtitle"/>
+		<w:basedOn w:val="Normal"/>
+		<w:next w:val="Normal"/>
+		<w:qFormat/>
+		<w:pPr>
+			<w:spacing w:after="240"/>
+		</w:pPr>
+		<w:rPr>
+			<w:color w:val="595959"/>
+		</w:rPr>
+	</w:style>
+	<w:style w:type="paragraph" w:styleId="Heading1">
+		<w:name w:val="heading 1"/>
+		<w:basedOn w:val="Normal"/>
+		<w:next w:val="Normal"/>
+		<w:qFormat/>
+		<w:pPr>
+			<w:keepNext/>
+			<w:spacing w:before="360" w:after="120"/>
+			<w:outlineLvl w:val="0"/>
+		</w:pPr>
+		<w:rPr>
+			<w:b/>
+			<w:bCs/>
+			<w:sz w:val="28"/>
+			<w:szCs w:val="28"/>
+		</w:rPr>
+	</w:style>
+	<w:style w:type="paragraph" w:customStyle="1" w:styleId="Speaker">
+		<w:name w:val="Speaker"/>
+		<w:basedOn w:val="Normal"/>
+		<w:next w:val="Caption"/>
+		<w:qFormat/>
+		<w:rPr>
+			<w:b/>
+			<w:bCs/>
+			<w:sz w:val="20"/>
+			<w:szCs w:val="20"/>
+		</w:rPr>
+	</w:style>
+	<!-- Over the text it introduces, on the same page. In a table the same would keep every row
+	     with the next, and so move a whole table to a new page. -->
+	<w:style w:type="paragraph" w:customStyle="1" w:styleId="SpeakerAbove">
+		<w:name w:val="Speaker Above"/>
+		<w:basedOn w:val="Speaker"/>
+		<w:next w:val="Caption"/>
+		<w:qFormat/>
+		<w:pPr>
+			<w:keepNext/>
+		</w:pPr>
+	</w:style>
+	<w:style w:type="paragraph" w:customStyle="1" w:styleId="Time">
+		<w:name w:val="Time"/>
+		<w:basedOn w:val="Normal"/>
+		<w:qFormat/>
+		<w:rPr>
+			<w:color w:val="595959"/>
+			<w:sz w:val="18"/>
+			<w:szCs w:val="18"/>
+		</w:rPr>
+	</w:style>
+	<w:style w:type="paragraph" w:customStyle="1" w:styleId="Caption">
+		<w:name w:val="Caption Text"/>
+		<w:basedOn w:val="Normal"/>
+		<w:qFormat/>
+		<w:pPr>
+			<w:spacing w:after="160" w:line="264" w:lineRule="auto"/>
+		</w:pPr>
+	</w:style>
+	<w:style w:type="paragraph" w:customStyle="1" w:styleId="Columns">
+		<w:name w:val="Column Heading"/>
+		<w:basedOn w:val="Normal"/>
+		<w:qFormat/>
+		<w:pPr>
+			<w:keepNext/>
+		</w:pPr>
+		<w:rPr>
+			<w:b/>
+			<w:bCs/>
+		</w:rPr>
+	</w:style>
+	<w:style w:type="table" w:customStyle="1" w:styleId="Captions">
+		<w:name w:val="Captions"/>
+		<w:basedOn w:val="TableNormal"/>
+		<w:tblPr>
+			<w:tblBorders>
+				<w:top w:val="single" w:sz="8" w:space="0" w:color="7F7F7F"/>
+				<w:bottom w:val="single" w:sz="8" w:space="0" w:color="7F7F7F"/>
+				<w:insideH w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>
+			</w:tblBorders>
+			<w:tblCellMar>
+				<w:top w:w="80" w:type="dxa"/>
+				<w:left w:w="108" w:type="dxa"/>
+				<w:bottom w:w="80" w:type="dxa"/>
+				<w:right w:w="108" w:type="dxa"/>
+			</w:tblCellMar>
+		</w:tblPr>
+	</w:style>
+</w:styles>

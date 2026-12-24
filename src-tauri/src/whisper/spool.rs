@@ -41,6 +41,8 @@ pub struct Spool {
     changed: Condvar,
     max_bytes: u64,
     queued_samples: AtomicU64,
+    /// How far into the source's audio its captions have got, in its own time.
+    reached_ms: AtomicU64,
     pub overflowed: AtomicBool,
     pub finalizing: AtomicBool,
     /// How the capture feeding this spool failed, worded as the operator should hear it:
@@ -94,6 +96,7 @@ impl Spool {
             changed: Condvar::new(),
             max_bytes,
             queued_samples: AtomicU64::new(0),
+            reached_ms: AtomicU64::new(0),
             overflowed: AtomicBool::new(false),
             finalizing: AtomicBool::new(false),
             capture_error: Mutex::new(None),
@@ -187,9 +190,15 @@ impl Spool {
         Ok(TimedChunk { start_ms, pcm })
     }
 
-    pub fn complete(&self, samples: usize) {
+    /// The next `samples` have been dealt with, up to `reached_ms` in the source's time.
+    pub fn complete(&self, samples: usize, reached_ms: u64) {
         self.queued_samples
             .fetch_sub(samples as u64, Ordering::Relaxed);
+        self.reached_ms.store(reached_ms, Ordering::Relaxed);
+    }
+
+    pub fn reached_ms(&self) -> u64 {
+        self.reached_ms.load(Ordering::Relaxed)
     }
 
     pub fn pending_ms(&self) -> u64 {
@@ -249,7 +258,7 @@ mod tests {
                 frame.pcm,
                 i16::try_from(i).unwrap().to_le_bytes().repeat(1600)
             );
-            spool.complete(1600);
+            spool.complete(1600, 0);
         }
         assert!(spool.next().unwrap().is_none());
         assert_eq!(spool.pending_ms(), 0);
@@ -261,7 +270,7 @@ mod tests {
         for _ in 0..3 {
             spool.push(&chunk(42)).unwrap();
             assert_eq!(spool.next().unwrap().unwrap().start_ms, 42);
-            spool.complete(1600);
+            spool.complete(1600, 0);
             assert_eq!(spool.data.lock().unwrap().file.metadata().unwrap().len(), 0);
         }
         let other = spool.clone();

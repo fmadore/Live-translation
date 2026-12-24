@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import ToolButton from './ui/ToolButton.svelte';
 	import { t } from './i18n';
-	import { isRunning, options, sessionStartedAt, sessionState } from './stores';
+	import { isRunning, sessionStartedAt, sessionState, stateWord } from './stores';
 	import type { SessionState, ZoomState } from './types';
 
 	/** The window's one bar: the session's actions on the left, its state and the settings on
@@ -10,7 +10,6 @@
 	 *  its width on the controls instead. */
 	let {
 		elapsed,
-		dictating = false,
 		settingsOpen,
 		onOpenSettings,
 		zoomState,
@@ -20,8 +19,6 @@
 	}: {
 		/** The running session's clock, already formatted. */
 		elapsed: string;
-		/** The running session is a quick dictation to clipboard. */
-		dictating?: boolean;
 		settingsOpen: boolean;
 		onOpenSettings: () => void;
 		/** Where sharing captions with Zoom stands; see `zoomCaptions.svelte.ts`. */
@@ -116,13 +113,7 @@
 		</ToolButton>
 		<div class="pill {stateTone[$sessionState]}">
 			<span class="pill-dot" aria-hidden="true"></span>
-			<span class="pill-label">
-				{$sessionState === 'running' && dictating
-					? $t.state.dictating
-					: $sessionState === 'running' && $options.provider === 'ondevice'
-						? $t.state.demo
-						: $t.state[$sessionState]}
-			</span>
+			<span class="pill-label">{$t.state[$stateWord]}</span>
 			{#if $isRunning && $sessionStartedAt !== null}
 				<span class="pill-time">{elapsed}</span>
 			{/if}
@@ -166,6 +157,18 @@
 		gap: var(--space-3);
 		padding: var(--space-2) var(--space-5);
 		background: var(--surface-1);
+		/* The pill's state again, across the window. Still, like the pill's dot: the clock and the
+		   meters show that time passes, and an endless animation kept a processor busy. */
+		border-bottom: 2px solid var(--line);
+	}
+	.toolbar:has(.pill.live) {
+		border-color: var(--accent);
+	}
+	.toolbar:has(.pill.warn) {
+		border-color: var(--warn);
+	}
+	.toolbar:has(.pill.bad) {
+		border-color: var(--danger);
 	}
 	/* The app icon in miniature, in its own colours whatever the theme, so it rounds by the
 	   icon's own proportion (224 of 1024) rather than by a step of the radius scale, and the
@@ -275,7 +278,6 @@
 	.pill.live .pill-dot {
 		background: var(--accent);
 		box-shadow: var(--accent-glow);
-		animation: breathe 2.4s ease-in-out infinite;
 	}
 	.pill.live .pill-label,
 	.pill.live .pill-time {
@@ -290,7 +292,6 @@
 	}
 	.pill.warn .pill-dot {
 		background: var(--warn);
-		animation: breathe 2.4s ease-in-out infinite;
 	}
 	.pill.warn .pill-label {
 		color: var(--warn-soft);
@@ -306,9 +307,31 @@
 		color: var(--danger-soft);
 	}
 
-	@media (prefers-reduced-motion: reduce) {
-		.pill-dot {
-			animation: none;
+	/* What goes as the bar narrows, so that its words stay on one line: the printed keys, which
+	   are still announced and listed under Settings → App → Keyboard shortcuts, then the
+	   drawings. The widths are what the longest bar needs, one whose Start is waiting for
+	   something, and French and German need more. In `em`, so a larger text size counts as a
+	   narrower window. `toolbar.spec.ts` checks the default and the smallest window. */
+	@container window (max-width: 66em) {
+		.toolbar :global(.shortcut) {
+			display: none;
+		}
+	}
+	@container window (max-width: 78em) {
+		.toolbar:is(:lang(fr), :lang(de)) :global(.shortcut) {
+			display: none;
+		}
+	}
+	@container window (max-width: 58em) {
+		.brand,
+		.toolbar :global(.ui-tool:not(.icon) svg) {
+			display: none;
+		}
+	}
+	@container window (max-width: 68em) {
+		.toolbar:is(:lang(fr), :lang(de)) .brand,
+		.toolbar:is(:lang(fr), :lang(de)) :global(.ui-tool:not(.icon) svg) {
+			display: none;
 		}
 	}
 

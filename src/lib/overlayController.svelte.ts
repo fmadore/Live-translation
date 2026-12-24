@@ -1,5 +1,5 @@
 import type { CaptionPace } from './reading';
-import type { CaptionLayout } from './captionLayout';
+import { readFit, type CaptionLayout } from './captionLayout';
 import { get } from 'svelte/store';
 import { api } from './tauri';
 import { asStatus } from './errors';
@@ -14,6 +14,7 @@ import {
 	overlayPlaced,
 	overlayShowOriginal,
 	noticeUntilCaptions,
+	secondOverlay,
 	sessionState,
 	statusMessage,
 	trackEngines,
@@ -43,8 +44,16 @@ import {
 	measureWithCanvas
 } from './captionFont';
 import type { CaptionFace, CaptionFaceId } from './captionFont';
-import { decodePlacement, type Placement } from './profiles';
-import { isLayout, loadGeometry, recall, remember, saveGeometry } from './overlayGeometry';
+import type { Placement } from './profiles';
+import {
+	isLayout,
+	loadGeometry,
+	recall,
+	remember,
+	rememberPlacement,
+	saveGeometry
+} from './overlayGeometry';
+import { createSecondOverlay } from './secondOverlay.svelte';
 
 /** Run `flush` before the next frame is painted, or within 100 ms when no frame comes: a window
  *  hidden to the tray or minimised gets no animation frames, and its pushes still have to
@@ -58,19 +67,6 @@ function beforeNextFrame(flush: () => void) {
 	};
 	if (typeof requestAnimationFrame === 'function') requestAnimationFrame(once);
 	setTimeout(once, 100);
-}
-
-/** A fit report as the operator window keeps it: null when no rows are drawn, or when the
- *  report is not one (the core checks the shape; this checks the numbers). */
-function readFit(fit: OverlayFit): OverlayFit | null {
-	const valid =
-		Number.isFinite(fit.fontSize) &&
-		fit.fontSize > 0 &&
-		Number.isInteger(fit.rows) &&
-		typeof fit.squeezed === 'boolean' &&
-		typeof fit.originalHidden === 'boolean' &&
-		typeof fit.room === 'boolean';
-	return valid && fit.rows > 0 ? fit : null;
 }
 
 /** One appearance and window-command owner for the rail, settings and overlay events.
@@ -126,7 +122,8 @@ export function createOverlayController(port = api, schedule = beforeNextFrame) 
 				showOriginal: get(overlayShowOriginal),
 				notice: notice.text,
 				moveExitsSeen,
-				...extra
+				...extra,
+				...second.config()
 			})
 			.catch((e) => statusMessage.set(asStatus(e)));
 	}
@@ -235,20 +232,16 @@ export function createOverlayController(port = api, schedule = beforeNextFrame) 
 	// so one still on its way can never land on top of a placement the operator has just made.
 	let restoring: Promise<void> = Promise.resolve();
 
-	/** Store where the overlay is now, under the current layout. Best effort: a placement that
-	 *  could not be remembered costs a move at the next launch, which is nothing to interrupt
-	 *  an event with. */
-	async function rememberPlacement() {
-		try {
-			const [layout, placement] = await Promise.all([
-				api.displayLayout(),
-				api.getOverlayPlacement()
-			]);
-			const rect = decodePlacement(placement);
-			if (isLayout(layout) && rect) saveGeometry(remember(loadGeometry(), layout, rect));
-		} catch (e) {
-			console.error('Could not remember the overlay placement', e);
-		}
+	// The overlay on another display, when the operator wants one. It goes where the first is not,
+	// so everything below that has placed the first one asks it to look again.
+	const second = createSecondOverlay(api, {
+		push: () => pushOverlayConfig({ interactive: moveOverlay }),
+		show: showOverlays
+	});
+
+	async function showOverlays() {
+		await api.showOverlay(true);
+		overlayVisible = true;
 	}
 
 	/** Put the overlay back where it was last placed on this display layout, or else where it
@@ -268,6 +261,7 @@ export function createOverlayController(port = api, schedule = beforeNextFrame) 
 			await api.setOverlayPlacement(found.placement);
 			saveGeometry(found.list);
 		})().catch((e: unknown) => console.error('Could not restore the overlay placement', e));
+		second.arrange(restoring);
 		return restoring;
 	}
 
@@ -316,6 +310,7 @@ export function createOverlayController(port = api, schedule = beforeNextFrame) 
 				saveGeometry(remember(stored, layout, own.placement));
 			})
 			.catch((e: unknown) => console.error('Could not restore the overlay for these displays', e));
+		second.arrange(restoring);
 		return restoring;
 	}
 
@@ -325,7 +320,8 @@ export function createOverlayController(port = api, schedule = beforeNextFrame) 
 	async function applyPlacement(placement: Placement) {
 		await restoring;
 		await api.setOverlayPlacement(placement);
-		await rememberPlacement();
+		await rememberPlacement(api);
+		second.arrange();
 	}
 
 	async function toggleMoveOverlay() {
@@ -335,8 +331,7 @@ export function createOverlayController(port = api, schedule = beforeNextFrame) 
 		// can. Leaving it is not — the window is where they just dragged it.
 		if (next) await ensureReachable();
 		try {
-			await api.showOverlay(true);
-			overlayVisible = true;
+			await showOverlays();
 			await api.setOverlayClickThrough(!next);
 			moveOverlay = next;
 			pushOverlayConfig({ interactive: moveOverlay });
@@ -348,7 +343,8 @@ export function createOverlayController(port = api, schedule = beforeNextFrame) 
 		// the overlay itself, so the preflight stops asking for it to be placed.
 		if (!next) {
 			overlayPlaced.set(true);
-			await rememberPlacement();
+			await rememberPlacement(api);
+			second.arrange();
 		}
 	}
 
@@ -376,7 +372,10 @@ export function createOverlayController(port = api, schedule = beforeNextFrame) 
 			setCaptionFace(DEFAULT_CAPTION_FACE);
 	}
 
-	function applyState(msg: OverlayStateMsg) {
+	function applyState(said: OverlayStateMsg) {
+		if (said.second) second.applyState(said);
+		// The caption size is one for both; the rest was about the second overlay alone.
+		const msg: OverlayStateMsg = said.second ? { fontSize: said.fontSize } : said;
 		if (typeof msg.moveExits === 'number' && Number.isInteger(msg.moveExits))
 			moveExitsSeen = msg.moveExits;
 		if (msg.interactive === false) {
@@ -390,15 +389,22 @@ export function createOverlayController(port = api, schedule = beforeNextFrame) 
 		// window went back where it was, so there is nothing new to remember.
 		if (msg.placed === true) {
 			overlayPlaced.set(true);
-			void rememberPlacement();
+			void rememberPlacement(api);
+			second.arrange();
 		}
-		if (typeof msg.fontSize === 'number' && Number.isFinite(msg.fontSize))
+		if (typeof msg.fontSize === 'number' && Number.isFinite(msg.fontSize)) {
 			overlayFontSize.set(clampOverlayFont(msg.fontSize));
+			// Chosen on one overlay, so the other has yet to hear of it.
+			if (get(secondOverlay)) pushOverlayConfig({ interactive: moveOverlay });
+		}
 		// Hidden by the core, not by this window: the toggle and the tray now offer Show, so
 		// bringing the captions back is one click rather than a Hide that does nothing first.
 		if (typeof msg.visible === 'boolean') overlayVisible = msg.visible;
 		if (msg.fit !== undefined) overlayFit = readFit(msg.fit);
-		if (msg.visible === false && moveOverlay) void leaveHiddenMoveMode();
+		if (msg.visible === false) {
+			if (moveOverlay) void leaveHiddenMoveMode();
+			void second.leaveMoveMode();
+		}
 	}
 
 	/** Alt+F4 lands on the overlay in move mode, the only time it can take focus. The window is
@@ -429,6 +435,7 @@ export function createOverlayController(port = api, schedule = beforeNextFrame) 
 		get overlayFit() {
 			return overlayFit;
 		},
+		second,
 		/** The notice the overlay shows instead of captions; empty when it shows captions. */
 		get notice() {
 			return notice.text;

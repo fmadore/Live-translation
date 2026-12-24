@@ -1,0 +1,475 @@
+/* The home page's own styles, for its three languages (index.html, fr/index.html and
+   de/index.html). What it shares with the guides is in site.css. */
+
+section {
+	padding: 72px 0;
+}
+section + section {
+	border-top: 1px solid var(--line);
+}
+.hero {
+	display: grid;
+	gap: 32px;
+	align-items: center;
+	padding-top: 32px;
+	padding-bottom: 64px;
+}
+@media (min-width: 960px) {
+	.hero {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+		padding-top: 48px;
+		padding-bottom: 88px;
+	}
+}
+/* The page's three languages, each under its own name. */
+.languages {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 16px;
+	margin-bottom: 16px;
+	font-size: 0.875rem;
+}
+.brand .languages a {
+	padding: 4px 0;
+	color: var(--brand-text);
+	text-decoration: none;
+}
+.brand .languages a:hover {
+	color: var(--brand-line);
+	text-decoration: underline;
+	text-decoration-color: var(--brand-wave);
+}
+.brand .languages a[aria-current] {
+	color: var(--brand-line);
+	font-weight: 600;
+}
+.hero h1 {
+	color: var(--brand-line);
+	font-size: clamp(2.1rem, 1.4rem + 3vw, 3.4rem);
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	line-height: 1.08;
+}
+.hero h1 em {
+	font-style: normal;
+	color: var(--brand-wave);
+}
+.hero .intro {
+	margin-top: 20px;
+	font-size: 1.125rem;
+	max-width: 34rem;
+}
+/* The product itself: the overlay's captions over a slide (the Store screenshot). */
+.hero-art {
+	margin: 0;
+}
+.hero-art img {
+	border-radius: 10px;
+}
+.get {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 16px;
+	margin-top: 32px;
+}
+.get .badge {
+	display: block;
+	line-height: 0;
+	border-radius: 8px;
+}
+.get .badge img {
+	height: 56px;
+	width: auto;
+}
+.download-button {
+	display: inline-flex;
+	flex-direction: column;
+	justify-content: center;
+	min-height: 56px;
+	padding: 8px 18px;
+	border: 1px solid rgba(90, 209, 160, 0.4);
+	border-radius: 8px;
+	background: rgba(90, 209, 160, 0.08);
+	text-decoration: none;
+	line-height: 1.25;
+}
+.brand .download-button {
+	color: var(--brand-line);
+}
+.download-button:hover {
+	background: rgba(90, 209, 160, 0.14);
+}
+.download-button strong {
+	font-weight: 600;
+}
+.download-button span {
+	font-size: 0.8125rem;
+	color: var(--brand-text);
+}
+.facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	list-style: none;
+	margin: 24px 0 0;
+	padding: 0;
+	font-size: 0.875rem;
+}
+.facts li {
+	padding: 4px 10px;
+	border: 1px solid #262b33;
+	border-radius: 999px;
+	background: rgba(14, 16, 19, 0.5);
+}
+
+/* Feature cards. */
+.cards {
+	display: grid;
+	gap: 16px;
+	margin-top: 40px;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+}
+.card {
+	background: var(--surface-1);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-card);
+	padding: 22px;
+}
+.card h3 {
+	margin-bottom: 8px;
+}
+.card p {
+	color: var(--text-secondary);
+	font-size: 0.9688rem;
+}
+.card .mark {
+	display: block;
+	width: 28px;
+	height: 3px;
+	border-radius: 2px;
+	background: var(--accent);
+	margin-bottom: 16px;
+}
+
+/* Tour. The operating-system switch works without script: two radio buttons, and :has()
+   shows the matching set. Without :has(), the Windows set shows. */
+.switch {
+	display: inline-flex;
+	gap: 0;
+	margin: 28px 0 0;
+	padding: 3px;
+	border: 1px solid var(--line-strong);
+	border-radius: 999px;
+	background: var(--surface-1);
+}
+.switch legend {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.switch input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+.switch label {
+	padding: 6px 16px;
+	border-radius: 999px;
+	cursor: pointer;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	color: var(--text-secondary);
+}
+.switch input:checked + label {
+	background: var(--accent-chip);
+	color: var(--text-bright);
+	box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+.switch input:focus-visible + label {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+.steps {
+	display: grid;
+	gap: 40px 32px;
+	margin: 32px 0 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: step;
+}
+@media (min-width: 860px) {
+	.steps {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+.steps li {
+	counter-increment: step;
+}
+.steps a.shot {
+	display: block;
+	border-radius: var(--radius-card);
+	overflow: hidden;
+	border: 1px solid var(--line-strong);
+	box-shadow: var(--shadow);
+	background: var(--surface-2);
+}
+.steps h3 {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	margin-top: 18px;
+}
+.steps h3::before {
+	content: counter(step);
+	font-family: var(--font-mono);
+	font-size: 0.875rem;
+	font-weight: 400;
+	color: var(--accent);
+}
+.steps p {
+	margin-top: 6px;
+	color: var(--text-secondary);
+}
+.steps a.shot-mac {
+	display: none;
+}
+.tour:has(#os-mac:checked) .steps a.shot-win {
+	display: none;
+}
+.tour:has(#os-mac:checked) .steps a.shot-mac {
+	display: block;
+}
+.small {
+	margin-top: 32px;
+	font-size: 0.875rem;
+	color: var(--text-muted);
+}
+
+/* Engine comparison. A table on wide screens; each row becomes a card on a phone. */
+.engines {
+	width: 100%;
+	margin-top: 36px;
+	border-collapse: separate;
+	border-spacing: 0;
+	background: var(--surface-1);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-card);
+	font-size: 0.9375rem;
+}
+.engines caption {
+	text-align: left;
+	caption-side: bottom;
+	padding-top: 12px;
+	font-size: 0.875rem;
+	color: var(--text-muted);
+}
+.engines th,
+.engines td {
+	text-align: left;
+	vertical-align: top;
+	padding: 16px;
+	border-bottom: 1px solid var(--line);
+}
+.engines tr:last-child > * {
+	border-bottom: 0;
+}
+.engines thead th {
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: var(--tracking-caps);
+	text-transform: uppercase;
+	color: var(--text-muted);
+	background: var(--surface-2);
+}
+.engines thead th:first-child {
+	border-top-left-radius: var(--radius-card);
+}
+.engines thead th:last-child {
+	border-top-right-radius: var(--radius-card);
+}
+.engines tbody th {
+	color: var(--text-bright);
+	font-weight: 600;
+	min-width: 9rem;
+}
+.engines tbody th small {
+	display: block;
+	margin-top: 4px;
+	font-weight: 400;
+	color: var(--text-muted);
+	font-size: 0.8125rem;
+}
+.engines td {
+	color: var(--text-secondary);
+}
+.engines .rate {
+	white-space: nowrap;
+	color: var(--text-bright);
+	font-weight: 600;
+}
+.engines .model {
+	display: block;
+	color: var(--text-muted);
+	word-break: break-word;
+}
+.engines td p + p {
+	margin-top: 8px;
+}
+.tag {
+	display: inline-block;
+	margin-top: 6px;
+	padding: 1px 8px;
+	border-radius: 999px;
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+.tag-free {
+	background: var(--accent-chip);
+	color: var(--accent-soft);
+}
+.tag-exp {
+	background: var(--warn-wash);
+	color: var(--warn);
+	box-shadow: inset 0 0 0 1px var(--warn-border);
+}
+.row-local th,
+.row-local td {
+	background: var(--accent-wash);
+}
+@media (max-width: 859px) {
+	.engines,
+	.engines tbody,
+	.engines tr,
+	.engines th,
+	.engines td {
+		display: block;
+	}
+	.engines {
+		display: flex;
+		flex-direction: column;
+		background: none;
+		border: 0;
+	}
+	.engines thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.engines caption {
+		display: block;
+		order: 1;
+		padding-top: 0;
+	}
+	.engines tr {
+		background: var(--surface-1);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-card);
+		margin-bottom: 16px;
+		overflow: hidden;
+	}
+	.engines tr:last-child > * {
+		border-bottom: 1px solid var(--line);
+	}
+	.engines tr > *:last-child {
+		border-bottom: 0;
+	}
+	.engines td::before {
+		content: attr(data-label);
+		display: block;
+		margin-bottom: 4px;
+		font-size: 0.75rem;
+		font-weight: 600;
+		letter-spacing: var(--tracking-caps);
+		text-transform: uppercase;
+		color: var(--text-muted);
+	}
+}
+.sources {
+	margin-top: 28px;
+	padding: 20px 22px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-card);
+	background: var(--surface-1);
+	font-size: 0.9375rem;
+	color: var(--text-secondary);
+}
+.sources h3 {
+	font-size: 1rem;
+	margin-bottom: 8px;
+}
+.sources ul {
+	margin: 8px 0 0;
+	padding-left: 1.2em;
+}
+.sources li + li {
+	margin-top: 4px;
+}
+
+/* Privacy and guides. */
+.split {
+	display: grid;
+	gap: 32px;
+}
+@media (min-width: 860px) {
+	.split {
+		grid-template-columns: 1fr 1fr;
+		gap: 48px;
+	}
+}
+.points {
+	margin: 24px 0 0;
+	padding: 0;
+	list-style: none;
+	display: grid;
+	gap: 14px;
+}
+.points li {
+	position: relative;
+	padding-left: 28px;
+	color: var(--text-secondary);
+}
+.points li::before {
+	content: '';
+	position: absolute;
+	left: 4px;
+	top: 0.55em;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--accent-chip);
+	box-shadow: inset 0 0 0 2px var(--accent);
+}
+.points strong {
+	color: var(--text-bright);
+	font-weight: 600;
+}
+.requirements {
+	display: grid;
+	gap: 16px;
+	margin-top: 32px;
+}
+@media (min-width: 720px) {
+	.requirements {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+@media (min-width: 1040px) {
+	.requirements {
+		grid-template-columns: repeat(3, 1fr);
+	}
+}
+.requirements ul {
+	margin: 10px 0 0;
+	padding-left: 1.2em;
+	color: var(--text-secondary);
+	font-size: 0.9688rem;
+}
+.requirements li + li {
+	margin-top: 4px;
+}

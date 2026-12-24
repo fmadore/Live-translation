@@ -32,6 +32,16 @@ minute) and $15.00 per million text tokens out (about $0.0026 a minute), against
 $21.00, so $0.23–0.38 an hour instead of $0.30–0.54. The probes ran on it on 11 December
 2026 ([results](#re-verifying-against-the-live-endpoint)); repeat them before an event.
 
+**Free keys** (terms read 23 December 2026). A key whose project has no active billing account is an
+"unpaid service" in [Google's terms](https://aistudio.google.com/docs/terms): Google uses what is
+sent and returned to improve its products, human reviewers may read it, and nothing sensitive,
+confidential or personal should be sent. In the EEA, Switzerland and the United Kingdom the terms of
+the paid service apply to free keys too, without any of that. The consent dialog, the home page and
+the [privacy policy](privacy.md#third-party-processing) say so. **Open question, for Google:** the
+same terms allow "only Paid Services when making API Clients available to users in the European
+Economic Area, Switzerland, or the United Kingdom". They do not say whether that covers an app in
+which each user enters a key of their own.
+
 ## Gemini 4 Live Translate
 
 ### Connection and audio
@@ -114,12 +124,18 @@ Both placements are pinned by `python-genai`'s converter tests (`tests/live/test
   `serverContent.turnComplete` during speech (verified live 11 December 2026), so the client
   closes a caption line whenever a translation delta ends a sentence (`ends_sentence`) and sets a
   2.5 s idle safety-net timer (`finalize_after`) for unpunctuated pauses, while still honouring
-  `turnComplete` whenever the server sends one.
+  `turnComplete` whenever the server sends one. When the deltas keep ending inside sentences, the
+  runner closes a long line between two of them
+  ([architecture](architecture.md#provider-contracts)).
 - `goAway` triggers an immediate planned reconnect. Google documents continuous 60-minute
   sessions for `gemini-4-live-translate` (against [the ten-minute cap](#the-ten-minute-cap) for
   live transcription), and a 120-second client inactivity timeout (`1008`, not reset by WebSocket
   pings); both Gemini clients send 100 ms of silence after 60 quiet seconds and treat a `1008`
   inactivity close as retryable.
+- System audio on Windows stops arriving when nothing plays. After a second of that the client
+  sends `audioStreamEnd`, which Google's Live API guide asks for "when the audio stream is paused
+  for more than a second" to flush cached audio; audio may follow at any time. Before 23 December
+  2026 it sent nothing, and the end of the last sentence waited for more speech or the keepalive.
 - A transient provider `error` reconnects with backoff; any other ends the source with a status the
   operator sees.
 
@@ -262,6 +278,12 @@ recording, and `a_late_final_for_a_stranded_segment_is_not_captioned_twice` cove
 final, which has not been seen on the wire. When the final comes first, as it does for every
 other segment, `ACTIVITY_END` finds nothing pending and does nothing.
 
+The runner can close a line in the middle of its segment as well, when no text has come for three
+seconds: after a stall of the network, or when only the final is late. The server says all of a
+segment each time, so through 2.6.0 the words then came a second time, alone or with what followed
+them. The client now remembers what the segment has in closed lines and captions only the rest
+(`a_segment_closed_in_the_middle_is_not_captioned_twice`).
+
 ### Why VERBATIM, not SMART
 
 The [guide](https://ai.google.dev/gemini-api/docs/live-api/live-transcribe) says that in SMART
@@ -330,8 +352,8 @@ without a space (`…Use this recording toThe overlay before…`), breaks can fa
 varies between runs on identical audio. A caption therefore grows until the model closes the
 segment — on continuous speech, a paragraph. The client does not re-split: that would invent
 sentence boundaries and make text still being revised jump. Voxtral closes a line at a pause
-after a sentence or at a detected turn end, which gives shorter lines: a fair reason to prefer
-it for a speaker who rarely pauses.
+after a sentence, at a detected turn end or, for a speaker who does neither, after two or three
+sentences: a fair reason to prefer it for one who rarely pauses.
 
 **Continuous speech, 24 November 2026** (`every_frame_of_continuous_speech`: the English
 recording twice with no silence between, as Rehearse loops it, every frame printed). Transcribe
@@ -373,7 +395,8 @@ Google's documented **Hybrid VAD**:
 - On Windows event-driven WASAPI loopback, when remote audio stops and no silent chunks arrive,
   `on_audio_idle` sends `audioStreamEnd: true` after 400 ms if speech was open.
 - On processors lacking ggml's required instruction sets (or if the bundled Silero model is
-  missing), Silero is skipped and the client falls back cleanly to server-side automatic VAD.
+  missing), Silero is skipped and the client falls back cleanly to server-side automatic VAD, with
+  `audioStreamEnd` after a second without audio, as for Live Translate.
 
 **Live check, 11 December 2026** (`hybrid_vad_on_continuous_speech`): on the identical 42-second
 continuous stream (`rehearsal-en.wav` twice with no silence between), Hybrid VAD made 9 pause
@@ -404,8 +427,31 @@ Speaker diarization and word-level timestamps are not available over the Live AP
 to eight hours and cannot serve this app. Finals (and interims, when present) carry the detected
 BCP-47 `languageCode`, which the client normalises (e.g. `fr-FR` → `fr`, `cmn-Hans-CN` → `zh`,
 `ar-EG` → `ar`) to show the detected language in the live rail and set caption `lang` and RTL
-text direction. Both Gemini Live clients also track cumulative `usageMetadata` token counts per
-connection and emit incremental USD deltas to the running cost meter.
+text direction.
+
+### What the token counts mean
+
+Server messages of both models carry `usageMetadata`, with `promptTokenCount` and
+`responseTokenCount`. Google's [reference](https://aistudio.google.com/api-reference/live) does
+not say whether they add up over the connection or count one message. From 2.3.0 to 2.6.0 the app
+took them for running totals, and let their increase replace the estimate in the cost meter. What
+is known (23 December 2026) does not support that:
+
+- The one series published for Live Translate, from the 3.5 preview on
+  [8 July 2026](https://discuss.ai.google.dev/t/gemini-3-5-live-translate-preview-usagemetadata-from-the-websocket-doesnt-match-actual-billing-shown-in-cloud-console-ai-studio-how-is-per-turn-cost-really-calculated/174060),
+  shows 25 and 25 on message after message. Google [bills](https://aistudio.google.com/docs/pricing)
+  "at a rate of 25 tokens per second of audio", so each message counts one second. Added up, an
+  hour of them is $2.21, the upper end of the published price; read as running totals, a few
+  cents at most, and the spending guard would never speak.
+- Its author found that the bill did not match that sum either, and the one answer on the forum
+  says that each turn bills its whole context again.
+
+Until a live session settles it, the counts are not billed from: both clients write them to the
+debug log, and the cost meter keeps its estimate, the price times the time streamed. Of
+[the probes below](#re-verifying-against-the-live-endpoint), `continuous_speech_turn_boundaries`
+prints each message's counts beside the seconds of audio sent, then what each reading comes to,
+to hold against the console's bill for that session; `every_frame_of_continuous_speech` prints
+Transcribe Live's.
 
 ## Re-verifying against the live endpoint
 
@@ -442,7 +488,8 @@ every sentence appears twice with no lost words.
 For Live Translate (`gemini::client::live_probe`), `system_instruction_glossary_and_echo` checks
 `setup.systemInstruction` setup acceptance (100 and 1,000 entries) plus live French-to-English
 translation and English echo (`echoTargetLanguage: true`), and
-`continuous_speech_turn_boundaries` checks 42 s of continuous English-to-French speech.
+`continuous_speech_turn_boundaries` checks 42 s of continuous English-to-French speech and prints
+[the token counts](#what-the-token-counts-mean) of every message.
 
 ## Target-language catalog
 

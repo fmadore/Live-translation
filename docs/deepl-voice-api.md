@@ -28,8 +28,9 @@ DeepL Voice transcribes speech and translates it in one session. The app uses it
 the spoken language (`source_language_mode: "auto"`, no `source_language`), so the operator
 picks no spoken language, and the caption is the translation. The source transcript goes to the
 operator's monitor as `source`. There is no DeepL subtitle (same-language) variant in this
-version, and the engine takes no glossary (`takes_glossary` is false): DeepL's glossaries and
-spoken terms are account objects referenced by id, not a word list sent with the session.
+version. The engine takes no list of names and terms (`takes_glossary` is false): DeepL's
+[glossaries and spoken terms](#glossaries-and-spoken-terms) are kept in the account and named by
+id, not sent with the session.
 
 - **Audio:** 16 kHz mono PCM16 little-endian, `audio/pcm;encoding=s16le;rate=16000`, in the
   100 ms chunks every capture path produces (3,200 bytes, inside DeepL's 50–250 ms
@@ -77,6 +78,33 @@ The answer is `{ streaming_url, token, session_id }`: for example
 `wss://api.deepl.com/v3/voice/realtime/connect` and a one-time token. `formality` is not sent
 (the app has no setting for it, and DeepL's default applies). `X-DeepL-Reporting-Tag` is not
 sent.
+
+### Glossaries and spoken terms
+
+DeepL's two kinds of vocabulary live in the operator's account, where its website and its API see
+the same ones ([glossaries](https://developers.deepl.com/docs/customize/managing-glossaries),
+[spoken terms](https://developers.deepl.com/docs/customize/improving-transcription-with-spoken-terms)).
+A session names them by id, in two more fields of the request above:
+
+```json
+{"glossary_ids":["def3a26b-3e84-45b3-84ae-0c0aaf3525f7"],"spoken_terms_id":"0b1f9d3c-…"}
+```
+
+The setup offers them by name (`src/lib/DeepLVocabulary.svelte`). The `deepl_vocabulary` command
+asks for both lists at once, 15 seconds at most, when the operator opens that part of step 04 or
+presses its button, and never on its own (`deepl/vocabulary.rs`):
+
+- `GET /v3/glossaries`: of each, the id, the name and the languages its dictionaries translate
+  into. A dictionary has a root code (`FR`, `ZH`) and serves every variant of it, so the core
+  works out which caption languages of the app that is.
+- `GET /v3/spoken-terms`: of each, the id and the name. A 403 or 404 means a plan without them,
+  and lists none.
+
+The setup saves the choice with its name, so that it can be shown without asking DeepL again. A
+session gets the glossary only if it captions into a language the glossary has entries for; one
+that has none from the language DeepL then hears is not applied, in DeepL's words. DeepL takes up
+to ten glossaries, highest priority first; the app sends one. Neither list, nor a session with
+either field, has been tried with a real key.
 
 ### Open the socket
 
@@ -163,6 +191,12 @@ app). The runner therefore sends what `RealtimeProtocol::keepalive` asks for: 10
 whenever no audio has gone out for 10 seconds. Speech resets the wait, so a talking room sends
 nothing extra. If DeepL bills the silence, it is a fraction of a percent of the audio.
 
+DeepL revises its tentative text as more audio arrives, and the only message that concludes it,
+`end_of_source_media`, ends the session. When system audio stops, the runner therefore sends what a
+microphone would in the pause: after half a second, 100 ms of silence every 100 ms, for three
+seconds or until audio is back (`RealtimeProtocol::silence_after_audio`). At that pace it stays
+under DeepL's limit of twice real time.
+
 ## How a caption line closes
 
 The caption is the target transcript; the source transcript is the operator's monitor. A turn
@@ -225,20 +259,22 @@ the documentation gives no reason to expect.
 
 ## Languages
 
-Captions go into the 42 catalog languages DeepL translates into (`TargetLanguage::supported_by`;
+Captions go into all 48 languages DeepL translates speech into (`TargetLanguage::supported_by`;
 the list is in [language coverage](language-coverage.md)). `deepl_target_code` maps each to the
 spelling in DeepL's `target_languages` enum. Where the two differ:
 
 | Catalog | Sent | Why |
 | --- | --- | --- |
-| `en` | `en-US` | DeepL distinguishes American and British English; the catalog has one English, and American is the choice. |
+| `en` | `en-US` | English without a country is American. British English is the catalog's `en-GB`. |
+| `fil` | `tl` | DeepL calls it Tagalog, which Filipino is the standard form of. |
 | `no` | `nb` | DeepL's only Norwegian is Bokmål. |
 | `zh-Hans`, `zh-Hant` | `zh-HANS`, `zh-HANT` | The enum's own casing. BCP 47 is case-insensitive, but the enum may be matched exactly. |
-| `pt-BR`, `pt-PT` | `pt-BR`, `pt-PT` | Unchanged. |
+| `en-GB`, `es-419`, `fr-CA`, `pt-BR`, `pt-PT` | the same | Regional variants, which DeepL takes as targets only. |
 
-All four rows follow the documented enum and are **unverified** until the live probe sends them.
-DeepL also lists `ga`, `mt` and `tl` (Tagalog, the catalog's `fil`) as targets; the catalog does
-not offer them for DeepL in this version.
+All rows follow the documented enum and are **unverified** until the live probe sends them. The six
+languages that complete the list were added on 23 December 2026: British English, Canadian French,
+Filipino, Irish, Latin American Spanish and Maltese. Canadian French and Latin American Spanish had
+been in beta until 1 October 2026.
 
 On the spoken side, DeepL auto-detects among its source languages, but some of them are served
 by partners. Per DeepL's language table, partner-transcribed languages (Arabic among them) are
@@ -250,12 +286,12 @@ which the app does not do.
 - **Targets per session:** DeepL takes up to five. The app opens one session per caption
   language, so a second caption language is a second session over the same audio, billed again.
   Follow-up: share one session between both lanes.
-- **Input speed:** capped at twice real time. Capture sends at real time. After a planned
-  handover the runner paces the backlog replay at 60 ms per 100 ms chunk (~1.67× real time,
-  `backlog_pace`) while keeping arriving live chunks in order behind it, staying below the 2×
+- **Input speed:** capped at twice real time. Capture sends at real time. What had to wait, for a
+  planned handover or because the network stood still, goes out at 60 ms per 100 ms chunk (~1.67×
+  real time, `backlog_pace`) with the live chunks in order behind it, staying below the 2×
   ceiling while still catching up cleanly; a planned handover only follows a mid-stream
-  `end_of_stream` after at least 30 seconds of a healthy session. A Pause or Stop during the
-  replay first sends what is still held, at the same pace, for up to two of the close's four
+  `end_of_stream` after at least 30 seconds of a healthy session. A Pause or Stop meanwhile
+  first sends what is still held, at the same pace, for up to two of the close's four
   seconds; another handover passes it on to the next socket.
 - **Session length and concurrency:** DeepL states no maximum for either.
 
@@ -273,8 +309,13 @@ Until the live probe runs with a paid key:
 - whether a socket DeepL drops while it holds tentative text is resumed with that text: the
   client starts each connection afresh, so a tentative sentence start is captioned as it stood when
   the socket went;
-- the target codes in [languages](#languages), `en-US` and `zh-HANS` especially;
+- the target codes in [languages](#languages), `en-US` and `zh-HANS` especially, and the six added in
+  December;
+- [glossaries and spoken terms](#glossaries-and-spoken-terms): the two lists as a real account gives
+  them, whether a session follows the ones it names, and that a French glossary serves Canadian French;
 - the keepalive: that 100 ms of silence every 10 seconds keeps a quiet session open;
+- that three seconds of silence after system audio stops are enough for DeepL to conclude what it
+  holds;
 - what a resume returns once the latest token has expired, and how long tokens live;
 - whether DeepL closes the socket itself after `end_of_stream`;
 - the 2× real-time cap against the paced handover replay.
@@ -305,6 +346,7 @@ and move each confirmed item out of [what is unverified](#what-is-unverified).
 | `src-tauri/src/deepl/client.rs` | `DeepLClient`: session state, `prepare`, turn mapping |
 | `src-tauri/src/deepl/session.rs` | The REST requests and how their statuses end or retry |
 | `src-tauri/src/deepl/protocol.rs` | Wire types and `deepl_target_code` |
+| `src-tauri/src/deepl/vocabulary.rs` | The account's glossaries and spoken terms, by name and id |
 | `src-tauri/src/deepl/tests.rs` | Turn and error tests, loopback sessions, the live probe |
 | `src-tauri/src/realtime/` | `prepare`, the optional setup frame and `keepalive` in the shared runner |
 | `src-tauri/src/secrets.rs` | The `deepl-api-key` credential and `check_plan` |

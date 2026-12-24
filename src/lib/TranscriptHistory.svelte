@@ -12,7 +12,7 @@
 </script>
 
 <script lang="ts">
-	import { TARGET_LANGUAGES, captionDirection, languageName } from './languages';
+	import { TARGET_LANGUAGES, languageName } from './languages';
 	import Select from './ui/Select.svelte';
 	import Field from './ui/Field.svelte';
 	import DateField from './ui/DateField.svelte';
@@ -20,6 +20,8 @@
 	import ConfirmButton from './ui/ConfirmButton.svelte';
 	import Preference from './ui/Preference.svelte';
 	import ExportFormatSelect from './ExportFormatSelect.svelte';
+	import ExportOptions from './ExportOptions.svelte';
+	import TranscriptRows, { type RowSpeech } from './TranscriptRows.svelte';
 	import { captionLanguagesOf, matchesSession } from './historySearch';
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -37,20 +39,19 @@
 		type HistoryEntry,
 		type SavedSession
 	} from './history';
-	import { exportOriginal, statusMessage } from './stores';
+	import { transcriptDocument } from './saveDocument';
+	import { statusMessage } from './stores';
 	import RecoveryPreference from './RecoveryPreference.svelte';
 	// The same remembered choice as the transcript toolbar's, like the original-speech option.
 	import { exportFormat as format, canExportFormat } from './exportFormat';
 	import {
-		formatTranscript,
-		transcriptFilename,
+		groupTranscript,
 		hasOriginalSpeech,
 		hasTranscriptTiming,
-		markerTime,
-		markerTitle,
+		transcriptFilename,
+		withMarkers,
 		type TranscriptFormat
 	} from './transcript';
-	import type { TranscriptLine, TranscriptMarker } from './types';
 	const desktop = isTauri();
 	// Raw rather than deeply reactive: the list is only ever replaced, and an unchanged session
 	// has to stay the very object the cache holds for the search's own cache to find it. A deep
@@ -269,42 +270,21 @@
 	}
 
 	function content(session: SavedSession, format: TranscriptFormat) {
-		return formatTranscript(
+		return transcriptDocument(
 			session.lines,
+			session.markers ?? [],
 			format,
 			new Date(session.startedAt),
-			{
-				title: $t.export.title,
-				origin: $t.export.origin,
-				original: $t.export.original,
-				language: (code) => languageName(code, $locale),
-				tag: $localeTag,
-				section: $t.marker.section
-			},
-			{ original: $exportOriginal, markers: session.markers ?? [] }
+			(paragraph) => languageIn(session, paragraph)
 		);
 	}
 
-	/** The session's lines, oldest first, with its markers among them where they were added
-	 *  (lines and markers share one counter), each marker with its number. */
-	function readerItems(session: SavedSession) {
-		const markers = [...(session.markers ?? [])].sort((a, b) => a.id - b.id);
-		const items: (
-			| { kind: 'line'; line: TranscriptLine }
-			| { kind: 'marker'; marker: TranscriptMarker; number: number }
-		)[] = [];
-		let next = 0;
-		for (const line of [...session.lines].reverse()) {
-			while (next < markers.length && markers[next].id < line.id) {
-				items.push({ kind: 'marker', marker: markers[next], number: next + 1 });
-				next++;
-			}
-			items.push({ kind: 'line', line });
-		}
-		for (; next < markers.length; next++)
-			items.push({ kind: 'marker', marker: markers[next], number: next + 1 });
-		return items;
-	}
+	/** The paragraphs and markers a saved document of the session has. */
+	const readerItems = $derived.by(() => {
+		if (!selected) return [];
+		const markers = selected.markers ?? [];
+		return withMarkers(groupTranscript(selected.lines, markers), markers);
+	});
 	async function action(kind: 'copy' | 'export') {
 		if (!selected || busy) return;
 		busy = true;
@@ -343,12 +323,11 @@
 		}
 	}
 
-	/** The language a saved line was captioned in, for its `lang` and `dir`: recorded on the
-	 *  line in a session with two languages, otherwise the session's own — the caption
-	 *  language, or the spoken one for subtitles when it was known. */
-	function lineLanguage(session: SavedSession, line: SavedSession['lines'][number]) {
-		if (line.language) return line.language;
-		const lane = line.lane ?? 0;
+	/** The language a saved line was captioned in: recorded with it in a session with two
+	 *  languages, otherwise the session's own — the caption language, or the spoken one for
+	 *  subtitles when it was known. */
+	function languageIn(session: SavedSession, { language, lane = 0 }: RowSpeech) {
+		if (language) return language;
 		const captioned = lane === 1 ? session.secondTargetLanguage : session.targetLanguage;
 		if (captioned) return captioned;
 		return lane === 0 && session.sourceLanguage !== 'auto' ? session.sourceLanguage : undefined;
@@ -529,40 +508,23 @@
 							oncancel={() => (confirmDelete = '')}
 						/>
 					</div>
-					{#if hasOriginalSpeech(selected.lines)}<Preference
-							label={$t.transcript.includeOriginal}
-							checked={$exportOriginal}
+					<div class="options">
+						<ExportOptions
+							bilingual={hasOriginalSpeech(selected.lines)}
+							timed={hasTranscriptTiming(selected.lines)}
 							disabled={busy}
-							onchange={(value) => exportOriginal.set(value)}
-						/>{/if}
+						/>
+					</div>
 					{#if !canSaveSelected}<p class="hint">
 							{selected.lines.length ? $t.transcript.noTiming : $t.transcript.markersNeedFormat}
 						</p>{/if}
-					<!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable saved transcript.) -->
-					<div class="saved-text" role="region" aria-label={$t.history.fullTranscript} tabindex="0">
-						<!-- Each line in the language it was captioned in, as the live log does (review U12),
-					     and the original speech once: under the first language's line only, as the
-					     saved documents write it — the second language heard the same speech. The
-					     original's language is not recorded, so it is `lang=""`, its direction taken
-					     from the text. -->
-						{#each readerItems(selected) as item (item.kind === 'marker' ? `m${item.marker.id}` : item.line.id)}
-							{#if item.kind === 'marker'}
-								<h3 class="marker">
-									<span class="marker-time">{markerTime(item.marker.atMs)}</span>
-									{markerTitle(item.marker, item.number, $t.marker.section)}
-								</h3>
-							{:else}
-								{@const line = item.line}
-								{@const language = lineLanguage(selected, line)}
-								<p>
-									<strong>{$t.transcript.side[line.origin]}</strong>
-									<span lang={language ?? ''} dir={captionDirection(language)}>{line.text}</span>
-								</p>
-								{#if line.sourceText && (line.lane ?? 0) === 0}<p class="source" lang="" dir="auto">
-										{line.sourceText}
-									</p>{/if}
-							{/if}
-						{/each}
+					<div class="saved-text" role="region" aria-label={$t.history.fullTranscript}>
+						<TranscriptRows
+							items={readerItems}
+							reader
+							showOriginal
+							languageOf={(row) => selected && languageIn(selected, row)}
+						/>
 					</div>
 				{:else if selectedId}
 					<p class="hint">{$t.history.unreadable}</p>
@@ -626,11 +588,15 @@
 		gap: var(--space-4);
 		align-items: start;
 	}
+	/* Stays beside the text, which the settings panel scrolls: a second scrollbar for the text
+	   alone showed a few lines of it at a time. */
 	.sessions {
+		position: sticky;
+		top: 0;
 		list-style: none;
 		padding: 0;
 		margin: 0;
-		max-height: 28rem;
+		max-height: 60vh;
 		overflow: auto;
 	}
 	li {
@@ -640,11 +606,6 @@
 		margin-bottom: var(--space-2);
 	}
 	/* The row's checkbox, on the line of the session's name inside the button beside it. */
-	li > input,
-	.select-all input {
-		accent-color: var(--accent);
-		flex: none;
-	}
 	li > input {
 		margin-top: var(--space-3);
 	}
@@ -721,7 +682,6 @@
 		min-width: 9rem;
 	}
 	.hint,
-	.source,
 	.notice {
 		color: var(--text-muted);
 		font-size: var(--type-small);
@@ -729,38 +689,21 @@
 		margin: 0;
 		overflow-wrap: anywhere;
 	}
-	.saved-text {
-		max-height: 24rem;
-		overflow: auto;
-		overflow-wrap: anywhere;
-		margin-top: var(--space-4);
-		border-top: 1px solid var(--line);
-		font-size: var(--type-body);
-		line-height: var(--leading-body);
-	}
-	/* A session of a few hours is thousands of lines: only those in view are laid out. */
-	.saved-text > :global(*) {
-		content-visibility: auto;
-		contain-intrinsic-block-size: auto 1.5em;
-	}
-	.saved-text p {
+	.options {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-4);
 		margin: var(--space-3) 0;
 	}
-	/* An operator's marker: a talk's start, in the accent, under a rule. */
-	.saved-text .marker {
-		margin: var(--space-4) 0 var(--space-2);
-		padding-top: var(--space-2);
-		border-top: 1px solid var(--line-strong);
-		font-size: var(--type-body);
-		font-weight: 600;
-		color: var(--accent-soft);
+	.saved-text {
+		margin-top: var(--space-4);
+		padding-top: var(--space-3);
+		border-top: 1px solid var(--line);
 	}
-	.marker-time {
-		margin-inline-end: var(--space-2);
-		font-family: var(--font-mono);
-		font-weight: 500;
-		color: var(--text-muted);
-		font-variant-numeric: tabular-nums;
+	/* A session of a few hours is hundreds of paragraphs: only those in view are laid out. */
+	.saved-text :global(li) {
+		content-visibility: auto;
+		contain-intrinsic-block-size: auto 1.5em;
 	}
 	/* Asked of the settings dialog, in `em`, for the same reason as the appearance layout. */
 	@container dialog (max-width: 40em) {
@@ -771,6 +714,7 @@
 			grid-template-columns: minmax(0, 1fr);
 		}
 		.sessions {
+			position: static;
 			max-height: 12rem;
 		}
 	}

@@ -15,7 +15,8 @@ import { setLocale } from './i18n';
 import { operatorContextMap } from './operatorContext';
 import { createOverlayController } from './overlayController.svelte';
 import { overlayPresets } from './overlayPresets';
-import { originStates } from './stores';
+import { DEFAULT_START_OPTIONS } from './startOptions';
+import { applyStatus, beginSession } from './stores';
 
 vi.mock('./tauri', () => ({
 	isTauri: () => true,
@@ -37,7 +38,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name });
 beforeEach(() => {
 	setLocale('en');
 	forgetKnownKeys();
-	originStates.set({});
+	applyStatus({ state: 'idle' });
 });
 
 describe('handing the keyboard on', () => {
@@ -128,13 +129,13 @@ describe('handing the keyboard on', () => {
 	});
 
 	it('stays on Cancel while a cancelled dictation stops, and it acts once', async () => {
-		originStates.set({ microphone: 'running' });
+		beginSession({ ...DEFAULT_START_OPTIONS, source: 'microphone', dictate: true });
+		applyStatus({ state: 'running', origin: 'microphone' });
 		const onCancelDictate = vi.fn();
 		const props = {
 			busy: false,
 			startDisabled: false,
 			rehearseDisabled: false,
-			dictating: true,
 			paused: false,
 			onStart: vi.fn(),
 			onRehearse: vi.fn(),

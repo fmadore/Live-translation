@@ -41,6 +41,8 @@ pub enum TargetLanguage {
     Nl,
     #[serde(rename = "en")]
     En,
+    #[serde(rename = "en-GB")]
+    EnGb,
     #[serde(rename = "et")]
     Et,
     #[serde(rename = "fil")]
@@ -49,6 +51,8 @@ pub enum TargetLanguage {
     Fi,
     #[serde(rename = "fr")]
     Fr,
+    #[serde(rename = "fr-CA")]
+    FrCa,
     #[serde(rename = "gl")]
     Gl,
     #[serde(rename = "ka")]
@@ -71,6 +75,8 @@ pub enum TargetLanguage {
     Is,
     #[serde(rename = "id")]
     Id,
+    #[serde(rename = "ga")]
+    Ga,
     #[serde(rename = "it")]
     It,
     #[serde(rename = "ja")]
@@ -99,6 +105,8 @@ pub enum TargetLanguage {
     Ms,
     #[serde(rename = "ml")]
     Ml,
+    #[serde(rename = "mt")]
+    Mt,
     #[serde(rename = "mr")]
     Mr,
     #[serde(rename = "mn")]
@@ -133,6 +141,8 @@ pub enum TargetLanguage {
     Sl,
     #[serde(rename = "es")]
     Es,
+    #[serde(rename = "es-419")]
+    Es419,
     #[serde(rename = "su")]
     Su,
     #[serde(rename = "sw")]
@@ -176,6 +186,100 @@ pub enum TargetLanguage {
 }
 
 impl TargetLanguage {
+    pub const ALL: [Self; 91] = [
+        Self::Af,
+        Self::Ak,
+        Self::Sq,
+        Self::Am,
+        Self::Ar,
+        Self::Hy,
+        Self::Az,
+        Self::Eu,
+        Self::Be,
+        Self::Bn,
+        Self::Bg,
+        Self::My,
+        Self::Ca,
+        Self::ZhHans,
+        Self::ZhHant,
+        Self::Hr,
+        Self::Cs,
+        Self::Da,
+        Self::Nl,
+        Self::En,
+        Self::EnGb,
+        Self::Et,
+        Self::Fil,
+        Self::Fi,
+        Self::Fr,
+        Self::FrCa,
+        Self::Gl,
+        Self::Ka,
+        Self::De,
+        Self::El,
+        Self::Gu,
+        Self::Ha,
+        Self::He,
+        Self::Hi,
+        Self::Hu,
+        Self::Is,
+        Self::Id,
+        Self::Ga,
+        Self::It,
+        Self::Ja,
+        Self::Jv,
+        Self::Kn,
+        Self::Kk,
+        Self::Km,
+        Self::Rw,
+        Self::Ko,
+        Self::Lo,
+        Self::Lv,
+        Self::Lt,
+        Self::Mk,
+        Self::Ms,
+        Self::Ml,
+        Self::Mt,
+        Self::Mr,
+        Self::Mn,
+        Self::Ne,
+        Self::No,
+        Self::Fa,
+        Self::Pl,
+        Self::PtBr,
+        Self::PtPt,
+        Self::Pa,
+        Self::Ro,
+        Self::Ru,
+        Self::Sr,
+        Self::Sd,
+        Self::Si,
+        Self::Sk,
+        Self::Sl,
+        Self::Es,
+        Self::Es419,
+        Self::Su,
+        Self::Sw,
+        Self::Sv,
+        Self::Ta,
+        Self::Te,
+        Self::Th,
+        Self::Tr,
+        Self::Uk,
+        Self::Ur,
+        Self::Uz,
+        Self::Vi,
+        Self::Zu,
+        Self::Pt,
+        Self::Zh,
+        Self::Ast,
+        Self::Bs,
+        Self::Ceb,
+        Self::Ky,
+        Self::Tg,
+        Self::Yue,
+    ];
+
     pub fn bcp47(self) -> &'static str {
         match self {
             Self::Af => "af",
@@ -198,10 +302,12 @@ impl TargetLanguage {
             Self::Da => "da",
             Self::Nl => "nl",
             Self::En => "en",
+            Self::EnGb => "en-GB",
             Self::Et => "et",
             Self::Fil => "fil",
             Self::Fi => "fi",
             Self::Fr => "fr",
+            Self::FrCa => "fr-CA",
             Self::Gl => "gl",
             Self::Ka => "ka",
             Self::De => "de",
@@ -213,6 +319,7 @@ impl TargetLanguage {
             Self::Hu => "hu",
             Self::Is => "is",
             Self::Id => "id",
+            Self::Ga => "ga",
             Self::It => "it",
             Self::Ja => "ja",
             Self::Jv => "jv",
@@ -227,6 +334,7 @@ impl TargetLanguage {
             Self::Mk => "mk",
             Self::Ms => "ms",
             Self::Ml => "ml",
+            Self::Mt => "mt",
             Self::Mr => "mr",
             Self::Mn => "mn",
             Self::Ne => "ne",
@@ -244,6 +352,7 @@ impl TargetLanguage {
             Self::Sk => "sk",
             Self::Sl => "sl",
             Self::Es => "es",
+            Self::Es419 => "es-419",
             Self::Su => "su",
             Self::Sw => "sw",
             Self::Sv => "sv",
@@ -379,9 +488,12 @@ impl TargetLanguage {
                     | Self::Da
                     | Self::Nl
                     | Self::En
+                    | Self::EnGb
                     | Self::Et
+                    | Self::Fil
                     | Self::Fi
                     | Self::Fr
+                    | Self::FrCa
                     | Self::Gl
                     | Self::De
                     | Self::El
@@ -389,12 +501,14 @@ impl TargetLanguage {
                     | Self::Hi
                     | Self::Hu
                     | Self::Id
+                    | Self::Ga
                     | Self::It
                     | Self::Ja
                     | Self::Ko
                     | Self::Lv
                     | Self::Lt
                     | Self::Ms
+                    | Self::Mt
                     | Self::No
                     | Self::Pl
                     | Self::PtBr
@@ -404,6 +518,7 @@ impl TargetLanguage {
                     | Self::Sk
                     | Self::Sl
                     | Self::Es
+                    | Self::Es419
                     | Self::Sv
                     | Self::Ta
                     | Self::Th

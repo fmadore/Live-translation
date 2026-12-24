@@ -7,23 +7,32 @@
 		KEEPING_UP_SECONDS,
 		WINDOW_SECONDS,
 		whisperEngine as engine,
-		whisperFinalizing as finalizing,
+		whisperFinishingSeconds as finishingSeconds,
+		whisperOnlyFinishing as onlyFinishing,
 		whisperPendingSeconds as pending,
 		whisperProgress
 	} from './whisperProgress';
 	import ToolButton from './ui/ToolButton.svelte';
 
-	// Discard asks a second time before throwing audio away, and the question goes as soon as
-	// there is nothing left to discard. `$derived` is writable: the button sets it, and the
-	// backlog starting or ending resets it.
-	const backlogged = $derived($isRunning && $pending > 0);
+	let {
+		backlog = true
+	}: {
+		/** Whether what is left to transcribe is worth a word. Not of a recording, which is always
+		 *  read a little ahead and shows how far it has got itself, until Stop waits for that. */
+		backlog?: boolean;
+	} = $props();
+
+	// Discard ends the run along with the audio, so it is offered only once nothing else is being
+	// captioned. It asks a second time, and the question goes as soon as Discard does. `$derived`
+	// is writable: the button sets it, and Discard being offered or not resets it.
+	const discardable = $derived($isRunning && $onlyFinishing && $pending > 0);
 	let confirmDiscard = $derived.by(() => {
-		void backlogged;
+		void discardable;
 		return false;
 	});
 	// The strip is for a backlog, not for the windows every session is filling and transcribing;
 	// finishing is always shown, because Stop is waiting on it.
-	const finishing = $derived($isRunning && $finalizing);
+	const finishing = $derived($isRunning && $finishingSeconds !== null);
 	// Once shown, the strip stays until the backlog is down to the window being filled, so a
 	// backlog hovering at the threshold does not show and hide it every second, moving the
 	// whole stage each time.
@@ -34,7 +43,7 @@
 			$isRunning && (wasBehind ? $pending > CAUGHT_UP_SECONDS : $pending > KEEPING_UP_SECONDS);
 		return wasBehind;
 	});
-	const shown = $derived(finishing || behind);
+	const shown = $derived(backlog && (finishing || behind));
 	// Progress arrives about once a second, so a live region around the seconds would speak for
 	// the whole session. Narrator hears the changes of state instead: finishing starting, and a
 	// discard being confirmed. `$derived` is writable again: Discard sets it, and finishing
@@ -66,8 +75,10 @@
 
 {#if shown}
 	<div class="local-progress">
-		<span>{$finalizing ? $t.whisper.processing : $t.whisper.pending} · {$pending} s</span>
-		{#if $finalizing && $pending > 0}
+		<span>
+			{finishing ? $t.whisper.processing : $t.whisper.pending} · {$finishingSeconds ?? $pending} s
+		</span>
+		{#if discardable}
 			<ToolButton onclick={() => (confirmDiscard = true)}>{$t.whisper.discard}</ToolButton>
 		{/if}
 	</div>

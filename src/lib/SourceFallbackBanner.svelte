@@ -11,6 +11,7 @@
 		origins,
 		from,
 		reconnecting,
+		reason,
 		switching,
 		onContinue,
 		onDismiss
@@ -23,6 +24,8 @@
 		from: (origin: Origin) => Provider;
 		/** Whether a source is waiting because it is still reconnecting. */
 		reconnecting: (origin: Origin) => boolean;
+		/** Why it ended, as the status line words it, or empty. */
+		reason: (origin: Origin) => string;
 		switching: boolean;
 		onContinue: () => void;
 		/** Not now: leave the sources as they are, ending a run nothing else keeps going. */
@@ -45,27 +48,36 @@
 		);
 	});
 	const anyEnded = $derived(origins.some((origin) => !reconnecting(origin)));
+
+	/** What happened to `origin`, said of `source`: the source itself, or both of them. */
+	function sentence(origin: Origin, source: string) {
+		const said = reconnecting(origin) ? $t.fallback.reconnecting : $t.fallback.ended;
+		const why = reason(origin);
+		return said(source, $t.provider.vendor[from(origin)]) + (why ? ` ${why}.` : '');
+	}
+	// Two sources that stopped alike, as they do when the engine is what failed, are one event.
+	const alike = $derived(
+		origins.length > 1 && new Set(origins.map((origin) => sentence(origin, ''))).size === 1
+	);
+	const messages = $derived(
+		alike
+			? [sentence(origins[0], $t.fallback.both)]
+			: origins.map((origin) => sentence(origin, $t.source[origin]))
+	);
+	const describes = $derived(
+		[note, origins.length > 1 && !alike ? $t.fallback.bothSources : ''].filter(Boolean).join(' ')
+	);
 </script>
 
 <section class="source-fallback" class:ended={anyEnded} aria-label={$t.fallback.region}>
-	{#each origins as origin (origin)}
-		<p class="message">
-			{(reconnecting(origin) ? $t.fallback.reconnecting : $t.fallback.ended)(
-				$t.source[origin],
-				$t.provider.vendor[from(origin)]
-			)}
-		</p>
+	{#each messages as message (message)}
+		<p class="message">{message}</p>
 	{/each}
-	{#if note || origins.length > 1}
-		<p class="hint" id={noteId}>
-			{note}{#if note && origins.length > 1}{' '}{/if}{#if origins.length > 1}{$t.fallback
-					.bothSources}{/if}
-		</p>
-	{/if}
+	{#if describes}<p class="hint" id={noteId}>{describes}</p>{/if}
 	<ToolButton
 		variant="primary"
 		disabled={switching}
-		aria-describedby={note || origins.length > 1 ? noteId : undefined}
+		aria-describedby={describes ? noteId : undefined}
 		onclick={onContinue}
 	>
 		{switching

@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 afterEach(() => exportFormat.set('markdown'));
 
-it('offers the four formats and keeps the choice in the shared preference', async () => {
+it('offers every format and keeps the choice in the shared preference', async () => {
 	const toolbar = render(ExportFormatSelect, { props: { compact: true } });
 	const history = render(ExportFormatSelect);
 	const [small, field] = [toolbar, history].map((view) =>
@@ -22,6 +22,7 @@ it('offers the four formats and keeps the choice in the shared preference', asyn
 	);
 	expect([...small.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
 		'Markdown (.md)',
+		'Word (.docx)',
 		'Plain text (.txt)',
 		'WebVTT (.vtt)',
 		'SubRip (.srt)'

@@ -212,6 +212,19 @@ impl Speech {
         to_ms(self.original_end(joined_sample(centiseconds)))
     }
 
+    /// Where nobody speaks in the samples it was found in, `samples` of them: before the first
+    /// words, between the stretches and after the last. [`MARGIN`] keeps each clear of speech.
+    pub fn pauses(&self, samples: usize) -> Vec<Range<usize>> {
+        let starts = self.stretches.iter().map(|&(_, start, _)| start);
+        let ends = self.stretches.iter().map(|&(_, start, len)| start + len);
+        std::iter::once(0)
+            .chain(ends)
+            .zip(starts.chain([samples]))
+            .map(|(end, start)| end..start)
+            .filter(|pause| !pause.is_empty())
+            .collect()
+    }
+
     /// Length of the joined audio in milliseconds.
     pub fn duration_ms(&self) -> u64 {
         to_ms(self.samples.len())
@@ -273,6 +286,23 @@ mod tests {
         // whisper.cpp's centiseconds: one second into the joined speech.
         assert_eq!(speech.original_start_ms(100), 1_800);
         assert_eq!(speech.original_end_ms(100), 1_800);
+    }
+
+    #[test]
+    fn the_pauses_are_everything_but_the_stretches_of_speech() {
+        let samples = vec![0.0; 10 * SECOND];
+        let speech = Speech::join(&samples, &[SECOND..2 * SECOND, 6 * SECOND..7 * SECOND]).unwrap();
+        assert_eq!(
+            speech.pauses(samples.len()),
+            [
+                0..SECOND - MARGIN,
+                2 * SECOND + MARGIN..6 * SECOND - MARGIN,
+                7 * SECOND + MARGIN..10 * SECOND
+            ]
+        );
+        // Speech cut off at both ends leaves none.
+        let whole = Speech::join(&samples, std::slice::from_ref(&(0..samples.len()))).unwrap();
+        assert!(whole.pauses(samples.len()).is_empty());
     }
 
     #[test]

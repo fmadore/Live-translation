@@ -9,7 +9,8 @@ const mocks = vi.hoisted(() => ({
 	tauriPresent: true,
 	hasApiKey: vi.fn(),
 	setApiKey: vi.fn(),
-	clearApiKey: vi.fn()
+	clearApiKey: vi.fn(),
+	openPage: vi.fn()
 }));
 
 vi.mock('./tauri', () => ({
@@ -17,7 +18,8 @@ vi.mock('./tauri', () => ({
 	api: {
 		hasApiKey: mocks.hasApiKey,
 		setApiKey: mocks.setApiKey,
-		clearApiKey: mocks.clearApiKey
+		clearApiKey: mocks.clearApiKey,
+		openPage: mocks.openPage
 	}
 }));
 
@@ -47,6 +49,16 @@ describe('ApiKeyPanel', () => {
 		const field = getByLabelText('Gemini key');
 		expect(field).toHaveAttribute('type', 'password');
 		expect(field).toHaveAccessibleDescription(/Windows Credential Manager/);
+	});
+
+	// The one step a new user cannot skip, and nothing else in the app says where a key comes from.
+	it('opens the page where the engine’s key is made', async () => {
+		mocks.tauriPresent = true;
+		mocks.hasApiKey.mockResolvedValue(false);
+		const link = mount('deepl').getByRole('link', { name: /^Get a key/ });
+		expect(link).toHaveAttribute('href', 'https://www.deepl.com/your-account/keys');
+		await fireEvent.click(link);
+		await waitFor(() => expect(mocks.openPage).toHaveBeenCalledWith({ apiKeys: 'deepl' }));
 	});
 
 	// DeepL Voice is not on DeepL's free API: the row says so before a free key is pasted.
@@ -82,7 +94,7 @@ describe('ApiKeyPanel', () => {
 		expect(mocks.hasApiKey).toHaveBeenCalledWith('gemini');
 	});
 
-	// The reason `checkKey` carries a request id at all: switching provider while a slow
+	// The reason `checkKey` numbers its questions at all: switching provider while a slow
 	// keychain read is in flight must not let the old answer decide the new provider's state,
 	// which would leave Start enabled against a provider that has no key.
 	it('ignores a key check that resolves after the provider has already changed', async () => {
@@ -148,6 +160,53 @@ describe('ApiKeyPanel', () => {
 		expect(onAvailability).not.toHaveBeenCalledWith('openai', true);
 		// The panel stays on OpenAI's key, which is still to be entered.
 		expect(getByLabelText('OpenAI key')).toHaveValue('');
+	});
+
+	// A keychain that is still locked answers its first question late. A key saved meanwhile was
+	// shown as missing by that older answer, and Start was turned off again.
+	it('shows a key saved before the keychain first answered as saved', async () => {
+		mocks.tauriPresent = true;
+		let answer!: (hasKey: boolean) => void;
+		mocks.hasApiKey.mockImplementationOnce(
+			() => new Promise<boolean>((resolve) => (answer = resolve))
+		);
+		mocks.setApiKey.mockResolvedValueOnce(undefined);
+		const { getByLabelText, getByRole, queryByLabelText, rerender, onAvailability } =
+			mount('gemini');
+		await fireEvent.input(getByLabelText('Gemini key'), { target: { value: 'test-key-123' } });
+		await fireEvent.click(getByRole('button', { name: 'Save' }));
+		await waitFor(() => expect(onAvailability).toHaveBeenLastCalledWith('gemini', true));
+
+		answer(false);
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(onAvailability).toHaveBeenLastCalledWith('gemini', true);
+		expect(queryByLabelText('Gemini key')).toBeNull();
+		// Nor is the older answer what the row opens on when the engine is chosen again.
+		mocks.hasApiKey.mockReturnValue(new Promise<boolean>(() => {}));
+		await rerender({ provider: 'openai' });
+		await rerender({ provider: 'gemini' });
+		expect(onAvailability).toHaveBeenLastCalledWith('gemini', true);
+	});
+
+	it('does not bring a removed key back with an answer from before it was removed', async () => {
+		mocks.tauriPresent = true;
+		mocks.hasApiKey.mockResolvedValueOnce(true);
+		mocks.clearApiKey.mockResolvedValueOnce(undefined);
+		const first = mount('openai');
+		await waitFor(() => expect(first.onAvailability).toHaveBeenCalledWith('openai', true));
+		first.unmount();
+
+		let answer!: (hasKey: boolean) => void;
+		mocks.hasApiKey.mockImplementationOnce(
+			() => new Promise<boolean>((resolve) => (answer = resolve))
+		);
+		const { getByRole, findByLabelText, onAvailability } = mount('openai');
+		await fireEvent.click(getByRole('button', { name: 'Remove' }));
+		await fireEvent.click(getByRole('button', { name: 'Remove key' }));
+		await findByLabelText('OpenAI key');
+		answer(true);
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(onAvailability).toHaveBeenLastCalledWith('openai', false);
 	});
 
 	it('Remove, once confirmed, forgets the stored key and brings the key form back', async () => {

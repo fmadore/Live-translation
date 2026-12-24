@@ -6,7 +6,7 @@
 
 	/** Move mode's placement chrome. The overlay window *is* the caption region, so the chrome
 	 *  hugs the window edges rather than being drawn inside a larger screen. Everything here is
-	 *  pointer-events:none except the toolbar, so the stage behind stays the drag region. */
+	 *  pointer-events:none except the controls, so the stage behind stays the drag region. */
 	let {
 		fontSize,
 		width,
@@ -56,8 +56,9 @@
 		<span class="drag-size">{width} × {height}</span>
 	</div>
 
+	<!-- `extra` goes first as the window narrows, then `size`, then `snap`; Lock always stays. -->
 	<div class="toolbar">
-		<div class="mode">
+		<div class="extra mode">
 			<span class="mode-title">{$t.overlay.moveMode}</span>
 			<span class="mode-sub">{$t.overlay.paused}</span>
 			<!-- The operator's own controls can be hidden under this window, so the way out has
@@ -69,20 +70,22 @@
 				{$t.overlay.keysNudge}
 			</span>
 		</div>
-		<span class="divider"></span>
-		<Stepper
-			label={$t.overlay.size}
-			value={fontSize}
-			min={OVERLAY_FONT_MIN}
-			max={OVERLAY_FONT_MAX}
-			step={2}
-			unit="px"
-			decreaseLabel={$t.overlay.smaller}
-			increaseLabel={$t.overlay.larger}
-			onchange={(size) => onBump(size - fontSize)}
-		/>
-		<span class="divider"></span>
-		<ToolButton onclick={onSnap}>{$t.overlay.snapToBottom}</ToolButton>
+		<span class="extra divider"></span>
+		<div class="size">
+			<Stepper
+				label={$t.overlay.size}
+				value={fontSize}
+				min={OVERLAY_FONT_MIN}
+				max={OVERLAY_FONT_MAX}
+				step={2}
+				unit="px"
+				decreaseLabel={$t.overlay.smaller}
+				increaseLabel={$t.overlay.larger}
+				onchange={(size) => onBump(size - fontSize)}
+			/>
+		</div>
+		<span class="size divider"></span>
+		<div class="snap"><ToolButton onclick={onSnap}>{$t.overlay.snapToBottom}</ToolButton></div>
 		<ToolButton variant="primary" onclick={onLock}>
 			<svg
 				width="14"
@@ -170,7 +173,7 @@
 		margin: 0;
 		padding: var(--space-2) var(--space-5);
 		border-radius: var(--radius-overlay);
-		background: var(--caption-scrim-strong);
+		background: var(--caption-scrim);
 		font-family: var(--caption-face);
 		font-weight: 600;
 		/* Never larger than the caption it stands in for, and never so large it wraps to
@@ -243,12 +246,13 @@
 		background: color-mix(in srgb, var(--surface-0) 96%, transparent);
 		box-shadow: var(--shadow-flyout);
 		color: var(--text-body);
-		/* One line while it fits, which is what the operator scans; a window narrower than
-		   the toolbar still wraps it rather than cutting it off. */
-		max-width: calc(100% - var(--space-5));
-		/* Clickable while the rest of the stage drags the window. */
+		max-width: calc(100% - var(--space-4));
+		white-space: nowrap;
+	}
+	/* Only the controls take the pointer: a press anywhere else on the toolbar drags the window,
+	   which in a small one is most of what there is to press. */
+	.toolbar :global(button) {
 		pointer-events: auto;
-		cursor: default;
 	}
 	.mode {
 		display: flex;
@@ -289,6 +293,44 @@
 		width: 1px;
 		height: auto;
 		background: var(--line-strong);
+	}
+
+	/* A small caption window has no room for the whole toolbar, and what does not fit is out of
+	   reach. The size and the snap are in the operator window too; Lock is the way out. Each
+	   width is where the German toolbar, the widest, stops fitting. The smallest placement is
+	   320 × 160 physical pixels, which is 160 × 80 of these at 200% scaling. */
+	@media (max-width: 1000px) {
+		.extra {
+			display: none;
+		}
+	}
+	@media (max-width: 540px) {
+		.size {
+			display: none;
+		}
+	}
+	@media (max-width: 356px) {
+		.snap {
+			display: none;
+		}
+	}
+	@media (max-width: 212px) {
+		.toolbar :global(svg) {
+			display: none;
+		}
+	}
+	@media (max-height: 140px), (max-width: 260px) {
+		.drag-pill {
+			display: none;
+		}
+		.chrome {
+			top: 0;
+			bottom: 0;
+			justify-content: center;
+		}
+		.toolbar {
+			padding: var(--space-1) var(--space-2);
+		}
 	}
 
 	/* Windows contrast themes. The placement preview keeps its own colours, like the audience

@@ -21,7 +21,7 @@ its CI, static-analysis and coverage items in
 F1 and F2, merged in [#121](https://github.com/fmadore/Live-translation/pull/121); F3 to F8 stay
 open. [#122](https://github.com/fmadore/Live-translation/pull/122) reconnects Mistral after the
 3803 error noted under batches 1 and 2. All of it is prepared as
-[1.7.0](store-updates.md#release-170-handoff).
+[1.7.0](archive/store-handoffs.md#release-170-handoff).
 
 ## Implementation tracker — batches 1 and 2
 

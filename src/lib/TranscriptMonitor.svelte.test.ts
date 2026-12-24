@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 
@@ -14,16 +15,20 @@ vi.mock('./tauri', () => ({
 
 const TranscriptMonitor = (await import('./TranscriptMonitor.svelte')).default;
 const {
+	beginSession,
 	clearTranscript,
 	exportOriginal,
+	exportTimes,
 	pushCaption,
 	recoveryEnabled,
 	restoreTranscript,
+	run,
 	transcript,
 	transcriptDirty
 } = await import('./stores');
 const { TRANSCRIPT_WARN_LINES } = await import('./document');
 const { exportFormat, EXPORT_FORMAT_KEY } = await import('./exportFormat');
+import { DEFAULT_START_OPTIONS } from './startOptions';
 import type { TranscriptLine } from './types';
 
 /** Seed the log the way a recovered or already-running session leaves it: lines present,
@@ -316,6 +321,24 @@ describe('the bilingual export option', () => {
 	});
 });
 
+describe('the option to write times', () => {
+	it('is offered only when every line has one, and remembers the choice', async () => {
+		exportTimes.set(false);
+		const lines = seed(2).map((line, i) => ({ ...line, startMs: i * 1000, endMs: i * 1000 + 500 }));
+		const { getByRole } = mount(lines);
+		const option = getByRole('checkbox', { name: 'Include times' });
+		expect(option).not.toBeChecked();
+		await fireEvent.click(option);
+		expect(get(exportTimes)).toBe(true);
+		exportTimes.set(false);
+	});
+
+	it('is not offered for a recovered transcript without times', () => {
+		const { queryByRole } = mount(seed(2));
+		expect(queryByRole('checkbox', { name: 'Include times' })).toBeNull();
+	});
+});
+
 // Issue #124: the operator reads back during the meeting and hands the last few minutes to an
 // assistant, without stopping the session.
 describe('copying', () => {
@@ -359,6 +382,29 @@ describe('copying', () => {
 		expect(writeText.mock.lastCall![0]).toContain('the late remark');
 		expect(writeText.mock.lastCall![0]).not.toContain('the early remark');
 		expect(getByText('Copied the last 5 minutes.', { selector: '[aria-hidden]' })).toBeVisible();
+	});
+
+	it('takes all of a recording, and the last minutes again of what follows', async () => {
+		const before = get(run);
+		onTestFinished(() => run.set(before));
+		beginSession({
+			...DEFAULT_START_OPTIONS,
+			recording: { name: 'interview.m4a', durationMs: 410_000 }
+		});
+		const { getByRole } = mount(timed());
+		const range = getByRole('combobox', { name: 'What to copy' });
+		expect(range).toHaveValue('0');
+		await fireEvent.click(getByRole('button', { name: 'Copy' }));
+		await waitFor(() => expect(writeText).toHaveBeenCalled());
+		expect(writeText.mock.lastCall![0]).toContain('the early remark');
+
+		beginSession({ ...DEFAULT_START_OPTIONS });
+		await waitFor(() => expect(range).toHaveValue('10'));
+		// A choice stays for the sessions that follow.
+		await fireEvent.change(range, { target: { value: '30' } });
+		beginSession({ ...DEFAULT_START_OPTIONS });
+		await tick();
+		expect(range).toHaveValue('30');
 	});
 
 	it('copies a log without timing whole, and says so in the range it shows', async () => {
@@ -479,6 +525,23 @@ describe('the transcript reader', () => {
 		const rows = within(getByRole('region', { name: 'Transcript' })).getAllByRole('listitem');
 		expect(rows.at(-1)).toHaveTextContent(interim.text);
 		expect(rows.at(-1)).toHaveAccessibleDescription('Still being spoken');
+	});
+
+	it('says when each paragraph and the turn being spoken began', () => {
+		pushCaption(interim);
+		const lines = seed(1).map((line) => ({ ...line, startMs: 2_530_000, endMs: 2_531_000 }));
+		const { getByRole } = mount(lines, { live: true, reader: true });
+		const rows = within(getByRole('region', { name: 'Transcript' })).getAllByRole('listitem');
+		expect(rows.map((row) => row.querySelector('.time')?.textContent)).toEqual([
+			'0:42:10',
+			'0:00:01'
+		]);
+	});
+
+	it('keeps the few rows under the live captions to who spoke and what was said', () => {
+		const lines = seed(1).map((line) => ({ ...line, startMs: 2_530_000, endMs: 2_531_000 }));
+		const { container } = mount(lines, { live: true });
+		expect(container.querySelector('.time')).toBeNull();
 	});
 
 	it('leaves the turn being spoken to the live view', () => {

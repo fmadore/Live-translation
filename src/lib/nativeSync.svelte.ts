@@ -9,13 +9,17 @@ import { recovery, spoolFailure, startRecoverySpool } from './recovery';
 import {
 	closeToTray,
 	globalShortcuts,
+	hasInFlightLines,
 	isRunning,
 	markers,
+	mayBringCaptions,
 	options,
 	recoveryEnabled,
 	sessionState,
+	stateWord,
 	statusMessage,
 	transcript,
+	transcriptAtRisk,
 	transcriptDirty,
 	trackEngines
 } from './stores';
@@ -42,10 +46,13 @@ export function syncNative({
 }) {
 	if (!desktop) return;
 	const running = fromStore(isRunning);
-	const dirty = fromStore(transcriptDirty);
+	const unfinished = fromStore(mayBringCaptions);
+	const atRisk = fromStore(transcriptAtRisk);
+	const speaking = fromStore(hasInFlightLines);
 	const trayOnClose = fromStore(closeToTray);
 	const systemWideKeys = fromStore(globalShortcuts);
 	const state = fromStore(sessionState);
+	const word = fromStore(stateWord);
 	const spooling = fromStore(recoveryEnabled);
 	const messages = fromStore(t);
 	const interfaceLocale = fromStore(locale);
@@ -55,8 +62,14 @@ export function syncNative({
 	// The core's close guard. While it and the tray preference are both false a close is not
 	// intercepted at all, so a wedged renderer cannot produce an unclosable window. With it goes
 	// the reason Windows shows while the guard holds up a sign-out.
+	//
+	// A caption that comes after its session has ended waits in flight until the next Start or a
+	// quit commits it, so it holds the close too. Derived, so a session does not send the guard
+	// again with every turn.
+	const guard = $derived(
+		shouldGuardClose(atRisk.current || speaking.current, unfinished.current, dictation.holdsText)
+	);
 	$effect(() => {
-		const guard = shouldGuardClose(dirty.current, running.current, dictation.holdsText);
 		void api.setCloseGuard(guard, messages.current.prompt.signOut).catch(() => {});
 	});
 
@@ -94,7 +107,7 @@ export function syncNative({
 				stop: m.design.trayStop,
 				show: m.design.trayShow,
 				hide: m.design.trayHide,
-				status: `${m.state[state.current]}${running.current ? ' · ' + m.design.trayElapsed(trayMinutes) : ''}`
+				status: `${m.state[word.current]}${running.current ? ' · ' + m.design.trayElapsed(trayMinutes) : ''}`
 			})
 			.catch(() => {});
 	});

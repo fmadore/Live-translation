@@ -21,9 +21,10 @@ name: Release installers
 # Normal flow:   git tag v0.1.2 && git push origin v0.1.2. `prepare` checks the tag against
 # the version files, waits for CI to pass on the tagged commit and creates the release as a
 # draft; `vulkan-helper` builds the Whisper Vulkan helper once per architecture for the Windows
-# jobs, `build` attaches the installers, `macos` the disk image, `linux-attach` the Linux
-# packages that `linux` (linux.yml) builds, `msix` the x64 and ARM64 packages and `bundle` the
-# Store bundle. Only then, and only with all nine attached, does
+# jobs, `windows-attach` attaches the installers that `build` makes and the x64 and ARM64
+# packages that `msix` makes, `macos` the disk image, `linux-attach` the Linux packages that
+# `linux` (linux.yml) builds, and `bundle` the Store bundle. Only then, and only with all nine
+# attached, does
 # `bundle` publish the release, with docs/release-<version>.md from the tagged commit as its body,
 # and `homebrew` then points the cask in fmadore/homebrew-tap at the new disk image. Until `bundle`
 # publishes nothing is public, so a failed job leaves a draft to re-run rather than a spent version.
@@ -70,20 +71,20 @@ jobs:
     name: Version check and draft release
     runs-on: ubuntu-latest
     # Mostly waiting for CI on the tagged commit; see that step.
-    timeout-minutes: 75
+    timeout-minutes: 255
     # Job permissions replace the workflow's: `contents: write` creates the release, and
-    # `actions: read` reads CI's runs. Jobs that only build artifacts (`vulkan-helper`, `linux`)
-    # stay on the workflow's `contents: read`.
+    # `actions: read` reads CI's runs. Jobs that only build artifacts (`vulkan-helper`, `build`,
+    # `msix`, `linux`) stay on the workflow's `contents: read`: npm and Cargo packages run their
+    # own code there, and none of it should have a token that can change a release.
     permissions:
       contents: write
       actions: read
     outputs:
-      release_id: ${{ steps.release.outputs.id }}
       version: ${{ steps.version.outputs.version }}
     steps:
       # No job here needs git credentials after the checkout, so none keeps the token in
-      # .git/config: `git ls-remote` below reads a public repository, and `gh` and tauri-action
-      # take the token from their environment.
+      # .git/config: `git ls-remote` below reads a public repository, and `gh` takes the token
+      # from its environment.
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -133,10 +134,11 @@ jobs:
       # on main's head after a merge has a push run, and a hyphenated validation tag on a
       # branch has its pull request's run; the same rule holds for both, and for a manual run.
       # The tag is usually pushed seconds after the release merge (v1.12.0's 30 s later), while
-      # main's run has most of an hour to go, so this waits for it rather than failing: up to
-      # an hour, which covers CI's longest jobs (45 minutes) and a queue. One passed run of CI
-      # on the commit is enough; a commit CI never ran on, or whose every run ended without
-      # passing, stops here, before any release exists.
+      # main's run has most of an hour to go, so this waits for it rather than failing. It waits
+      # up to four hours: CI's longest jobs take 45 minutes, but a macOS job that GitHub gives no
+      # machine ends the run as failed, and rerun.yml tries it again for about three hours. One
+      # passed run of CI on the commit is enough; a commit CI never ran on, or whose every run
+      # ended with a job that failed by itself, stops here, before any release exists.
       - name: Check that CI passed on the tagged commit
         shell: bash
         env:
@@ -146,16 +148,21 @@ jobs:
           # The tagged commit, not GITHUB_SHA: a manual run's GITHUB_SHA is the default branch's.
           sha=$(git rev-parse HEAD)
           runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=100"
-          deadline=$((SECONDS + 60 * 60))
+          deadline=$((SECONDS + 4 * 60 * 60))
           # A run is listed seconds after its push; five minutes before deciding there is none.
           grace=$((SECONDS + 5 * 60))
           pending=0
           while :; do
-            if counts=$(gh api "$runs" --jq '"\([.workflow_runs[] | select(.status == "completed" and .conclusion == "success")] | length) \([.workflow_runs[] | select(.status != "completed")] | length) \(.workflow_runs | length)"'); then
-              read -r passed pending total <<< "$counts"
+            if counts=$(gh api "$runs" --jq '"\([.workflow_runs[] | select(.status == "completed" and .conclusion == "success")] | length) \([.workflow_runs[] | select(.status != "completed")] | length) \(.workflow_runs | length) \([.workflow_runs[].id] | join(" "))"'); then
+              read -r passed pending total ids <<< "$counts"
               if [ "$passed" -gt 0 ]; then
                 echo "CI passed on $sha."
                 exit 0
+              fi
+              if [ "$total" -gt 0 ] && [ "$pending" -eq 0 ]; then
+                for id in $ids; do
+                  if node scripts/rerun-starved-jobs.mjs --check "$id"; then pending=1; fi
+                done
               fi
               if [ "$total" -gt 0 ] && [ "$pending" -eq 0 ]; then
                 echo "::error::CI did not pass on $sha, the commit $TAG points to. Fix it and tag the fixed commit, or re-run CI there and then this workflow once it passes."
@@ -170,20 +177,15 @@ jobs:
               echo "::warning::Could not read CI's runs for $sha; trying again."
             fi
             if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::CI on $sha has not finished after an hour. Re-run this workflow once it passes."
+              echo "::error::CI on $sha has not finished after four hours. Re-run this workflow once it passes."
               exit 1
             fi
             echo "Waiting for CI on $sha ($pending run(s) not finished)."
             sleep 60
           done
 
-      # tauri-action could create the release itself, but not safely here. Given a tag and
-      # releaseDraft, it looks only for a draft, so beside a published release (a backfill) it
-      # opens a second draft and uploads there. Without releaseDraft it overwrites a published
-      # release's title and body with its own inputs, which here were the tag and nothing. So the
-      # release is found or created here, and every job uploads to that one.
+      # Once, before the jobs that run side by side: each uploads to this release, by its tag.
       - name: Find or create the draft release
-        id: release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -236,13 +238,6 @@ jobs:
               echo "::notice::$TAG is already published; its assets are replaced and its title, body and state are left alone."
               ;;
           esac
-
-          # Without an id tauri-action would skip its uploads silently.
-          if ! [[ "$id" =~ ^[0-9]+$ ]]; then
-            echo "::error::No release id for $TAG."
-            exit 1
-          fi
-          echo "id=$id" >> "$GITHUB_OUTPUT"
 
   # Whisper on the graphics processor (docs/local-whisper.md#graphics-processor): the helper
   # program, built once per architecture and handed to the jobs that package it, `build` (x64)
@@ -311,10 +306,10 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  # The x64 installers, built and checked: they hold both helpers, and the app they install
+  # starts. `windows-attach` puts them on the release.
   build:
     needs: [prepare, vulkan-helper]
-    permissions:
-      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -361,18 +356,11 @@ jobs:
         with:
           target: ${{ matrix.target }}
 
-      # With a release id, tauri-action skips its own release lookup and only uploads, replacing
-      # assets of the same name. Draft or published is decided by `prepare` and `bundle`.
-      - name: Build app and attach installers to the release
-        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          releaseId: ${{ needs.prepare.outputs.release_id }}
-          args: --target ${{ matrix.target }} --config src-tauri/tauri.vulkan.conf.json
+      - name: Build the installers
+        run: npx tauri build --target ${{ matrix.target }} --config src-tauri/tauri.vulkan.conf.json
 
       # Both helpers must be inside the built installers, not merely on disk: a regression in
-      # tauri.vulkan.conf.json would otherwise reach the draft release unchecked.
+      # tauri.vulkan.conf.json would otherwise reach the release unchecked.
       - name: Check that the Windows installers carry both helpers
         shell: pwsh
         run: |
@@ -402,6 +390,25 @@ jobs:
             }
           }
           Write-Output "NSIS ($($nsis.Name)) and MSI ($($msi.Name)) both carry whisper-vulkan.exe and transcribe-helper.exe."
+
+      # As a user gets it: installed by its own installer, for one user and without questions.
+      - name: Install the app and start it
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem "src-tauri/target/${{ matrix.target }}/release/bundle/nsis" -Filter '*-setup.exe'
+          $install = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "The installer failed with exit code $($install.ExitCode)." }
+          ./scripts/check-windows-start.ps1 "$env:LOCALAPPDATA/Live Translation/live-translation.exe"
+
+      - name: Upload the installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-installers
+          path: |
+            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*-setup.exe
+            src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
+          retention-days: 7
+          if-no-files-found: error
 
   # The macOS disk image, for Apple silicon, built natively, signed with the Developer ID
   # Application certificate and notarised by Apple, so Gatekeeper opens it after its usual
@@ -520,6 +527,14 @@ jobs:
           spctl --assess --type execute --verbose=4 "$app"
           ls -l src-tauri/target/release/bundle/dmg/
 
+      # The signed app itself, from the image, with the check macos.yml makes of its test builds.
+      - name: Start the app
+        run: |
+          mnt=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mnt" src-tauri/target/release/bundle/dmg/*_aarch64.dmg
+          trap 'hdiutil detach "$mnt" -quiet || true' EXIT
+          bash scripts/check-mac-start.sh "$mnt/Live Translation.app"
+
       # Only once checked, and under a fixed name, as the Linux packages below.
       - name: Attach the disk image to the release
         env:
@@ -586,13 +601,10 @@ jobs:
   # the Store re-signs it, and an unsigned package is what Partner Center expects.
   #
   # Runs beside `build`, which it takes nothing from, with the helper `vulkan-helper` built for
-  # its architecture, and uploads to the same release, which is still a draft for a new tag.
-  # `gh release upload` finds a draft by its tag as well as a published release.
+  # its architecture.
   msix:
     name: MSIX package (${{ matrix.arch }})
     needs: [prepare, vulkan-helper]
-    permissions:
-      contents: write
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     strategy:
@@ -669,26 +681,74 @@ jobs:
           if ($missing) { throw "The package lacks: $($missing -join ', ')" }
           Write-Output "The package carries every required file."
 
-      # The bare .msix is what a tester signs and installs locally (scripts/install-local-msix.ps1):
-      # signing a bundle does not sign the packages inside it, so a bundle cannot be side-loaded
-      # for verification.
-      - name: Attach the MSIX to the release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.tag || github.ref_name }}
+      # The program in the package, outside it: Windows installs only a signed package. `build`
+      # starts the x64 one from its installer; the Store is the only way to the ARM64 one.
+      - name: Start the ARM64 app
+        if: matrix.arch == 'arm64'
         shell: pwsh
-        run: >-
-          gh release upload $env:TAG
-          "${{ steps.package.outputs.msix }}" --clobber
+        run: ./scripts/check-windows-start.ps1 src-tauri/target/${{ matrix.target }}/release/live-translation.exe
 
-      # Handed to the `bundle` job, which needs both architectures on one runner.
-      - name: Upload the MSIX for bundling
+      # For `windows-attach`, and for `bundle`, which needs both architectures on one runner.
+      - name: Upload the MSIX
         uses: actions/upload-artifact@v7
         with:
           name: msix-${{ matrix.arch }}
           path: ${{ steps.package.outputs.msix }}
-          retention-days: 1
+          retention-days: 7
           if-no-files-found: error
+
+  # What the two Windows jobs built and checked, put on the release: a job of its own, which runs
+  # nothing of the app's dependencies, because its token can write. The bare .msix files are what
+  # a tester signs and installs locally (scripts/install-local-msix.ps1): signing a bundle does
+  # not sign the packages inside it, so a bundle cannot be side-loaded for verification.
+  windows-attach:
+    name: Attach the Windows installers and packages
+    needs: [build, msix]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+
+      - name: Download the installers
+        uses: actions/download-artifact@v8
+        with:
+          name: windows-installers
+          path: installers
+
+      - name: Download the MSIX packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: msix-*
+          path: packages
+          merge-multiple: true
+
+      # As for Linux: the installers' own names carry the product name's space. `gh release
+      # upload` finds a draft by its tag as well as a published release.
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          out="$RUNNER_TEMP/assets"
+          mkdir -p "$out"
+          # Exactly one of each, or the names would hide a surprise.
+          take() {
+            mapfile -t found < <(find installers -type f -name "$1")
+            [ "${#found[@]}" -eq 1 ] || { echo "::error::Expected one $1, found ${#found[@]}."; ls -laR installers; exit 1; }
+            cp "${found[0]}" "$out/$2"
+          }
+          take '*-setup.exe' "Live.Translation_${version}_x64-setup.exe"
+          take '*.msi' "Live.Translation_${version}_x64_en-US.msi"
+          cp "packages/Live.Translation_${version}_x64.msix" "packages/Live.Translation_${version}_arm64.msix" "$out/"
+          ls -la "$out"
+          gh release upload "$TAG" "$out"/* --clobber
 
   # One multi-architecture .msixbundle carrying both packages. This is the Store submission
   # artifact, and it has to be a single file: `msstore publish` uploads one package and marks
@@ -697,9 +757,8 @@ jobs:
   # (docs/store-updates.md).
   bundle:
     name: Store bundle (x64 + ARM64)
-    # Also waits for the installers, the disk image and the Linux packages, so a release is
-    # published only with every asset.
-    needs: [build, msix, macos, linux-attach]
+    # Waits for every other asset to be on the release, so it is published only with all of them.
+    needs: [windows-attach, macos, linux-attach]
     permissions:
       contents: write
     runs-on: windows-latest
@@ -779,14 +838,14 @@ jobs:
           $assets = @(gh release view $env:TAG --json assets --jq '.assets[].name')
           if ($LASTEXITCODE -ne 0) { throw "Could not list the assets of $env:TAG." }
           $expected = [ordered]@{
-            "Live.Translation_${version}_x64-setup.exe" = 'build'
-            "Live.Translation_${version}_x64_en-US.msi" = 'build'
+            "Live.Translation_${version}_x64-setup.exe" = 'windows-attach'
+            "Live.Translation_${version}_x64_en-US.msi" = 'windows-attach'
             "Live.Translation_${version}_aarch64.dmg"   = 'macos'
             "Live.Translation_${version}_amd64.deb"     = 'linux-attach'
             "Live.Translation_${version}_x86_64.rpm"    = 'linux-attach'
             "Live.Translation_${version}_amd64.AppImage" = 'linux-attach'
-            "Live.Translation_${version}_x64.msix"      = 'msix (x64)'
-            "Live.Translation_${version}_arm64.msix"    = 'msix (arm64)'
+            "Live.Translation_${version}_x64.msix"      = 'windows-attach'
+            "Live.Translation_${version}_arm64.msix"    = 'windows-attach'
             "Live.Translation_${version}.msixbundle"    = 'bundle'
           }
           $missing = @($expected.Keys | Where-Object { $_ -notin $assets })

@@ -12,84 +12,23 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use crate::realtime::{
-    Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, ReportedUsage,
-    idle_keepalive_after, provider_error, ws_url,
+    Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, idle_keepalive_after,
+    provider_error, ws_url,
 };
-use protocol::{ServerMessage, UsageMetadata};
+use protocol::ServerMessage;
 
 pub use client::{DEFAULT_HOST, DEFAULT_TRANSLATE_MODEL, GeminiConfig};
 pub use transcribe::{DEFAULT_TRANSCRIBE_MODEL, GeminiTranscribeConfig};
-
-/// Published list prices (USD per million tokens, checked 2026-12-10):
-/// - `gemini-4-live-translate`: $3.50/M input, $21.00/M output.
-/// - `gemini-transcribe-live-1`: $2.50/M input, $15.00/M output.
-pub(super) const TRANSLATE_INPUT_PER_M: f64 = 3.50;
-pub(super) const TRANSLATE_OUTPUT_PER_M: f64 = 21.00;
-pub(super) const TRANSCRIBE_INPUT_PER_M: f64 = 2.50;
-pub(super) const TRANSCRIBE_OUTPUT_PER_M: f64 = 15.00;
-
-/// Tracks cumulative `usageMetadata` across one Gemini Live WebSocket connection and turns each
-/// increase into an incremental USD delta. Reset when a new connection completes setup.
-#[derive(Debug, Clone)]
-pub(super) struct UsageTracker {
-    seen_input: u64,
-    seen_output: u64,
-    input_per_million: f64,
-    output_per_million: f64,
-}
-
-impl UsageTracker {
-    pub(super) fn new(input_per_million: f64, output_per_million: f64) -> Self {
-        Self {
-            seen_input: 0,
-            seen_output: 0,
-            input_per_million,
-            output_per_million,
-        }
-    }
-
-    pub(super) fn reset(&mut self) {
-        self.seen_input = 0;
-        self.seen_output = 0;
-    }
-
-    pub(super) fn observe(&mut self, meta: Option<&UsageMetadata>) -> Option<ReportedUsage> {
-        let meta = meta?;
-        let delta_in = match meta.prompt_token_count {
-            Some(total) => {
-                let delta = total.saturating_sub(self.seen_input);
-                self.seen_input = total;
-                delta
-            }
-            None => 0,
-        };
-        let delta_out = match meta.response_token_count {
-            Some(total) => {
-                let delta = total.saturating_sub(self.seen_output);
-                self.seen_output = total;
-                delta
-            }
-            None => 0,
-        };
-        if delta_in == 0 && delta_out == 0 {
-            return None;
-        }
-        let cost_usd = (delta_in as f64 * self.input_per_million
-            + delta_out as f64 * self.output_per_million)
-            / 1_000_000.0;
-        Some(ReportedUsage {
-            cost_usd,
-            input_tokens: (delta_in > 0).then_some(delta_in),
-            output_tokens: (delta_out > 0).then_some(delta_out),
-            audio_seconds: None,
-        })
-    }
-}
 
 /// Google's Live API closes the socket with 1008 after 120 seconds without client audio or
 /// content (WebSocket pings do not reset it). Sending 100 ms of silence after 60 quiet seconds
 /// keeps a silent source alive while costing ~0.16% of continuous input audio tokens.
 const KEEPALIVE_AFTER: Duration = Duration::from_secs(60);
+
+/// When audio stops arriving, `audioStreamEnd` makes both models finish what they have heard.
+/// Google's guide asks for it "when the audio stream is paused for more than a second", and lets
+/// the client go on sending audio at any time after it.
+const AUDIO_PAUSED_AFTER: Duration = Duration::from_secs(1);
 
 fn gemini_keepalive() -> Keepalive {
     idle_keepalive_after(KEEPALIVE_AFTER)
@@ -108,12 +47,22 @@ fn gemini_request(provider: &str, host: &str, api_key: &str) -> Result<Request> 
 }
 
 impl ServerMessage {
-    /// What both models do with a frame before its content: confirm setup, move on `goAway`,
-    /// or act on an error as the shared `classify_json` reads it — a `google.rpc.Status` whose
-    /// UNAVAILABLE or INTERNAL reconnects, and whose bad request, key or quota stops the source.
-    /// `None` leaves the frame's content to the caller. `error_label` is the client's own
-    /// wording for a fatal error, which the operator reads after its name.
+    /// What both models do with a frame before its content: log its token counts, confirm setup,
+    /// move on `goAway`, or act on an error as the shared `classify_json` reads it — a
+    /// `google.rpc.Status` whose UNAVAILABLE or INTERNAL reconnects, and whose bad request, key
+    /// or quota stops the source. `None` leaves the frame's content to the caller. `error_label`
+    /// is the client's own wording for a fatal error, which the operator reads after its name.
     fn control<P: RealtimeProtocol>(&self, proto: &P, error_label: &str) -> Option<MessageOutcome> {
+        // Numbers only, and never a cost report: see `UsageMetadata`.
+        if let Some(counts) = &self.usage_metadata {
+            tracing::debug!(
+                origin = ?proto.origin(),
+                input_tokens = ?counts.prompt_token_count,
+                output_tokens = ?counts.response_token_count,
+                "{} token counts",
+                P::NAME
+            );
+        }
         if self.setup_complete.is_some() {
             let origin = proto.origin();
             tracing::debug!(?origin, "{} setup complete; streaming audio", P::NAME);
@@ -257,6 +206,49 @@ mod tests {
         }
         let quota = r#"{"error":{"code":429,"message":"You exceeded your current quota.","status":"RESOURCE_EXHAUSTED"}}"#;
         assert!(fatal(transcribe.send(quota)).starts_with("Gemini Transcribe error: "));
+    }
+
+    /// The one series published for this family (`docs/gemini-live-api.md`) repeats the same
+    /// counts on every message. Read as running totals, they left a few cents on the meter for
+    /// an hour of translation, and the spending guard never spoke. Counts of either shape leave
+    /// the estimate alone, and the text beside them is still captioned.
+    #[test]
+    fn googles_token_counts_do_not_replace_the_cost_estimate() {
+        let mut translate = Harness::new(
+            GeminiConfig {
+                api_key: String::new(),
+                model: DEFAULT_TRANSLATE_MODEL.to_string(),
+                host: DEFAULT_HOST.to_string(),
+                target_language_code: "fr".to_string(),
+                glossary: Vec::new(),
+                origin: Origin::Microphone,
+            }
+            .into_client(),
+        );
+        let mut transcribe = Harness::new(
+            GeminiTranscribeConfig {
+                api_key: String::new(),
+                model: DEFAULT_TRANSCRIBE_MODEL.to_string(),
+                host: DEFAULT_HOST.to_string(),
+                language_codes: &[],
+                custom_vocabulary: Vec::new(),
+                vad: None,
+                origin: Origin::Microphone,
+            }
+            .into_client(),
+        );
+        let flat = [(25, 25); 4];
+        let growing = [(25, 25), (50, 50), (75, 75), (100, 100)];
+        for (input, output) in flat.into_iter().chain(growing) {
+            let frame = format!(
+                r#"{{"serverContent":{{"inputTranscription":{{"text":"Bonjour. "}}}},"usageMetadata":{{"promptTokenCount":{input},"responseTokenCount":{output},"totalTokenCount":{}}}}}"#,
+                input + output
+            );
+            assert_eq!(translate.send(&frame).usage, None, "{frame}");
+            assert_eq!(transcribe.send(&frame).usage, None, "{frame}");
+        }
+        assert_eq!(translate.captions.len(), 8);
+        assert_eq!(transcribe.captions.len(), 8);
     }
 
     /// Both Gemini Live clients send silence well inside Google's 120-second client inactivity

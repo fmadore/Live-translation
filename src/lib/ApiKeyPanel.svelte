@@ -6,9 +6,22 @@
 	 *  trip. Per engine, so one engine never borrows another's answer. */
 	const knownKeys = new Map<Provider, boolean>();
 
+	/** The question to the keychain each engine waits for, by number. A newer question takes its
+	 *  place, and a key saved or removed here ends it: an older answer says how things were
+	 *  before that. */
+	const questions = new Map<Provider, number>();
+	let lastQuestion = 0;
+
+	/** The window's own save or removal went through, so the answer is known. */
+	function settleKey(provider: Provider, saved: boolean) {
+		knownKeys.set(provider, saved);
+		questions.delete(provider);
+	}
+
 	/** For tests, which each start from a keychain nobody has asked yet. */
 	export function forgetKnownKeys() {
 		knownKeys.clear();
+		questions.clear();
 	}
 </script>
 
@@ -23,6 +36,7 @@
 	import ChecklistRow from './ui/ChecklistRow.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
 	import ModalPrompt from './ModalPrompt.svelte';
+	import PageLink from './PageLink.svelte';
 
 	interface Props {
 		provider: Provider;
@@ -47,7 +61,6 @@
 	// place of the form: asking for a key that is already saved would send the operator to the
 	// provider's page when the keychain is what needs attention.
 	let unreadable = $state<string | AppError | null>(null);
-	let requestId = 0;
 	// The engine whose key Remove asked about, while the question is showing. A removed key
 	// has to be found and pasted again, so the deletion waits for an explicit yes.
 	let removing = $state<Provider | null>(null);
@@ -74,16 +87,18 @@
 		// there is nothing to do but leave it at that. Invoking anyway would surface a Tauri IPC
 		// error the operator can neither act on nor dismiss.
 		if (!isTauri()) return;
-		const currentRequest = ++requestId;
+		const question = ++lastQuestion;
+		questions.set(activeProvider, question);
 		try {
 			const result = await api.hasApiKey(activeProvider);
+			if (questions.get(activeProvider) !== question) return;
 			knownKeys.set(activeProvider, result);
-			if (currentRequest !== requestId || provider !== activeProvider) return;
+			if (provider !== activeProvider) return;
 			unreadable = null;
 			available = result;
 			onAvailability(activeProvider, result);
 		} catch (error) {
-			if (currentRequest !== requestId || provider !== activeProvider) return;
+			if (questions.get(activeProvider) !== question || provider !== activeProvider) return;
 			unreadable = asStatus(error);
 			available = false;
 			onAvailability(activeProvider, false, 'unreadable');
@@ -121,7 +136,7 @@
 		saving = true;
 		try {
 			await api.setApiKey(target, key);
-			knownKeys.set(target, true);
+			settleKey(target, true);
 			onAvailability(target, true);
 			if (provider !== target) return;
 			unreadable = null;
@@ -157,7 +172,7 @@
 		if (locked) return;
 		try {
 			await api.clearApiKey(target);
-			knownKeys.set(target, false);
+			settleKey(target, false);
 			onAvailability(target, false);
 			if (provider !== target) return;
 			available = false;
@@ -249,9 +264,7 @@
 			<code>{meta.modelId}</code>{$t.key.desc.after}
 			{#if provider === 'deepl'}{$t.key.deeplPlan}{/if}
 			{#if meta.keyUrl}
-				<a href={meta.keyUrl} target="_blank" rel="noopener noreferrer">
-					{$t.key.getKey}<span class="sr-only">{$t.key.opensInBrowser}</span>
-				</a>
+				<PageLink page={{ apiKeys: provider }}>{$t.key.getKey}</PageLink>
 			{/if}
 		{/snippet}
 		{#snippet action()}
@@ -294,13 +307,6 @@
 		font-family: var(--font-mono);
 		font-size: var(--type-caption);
 		color: var(--text-secondary);
-	}
-	a {
-		color: var(--accent-soft);
-		text-decoration: none;
-	}
-	a:hover {
-		text-decoration: underline;
 	}
 	.actions {
 		display: flex;

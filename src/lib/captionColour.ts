@@ -12,15 +12,16 @@
  *
  * 1. **The slide.** Unknown and uncontrolled. Modelled as both extremes — a white deck and a
  *    black one — because a ratio that holds at both holds everywhere between.
- * 2. **The scrim**, at the opacity it has *under the text*, which is not the opacity the
- *    operator sets. The scrim is a gradient: strongest at the bottom edge and gone at the
- *    top, and the text sits over the thin part of it. See `SCRIM_AT_TEXT`.
- * 3. **The halo** — the tight dark `text-shadow` ringing every glyph. It is not decoration:
- *    it is the layer that makes white captions survive a bright slide, and leaving it out of
- *    the model condemns a design that demonstrably works. It is what abuts the glyph, so it
- *    is the local background contrast is measured against.
+ * 2. **The scrim**, at the opacity the operator sets: the overlay keeps it whole behind every
+ *    row and fades it only in the padding above the first.
+ * 3. **The halo** — the dark `text-shadow` ringing every glyph. It darkens what the letters
+ *    stand on, but it is blurred, so it is far from the opacity it is written with: see
+ *    `HALO_AROUND`. On its own it does not carry white captions over a white slide.
  * 4. **The ink**, which for the dimmed steps is the caption colour at an alpha, composited
- *    over the halo like everything else.
+ *    over the halo under it like everything else.
+ *
+ * `e2e/style/overlayContrast.spec.ts` measures the painted pixels and holds them to what this
+ * model says.
  *
  * ## Why the steps stay alphas
  *
@@ -32,7 +33,7 @@
  *
  * ## The threshold
  *
- * 4.5:1, not the 3:1 WCAG allows for large text. `docs/accessibility.md` holds 4.5:1
+ * 4.5:1, not the 3:1 WCAG allows for large text. `docs/accessibility-checks.md` holds 4.5:1
  * everywhere else, and the one surface an audience reads from the back of a room is not the
  * place to hold less.
  */
@@ -83,38 +84,31 @@ export const CAPTION_TEXT_KEY = 'overlay.captionColour';
 export const CAPTION_SCRIM_KEY = 'overlay.scrimColour';
 export const CAPTION_SCRIM_OPACITY_KEY = 'overlay.scrimOpacity';
 
-/** The scrim may be turned off entirely — the halo still carries the text, and a projector
- *  with its own dark background does not need a second one. The ceiling is short of 1 because
- *  a fully opaque band stops being a veil and becomes a card over the slide. */
+/** The scrim may be turned off entirely: a projector with its own dark background does not need
+ *  a second one, and the readout says what a bright slide would make of it. The ceiling is
+ *  short of 1 because a fully opaque band stops being a veil and becomes a card over the
+ *  slide. */
 export const SCRIM_OPACITY_MIN = 0;
 export const SCRIM_OPACITY_MAX = 0.95;
 
-/**
- * How much of the scrim is left where the text sits.
- *
- * The scrim is a gradient — full strength at the bottom edge of the caption block, gone at
- * the top — and the text sits well above the bottom edge, over the thin part. The gradient's
- * middle stop is the value under the top line of text, which is the worst case, so the check
- * uses that rather than the number on the control. Expressed as a ratio so the whole gradient
- * scales when the operator moves the opacity, keeping its shape.
- *
- * `0.42 / 0.72` is exactly today's two stops, so the default reproduces today's scrim to the
- * digit rather than to a rounding.
- */
-export const SCRIM_AT_TEXT = 0.42 / 0.72;
-
-/** The tight `text-shadow` ring, `0 1px 3px`. This is the layer the check credits, because
- *  it is the one that actually abuts the glyph. */
-const HALO_ALPHA = 0.9;
-
-/** The second, softer 14px layer. Painted, but deliberately left out of the model: it only
- *  ever adds contrast, and crediting a wide blurred shadow for legibility it cannot be
- *  relied on to provide is how a check starts flattering the design it is meant to police. */
+/** The two shadows every caption is painted with: a tight one, `0 1px 3px`, and a softer one,
+ *  `0 2px 14px`. */
+const HALO_TIGHT_ALPHA = 0.9;
 const HALO_SOFT_ALPHA = 0.8;
 
-/** The alpha each text step *asks* for, dimmest last. These are the values the overlay has
- *  always used. What changes is that they are alphas of the chosen colour, and that they are
- *  floors rather than fixed — see `STEP_ALPHA_CEILING`. */
+/**
+ * What those two shadows come to once they are blurred, as one opacity.
+ *
+ * Measured in the browser, over four typefaces from 20 to 72 px: within two pixels of a letter
+ * they cover 34 to 46% of what is behind them, and under the middle of a stroke 59 to 89%. The
+ * check takes the end of each range that is worse for the caption: the thinnest ring around the
+ * letter, and the most shadow showing through dimmed ink.
+ */
+const HALO_AROUND = 0.34;
+const HALO_UNDER = 0.89;
+
+/** The alpha each text step *asks* for, dimmest last. They are alphas of the chosen colour,
+ *  and floors rather than fixed — see `STEP_ALPHA_CEILING`. */
 export const STEP_ALPHA = {
 	/** The live caption. */
 	live: 1,
@@ -124,8 +118,9 @@ export const STEP_ALPHA = {
 	/** The rule beside a speaker captioned in two languages. */
 	label: 0.62,
 	/** The previous turn trailing into the current one — the dimmest thing on screen, and so
-	 *  the step that decides whether a palette is readable at all. */
-	lead: 0.52
+	 *  the step that decides whether a palette is readable at all. No dimmer than the default
+	 *  palette can afford over a white slide. */
+	lead: 0.6
 } as const;
 
 type CaptionStep = keyof typeof STEP_ALPHA;
@@ -133,11 +128,10 @@ type CaptionStep = keyof typeof STEP_ALPHA;
 /**
  * How far a step may be lifted above the alpha it asks for.
  *
- * The alphas above were tuned for white ink on a dark scrim, and they do not mirror: sRGB
- * alpha is not perceptually uniform, so the same 0.52 that buys the lead-in 5.7:1 as white
- * ink buys it 4.2:1 as black ink on a light scrim. Holding the number fixed would mean every
- * dark palette warns — and a control that warns at every choice in a whole direction is one
- * an operator learns to ignore.
+ * The alphas above were tuned for white ink on the default scrim. A house colour is darker
+ * than white, and a weaker scrim lets more of the slide through, so holding the numbers fixed
+ * would mean that most palettes warn — and a control that warns at every choice is one an
+ * operator learns to ignore.
  *
  * So a step dims as far as the design asks, or as far as the contrast bar allows, whichever
  * is less dim. Past this ceiling the lift stops being worth it: the dimmed steps are how the
@@ -235,13 +229,24 @@ export function haloColour(text: Rgb): Rgb {
 	return contrastRatio(text, black) >= contrastRatio(text, white) ? black : white;
 }
 
-/** What sits immediately behind a glyph, for one slide: the scrim as it is under the text,
- *  then the halo over that. */
-function localBackdrop(palette: CaptionPalette, slide: Rgb, halo: Rgb): Rgb {
-	const scrim = parseHex(palette.scrim) ?? [0, 0, 0];
-	const veiled = composite(scrim, slide, palette.scrimOpacity * SCRIM_AT_TEXT);
-	return composite(halo, veiled, HALO_ALPHA);
+/** What a caption stands on over one slide: the scrim, then the halo. `around` is what the eye
+ *  tells a letter from, `under` what shows through its ink. */
+interface Backdrop {
+	around: Rgb;
+	under: Rgb;
 }
+
+function localBackdrop(palette: CaptionPalette, slide: Rgb, halo: Rgb): Backdrop {
+	const scrim = parseHex(palette.scrim) ?? [0, 0, 0];
+	const veiled = composite(scrim, slide, palette.scrimOpacity);
+	return {
+		around: composite(halo, veiled, HALO_AROUND),
+		under: composite(halo, veiled, HALO_UNDER)
+	};
+}
+
+const inkContrast = (text: Rgb, alpha: number, { around, under }: Backdrop) =>
+	contrastRatio(composite(text, under, alpha), around);
 
 interface ResolvedStep {
 	step: CaptionStep;
@@ -277,13 +282,13 @@ export const CAPTION_CONTRAST_TARGET = 4.5;
 /**
  * The lowest alpha at or above `from` that clears `target` against this backdrop, capped.
  *
- * Contrast is monotonic in alpha — the ink moves along a straight line from the backdrop
- * toward the text, and luminance is monotonic in each channel — so a bisection converges on
- * the real answer rather than approximating one. Rounded up to two decimals, which can only
- * help and keeps the emitted CSS readable.
+ * The ink moves along a straight line from the shadow under it toward the text, so past the
+ * point where it leaves the backdrop its contrast only grows, and a bisection converges on the
+ * real answer rather than approximating one. Rounded up to two decimals, which can only help
+ * and keeps the emitted CSS readable.
  */
-function requiredAlpha(text: Rgb, backdrop: Rgb, from: number, target: number): number {
-	const ratioAt = (a: number) => contrastRatio(composite(text, backdrop, a), backdrop);
+function requiredAlpha(text: Rgb, backdrop: Backdrop, from: number, target: number): number {
+	const ratioAt = (a: number) => inkContrast(text, a, backdrop);
 	if (from >= STEP_ALPHA_CEILING || ratioAt(from) >= target) return from;
 	// Even at the ceiling this palette cannot clear the bar. Stop there and let the caller
 	// report the failure rather than flattening the step to no purpose.
@@ -302,8 +307,8 @@ function requiredAlpha(text: Rgb, backdrop: Rgb, from: number, target: number): 
 /**
  * Judge a palette, and settle what each step is actually painted at.
  *
- * Every step, against both slide extremes, through the scrim as it is where the text sits and
- * the halo that rings the glyph. One alpha per step for both slides — the stylesheet cannot
+ * Every step, against both slide extremes, through the scrim and the halo that rings the
+ * glyph. One alpha per step for both slides — the stylesheet cannot
  * know which slide is up — so each is resolved against whichever slide demands more.
  */
 export function captionContrast(palette: CaptionPalette): CaptionContrast {
@@ -316,7 +321,7 @@ export function captionContrast(palette: CaptionPalette): CaptionContrast {
 		const alpha = Math.max(
 			...backdrops.map((b) => requiredAlpha(text, b, design, CAPTION_CONTRAST_TARGET))
 		);
-		const [onBright, onDark] = backdrops.map((b) => contrastRatio(composite(text, b, alpha), b));
+		const [onBright, onDark] = backdrops.map((b) => inkContrast(text, alpha, b));
 		return {
 			step,
 			alpha,
@@ -349,8 +354,7 @@ export interface CaptionCssVars {
 	'--caption-ink-lead': string;
 	'--caption-halo-tight': string;
 	'--caption-halo-soft': string;
-	'--caption-scrim-strong': string;
-	'--caption-scrim-mid': string;
+	'--caption-scrim': string;
 	'--caption-scrim-none': string;
 }
 
@@ -373,12 +377,10 @@ export function captionCssVars(palette: CaptionPalette): CaptionCssVars {
 		'--caption-ink-final': rgba(text, step.final),
 		'--caption-ink-label': rgba(text, step.label),
 		'--caption-ink-lead': rgba(text, step.lead),
-		'--caption-halo-tight': rgba(halo, HALO_ALPHA),
+		'--caption-halo-tight': rgba(halo, HALO_TIGHT_ALPHA),
 		'--caption-halo-soft': rgba(halo, HALO_SOFT_ALPHA),
-		// The gradient keeps its shape as the opacity moves: strongest at the bottom edge,
-		// SCRIM_AT_TEXT of that where the text sits, gone at the top.
-		'--caption-scrim-strong': rgba(scrim, alpha),
-		'--caption-scrim-mid': rgba(scrim, alpha * SCRIM_AT_TEXT),
+		'--caption-scrim': rgba(scrim, alpha),
+		// Where it fades out: the same colour, so the edge never turns grey on the way.
 		'--caption-scrim-none': rgba(scrim, 0)
 	};
 }

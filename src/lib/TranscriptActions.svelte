@@ -7,18 +7,17 @@
 	import { asStatus, describeError, type AppError } from './errors';
 	import {
 		clearTranscript as clearTranscriptStore,
-		exportOriginal,
 		hasInFlightLines,
 		inFlightLines,
 		recoveryEnabled,
+		run,
 		savedPath,
 		transcriptDirty
 	} from './stores';
 	import { TRANSCRIPT_WARN_LINES } from './document';
 	import { exportFormat, canExportFormat } from './exportFormat';
-	import { exportLabels, saveTranscriptDocument } from './saveDocument';
+	import { saveTranscriptDocument, transcriptDocument } from './saveDocument';
 	import {
-		formatTranscript,
 		hasTranscriptTiming,
 		recentLines,
 		recentMarkers,
@@ -29,8 +28,8 @@
 	import ConfirmButton from './ui/ConfirmButton.svelte';
 	import Select from './ui/Select.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
-	import Preference from './ui/Preference.svelte';
 	import ExportFormatSelect from './ExportFormatSelect.svelte';
+	import ExportOptions from './ExportOptions.svelte';
 	import AddMarker from './AddMarker.svelte';
 
 	/** The transcript's toolbar and the notes under it: its state, Copy, Save, Clear, and what
@@ -101,11 +100,12 @@
 		return false;
 	});
 
-	// Copy takes the end of the conversation for an assistant or a chat (issue #124). A time
-	// window needs every line placed on the timeline; a recovered log without timing is
-	// copied whole.
+	// Copy takes the end of the conversation for an assistant or a chat (issue #124), and all of a
+	// recording, whose end is no more recent than the rest. A time window needs every line placed
+	// on the timeline; a recovered log without timing is copied whole.
 	const COPY_WINDOWS = [5, 10, 30, 0] as const;
-	let copyMinutes = $state<(typeof COPY_WINDOWS)[number]>(10);
+	const ofRecording = $derived($run.kind === 'recording');
+	let copyMinutes = $derived<(typeof COPY_WINDOWS)[number]>(ofRecording ? 0 : 10);
 	const copyWindow = $derived(timed ? copyMinutes : 0);
 	let copying = $state(false);
 	let copyNotice = $state('');
@@ -140,12 +140,8 @@
 			const pending = live ? get(inFlightLines) : [];
 			const lines = [...pending].reverse().concat(transcript);
 			const excerpt = copyWindow ? recentLines(lines, copyWindow * 60_000) : lines;
-			await navigator.clipboard.writeText(
-				formatTranscript(excerpt, 'text', new Date(), exportLabels(), {
-					original: $exportOriginal,
-					markers: copyWindow ? recentMarkers(lines, markers, copyWindow * 60_000) : markers
-				})
-			);
+			const marks = copyWindow ? recentMarkers(lines, markers, copyWindow * 60_000) : markers;
+			await navigator.clipboard.writeText(transcriptDocument(excerpt, marks, 'text', new Date()));
 			copyNotice = $t.transcript.copied(copyWindow);
 			noticeTimer = setTimeout(() => (copyNotice = ''), 4000);
 		} catch (error) {
@@ -184,12 +180,7 @@
 </script>
 
 {#snippet exportTools()}
-	{#if bilingual}<Preference
-			label={$t.transcript.includeOriginal}
-			checked={$exportOriginal}
-			disabled={saving}
-			onchange={(value) => exportOriginal.set(value)}
-		/>{/if}
+	<ExportOptions {bilingual} {timed} disabled={saving} />
 	<div class="save">
 		<ExportFormatSelect compact disabled={saving} />
 		<ToolButton
@@ -239,7 +230,10 @@
 	<!-- Two groups, so that a window too narrow for one line moves each under the heading whole,
 	     rather than leaving a button or two behind. -->
 	<div class="tools">
-		{#if live}<AddMarker request={markerRequest} count={markers.length} />{/if}
+		<!-- A marker notes the moment something is said, and a recording is read faster than that. -->
+		{#if live && $run.kind !== 'recording'}
+			<AddMarker request={markerRequest} count={markers.length} />
+		{/if}
 		{#if reader && onFind}
 			<ToolButton
 				variant="ghost"

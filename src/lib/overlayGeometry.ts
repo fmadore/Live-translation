@@ -10,8 +10,13 @@
 
 import { decodePlacement, type Placement } from './profiles';
 import { readStored, writeStored } from './persisted';
+import type { api } from './tauri';
+
+type Api = typeof api;
 
 export const OVERLAY_GEOMETRY_KEY = 'overlay.geometry';
+/** The second overlay's own places, in the same form. */
+export const SECOND_GEOMETRY_KEY = 'overlay.second.geometry';
 
 /** How many display layouts keep a placement. An operator moves between a handful of rooms;
  *  past this many, the one used longest ago is dropped. */
@@ -85,11 +90,34 @@ export function recall(
 }
 
 /** Through `persisted.ts`, so storage that refuses access reads as nothing remembered. */
-export function loadGeometry(): RememberedPlacement[] {
-	return decodeGeometry(readStored(OVERLAY_GEOMETRY_KEY));
+export function loadGeometry(key = OVERLAY_GEOMETRY_KEY): RememberedPlacement[] {
+	return decodeGeometry(readStored(key));
 }
 
 /** A refused write is ignored: the overlay is where it is, and the next save tries again. */
-export function saveGeometry(list: readonly RememberedPlacement[]): void {
-	writeStored(OVERLAY_GEOMETRY_KEY, JSON.stringify(list));
+export function saveGeometry(
+	list: readonly RememberedPlacement[],
+	key = OVERLAY_GEOMETRY_KEY
+): void {
+	writeStored(key, JSON.stringify(list));
+}
+
+/** Store where an overlay is now, under the current layout. Best effort: a placement that
+ *  could not be remembered costs a move at the next launch, which is nothing to interrupt
+ *  an event with. */
+export async function rememberPlacement(
+	api: Pick<Api, 'displayLayout' | 'getOverlayPlacement'>,
+	second = false
+): Promise<void> {
+	const key = second ? SECOND_GEOMETRY_KEY : OVERLAY_GEOMETRY_KEY;
+	try {
+		const [layout, placement] = await Promise.all([
+			api.displayLayout(),
+			api.getOverlayPlacement(second)
+		]);
+		const rect = decodePlacement(placement);
+		if (isLayout(layout) && rect) saveGeometry(remember(loadGeometry(key), layout, rect), key);
+	} catch (e) {
+		console.error('Could not remember the overlay placement', e);
+	}
 }

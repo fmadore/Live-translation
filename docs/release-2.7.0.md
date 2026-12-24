@@ -1,0 +1,75 @@
+# Live Translation & Subtitles 2.7.0
+
+Turn a recording into a transcript, save it as a Word document, and put captions on a second display.
+Most of the rest comes from a
+[review of the whole app](https://github.com/fmadore/Live-translation/blob/main/docs/app-review-2026-12-23.md)
+on 23 December 2026. Saved setups, profiles and transcripts carry over unchanged.
+
+## Download
+
+| Your computer | Recommended | Or a file from this page |
+| --- | --- | --- |
+| **Windows 11**, Intel or AMD | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) | [Installer](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_x64-setup.exe), or the [MSI](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_x64_en-US.msi) for a PC you manage |
+| **Windows 11**, ARM (Snapdragon) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) | None: both installers are made for Intel and AMD |
+| **macOS 15 or later**, Apple silicon | [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754), or `brew install --cask fmadore/tap/live-translation` | [Disk image](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_aarch64.dmg), signed and notarised |
+| **Linux**, x64 | | [.deb](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_amd64.deb) for Debian and Ubuntu, [.rpm](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_x86_64.rpm) for Fedora, or for any other distribution, openSUSE included, the [AppImage](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_amd64.AppImage) |
+
+The two stores offer a new version once they have approved it, some days after this page. The Windows
+installers and the Linux packages are not signed, so Windows shows a warning first:
+[installing, step by step](https://live-translation.frederickmadore.com/installing.html).
+
+The `.msixbundle` and `.msix` files listed under *Assets* are for the Microsoft Store, which signs
+them. They are not for installing: Windows refuses them.
+
+## New
+
+- **Transcribe a recording.** An audio or video file becomes a transcript with times, by Whisper or
+  Cohere on your computer: no key, no cost, nothing sent
+  ([guide](https://live-translation.frederickmadore.com/recordings.html)).
+- **Word export.** A `.docx` file with headings and styles. A session in two languages is a table, one
+  beside the other ([guide](https://live-translation.frederickmadore.com/transcript-export.html)).
+- **Captions on a second display**, off by default: the same captions, or one of two caption languages
+  on each ([guide](https://live-translation.frederickmadore.com/caption-layout.html)).
+- **Times in the transcript,** in the window, in the history and, if you want them, in exports.
+- **DeepL** translates into 48 languages in place of 42, and follows a glossary and spoken terms from
+  your DeepL account. It is still experimental.
+- **A lost microphone or output is named,** with a button for the default device and, on Windows and
+  macOS, one that opens the system's settings.
+
+## Captions
+
+- They stay readable over a white slide: the backing is even behind every row.
+- A speaker who does not pause gets a new line every two or three sentences with Mistral and OpenAI.
+- **Windows:** showing hidden captions again no longer takes the keyboard from the slides, and the last
+  words before a call goes quiet are captioned at once.
+- **macOS and Linux:** rows are no longer cut in half, in the first caption or in *Stable reading*.
+
+## Sessions
+
+- F5 and Ctrl+R no longer reload the window, which lost the transcript. A window that is loaded again
+  all the same finds the running session.
+- If a cloud engine fails, the app offers to go on with offline Whisper in every case.
+- A network that stands still for a moment delays the captions instead of losing words.
+- The running cost of a **Gemini** session goes by its published price and the time. It could be far
+  too low before. Every rate says on which day it was checked.
+- Two sources with Whisper on the processor, or on a Mac, take about half the memory.
+- **Only a key saved in the app counts.** One set in the environment for another tool is no longer used,
+  nor billed.
+- *Get a key* and the other links open in the browser.
+
+## Linux
+
+- System audio no longer stops after about three minutes, and follows a new default output.
+- **A headset or webcam plugged in during a session no longer takes the place of system audio.** On a
+  computer without a microphone, the app went on with the headset's.
+- Under X11, captions stay in front of a full-screen presentation.
+- The `.rpm` installs on openSUSE.
+
+## Privacy
+
+- The first session with Gemini or Mistral now says what the company may do with the audio beyond the
+  captions.
+- An installed Windows app keeps a small log of its own problems on the computer. It is never sent and
+  holds no captions, audio or keys, but a line can name an audio device or a folder.
+- The [privacy policy](https://live-translation.frederickmadore.com/privacy.html), effective 23 December
+  2026, covers both. No new permission, network recipient or price.

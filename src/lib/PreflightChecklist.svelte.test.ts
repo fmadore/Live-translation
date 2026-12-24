@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import PreflightChecklist from './PreflightChecklist.svelte';
 import { forgetKnownKeys } from './ApiKeyPanel.svelte';
 import { operatorContextMap } from './operatorContext';
+import { PROVIDER_META } from './providers';
 import { options, whisperModels } from './stores';
 import { DEFAULT_START_OPTIONS } from './startOptions';
 import { get } from 'svelte/store';
@@ -123,9 +124,38 @@ describe('the running cost row', () => {
 	});
 
 	it('names neither multiplier for one source in one language', () => {
-		const view = mount({ ...translating, secondTargetLanguage: null }, true, false);
+		const view = mount(
+			{ ...translating, source: 'microphone', secondTargetLanguage: null },
+			true,
+			false
+		);
 		const cost = row(view, 'Running cost');
 		expect(cost).not.toHaveTextContent('×2');
+	});
+
+	it('says when the rate was last checked, and links to what the provider charges today', () => {
+		const view = mount({ mode: 'transcribe', provider: 'mistral' }, true, false);
+		const cost = row(view, 'Running cost');
+		expect(cost).toHaveTextContent('Rate checked on 23 December 2026.');
+		expect(within(cost).getByRole('link', { name: /^See current prices/ })).toHaveAttribute(
+			'href',
+			PROVIDER_META.mistral.priceUrl
+		);
+	});
+
+	it('says that DeepL’s rate is not DeepL’s own', () => {
+		const cost = row(mount({ mode: 'translate', provider: 'deepl' }, true, false), 'Running cost');
+		expect(cost).toHaveTextContent('DeepL does not publish this rate.');
+		expect(cost).toHaveTextContent('11 November 2026');
+		expect(within(cost).queryByRole('link')).toBeNull();
+	});
+
+	it('has no date for an engine that costs nothing', () => {
+		for (const provider of ['whisper', 'ondevice'] as const) {
+			const cost = row(mount({ mode: 'transcribe', provider }, true, false), 'Running cost');
+			expect(cost, provider).not.toHaveTextContent('checked');
+			cleanup();
+		}
 	});
 
 	it('names no second source for local Whisper, which bills nothing per stream', () => {

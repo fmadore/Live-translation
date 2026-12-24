@@ -21,11 +21,11 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
 
 | Area | Linux implementation | State |
 | --- | --- | --- |
-| Microphone | cpal's PulseAudio host (PipeWire through pipewire-pulse); ALSA when no server | lists and opens through the server; capture to test on hardware |
-| System audio | the chosen output's `.monitor` source, through the same host (`audio/loopback/linux_impl.rs`) | tested on PulseAudio 16 with null sinks |
+| Microphone | cpal's PulseAudio host lists them (PipeWire through pipewire-pulse), `audio/pulse.rs` records them; ALSA when no server | tested on PulseAudio 16 and PipeWire 1.0 with virtual microphones; to test on hardware |
+| System audio | the chosen output's `.monitor` source, recorded the same way (`audio/loopback/linux_impl.rs`) | tested on both with null sinks |
 | Application capture | not offered (`applications::list` says unsupported) | to do: a PipeWire node per application |
 | Device changes | a worker lists devices every 2 s and compares (`audio/devices.rs`) | tested in the VM: a new output listed within seconds; an unplugged captured output ends the session with its sentence |
-| Caption overlay | Tauri's always-on-top and click-through; created unfocusable and no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 and under IceWM in the VM; Wayland to test |
+| Caption overlay | under X11 out of the window manager's hands while it shows captions, an ordinary always-on-top window in move mode (`overlay/linux_impl.rs`); click-through; created unfocusable and no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 and under IceWM in the VM, and with [six window managers](#the-overlay-and-window-managers) on a virtual screen; Wayland without XWayland to do |
 | Transcript export | the XDG desktop portal's file chooser (rfd); atomic write | tested in the VM (single export) |
 | External links | `xdg-open` | tested from the `.deb`; the AppImage to test |
 | API keys | the Secret Service (GNOME Keyring or KWallet), keyring's zbus backend | to test |
@@ -41,36 +41,58 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   and PipeWire's PulseAudio server (pipewire-pulse, the default on current Ubuntu, Fedora and
   Debian) gives the same. cpal 0.18's `pulseaudio` feature is a client written in Rust, so the
   app links no `libpulse`; with it, cpal's default host on Linux is PulseAudio when a server
-  answers and ALSA otherwise. The output list is the server's outputs; capture opens the chosen
-  output's monitor as an input and never follows a later default, as on macOS; Windows has
-  followed one since 2.3.0 ([#386](https://github.com/fmadore/Live-translation/issues/386)). A
-  sound server that restarts is recovered from, on the same output; an output that stays away
+  answers and ALSA otherwise. The output list is the server's outputs; capture records the chosen
+  output's monitor. With none chosen it records the default's, and goes along when the default
+  changes, as on Windows ([#386](https://github.com/fmadore/Live-translation/issues/386); macOS
+  does not yet). A sound server that restarts is recovered from; an output that stays away
   for about six seconds ends the source with the error that names a disconnected output.
   Monitors are left out of the microphone list (`audio::hidden_input`).
-- **20 ms fragments.** Left to its default, a PulseAudio record stream delivers the server's
-  whole buffer at a time, about two seconds, so speech reached the provider late and in bursts.
-  Capture asks for 20 ms fragments on that host (`capture::pulse_fragment`), for the microphone
-  too. The stream can still take up to a second or two to start, while cpal waits for the server
-  to report it started; that was seen with null sinks and is to be measured on hardware.
+- **A recording stays on the source it was opened on.** Unless told not to, both servers move it.
+  One on the default input goes along when the default changes, and with no microphone the default
+  input is the default output's monitor: up to 2.6.0, a headset plugged in during a call turned
+  system audio into its microphone. A recording whose output was unplugged could be of the
+  microphone too, until the app noticed, and a chosen microphone gave way to a new default one.
+  cpal has no setting for this, so the app makes its recordings itself (`audio/pulse.rs`), with the
+  client library cpal uses. What to follow is then the app's decision, on every system.
+- **30 ms at a time, and room for more.** Left to its default, a PulseAudio record stream delivers
+  the server's whole buffer at a time, about two seconds, so speech reached the provider late and in
+  bursts. The app asks for 30 ms, and for as much room as the server has, because PulseAudio drops
+  a piece that does not fit, without a word. cpal 0.18.2 makes room for one piece only. Up to 2.6.0
+  that was 20 ms, and a sound card without timer scheduling, as every one in a virtual machine,
+  hands over 25 at a time: nothing arrived. With 30 ms, a null sink still lost 28 to 88 % of what
+  ordinary stereo players played; with the room, it loses nothing. A recording from a null sink can
+  take a second or two to begin; that is to be measured on hardware.
 - **No application capture yet.** PipeWire can record one application's stream node, but cpal
   does not reach it and the PulseAudio protocol has no equivalent of a monitor per client.
   It needs a native PipeWire client
   ([#392](https://github.com/fmadore/Live-translation/issues/392)). Until then the interface says it is not available, and
   `applications::validate` refuses it before a session starts.
 - **Devices are polled, not watched.** cpal's PulseAudio host does not pass the server's
-  subscription events on, so a worker lists the devices every two seconds over one connection
-  and, when an id, a name or a default has changed, does what the Windows and macOS watchers do:
-  it bumps the presence counter and tells the interface. The connection dies with the server, so
-  the worker opens another when the server restarts, or starts after the app.
+  subscription events on, so a worker lists the devices every two seconds and, when an id, a
+  name or a default has changed, does what the Windows and macOS watchers do: it bumps the
+  presence counter and tells the interface.
+- **One connection to the sound server, and one for each recording.** Every device list and every
+  check that a captured device is still there goes through `audio/host.rs`, which keeps one
+  connection and makes another when the server has gone and come back, or started after the app.
+  A recording has its own, and closes it when it ends. Up to 2.6.0
+  each list and check opened its own and left it open: a PulseAudio or PipeWire server accepts
+  64 from all programs together, so system audio stopped by itself after about three minutes, a
+  microphone later, and then no program could play or record. The client library closes a
+  connection only when it hears from the server again, which an idle one never does; an
+  unoptimised build is slow enough to escape that, so only the packages had the fault. Clippy
+  now refuses a connection made anywhere else, and the Linux build counts them in the app it
+  has just built. One thread asks every question, and a caller waits 2.5 seconds for an answer,
+  so a server that hangs holds up neither the interface nor a stop.
 - **Dialogs through the desktop portal.** rfd's default Linux backend asks the XDG desktop
   portal over D-Bus, which works from any thread and leaves GTK's main loop, which Tauri runs,
   alone. GNOME, KDE Plasma and most other desktops ship a portal; a bare window manager may
   need `xdg-desktop-portal-gtk`.
-- **X11 first.** The overlay relies on staying on top, letting clicks through and not taking
-  focus. An X11 window manager honours all three. Wayland gives an application no say over
+- **X11 first.** The overlay relies on staying in front, letting clicks through and not taking
+  focus, and X11 allows all three. Wayland gives an application no say over
   stacking: GNOME ignores always-on-top, and global shortcuts need the GlobalShortcuts portal,
-  which Tauri's plugin does not use. Until the overlay is tried there, run the app under XWayland
-  (`GDK_BACKEND=x11`) on a Wayland session. A layer-shell overlay (KDE, wlroots compositors) and
+  which Tauri's plugin does not use. On a Wayland session, run the app under XWayland
+  (`GDK_BACKEND=x11`): under GNOME's compositor the captions then stay in front of a full-screen
+  slide. A layer-shell overlay (KDE, wlroots compositors) and
   shortcuts through the portal are the planned next step
   ([#314](https://github.com/fmadore/Live-translation/issues/314)); GNOME has no such protocol.
 - **The overlay is created unfocusable.** `tauri.linux.conf.json` gives it `focusable: false`
@@ -80,11 +102,22 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   operator window, active at launch. Move mode makes it focusable while it is dragged, as before.
   A platform configuration replaces the whole window list, so that file repeats both windows;
   `src/lib/windowConfig.test.ts` keeps them the same as `tauri.conf.json`.
+- **The window manager does not have the overlay while it shows captions.** Several put a focused
+  full-screen window, which slides are, in front of every window that is only always on top, so
+  the captions vanished behind the presentation, on KDE Plasma among others. Under X11 the overlay
+  is therefore an *override-redirect* window, as menus are: in front of full-screen windows,
+  panels and notifications, on every workspace, and in no list of windows. In move mode it is an
+  ordinary window again, for the window manager to drag and resize. Each change takes it off the
+  screen for a few milliseconds. Should it not come back, the app tries once more, then leaves it
+  always on top as before and says so in its log. `tauri.linux.conf.json` creates it hidden
+  (`visible: false`), and the setup shows it last: MATE's window manager, once it had had the
+  window at launch, sometimes no longer drew it.
 - **The overlay's transparency needs a compositor.** GNOME and KDE Plasma always composite; a
   bare X11 window manager without one (or Xvfb) draws the overlay's background black.
 - **The tray needs AppIndicator.** Tauri's tray on Linux loads `libayatana-appindicator3` at
   run time, and the app stops at launch without it, so the `.deb` (Tauri adds it there) and the
-  `.rpm` (`tauri.linux.conf.json`) depend on it. GNOME shows the icon only with the
+  `.rpm` depend on it; the `.rpm` asks for the library itself, since Fedora and openSUSE name its
+  package differently. GNOME shows the icon only with the
   AppIndicator extension (Ubuntu ships it); the window and the overlay work without it.
 - **Whisper on the graphics processor through the Windows helper.** The Vulkan helper
   (`whisper-vulkan`) builds on Linux with the distribution's Vulkan headers and `glslc` (Ubuntu
@@ -99,11 +132,6 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   in a hung driver call, so the helper also asks for `PR_SET_PDEATHSIG`. That signal fires when
   the thread that started the helper ends, not the app, so every helper is started by one thread
   that lives as long as the app (`linux_spawner` in `whisper/helper.rs`).
-- **PulseAudio's disconnect line is not logged.** The PulseAudio client logs every connection
-  it closes as an error, and cpal opens one for each device list, so the presence checks would
-  print it every few seconds of a session. The default log filter leaves that target out; a
-  server that really goes away is reported by the capture.
-
 - **WebKit's accelerated compositing is off.** With it on, the overlay drew its captions in
   colour but with an alpha of zero on every pixel, so the transparent window showed nothing
   during a session; move mode, drawn without a composited layer, was visible. Seen with
@@ -135,7 +163,9 @@ GitHub).
 - **`.deb`** for Debian, Ubuntu and their derivatives:
   `sudo apt install ./Live.Translation_<version>_amd64.deb`, which also installs AppIndicator
   for the tray.
-- **`.rpm`** for Fedora and openSUSE: `sudo dnf install ./Live.Translation_<version>_x86_64.rpm`.
+- **`.rpm`** for Fedora: `sudo dnf install ./Live.Translation_<version>_x86_64.rpm`. For openSUSE,
+  `sudo zypper install --allow-unsigned-rpm` with the same file, from 2.7.0: up to
+  2.6.0 it asked for a library by Fedora's name, so take the AppImage.
 - **AppImage** for any distribution with glibc 2.35 or later (Ubuntu 22.04 and later): make it
   executable (`chmod +x`) and run it.
 
@@ -171,10 +201,13 @@ CMake and a C++ compiler, and the packages install it in `/usr/bin` beside the a
 The
 [Linux test build workflow](https://github.com/fmadore/Live-translation/blob/main/.github/workflows/linux.yml)
 builds them on Ubuntu 22.04, so the AppImage runs on that release's glibc and later ones, starts
-the app under a virtual X server, and uploads the packages as a workflow artifact.
+the app under a virtual X server, counts its connections to the sound server while an output is
+added and removed, and uploads the packages as a workflow artifact.
 
-The system-audio path has two tests that need a sound server and are ignored by default. With
-something playing to the default output:
+Seven tests of the captures need a sound server, with `pactl` and `pacat`, and are ignored by
+default. They bring their own virtual devices: a new default is followed, a chosen device is kept,
+no microphone takes the place of system audio, nothing that plays is lost, and no connection stays
+open. CI runs them on PulseAudio; on PipeWire 1.0.5 they have passed by hand.
 
 ```sh
 cargo test --manifest-path src-tauri/Cargo.toml --all-features -- --ignored live_sound_server
@@ -190,16 +223,18 @@ one KDE Plasma system:
 2. Microphone: the list shows the desktop's names for the inputs and no `Monitor of …` entry;
    Test audio moves the meter within a fraction of a second of speaking.
 3. System audio: the output list matches the Sound settings; play a video and run Test audio,
-   then a session. Change the default output while it runs: capture stays on the chosen one.
-   Unplug a USB or Bluetooth output being captured: the session reports the output disconnected.
+   then a session. Change the default output while it runs: with no output chosen, the capture goes
+   along within a few seconds; a chosen one is kept. Plug in a headset with a microphone, on a
+   computer that has no other: the captions stay those of the computer's sound. Unplug a USB or
+   Bluetooth output that was chosen: the session reports the output disconnected.
 4. Plug a headset in while the window is open: the lists update within a few seconds.
 5. Save a key, quit, relaunch: the key is still there (Secret Service), and Remove deletes it.
-6. Overlay on X11: stays above a full-screen browser and a presentation, lets clicks through,
-   does not take the keyboard; move mode drags and resizes it. Then the same under Wayland, and
-   under Wayland with `GDK_BACKEND=x11`.
+6. Overlay on X11: stays above a full-screen browser and a presentation, on KDE Plasma too, lets
+   clicks through, does not take the keyboard; move mode drags and resizes it. Then the same under
+   Wayland, and under Wayland with `GDK_BACKEND=x11`.
 7. Export a transcript and save several from History: the portal's dialogs open, and the files
    are written.
-8. The support link and the Zoom guide open in the default browser, from the `.deb` and from
+8. *Get a key*, the support link and the Zoom guide open in the default browser, from the `.deb` and from
    the AppImage (whose environment can leak into the browser it starts).
 9. Local Whisper: download Base and caption a minute of speech. The setup names the graphics
    processor the latest session used; switch it off and the same minute runs on the processor.
@@ -236,6 +271,34 @@ Whisper/VAD path now calls `whisper_rs::install_logging_hooks()`, routing its me
 `tracing` (silenced below `warn` by default; opt in with `RUST_LOG=whisper_rs=debug`).
 `transcribe-helper` is silenced, and `whisper-vulkan` writes only warnings and errors, which the
 app reads to say why the graphics processor failed.
+
+## The overlay and window managers
+
+On 23 December 2026 the app ran on a virtual screen, without a graphics processor, under one
+window manager after the other, with a slide in full screen and focused:
+
+| Window manager | Captions over the slide before | Now |
+| --- | --- | --- |
+| KWin 5.27 (KDE Plasma) | behind it | in front |
+| Marco 1.26 (MATE), Metacity 3.52, Openbox 3.6 | behind it | in front |
+| Mutter 46 (GNOME), Xfwm 4.18 (Xfce) | in front | in front |
+| Mutter 46 as a Wayland compositor, the app under XWayland | not tried | in front |
+
+Under each, the overlay was dragged, resized, put back with Escape, hidden, shown and closed with
+Alt+F4 in move mode, and let a click through; under Wayland, only moved. Under KWin, Alt+F4 works
+from the second time the overlay is moved: the first time, KWin passes it the keys but does not
+count it as the active window. Escape, Enter and its buttons work every time. KWin, Xfwm and Marco
+were also killed and started again under the running app, and with KWin and Xfwm the overlay was put
+on a second display, which was then unplugged and plugged in again. Not tried: a real screen, KDE
+Plasma under Wayland, and other desktops.
+
+On 24 December 2026 KWin and Xfwm also had
+[a second overlay](caption-layout.md#captions-on-a-second-display) on another virtual display: one
+language on each over two full-screen windows, moved, put back, hidden, shown, its display unplugged
+and plugged in again, and switched off and on. Each overlay is taken from the window manager on its
+own, so one can be moved while the other captions. With Mutter as a Wayland compositor and two
+monitors, both were in place under XWayland; without XWayland, the desktop puts both where it likes,
+as it does the first alone.
 
 ## Still to do
 

@@ -45,18 +45,20 @@ export function isBilled(provider: Provider): boolean {
 	return providerRequiresKey(provider);
 }
 
-/** Whether anything the run still streams is billed: a stream on the setup's engine or on
- *  another it was continued with (#248), while it is active. A run whose cloud streams have
- *  all ended, or been continued by offline Whisper, has nothing left for the guard to watch. */
-export function billedStreamOpen(
+/** The states of the run's billed streams that have not ended: those on the setup's engine, or on
+ *  another they were continued with (#248). Empty once every cloud stream has ended or been
+ *  continued by offline Whisper: nothing is left for the guard to watch. */
+export function billedStreams(
 	states: Partial<Record<Track, SessionState>>,
 	engines: Partial<Record<Track, Provider>>,
 	provider: Provider
-): boolean {
-	return (Object.keys(states) as Track[]).some(
-		(track) =>
-			states[track] !== 'error' && states[track] !== 'idle' && isBilled(engines[track] ?? provider)
-	);
+): SessionState[] {
+	return (Object.entries(states) as [Track, SessionState][])
+		.filter(([track, state]) => {
+			const open = state !== 'error' && state !== 'idle';
+			return open && isBilled(engines[track] ?? provider);
+		})
+		.map(([, state]) => state);
 }
 
 /**

@@ -162,8 +162,9 @@ describe('formatTranscript', () => {
 	it('writes its headings and its date in the language it is given', () => {
 		const result = formatTranscript(lines, 'markdown', new Date('2026-09-21T10:00:00Z'), {
 			title: 'Transcription des sous-titres',
-			origin: { microphone: 'Microphone', system: 'Audio du système' },
+			origin: { microphone: 'Microphone', system: 'Audio du système', demo: 'Démo' },
 			original: 'Original',
+			translation: 'Traduction',
 			tag: 'fr-FR'
 		});
 
@@ -175,8 +176,9 @@ describe('formatTranscript', () => {
 	it('says the same thing in plain text', () => {
 		const result = formatTranscript(lines, 'text', new Date(), {
 			title: 'Transcription des sous-titres',
-			origin: { microphone: 'Micro', system: 'Système' },
+			origin: { microphone: 'Micro', system: 'Système', demo: 'Démo' },
 			original: 'Original',
+			translation: 'Traduction',
 			tag: 'fr-FR'
 		});
 
@@ -185,11 +187,100 @@ describe('formatTranscript', () => {
 	});
 });
 
+describe('times', () => {
+	const at = new Date('2026-09-24T10:00:00Z');
+	const spoken: TranscriptLine[] = [
+		{
+			id: 3,
+			origin: 'system',
+			text: 'Merci.',
+			sourceText: '',
+			startMs: 2_532_900,
+			endMs: 2_534_000
+		},
+		{ id: 2, origin: 'microphone', text: 'everyone.', sourceText: '', startMs: 6500, endMs: 7000 },
+		{ id: 1, origin: 'microphone', text: 'Hello', sourceText: '', startMs: 5000, endMs: 6000 }
+	];
+
+	it('are those of each paragraph’s first line', () => {
+		expect(groupTranscript(spoken).map((p) => p.startMs)).toEqual([5000, 2_532_900]);
+	});
+
+	it('are written beside each speaker, only when asked for', () => {
+		const written = (format: 'text' | 'markdown', times: boolean) =>
+			formatTranscript(spoken, format, at, DEFAULT_LABELS, { times });
+		expect(written('text', true)).toBe(
+			'Room · 0:00:05\nHello everyone.\n\nRemote · 0:42:12\nMerci.\n'
+		);
+		expect(written('markdown', true)).toContain('\n**Remote** · 0:42:12\n\nMerci.\n');
+		expect(written('text', false)).toBe('Room\nHello everyone.\n\nRemote\nMerci.\n');
+	});
+
+	it('are left out for a line that has none', () => {
+		expect(formatTranscript(lines, 'text', at, DEFAULT_LABELS, { times: true })).toBe(
+			formatTranscript(lines, 'text')
+		);
+	});
+
+	it('change nothing in the formats that time every line already', () => {
+		for (const format of ['srt', 'vtt'] as const)
+			expect(formatTranscript(spoken, format, at, DEFAULT_LABELS, { times: true })).toBe(
+				formatTranscript(spoken, format, at)
+			);
+	});
+});
+
+describe('speech that was played', () => {
+	const said = (id: number, text: string, more: Partial<TranscriptLine>): TranscriptLine => ({
+		id,
+		text,
+		sourceText: '',
+		origin: 'microphone',
+		startMs: id * 1000,
+		endMs: id * 1000 + 900,
+		...more
+	});
+	const write = (
+		lines: TranscriptLine[],
+		format: 'text' | 'markdown' | 'srt' | 'vtt',
+		times = false
+	) => formatTranscript([...lines].reverse(), format, new Date(), undefined, { times });
+
+	it('is the demonstration’s, not the room’s', () => {
+		const lines = [
+			said(1, 'Welcome.', { played: 'demo' }),
+			said(2, 'Good morning.', {}),
+			said(3, 'And to you.', {})
+		];
+		expect(write(lines, 'text')).toBe('Demo\nWelcome.\n\nRoom\nGood morning. And to you.\n');
+		expect(write(lines, 'markdown')).toContain('**Demo**\n\nWelcome.\n\n**Room**\n\nGood morning.');
+		expect(write(lines, 'srt')).toContain('[Demo] Welcome.');
+		expect(write(lines, 'vtt')).toContain('<v Demo>Welcome.</v>');
+	});
+
+	it('is nobody’s in a recording', () => {
+		const lines = [
+			said(1, 'Thank you for coming.', { origin: 'system', played: 'recording' }),
+			said(12, 'With pleasure.', { origin: 'system', played: 'recording' })
+		];
+		expect(write(lines, 'text')).toBe('Thank you for coming.\n\nWith pleasure.\n');
+		expect(write(lines, 'text', true)).toBe(
+			'0:00:01\nThank you for coming.\n\n0:00:12\nWith pleasure.\n'
+		);
+		expect(write(lines, 'markdown', true)).toMatch(
+			/\n\n0:00:01\n\nThank you for coming\.\n\n0:00:12\n\nWith pleasure\.\n$/
+		);
+		expect(write(lines, 'srt')).toContain('00:00:01,000 --> 00:00:01,900\nThank you for coming.\n');
+		expect(write(lines, 'vtt')).toContain('00:00:01.000 --> 00:00:01.900\nThank you for coming.\n');
+	});
+});
+
 describe('transcriptFilename', () => {
 	it('uses a filesystem-safe local timestamp and requested extension', () => {
 		const date = new Date(2026, 8, 21, 9, 7, 5);
 		expect(transcriptFilename(date, 'text')).toBe('transcript-20260921-090705.txt');
 		expect(transcriptFilename(date, 'markdown')).toBe('transcript-20260921-090705.md');
+		expect(transcriptFilename(date, 'docx')).toBe('transcript-20260921-090705.docx');
 	});
 });
 
@@ -222,7 +313,9 @@ describe('bilingual export', () => {
 				origin: 'microphone',
 				text: 'We begin with the colonial archive.',
 				sourceText: 'Nous commençons par l’archive coloniale.',
-				lane: 0
+				lane: 0,
+				startMs: 0,
+				endMs: 3000
 			}
 		]);
 		expect(hasOriginalSpeech(translated)).toBe(true);

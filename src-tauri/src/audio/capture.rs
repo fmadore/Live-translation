@@ -13,6 +13,7 @@ use tokio::sync::mpsc::{Sender, error::TrySendError};
 use tokio_util::sync::CancellationToken;
 
 use super::devices::park_while_present;
+use super::host;
 use super::resample::{Resampler, downmix_to_mono, f32_to_pcm16_le, f64_to_f32};
 use super::supervisor::{Rebind, Supervisor};
 use super::{AudioChunk, chunk_samples};
@@ -58,7 +59,10 @@ fn handle_stream_error(
 
 /// Enumerate available input devices for the operator UI.
 pub fn list_input_devices() -> Result<Vec<AudioDevice>> {
-    let host = cpal::default_host();
+    host::ask(input_devices)
+}
+
+fn input_devices(host: &cpal::Host) -> Result<Vec<AudioDevice>> {
     let default_id = host
         .default_input_device()
         .and_then(|device| device.id().ok());
@@ -89,8 +93,10 @@ pub fn list_input_devices() -> Result<Vec<AudioDevice>> {
 /// its id as the host gave it, to tell later whether it has changed. That can differ from the
 /// device opened: a default the host names but does not list (ALSA's virtual `default`) is
 /// replaced by the first microphone it does.
-fn pick_device(name: Option<&str>) -> Result<(cpal::Device, Option<cpal::DeviceId>)> {
-    let host = cpal::default_host();
+fn pick_device(
+    host: &cpal::Host,
+    name: Option<&str>,
+) -> Result<(cpal::Device, Option<cpal::DeviceId>)> {
     // With no input at all, macOS still names a default input device, one that cannot be
     // opened ('!obj'); its error would send the operator to the privacy settings. Say what is
     // actually wrong instead.
@@ -116,7 +122,7 @@ fn pick_device(name: Option<&str>) -> Result<(cpal::Device, Option<cpal::DeviceI
             // backed by `ActivateAudioInterfaceAsync`, which clashes with cpal's STA COM
             // apartment (`RPC_E_CHANGED_MODE` / -2147417850) — especially when Bluetooth
             // headphones connect mid-meeting. A concrete device activates `IMMDevice` directly.
-            let default_id = current_default_input_id(&host);
+            let default_id = current_default_input_id(host);
             let index = default_id
                 .as_ref()
                 .and_then(|id| {
@@ -138,10 +144,11 @@ fn current_default_input_id(host: &cpal::Host) -> Option<cpal::DeviceId> {
         .filter(|id| !super::hidden_input(id))
 }
 
-/// A running cpal stream, and how it says that it has failed: the microphone's, and on Linux an
+/// A running stream, and how it says that it has failed: the microphone's, and on Linux an
 /// output's monitor.
 pub(super) struct RunningStream {
-    stream: cpal::Stream,
+    /// Only kept, and dropped to end it: cpal's, or on Linux a recording of the sound server's.
+    stream: Box<dyn std::any::Any>,
     /// Fires with the session's token, or when this stream fails: a child of the session's, so
     /// that a failed stream ends its own wait and can be opened again, not the whole source.
     pub(super) cancel: CancellationToken,
@@ -166,10 +173,19 @@ impl RunningStream {
             // emit UI events from a device callback, and never block the callback on reporting.
             handle_stream_error(e, describe, &error_tx, &callback_cancel);
         };
+        #[cfg(target_os = "linux")]
+        if let Some(source) = super::pulse::source_of(device) {
+            return Ok(Self {
+                stream: Box::new(record(&source, config.sample_rate(), state, err_fn)?),
+                cancel,
+                errors,
+            });
+        }
         let stream = open_stream(device, config, state, err_fn)?;
         stream
             .play()
             .with_context(|| format!("failed to start {origin} capture"))?;
+        let stream = Box::new(stream);
         Ok(Self {
             stream,
             cancel,
@@ -202,7 +218,8 @@ fn open_microphone(
     chunk_tx: super::sink::AudioSink,
     cancel: &CancellationToken,
 ) -> Result<OpenedMicrophone> {
-    let (device, default_id) = pick_device(device_name)?;
+    let wanted = device_name.map(str::to_owned);
+    let (device, default_id) = host::ask(move |host| pick_device(host, wanted.as_deref()))?;
     let config = device
         .default_input_config()
         .context("failed to read default input config")?;
@@ -293,6 +310,21 @@ fn recovery_failure(
     )))
 }
 
+/// Linux: record one of the sound server's sources at `rate`, feeding all it delivers to `state`.
+#[cfg(target_os = "linux")]
+fn record(
+    source: &str,
+    rate: u32,
+    mut state: CaptureState,
+    err_fn: impl FnOnce(cpal::Error) + Send + 'static,
+) -> Result<super::pulse::Recording> {
+    let origin = state.origin_name();
+    tracing::info!(rate, "starting {origin} capture");
+    let deliver = move |samples: &[u8], channels| state.push_bytes(samples, channels);
+    super::pulse::Recording::start(source, rate, deliver, err_fn)
+        .with_context(|| format!("failed to start {origin} capture"))
+}
+
 /// Open `device` in its default format, feeding every buffer it delivers to `state`.
 fn open_stream(
     device: &cpal::Device,
@@ -309,7 +341,7 @@ fn open_stream(
         "starting {} capture",
         state.origin_name()
     );
-    let config = buffered(device, config.into());
+    let config = config.into();
 
     match sample_format {
         // Already the pipeline's format: no conversion, so no copy through the scratch buffer.
@@ -338,36 +370,10 @@ fn open_stream(
     .context("failed to build input stream")
 }
 
-/// The configuration to open `device` with: its default, except on Linux's PulseAudio host,
-/// which is asked for 20 ms fragments (`pulse_fragment`).
-fn buffered(device: &cpal::Device, config: cpal::StreamConfig) -> cpal::StreamConfig {
-    #[cfg(target_os = "linux")]
-    if device
-        .id()
-        .is_ok_and(|id| id.host() == cpal::HostId::PulseAudio)
-    {
-        return cpal::StreamConfig {
-            buffer_size: cpal::BufferSize::Fixed(pulse_fragment(config.sample_rate)),
-            ..config
-        };
-    }
-    #[cfg(not(target_os = "linux"))]
-    let _ = device;
-    config
-}
-
-/// Linux: the frames PulseAudio is asked to deliver at a time, 20 ms of them. Left to its
-/// default, a record stream's fragment is the server's whole buffer, about two seconds, so
-/// speech reached the provider seconds late and in bursts.
-#[cfg(target_os = "linux")]
-fn pulse_fragment(rate: u32) -> u32 {
-    (rate / 50).max(1)
-}
-
 /// Whether the system now names another default than the one a stream was opened with. Compared
 /// with that, not with the device opened: where the two differ (see [`pick_device`]), the
 /// microphone was reopened every few seconds, for ever. No default named is no change.
-fn default_changed<Id: PartialEq>(opened_with: Option<&Id>, now: Option<&Id>) -> bool {
+pub(super) fn default_changed<Id: PartialEq>(opened_with: Option<&Id>, now: Option<&Id>) -> bool {
     now.is_some() && now != opened_with
 }
 
@@ -383,17 +389,20 @@ fn wait_while_present(
         .id()
         .context("failed to identify active microphone")?;
     park_while_present(cancel, MIC_PRESENCE_FALLBACK, || {
-        let host = cpal::default_host();
+        let pinned_id = pinned_id.clone();
+        let (default_id, available) = host::ask(move |host| {
+            let available = host
+                .input_devices()
+                .context("failed to check microphone availability")
+                .map(|mut devices| devices.any(|d| d.id().is_ok_and(|id| id == pinned_id)));
+            Ok((current_default_input_id(host), available))
+        })?;
         if let Some(opened_with) = followed
-            && default_changed(opened_with, current_default_input_id(&host).as_ref())
+            && default_changed(opened_with, default_id.as_ref())
         {
             return Err(Rebind("default microphone changed").into());
         }
-        let available = host
-            .input_devices()
-            .context("failed to check microphone availability")?
-            .any(|device| device.id().is_ok_and(|id| id == pinned_id));
-        if available {
+        if available? {
             Ok(())
         } else {
             Err(microphone_vanished())
@@ -500,6 +509,23 @@ impl CaptureState {
         let mut conv = std::mem::take(&mut self.conv_buf);
         conv.clear();
         conv.extend(samples.iter().map(|&s| f32::from_sample(s)));
+        self.push_samples(&conv, channels);
+        self.conv_buf = conv;
+    }
+
+    /// Feed interleaved samples as a sound server sends them: f32, the lowest byte first.
+    #[cfg(target_os = "linux")]
+    fn push_bytes(&mut self, samples: &[u8], channels: usize) {
+        let mut conv = std::mem::take(&mut self.conv_buf);
+        conv.clear();
+        conv.extend(
+            samples
+                .as_chunks()
+                .0
+                .iter()
+                .copied()
+                .map(f32::from_le_bytes),
+        );
         self.push_samples(&conv, channels);
         self.conv_buf = conv;
     }
@@ -767,6 +793,15 @@ mod tests {
         assert_eq!(state.mono_buf, [-1.0, 1.0, 0.0, 0.0]);
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn samples_from_a_sound_server_are_read_as_they_were_sent() {
+        let mut state = detached_state();
+        let sent = extremes(-1.0f32, 1.0);
+        state.push_bytes(&sent.map(f32::to_le_bytes).concat(), 2);
+        assert_eq!(state.mono_buf, [-1.0, 1.0, 0.0, 0.0]);
+    }
+
     #[test]
     fn every_other_accepted_format_spans_full_scale() {
         fn spans<T>(min: T, max: T)
@@ -788,16 +823,6 @@ mod tests {
         spans(u64::MIN, u64::MAX);
         spans(-1.0_f64, 1.0_f64);
     }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn pulseaudio_delivers_20_ms_at_a_time() {
-        assert_eq!(pulse_fragment(48_000), 960);
-        assert_eq!(pulse_fragment(44_100), 882);
-        assert_eq!(pulse_fragment(16_000), 320);
-        assert_eq!(pulse_fragment(1), 1);
-    }
-
     #[test]
     fn downmix_averages_every_channel_of_a_frame() {
         let quad = [i16::MIN, 0, 0, 0, i16::MAX, i16::MAX, i16::MAX, i16::MAX];
@@ -812,7 +837,7 @@ mod tests {
     fn default_microphone_config_never_fails_with_rpc_e_changed_mode_on_sta_thread() {
         std::thread::spawn(|| {
             let _ = wasapi::initialize_sta();
-            match pick_device(None) {
+            match host::ask(|host| pick_device(host, None)) {
                 Ok((device, _)) => {
                     if let Err(err) = device.default_input_config() {
                         let msg = err.to_string();

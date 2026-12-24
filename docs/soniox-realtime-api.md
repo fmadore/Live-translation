@@ -53,7 +53,7 @@ The issue was written from search summaries on 20 November 2026. Read in full:
   `language_a` and `language_b`; about $0.12 an hour for real-time transcription, billed by
   token.
 - **Corrected:** the current model is `stt-rt-v6` (released 3 November 2026). `stt-rt-v5` is
-  deprecated and is removed on 15 December 2026, after which requests for it are served by v6;
+  deprecated and is [retired on 1 February 2027](https://docs.soniox.com/stt/models), after which requests for it are served by v6;
   `stt-rt-v4` is already an alias for v5.
 - **Corrected:** Soniox's pricing FAQ says translation is included "at no extra cost", but its
   token table bills translated text as output tokens. The estimate of about $0.18 an hour with

@@ -294,7 +294,9 @@ p {
 	text-decoration: underline;
 	text-decoration-color: var(--brand-wave);
 }
-@media (max-width: 719px) {
+/* Where the links need the room, only a screen reader still hears the app's name. They are longer
+   in French and German. */
+@media (max-width: 839px) {
 	.logo span {
 		position: absolute;
 		width: 1px;
@@ -307,10 +309,24 @@ p {
 		font-size: 0.875rem;
 	}
 }
+@media (max-width: 999px) {
+	:root:is(:lang(fr), :lang(de)) .logo span {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+}
 /* On a phone the masthead keeps the links a reader of a guide needs most. */
-@media (max-width: 599px) {
+@media (max-width: 699px) {
 	.top nav .wide {
 		display: none;
+	}
+}
+@media (max-width: 359px) {
+	.top nav ul {
+		gap: 12px;
 	}
 }
 

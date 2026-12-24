@@ -3,15 +3,22 @@
 //! turn bookkeeping, and reconnect backoff so provider modules only describe their wire format.
 //!
 //! `run_session` is the loop; `policy` decides what follows each connection (pure, so pause,
-//! handover and backoff are unit-tested), and `socket` opens, pumps and closes one connection,
-//! finalizing turns on the timer `turn_timer` decides (pure too).
+//! handover and backoff are unit-tested), and `socket` opens, pumps and closes one connection.
+//! `turn_timer` decides when it finalizes a turn, `long_line` where it does so for a speaker who
+//! does not pause, `untranslated` which original speech has no translation to wait for, and
+//! `send_timer` what it sends while no audio arrives (all pure too).
 //! `wire` is for the providers: the pieces of a protocol more than one of them speaks.
 
+mod long_line;
 mod policy;
+mod send_timer;
 mod socket;
+#[cfg(test)]
+pub(crate) mod test_support;
 #[cfg(test)]
 mod tests;
 mod turn_timer;
+mod untranslated;
 mod wire;
 
 use std::future::Future;
@@ -19,7 +26,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::watch;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
@@ -28,73 +34,33 @@ use tokio_util::sync::CancellationToken;
 use crate::audio::AudioChunk;
 use crate::errors::{AppError, id};
 use crate::timing::SessionClock;
-use crate::types::{Caption, Origin, SessionState, StatusUpdate, UsageUpdate, events};
+use crate::types::{Caption, Origin, SessionState, StatusUpdate, UsageUpdate};
+pub(crate) use long_line::sentence_ends;
 pub(crate) use policy::parse_retry_after;
 use policy::{After, Reconnect, RunEnd};
 use socket::{Backlog, SocketIo};
 /// For the providers' own tests of when the runner closes a held turn.
 #[cfg(test)]
 pub(crate) use turn_timer::MAX_HOLD;
+use untranslated::Untranslated;
 pub use wire::{
-    CLOSING_MARKS, SENTENCE_ENDERS, Verdict, bearer_request, classify, ends_sentence,
-    idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log, provider_error, ws_url,
+    AUDIO_IDLE_AFTER, FATAL_WORDING, SILENCE_AFTER_AUDIO, Verdict, bearer_request, classify,
+    ends_sentence, idle_keepalive, idle_keepalive_after, idle_keepalive_at, parse_or_log,
+    provider_error, ws_url,
 };
+use wire::{CLOSING_MARKS, SENTENCE_ENDERS};
 
 /// Whether the operator has paused the session. One sender per session, a receiver per client.
 pub type PauseRx = watch::Receiver<bool>;
 
-/// Where a client's captions and statuses go. The app's `AppHandle` in production; the runner
-/// tests record them instead, so the state machine runs without Tauri. The demonstration and
-/// Whisper report their statuses through it too, so a status is emitted in one place.
+/// Where a client's captions and statuses go. Its run in production (`session::run::RunEvents`),
+/// which numbers them and sends them to the windows; the runner tests record them instead, so
+/// the state machine runs without Tauri. The demonstration and Whisper report their statuses
+/// through it too, so a status is emitted in one place.
 pub trait Events: Send + Sync {
     fn caption(&self, caption: Caption<'_>);
     fn status(&self, update: StatusUpdate);
     fn usage(&self, _update: UsageUpdate) {}
-}
-
-impl Events for AppHandle {
-    fn caption(&self, caption: Caption<'_>) {
-        // Every engine's captions pass here, so this is where room-microphone lines repeating
-        // the system audio are dropped (`echo`), before anything sees them.
-        match self.try_state::<crate::echo::EchoGuard>() {
-            Some(guard) => guard.filter(self, &caption, deliver),
-            None => deliver(self, &caption),
-        }
-    }
-
-    fn status(&self, update: StatusUpdate) {
-        // The session is over: the lines still held for comparison go out before its Idle.
-        if update.state == SessionState::Idle
-            && update.origin.is_none()
-            && let Some(guard) = self.try_state::<crate::echo::EchoGuard>()
-        {
-            guard.finish(self, deliver);
-        }
-        let _ = self.emit(events::STATUS, update);
-    }
-
-    fn usage(&self, update: UsageUpdate) {
-        let _ = self.emit(events::USAGE, update);
-    }
-}
-
-/// A caption to the windows, and to a Zoom share. The Zoom tap only queues, so the windows
-/// never wait on Zoom; see `zoom::ZoomCaptions::offer`.
-///
-/// While quick dictation is running, captions go to the operator window alone so private
-/// dictation never flashes on the presentation overlay or leaks into a Zoom meeting.
-fn deliver(app: &AppHandle, caption: &Caption<'_>) {
-    if app
-        .try_state::<crate::session::SessionManager>()
-        .is_some_and(|session| session.is_dictating())
-    {
-        let _ = app.emit_to(crate::lifecycle::OPERATOR_LABEL, events::CAPTION, caption);
-        return;
-    }
-    if let Some(zoom) = app.try_state::<crate::zoom::ZoomCaptions>() {
-        zoom.offer(caption);
-    }
-    let _ = app.emit(events::CAPTION, caption);
 }
 
 /// Wait until the session is no longer paused. False when it ends first — stopped, or its
@@ -163,6 +129,8 @@ pub struct TurnAccumulator {
     /// When this turn first had any text, in ms since the session started. `None` until the
     /// first caption is emitted for it — see `emit_caption`.
     started_ms: Option<u64>,
+    /// How long `source` has waited for a translation, while `text` is empty.
+    untranslated: Untranslated,
 }
 
 impl TurnAccumulator {
@@ -176,6 +144,7 @@ impl TurnAccumulator {
             detected_language: None,
             clock,
             started_ms: None,
+            untranslated: Untranslated::default(),
         }
     }
 
@@ -186,6 +155,19 @@ impl TurnAccumulator {
         self.text.clear();
         self.detected_language = None;
         self.started_ms = None;
+        self.untranslated = Untranslated::default();
+    }
+
+    /// Original speech that gets no translation leaves the line (`untranslated`), and what was
+    /// said after it is a turn of its own, from when it was said. The turn it leaves has no
+    /// caption to finalize: the windows drop it when they see the next one's.
+    fn let_go_of_untranslated(&mut self) {
+        let (captioned, now) = (!self.text.is_empty(), self.clock.elapsed_ms());
+        if let Some((at, heard)) = self.untranslated.changed(&self.source, captioned, now) {
+            self.id = self.turns.next();
+            self.source.drain(..at);
+            self.started_ms = Some(heard);
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -344,6 +326,12 @@ pub trait RealtimeProtocol {
     const NAME: &'static str;
     /// The JSON before and after the base64 of an audio frame.
     const AUDIO_FRAME: (&'static str, &'static str);
+    /// Whether an open line's text only grows, what is shown of it never revised, and its original
+    /// speech too. The runner then closes a long one between two sentences, for a speaker who does
+    /// not pause (`long_line`), and divides original speech that gets no translation from what
+    /// follows it (`untranslated`). False unless the provider says so: a line divided on text that
+    /// can still change is wrong for good.
+    const APPENDS: bool = false;
 
     fn origin(&self) -> Origin;
 
@@ -389,25 +377,29 @@ pub trait RealtimeProtocol {
         None
     }
 
-    /// How long after live audio stops arriving the runner should invoke [`Self::on_audio_idle`],
-    /// once per speech burst. Used by providers where Windows event-driven WASAPI loopback going
-    /// silent after speech would otherwise leave a partial 200 ms frame unaligned (OpenAI
-    /// Translate) or a client-side VAD turn uncommitted (OpenAI Subtitles). Never fires while
-    /// live chunks keep arriving (as on a continuous microphone) and never loops during prolonged
-    /// silence.
-    fn audio_idle_after(&self) -> Option<Duration> {
-        None
-    }
+    /// How long live audio may stop arriving before the provider is told that it has, so that it
+    /// finishes the last sentence: [`Self::on_audio_idle`], then [`Self::silence_after_audio`],
+    /// once until more arrives. A microphone never gets there, because its silence is audio too.
+    /// System audio does (see [`Self::keepalive`]), and a provider that writes the last words
+    /// only as more audio follows them would hold them back until the keepalive, or put them
+    /// before the next speaker's. No default, so that a new provider has to answer.
+    fn audio_idle_after(&self) -> Option<Duration>;
 
-    /// Frames to send once no live audio has arrived for [`Self::audio_idle_after`] after at
-    /// least one live chunk. See [`Self::audio_idle_after`].
+    /// The provider's own frames for that. See [`Self::audio_idle_after`].
     fn on_audio_idle(&mut self) -> anyhow::Result<Vec<String>> {
         Ok(Vec::new())
     }
 
-    /// Minimum interval between chunks when replaying a handover backlog. `None` replays as
-    /// fast as the socket writes; DeepL caps input speed at twice real time and paces its
-    /// replay safely below that limit while buffering live chunks in order.
+    /// For a provider without such a frame: how much silence lets it finish. It is the
+    /// keepalive's, one chunk at a time at the pace of live audio, as a microphone would send it,
+    /// until it is over or live audio is back. See [`Self::audio_idle_after`].
+    fn silence_after_audio(&self) -> Duration {
+        Duration::ZERO
+    }
+
+    /// Minimum interval between two chunks, for when several are waiting: a handover's gap, or what
+    /// was said while the network stood still. `None` sends them as fast as the socket writes; DeepL
+    /// caps input speed at twice real time, and takes them safely below that limit.
     fn backlog_pace(&self) -> Option<Duration> {
         None
     }
@@ -479,7 +471,7 @@ pub trait RealtimeProtocol {
 pub async fn run_session<P: RealtimeProtocol, E: Events>(
     events: E,
     mut proto: P,
-    mut audio_rx: Receiver<AudioChunk>,
+    audio_rx: Receiver<AudioChunk>,
     cancel: CancellationToken,
     clock: SessionClock,
     mut pause: PauseRx,
@@ -500,7 +492,7 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
     };
     // Also outside it: a handover fills it while the old connection drains, the next one
     // replays it.
-    let mut backlog = Backlog::default();
+    let mut backlog = Backlog::new(audio_rx);
     let mut terminal_error = None;
     // Said as soon as a connection is lost, before the backoff, so the windows never show a
     // source Running while it waits to reconnect.
@@ -528,19 +520,25 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
             events.status(StatusUpdate::lane(origin, lane, state, None));
         }
         if plan.drain_stale {
-            drop_stale_audio(&mut audio_rx, origin);
-            backlog.clear();
+            let dropped = backlog.forget();
+            if dropped > 0 {
+                tracing::info!(
+                    ?origin,
+                    dropped,
+                    "dropped stale audio chunks before connect"
+                );
+            }
         }
 
         let io = SocketIo {
             events: &events,
-            audio_rx: &mut audio_rx,
             cancel: &cancel,
             pause: &mut pause,
             backlog: &mut backlog,
             handover: plan.status.is_none(),
+            catch_up: plan.catch_up,
         };
-        let ended = socket::connect_and_run(io, &mut proto, &mut acc.acc, plan.catch_up).await;
+        let ended = socket::connect_and_run(io, &mut proto, &mut acc.acc).await;
         if ended.established {
             policy.established();
         }
@@ -668,22 +666,6 @@ pub async fn run_session<P: RealtimeProtocol, E: Events>(
     tracing::info!(?origin, "{} session loop ended", P::NAME);
 }
 
-/// Audio queued while disconnected after a failure is a stall's backlog, not speech worth
-/// replaying late: start the new connection from live audio.
-fn drop_stale_audio(audio_rx: &mut Receiver<AudioChunk>, origin: Origin) {
-    let mut dropped = 0usize;
-    while audio_rx.try_recv().is_ok() {
-        dropped += 1;
-    }
-    if dropped > 0 {
-        tracing::info!(
-            ?origin,
-            dropped,
-            "dropped stale audio chunks before connect"
-        );
-    }
-}
-
 /// A source's turn accumulator, finalized if the client is dropped with a turn still open.
 /// `run_session` finalizes on every way it returns, so this only acts when Stop aborts a
 /// client that is still draining past `session::CLIENT_DRAIN_TIMEOUT`: the turn so far is then
@@ -706,16 +688,45 @@ fn finish_source(cancel: &CancellationToken, finalize: impl FnOnce(), report: im
     report();
 }
 
-/// Emit what a handler asked for, then advance past a final turn. Split out from the socket
-/// path so tests can drive handlers through exactly the sequence the runner uses.
-fn apply_caption(
+/// Whether `text` is only the end of a sentence, a full stop or a question mark with the quotes and
+/// brackets it closes. A quote alone can begin one.
+fn only_ends_a_sentence(text: &str) -> bool {
+    let is_mark = |c: char| SENTENCE_ENDERS.contains(&c) || CLOSING_MARKS.contains(&c);
+    text.contains(SENTENCE_ENDERS) && text.chars().all(|c| c.is_whitespace() || is_mark(c))
+}
+
+/// Emit what a handler asked for, then advance past a final turn. A line that has grown long is
+/// closed where its last sentence ended, and the new words begin the next one; the original
+/// speech, which runs ahead of its translation, stays with the line it was shown under. A full stop
+/// that comes after a pause has closed its line is left out. Split out from the socket path so
+/// tests can drive handlers through exactly the sequence the runner uses.
+fn apply_caption<P: RealtimeProtocol>(
     update: CaptionUpdate,
     acc: &mut TurnAccumulator,
-    emit: impl FnOnce(&mut TurnAccumulator, bool),
+    mut emit: impl FnMut(&mut TurnAccumulator, bool),
 ) {
+    if P::APPENDS && update != CaptionUpdate::None {
+        if only_ends_a_sentence(&acc.text) {
+            acc.text.clear();
+            if acc.is_empty() {
+                return;
+            }
+        }
+        acc.let_go_of_untranslated();
+    }
     match update {
         CaptionUpdate::None => {}
-        CaptionUpdate::Interim => emit(acc, false),
+        CaptionUpdate::Interim => {
+            if P::APPENDS
+                && let Some(end) = long_line::long_line_end(&acc.text)
+            {
+                let next = acc.text.split_off(end);
+                emit(acc, true);
+                acc.next_turn();
+                acc.text.push_str(next.trim_start());
+            }
+            emit(acc, false);
+        }
         CaptionUpdate::Final => {
             emit(acc, true);
             acc.next_turn();
@@ -760,93 +771,6 @@ pub fn emit_caption(events: &impl Events, origin: Origin, acc: &mut TurnAccumula
         end_ms,
         detected_language: acc.detected_language.as_deref(),
     });
-}
-
-/// Drives a provider's `handle_message` the way the runner does, recording captions instead
-/// of emitting them, so each wire format can be tested without an `AppHandle` or a socket.
-#[cfg(test)]
-pub(crate) mod test_support {
-    use tokio_tungstenite::tungstenite::handshake::client::generate_request;
-
-    use super::*;
-
-    /// A provider's handshake as its server receives it: the URI the client dials, then the
-    /// request byte for byte, with the per-connection random `Sec-WebSocket-Key` masked. The
-    /// providers pin theirs with it, so a request builder they share cannot change what any one
-    /// of them sends.
-    pub fn handshake(request: Request) -> String {
-        let uri = request.uri().to_string();
-        let (bytes, key) = generate_request(request).expect("a well-formed handshake");
-        let wire = String::from_utf8(bytes).expect("an ASCII handshake");
-        format!("{uri}\n{}", wire.replace(&key, "<key>"))
-    }
-
-    /// One caption event as the runner would have emitted it.
-    #[derive(Debug, PartialEq, Eq)]
-    pub struct Emitted {
-        pub turn_id: u64,
-        pub text: String,
-        pub source_text: String,
-        pub final_: bool,
-    }
-
-    impl Emitted {
-        pub fn interim(turn_id: u64, text: &str, source_text: &str) -> Self {
-            Self::new(turn_id, text, source_text, false)
-        }
-
-        pub fn final_(turn_id: u64, text: &str, source_text: &str) -> Self {
-            Self::new(turn_id, text, source_text, true)
-        }
-
-        fn new(turn_id: u64, text: &str, source_text: &str, final_: bool) -> Self {
-            Self {
-                turn_id,
-                text: text.to_string(),
-                source_text: source_text.to_string(),
-                final_,
-            }
-        }
-
-        fn of(acc: &TurnAccumulator, final_: bool) -> Self {
-            Self::new(acc.id, &acc.text, &acc.source, final_)
-        }
-    }
-
-    pub struct Harness<P> {
-        pub proto: P,
-        pub acc: TurnAccumulator,
-        pub captions: Vec<Emitted>,
-    }
-
-    impl<P: RealtimeProtocol> Harness<P> {
-        pub fn new(proto: P) -> Self {
-            Self {
-                proto,
-                acc: TurnAccumulator::new(SessionClock::start(), 0, TurnCounter::default()),
-                captions: Vec::new(),
-            }
-        }
-
-        /// One server frame, through the same caption path as `handle_socket_message`.
-        pub fn send(&mut self, frame: &str) -> MessageOutcome {
-            let outcome = self.proto.handle_message(frame, &mut self.acc);
-            let captions = &mut self.captions;
-            apply_caption(outcome.caption, &mut self.acc, |acc, final_| {
-                captions.push(Emitted::of(acc, final_));
-            });
-            outcome
-        }
-
-        /// The runner's idle timer firing, as `close_turn` handles it.
-        pub fn finalize_idle(&mut self) {
-            self.proto.before_finalize(&mut self.acc);
-            if !self.acc.is_empty() {
-                self.captions.push(Emitted::of(&self.acc, true));
-                self.acc.next_turn();
-            }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -932,6 +856,33 @@ mod unit_tests {
         // A later caption in the same turn must not move the start.
         let again = *acc.started_ms.get_or_insert(9_999);
         assert_eq!(again, first);
+    }
+
+    /// A long line closed between two sentences becomes two cues that meet: the first keeps its
+    /// start and ends as the next sentence's first word arrives, which is where the second starts.
+    #[test]
+    fn a_long_line_and_the_one_after_it_are_cues_that_meet() {
+        let mut acc = accumulator_at(60_000);
+        acc.started_ms = Some(48_000);
+        acc.source = "und so ging es weiter und weiter. Dann".into();
+        acc.text = format!("{}and on. Then", "and so we went on ".repeat(9));
+        let (events, mut reports) = test_support::recorder();
+        apply_caption::<crate::openai::OpenAiConfig>(
+            CaptionUpdate::Interim,
+            &mut acc,
+            |acc, final_| emit_caption(&events, Origin::Microphone, acc, final_),
+        );
+        let cues: Vec<_> = test_support::unread(&mut reports)
+            .iter()
+            .map(|cue| (cue.turn_id, cue.start_ms, cue.end_ms, cue.line().is_some()))
+            .collect();
+        let [(0, 48_000, end, true), (1, start, _, false)] = cues[..] else {
+            panic!("{cues:?}");
+        };
+        assert!((60_000..61_000).contains(&end), "ended at {end} ms");
+        assert!((end..end + 1_000).contains(&start), "{end} ms, {start} ms");
+        assert_eq!(acc.text, "Then");
+        assert!(acc.source.is_empty(), "stayed with the line it was under");
     }
 
     /// …and the next turn must not inherit it, or every cue after the first would claim to

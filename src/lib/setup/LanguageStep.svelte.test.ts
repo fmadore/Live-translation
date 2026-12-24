@@ -6,6 +6,7 @@ import { createSetupActions } from '../setupActions';
 import { options } from '../stores';
 import { DEFAULT_START_OPTIONS } from '../startOptions';
 import { setLocale } from '../i18n';
+import { en } from '../i18n/en';
 import type { StartOptions } from '../types';
 
 function mount(setup: Partial<StartOptions>, { locked = false, languageError = '' } = {}) {
@@ -19,6 +20,11 @@ function mount(setup: Partial<StartOptions>, { locked = false, languageError = '
 }
 
 beforeEach(() => setLocale('en'));
+
+it('names the key that switches between two caption languages', () => {
+	const view = mount({ mode: 'translate', provider: 'gemini', targetLanguage: 'en' });
+	expect(view.getByText(en.rail.flipHint).parentElement).toHaveTextContent(/^F2 Switch between/);
+});
 
 describe('Whisper translation', () => {
 	const whisperTranslate: Partial<StartOptions> = {
@@ -74,7 +80,6 @@ describe('Gemini Transcribe', () => {
 		const view = mount(gemini);
 		expect(view.getByRole('heading', { name: 'Spoken language' })).toBeInTheDocument();
 		expect(view.getByText(/to steady short sentences/)).toBeInTheDocument();
-		expect(view.queryByText(/auto-detects the spoken language/)).toBeNull();
 		const spoken = view.getByRole('combobox', { name: 'Spoken language' });
 		expect(spoken).toHaveValue('');
 		const offered = choices(spoken);

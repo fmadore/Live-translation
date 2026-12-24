@@ -8,24 +8,27 @@ use base64::Engine;
 use futures_util::{SinkExt, StreamExt};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::mpsc;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{WebSocketStream, accept_hdr_async};
-use tokio_util::sync::CancellationToken;
 
+use super::super::vocabulary;
 use super::*;
 use crate::audio::AudioChunk;
 use crate::errors::id;
 use crate::realtime::Signal;
-use crate::realtime::test_support::{Emitted, Harness, handshake};
-use crate::types::{Caption, SessionState, StatusUpdate};
+use crate::realtime::test_support::{
+    Client, Emitted, Event, Harness, final_, handshake, interim, show, status,
+};
+use crate::types::{DeepLVocabulary, SessionState};
 
 fn config(api_base: &str) -> DeepLConfig {
     DeepLConfig {
         api_key: "deepl-test".into(),
         api_base: api_base.into(),
         target: TargetLanguage::Es,
+        glossary_id: None,
+        spoken_terms_id: None,
         origin: Origin::Microphone,
     }
 }
@@ -519,103 +522,18 @@ fn audio_goes_out_as_source_media_chunks_and_silence_keeps_a_quiet_session() {
 /// Long enough for any step, short enough that a hang fails in seconds.
 const GUARD: Duration = Duration::from_secs(30);
 
-#[derive(Debug, PartialEq, Eq)]
-enum Event {
-    Status(SessionState, Option<(&'static str, String)>),
-    Caption(String, bool),
-}
-
-struct Recorder(mpsc::UnboundedSender<Event>);
-
-impl crate::realtime::Events for Recorder {
-    fn caption(&self, caption: Caption<'_>) {
-        let _ = self
-            .0
-            .send(Event::Caption(caption.text.to_string(), caption.final_));
-    }
-
-    fn status(&self, update: StatusUpdate) {
-        let message = update
-            .message
-            .map(|error| (error.id, error.detail.unwrap_or_default()));
-        let _ = self.0.send(Event::Status(update.state, message));
-    }
-}
-
-fn status(state: SessionState) -> Event {
-    Event::Status(state, None)
-}
-
-/// The Reconnecting reported as the connection was lost, before the backoff.
-fn lost(reason: &str) -> Event {
-    Event::Status(
-        SessionState::Reconnecting,
-        Some((id::PROVIDER_RECONNECTING, reason.into())),
-    )
-}
-
-struct Client {
-    events: mpsc::UnboundedReceiver<Event>,
-    audio: mpsc::Sender<AudioChunk>,
-    pause: tokio::sync::watch::Sender<bool>,
-    cancel: CancellationToken,
-    task: tokio::task::JoinHandle<()>,
-}
-
-impl Client {
-    fn start(api_base: &str) -> Self {
-        let (recorder, events) = mpsc::unbounded_channel();
-        let (audio, audio_rx) = mpsc::channel(5);
-        let (pause, pause_rx) = tokio::sync::watch::channel(false);
-        let cancel = CancellationToken::new();
-        let task = tokio::spawn(crate::realtime::run_session(
-            Recorder(recorder),
-            config(api_base).into_client(),
-            audio_rx,
-            cancel.clone(),
-            crate::timing::SessionClock::start(),
-            pause_rx,
-            crate::realtime::Track::default(),
-        ));
-        Self {
-            events,
-            audio,
-            pause,
-            cancel,
-            task,
-        }
-    }
-
-    async fn expect(&mut self, expected: Event) {
-        assert_eq!(self.next().await, expected);
-    }
-
-    async fn next(&mut self) -> Event {
-        timeout(GUARD, self.events.recv())
-            .await
-            .expect("still waiting for an event")
-            .expect("the runner ended")
-    }
-
-    async fn finished(mut self) {
-        timeout(GUARD, self.task)
-            .await
-            .expect("the runner did not end")
-            .unwrap();
-        if let Ok(event) = self.events.try_recv() {
-            panic!("unexpected {event:?}");
-        }
-    }
+fn start(api_base: &str) -> Client {
+    Client::start(config(api_base).into_client())
 }
 
 /// A loopback stand-in for `api.deepl.com`'s session endpoint, one request per connection.
-struct Rest {
+pub(crate) struct Rest {
     listener: TcpListener,
-    base: String,
+    pub(crate) base: String,
 }
 
 /// One request as the server read it.
-struct Request {
+pub(crate) struct Request {
     /// `POST /v3/voice/realtime HTTP/1.1`, as sent.
     line: String,
     /// Every header line, lower-cased.
@@ -624,15 +542,20 @@ struct Request {
 }
 
 impl Rest {
-    async fn bind() -> Self {
+    pub(crate) async fn bind() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         Self { listener, base }
     }
 
     /// Answer the next request with `status` and a JSON `body`.
-    async fn answer(&self, status: &str, body: &str) -> Request {
-        let (mut stream, request) = self.receive().await;
+    pub(crate) async fn answer(&self, status: &str, body: &str) -> Request {
+        let (stream, request) = self.receive().await;
+        Self::respond(stream, status, body).await;
+        request
+    }
+
+    async fn respond(mut stream: TcpStream, status: &str, body: &str) {
         let response = format!(
             "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\
              X-Trace-ID: trace-test\r\nConnection: close\r\n\r\n{body}",
@@ -640,7 +563,6 @@ impl Rest {
         );
         stream.write_all(response.as_bytes()).await.unwrap();
         let _ = stream.shutdown().await;
-        request
     }
 
     /// Read the next request and close the connection without answering it.
@@ -771,7 +693,7 @@ fn audio_of(frame: &str) -> Vec<u8> {
 async fn a_session_is_requested_resumed_after_a_drop_and_drained_on_stop() {
     let rest = Rest::bind().await;
     let stream = Stream::bind().await;
-    let mut client = Client::start(&rest.base);
+    let mut client = start(&rest.base);
     client.expect(status(SessionState::Connecting)).await;
 
     let request = rest.answer("200 OK", &stream.ticket("first+/=")).await;
@@ -803,18 +725,14 @@ async fn a_session_is_requested_resumed_after_a_drop_and_drained_on_stop() {
 
     peer.send(&target(&[("Hola, ¿cómo estás", 1500)], &[(" hoy?", 2000)]))
         .await;
-    client
-        .expect(Event::Caption("Hola, ¿cómo estás hoy?".into(), false))
-        .await;
+    client.expect(interim("Hola, ¿cómo estás hoy?")).await;
     peer.send(&target(&[(" hoy?", 2000)], &[])).await;
-    client
-        .expect(Event::Caption("Hola, ¿cómo estás hoy?".into(), true))
-        .await;
+    client.expect(final_("Hola, ¿cómo estás hoy?")).await;
 
     // The socket goes, the session does not: it is resumed with the latest token.
     peer.0.close(None).await.unwrap();
     drop(peer);
-    client.expect(lost("DeepL closed the connection")).await;
+    client.expect_lost("DeepL closed the connection").await;
     client.expect(status(SessionState::Reconnecting)).await;
     let request = rest.answer("200 OK", &stream.ticket("second")).await;
     assert_eq!(
@@ -836,9 +754,102 @@ async fn a_session_is_requested_resumed_after_a_drop_and_drained_on_stop() {
     peer.send(r#"{"end_of_target_transcript":{"language":"es"}}"#)
         .await;
     peer.send(r#"{"end_of_stream":{}}"#).await;
-    client.expect(Event::Caption("Adiós.".into(), true)).await;
+    client.expect(final_("Adiós.")).await;
     assert_eq!(peer.recv().await, "<close>");
     client.finished().await;
+}
+
+/// DeepL's own example answers, one glossary more, and what the setup is offered of them: names
+/// and ids, by name. The two lists are asked for at once, so they arrive in either order.
+#[tokio::test]
+async fn the_accounts_glossaries_and_spoken_terms_are_listed_by_name() {
+    const GLOSSARIES: &str = r#"{"glossaries":[
+        {"glossary_id":"def3a26b-3e84-45b3-84ae-0c0aaf3525f7","name":"My Glossary",
+         "dictionaries":[{"source_lang":"EN","target_lang":"DE","entry_count":1},
+                         {"source_lang":"DE","target_lang":"EN","entry_count":2}],
+         "creation_time":"2021-08-03T14:16:18.329Z"},
+        {"glossary_id":"7c4f1080-cfe2-41d4-8269-0e6ec15a0354","name":"budget",
+         "dictionaries":[{"source_lang":"en","target_lang":"fr","entry_count":40}]}]}"#;
+    const TERMS: &str = r#"{"spoken_terms":[
+        {"spoken_terms_id":"0b1f9d3c-2f5e-4d0f-9f39-6f8f2b7f9a11","name":"Technical Terms",
+         "term_lists":[{"lang":"en","entry_count":3}],
+         "creation_time":"2025-08-03T14:16:18.329Z"}]}"#;
+    async fn listed(terms: (&str, &str)) -> anyhow::Result<DeepLVocabulary> {
+        let rest = Rest::bind().await;
+        let base = rest.base.clone();
+        let asking = tokio::spawn(async move { vocabulary(&base, "deepl-test").await });
+        for _ in 0..2 {
+            let (stream, request) = rest.receive().await;
+            assert!(
+                request
+                    .headers
+                    .contains("authorization: deepl-auth-key deepl-test"),
+                "{}",
+                request.headers
+            );
+            let (status, body) = match request.line.as_str() {
+                "GET /v3/glossaries HTTP/1.1" => ("200 OK", GLOSSARIES),
+                "GET /v3/spoken-terms HTTP/1.1" => terms,
+                line => panic!("unexpected {line}"),
+            };
+            Rest::respond(stream, status, body).await;
+        }
+        timeout(GUARD, asking).await.unwrap().unwrap()
+    }
+
+    let found = listed(("200 OK", TERMS)).await.unwrap();
+    let names = |found: &DeepLVocabulary| -> Vec<String> {
+        found.glossaries.iter().map(|g| g.name.clone()).collect()
+    };
+    assert_eq!(names(&found), ["budget", "My Glossary"]);
+    use TargetLanguage as L;
+    assert_eq!(found.glossaries[0].into, [L::Fr, L::FrCa]);
+    assert_eq!(found.glossaries[1].into, [L::En, L::EnGb, L::De]);
+    assert_eq!(
+        found.glossaries[1].id,
+        "def3a26b-3e84-45b3-84ae-0c0aaf3525f7"
+    );
+    assert_eq!(found.spoken_terms.len(), 1);
+    assert_eq!(found.spoken_terms[0].name, "Technical Terms");
+
+    // A plan without spoken terms still offers its glossaries.
+    let refused = ("403 Forbidden", r#"{"message":"Not in your plan"}"#);
+    let found = listed(refused).await.unwrap();
+    assert_eq!(names(&found), ["budget", "My Glossary"]);
+    assert!(found.spoken_terms.is_empty());
+
+    // Anything else is said in DeepL's words, and never with the key.
+    let down = ("503 Service Unavailable", r#"{"message":"Try later"}"#);
+    let error = format!("{:#}", listed(down).await.unwrap_err());
+    assert_eq!(error, "HTTP 503: Try later");
+    let odd = format!("{:#}", listed(("200 OK", "[]")).await.unwrap_err());
+    assert!(odd.contains("list of spoken terms"), "{odd}");
+}
+
+/// A session names the glossary and the spoken terms by id, and each only when there is one.
+#[tokio::test]
+async fn a_session_asks_for_the_chosen_glossary_and_spoken_terms() {
+    let request = async |glossary: Option<&str>, terms: Option<&str>| {
+        let rest = Rest::bind().await;
+        let mut client = DeepLConfig {
+            glossary_id: glossary.map(str::to_owned),
+            spoken_terms_id: terms.map(str::to_owned),
+            ..config(&rest.base)
+        }
+        .into_client();
+        let (request, prepared) = tokio::join!(
+            rest.answer("200 OK", r#"{"streaming_url":"wss://x","token":"t"}"#),
+            client.prepare()
+        );
+        assert!(prepared.is_ok());
+        serde_json::from_str::<serde_json::Value>(&request.body).unwrap()
+    };
+    let body = request(Some("g-1"), Some("t-1")).await;
+    assert_eq!(body["glossary_ids"], serde_json::json!(["g-1"]));
+    assert_eq!(body["spoken_terms_id"], "t-1");
+    let body = request(None, None).await;
+    assert!(body.get("glossary_ids").is_none());
+    assert!(body.get("spoken_terms_id").is_none());
 }
 
 /// One message concludes a sentence and carries the tentative start of the next, then DeepL
@@ -857,7 +868,7 @@ async fn the_tentative_start_after_a_concluded_sentence_goes_out_at_the_hold_dea
     });
     let rest = Rest::bind().await;
     let stream = Stream::bind().await;
-    let mut client = Client::start(&rest.base);
+    let mut client = start(&rest.base);
     client.expect(status(SessionState::Connecting)).await;
     rest.answer("200 OK", &stream.ticket("one")).await;
     let (_, mut peer) = stream.accept().await;
@@ -868,13 +879,9 @@ async fn the_tentative_start_after_a_concluded_sentence_goes_out_at_the_hold_dea
         &[(" Hoy vamos", 1500)],
     ))
     .await;
-    client
-        .expect(Event::Caption("Buenos días a todos.".into(), true))
-        .await;
+    client.expect(final_("Buenos días a todos.")).await;
     let closed = tokio::time::Instant::now();
-    client
-        .expect(Event::Caption("Hoy vamos".into(), true))
-        .await;
+    client.expect(final_("Hoy vamos")).await;
     let after = closed.elapsed();
     assert!(
         after >= crate::realtime::MAX_HOLD
@@ -896,7 +903,7 @@ async fn the_tentative_start_after_a_concluded_sentence_goes_out_at_the_hold_dea
 async fn an_ended_session_is_replaced_and_a_refusal_stops_the_source() {
     let rest = Rest::bind().await;
     let stream = Stream::bind().await;
-    let mut client = Client::start(&rest.base);
+    let mut client = start(&rest.base);
     client.expect(status(SessionState::Connecting)).await;
     rest.answer("200 OK", &stream.ticket("one")).await;
     let (_, mut peer) = stream.accept().await;
@@ -907,9 +914,7 @@ async fn an_ended_session_is_replaced_and_a_refusal_stops_the_source() {
     )
     .await;
     client
-        .expect(lost(
-            "DeepL — Temporarily unavailable (error 503, reason 5030000)",
-        ))
+        .expect_lost("DeepL — Temporarily unavailable (error 503, reason 5030000)")
         .await;
     client.expect(status(SessionState::Reconnecting)).await;
     let request = rest.answer("200 OK", &stream.ticket("two")).await;
@@ -921,7 +926,7 @@ async fn an_ended_session_is_replaced_and_a_refusal_stops_the_source() {
 
     peer.0.close(None).await.unwrap();
     drop(peer);
-    client.expect(lost("DeepL closed the connection")).await;
+    client.expect_lost("DeepL closed the connection").await;
     client.expect(status(SessionState::Reconnecting)).await;
     let request = rest
         .answer("400 Bad Request", r#"{"message":"Token outdated"}"#)
@@ -938,13 +943,11 @@ async fn an_ended_session_is_replaced_and_a_refusal_stops_the_source() {
     )
     .await;
     client
-        .expect(Event::Status(
+        .expect_error(
             SessionState::Error,
-            Some((
-                id::PROVIDER_STOPPED,
-                "DeepL — Audio format not supported (error 400, reason 4000403)".into(),
-            )),
-        ))
+            id::PROVIDER_STOPPED,
+            "DeepL — Audio format not supported (error 400, reason 4000403)",
+        )
         .await;
     client.finished().await;
 }
@@ -966,14 +969,11 @@ async fn refused_session_requests_end_the_source() {
         ),
     ] {
         let rest = Rest::bind().await;
-        let mut client = Client::start(&rest.base);
+        let mut client = start(&rest.base);
         client.expect(status(SessionState::Connecting)).await;
         rest.answer(status_line, body).await;
         client
-            .expect(Event::Status(
-                SessionState::Error,
-                Some((expected.0, expected.1.into())),
-            ))
+            .expect_error(SessionState::Error, expected.0, expected.1)
             .await;
         client.finished().await;
     }
@@ -984,7 +984,7 @@ async fn refused_session_requests_end_the_source() {
 async fn a_rate_limited_session_request_is_retried() {
     let rest = Rest::bind().await;
     let stream = Stream::bind().await;
-    let mut client = Client::start(&rest.base);
+    let mut client = start(&rest.base);
     client.expect(status(SessionState::Connecting)).await;
     rest.answer(
         "429 Too Many Requests",
@@ -992,13 +992,7 @@ async fn a_rate_limited_session_request_is_retried() {
     )
     .await;
     client
-        .expect(Event::Status(
-            SessionState::Reconnecting,
-            Some((
-                id::PROVIDER_RECONNECTING,
-                "session request answered HTTP 429: Slow down".into(),
-            )),
-        ))
+        .expect_lost("session request answered HTTP 429: Slow down")
         .await;
     client.expect(status(SessionState::Reconnecting)).await;
     let request = rest.answer("200 OK", &stream.ticket("again")).await;
@@ -1019,7 +1013,7 @@ async fn a_failed_resume_never_shows_or_logs_the_token() {
     let _log = tracing::subscriber::set_default(log.subscriber());
     let rest = Rest::bind().await;
     let stream = Stream::bind().await;
-    let mut client = Client::start(&rest.base);
+    let mut client = start(&rest.base);
     client.expect(status(SessionState::Connecting)).await;
     rest.answer("200 OK", &stream.ticket(TOKEN)).await;
     let (_, mut peer) = stream.accept().await;
@@ -1027,18 +1021,19 @@ async fn a_failed_resume_never_shows_or_logs_the_token() {
 
     peer.0.close(None).await.unwrap();
     drop(peer);
-    client.expect(lost("DeepL closed the connection")).await;
+    client.expect_lost("DeepL closed the connection").await;
     client.expect(status(SessionState::Reconnecting)).await;
     let request = rest.hang_up().await;
     assert_eq!(
         request.line,
         format!("GET /v3/voice/realtime?token={TOKEN} HTTP/1.1")
     );
-    let Event::Status(SessionState::Reconnecting, Some((error, detail))) = client.next().await
-    else {
-        panic!("expected a Reconnecting with a reason");
-    };
-    assert_eq!(error, id::PROVIDER_RECONNECTING);
+    let report = client.next().await;
+    assert_eq!(
+        report.event,
+        Event::Status(SessionState::Reconnecting, Some(id::PROVIDER_RECONNECTING))
+    );
+    let detail = report.detail.unwrap();
     assert!(
         detail.starts_with("DeepL session reconnect failed"),
         "{detail}"
@@ -1058,7 +1053,7 @@ async fn a_failed_resume_never_shows_or_logs_the_token() {
 async fn resume_after_a_pause_requests_a_new_session() {
     let rest = Rest::bind().await;
     let stream = Stream::bind().await;
-    let mut client = Client::start(&rest.base);
+    let mut client = start(&rest.base);
     client.expect(status(SessionState::Connecting)).await;
     rest.answer("200 OK", &stream.ticket("before")).await;
     let (_, mut peer) = stream.accept().await;
@@ -1101,29 +1096,6 @@ fn handover_backlog_is_paced_under_twice_real_time() {
     );
 }
 
-/// Records what `run_session` reports, for the live probe below.
-struct Live(std::sync::mpsc::Sender<(std::time::Instant, String, String, bool)>);
-
-impl crate::realtime::Events for Live {
-    fn caption(&self, caption: Caption<'_>) {
-        let _ = self.0.send((
-            std::time::Instant::now(),
-            caption.text.to_string(),
-            caption.source_text.to_string(),
-            caption.final_,
-        ));
-    }
-
-    fn status(&self, update: StatusUpdate) {
-        if let Some(error) = update.message {
-            let detail = format!("{:?}: {}", update.state, error.detail.unwrap_or_default());
-            let _ = self
-                .0
-                .send((std::time::Instant::now(), detail, String::new(), false));
-        }
-    }
-}
-
 /// The bundled English rehearsal through the production client and runner, against the real
 /// Voice API, translated into German (or `DEEPL_PROBE_TARGET`, a catalog code). Prints every
 /// final caption with its source text and when it closed, and any status with a reason.
@@ -1135,9 +1107,6 @@ impl crate::realtime::Events for Live {
 #[tokio::test]
 #[ignore = "streams the bundled fixture to DeepL and bills the key; run with --ignored"]
 async fn live_probe() {
-    use crate::audio::fixture::load_fixture;
-    use crate::audio::{chunk_samples, resample::f32_to_pcm16_le};
-
     let _ = dotenvy::dotenv();
     let api_key = std::env::var("DEEPL_API_KEY")
         .expect("set DEEPL_API_KEY, or copy .env.example to .env at the repo root");
@@ -1153,48 +1122,23 @@ async fn live_probe() {
         api_key,
         api_base: format!("https://{DEFAULT_DEEPL_HOST}"),
         target,
+        glossary_id: None,
+        spoken_terms_id: None,
         origin: Origin::Microphone,
     };
-    let samples = load_fixture(std::path::Path::new("resources/fixtures/rehearsal-en.wav"))
-        .expect("the bundled rehearsal fixture should load");
+    let speech = crate::audio::fixture::load_fixture(std::path::Path::new(
+        "resources/fixtures/rehearsal-en.wav",
+    ))
+    .expect("the bundled rehearsal fixture should load");
 
-    let (events, recorded) = std::sync::mpsc::channel();
-    let (audio, audio_rx) = mpsc::channel(5);
-    let (_pause, pause_rx) = tokio::sync::watch::channel(false);
-    let cancel = CancellationToken::new();
-    let session = tokio::spawn(crate::realtime::run_session(
-        Live(events),
-        config.into_client(),
-        audio_rx,
-        cancel.clone(),
-        crate::timing::SessionClock::start(),
-        pause_rx,
-        crate::realtime::Track::default(),
-    ));
-    // At the pace of speech: DeepL caps input at twice real time.
-    for chunk in samples.chunks(chunk_samples(16_000)) {
-        let mut pcm_le = Vec::new();
-        f32_to_pcm16_le(chunk, &mut pcm_le);
-        audio.send(AudioChunk { pcm_le }).await.unwrap();
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+    let started = tokio::time::Instant::now();
+    let client = Client::start(config.into_client());
+    client.play(&speech, 16_000).await;
     // The room going quiet for a moment, then Stop and its drain.
     tokio::time::sleep(Duration::from_secs(3)).await;
-    cancel.cancel();
-    session.await.unwrap();
-
-    let events: Vec<_> = recorded.try_iter().collect();
-    let start = events.first().map(|(at, ..)| *at);
-    for (at, text, source, final_) in &events {
-        let at = start
-            .map(|start| at.duration_since(start))
-            .unwrap_or_default();
-        if *final_ {
-            println!("{at:>12?} {text}\n{:>12} ({source})", "");
-        } else if source.is_empty() && text.contains(": ") {
-            println!("{at:>12?} status {text}");
-        }
-    }
-    let finals = events.iter().filter(|(.., final_)| *final_).count();
-    assert!(finals >= 2, "expected several final captions: {events:#?}");
+    let reports = client.stop().await;
+    assert!(
+        show(&reports, started).len() >= 2,
+        "expected several final captions: {reports:#?}"
+    );
 }

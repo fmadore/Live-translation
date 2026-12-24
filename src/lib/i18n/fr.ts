@@ -124,7 +124,8 @@ export const fr: Messages = {
 		shortcutDictate: 'Dicter dans le presse-papiers / arrêter et copier',
 		shortcutOverlay: 'Afficher / masquer la surimpression',
 		shortcutSize: 'Agrandir / réduire les sous-titres',
-		shortcutDirection: 'Permuter les deux premiers favoris avant de démarrer avec F2',
+		shortcutDirection:
+			'Basculer la langue des sous-titres entre vos deux premiers favoris, avant de démarrer',
 		shortcutPause: 'Mettre en pause / reprendre les sous-titres',
 		shortcutMarker: 'Ajouter un repère à la transcription pendant le sous-titrage',
 		shortcutFind: 'Rechercher dans la transcription, dans l’onglet Transcription',
@@ -201,7 +202,8 @@ export const fr: Messages = {
 		error: 'Erreur',
 		/** Shown in place of "Live" while the bundled demonstration is playing. */
 		demo: 'Démo',
-		dictating: 'Dictée'
+		dictating: 'Dictée',
+		transcribing: 'Transcription'
 	},
 
 	/** Spoken by the status region on a state change. Never drawn. */
@@ -226,7 +228,8 @@ export const fr: Messages = {
 		/** The microphone tile and meter while the built-in demonstration is selected. */
 		demo: 'Audio de démo',
 		/** The source chip during a rehearsal, which plays a bundled recording. */
-		sample: 'Échantillon'
+		sample: 'Échantillon',
+		recording: 'Enregistrement'
 	},
 
 	whisper: {
@@ -412,7 +415,7 @@ export const fr: Messages = {
 
 	applications: {
 		recovery:
-			'La capture de l’application sélectionnée s’est arrêtée. Sélectionnez-la à nouveau après sa fermeture ou son redémarrage. Les autres sons système ne sont jamais sélectionnés automatiquement.',
+			'Sélectionnez à nouveau l’application une fois qu’elle est ouverte. Les autres sons système ne sont jamais sélectionnés automatiquement.',
 		mode: 'Capture du son système',
 		output: 'Tout le son de la sortie sélectionnée',
 		application: 'Une application',
@@ -421,18 +424,28 @@ export const fr: Messages = {
 			'La capture par application nécessite Windows build 20348 ou ultérieur. Choisissez explicitement tout le son de la sortie pour utiliser ce mode.',
 		hint: 'Capture l’application sélectionnée et ses processus enfants, y compris ses notifications. Pour un navigateur, plusieurs onglets peuvent être inclus.',
 		missing: 'Application indisponible — sélectionnez-la à nouveau',
-		empty: 'Aucune fenêtre d’application accessible. Ouvrez l’application, puis actualisez.',
-		reselect: 'Arrêter et sélectionner une application'
+		empty: 'Aucune fenêtre d’application accessible. Ouvrez l’application, puis actualisez.'
 	},
 	devices: {
 		refresh: 'Actualiser les appareils',
 		refreshing: 'Actualisation des appareils…',
 		output: 'Sortie audio système',
 		missing: 'Appareil sélectionné indisponible',
-		retry: 'Arrêter et relancer la session',
-		fallback: 'Arrêter et relancer avec l’appareil par défaut',
-		recovery:
-			'Un appareil de capture a échoué. La relance termine la session en cours, y compris toute source encore active, puis démarre une nouvelle session. Votre transcription est conservée.',
+		lost: 'Appareil audio perdu',
+		alone: {
+			recovery: 'Réessayer démarre une nouvelle session. Votre transcription est conservée.',
+			retry: 'Réessayer',
+			fallback: 'Utiliser l’appareil par défaut',
+			reselect: 'Sélectionner une application'
+		},
+		withOther: {
+			recovery:
+				'L’autre source est toujours sous-titrée : réessayer l’arrête et démarre une nouvelle session. Votre transcription est conservée.',
+			retry: 'Arrêter et réessayer',
+			fallback: 'Arrêter et utiliser l’appareil par défaut',
+			reselect: 'Arrêter et sélectionner une application'
+		},
+		systemSettings: 'Ouvrir les réglages du système',
 		idleFallback:
 			'Un appareil audio mémorisé est indisponible. La prochaine session utilisera le choix par défaut de Windows.'
 	},
@@ -449,6 +462,7 @@ export const fr: Messages = {
 			`${engine} hors ligne ne peut pas traduire en ${language} : les sous-titres continueront dans la langue parlée.`,
 		modelCannotTranslate: (model: string) =>
 			`${model} ne traduit pas : les sous-titres continueront dans la langue parlée.`,
+		both: 'Les deux sources',
 		bothSources: 'Les deux sources continuent avec lui.',
 		switching: 'Changement de moteur…',
 		continued: (source: string, engine: string) => `${source} : suite avec ${engine}.`,
@@ -465,6 +479,8 @@ export const fr: Messages = {
 			'Un enregistrement d’échantillon est en cours — rien de ce qui se dit dans la salle n’est capté.',
 		dictationNote:
 			'Dictée rapide : capture uniquement le microphone et copie dans le presse-papiers à l’arrêt. La surimpression, le partage Zoom et la transcription ne sont pas modifiés.',
+		recordingNote:
+			'Le fichier est lu aussi vite que cet ordinateur peut le transcrire. Rien n’est capté dans la salle, affiché en surimpression ni envoyé à Zoom.',
 		chip: {
 			mode: 'Mode',
 			source: 'Source',
@@ -495,7 +511,7 @@ export const fr: Messages = {
 		},
 		transcribe: {
 			title: 'Sous-titres',
-			desc: 'Transcrivez la parole localement avec Whisper ou Cohere, ou dans le cloud avec Voxtral, Gemini ou OpenAI. Export en texte, Markdown, SRT ou VTT.'
+			desc: 'Transcrivez la parole localement avec Whisper ou Cohere, ou dans le cloud avec Voxtral, Gemini ou OpenAI. Export en Word, texte, Markdown, SRT ou VTT.'
 		},
 
 		sourceHint:
@@ -513,9 +529,23 @@ export const fr: Messages = {
 
 		geminiLanguageHint:
 			'Gemini écrit les sous-titres dans la langue parlée. Choisissez-la si vous la connaissez, pour fiabiliser les phrases courtes. La détection automatique suit un orateur qui change de langue.',
-		flipHint: 'Permuter les deux premiers favoris avant de démarrer avec',
+		flipHint: 'Basculer entre vos deux premiers favoris, avant de démarrer',
 		demoLanguageHint:
 			'Choisissez la langue de la démonstration intégrée. Ce mode illustre la surimpression et l’export ; il n’écoute pas la salle.',
+
+		deepl: {
+			heading: 'Glossaire et termes prononcés',
+			glossary: 'Glossaire',
+			spokenTerms: 'Termes prononcés',
+			none: 'Aucun',
+			refresh: 'Lire mon compte DeepL',
+			asking: 'Demande à DeepL…',
+			empty: 'Votre compte DeepL n’en contient pas encore.',
+			gone: (name) => `« ${name} » n’est plus dans votre compte DeepL.`,
+			notInto: (name, languages) =>
+				`« ${name} » n’a pas d’entrées pour : ${languages}. Il n’y est pas utilisé.`,
+			hint: 'À créer sur le site de DeepL, dans votre compte. Un glossaire fixe la traduction d’un terme, les termes prononcés la façon dont un nom est entendu. S’applique au prochain démarrage.'
+		},
 
 		/** Step 04: the names and terms the engine is asked to favour for the session. */
 		glossary: {
@@ -634,7 +664,6 @@ export const fr: Messages = {
 				: `${failed} des ${total} sessions sélectionnées n’ont pas abouti.`
 	},
 	overlayControls: {
-		stable: 'Lecture stable',
 		cleanSpeech: 'Masquer les hésitations',
 		cleanSpeechHint:
 			'Uniquement dans la surimpression. La transcription conserve le texte original.',
@@ -668,8 +697,20 @@ export const fr: Messages = {
 		smaller: 'Réduire les sous-titres',
 		larger: 'Agrandir les sous-titres',
 		captionLayout: 'Disposition des sous-titres',
-		fitWindow: 'Adapter à la fenêtre',
-		compact: 'Compact',
+		layouts: {
+			fit: {
+				name: 'Adapter à la fenêtre',
+				note: 'Remplit la surimpression d’autant de lignes que possible. Les derniers mots restent en bas.'
+			},
+			stable: {
+				name: 'Lecture stable',
+				note: 'Les lignes partent de la gauche et ne bougent pas, pour suivre en lisant. Les plus anciennes défilent.'
+			},
+			compact: {
+				name: 'Compact',
+				note: 'Des lignes courtes et centrées, de la largeur que vous réglez.'
+			}
+		},
 		captionWidth: 'Largeur des lignes',
 		narrower: 'Raccourcir les lignes de sous-titres',
 		wider: 'Allonger les lignes de sous-titres',
@@ -704,12 +745,9 @@ export const fr: Messages = {
 		resetLabel: 'Rétablir l’apparence par défaut de la surimpression',
 		move: 'Déplacer les sous-titres',
 		done: 'Terminé',
-		moveLabel: 'Déplacer les sous-titres',
-		moveDoneLabel: 'Terminer le déplacement de la surimpression',
+		doneLabel: 'Terminé : fin du déplacement des sous-titres',
 		show: 'Afficher les sous-titres',
 		hide: 'Masquer les sous-titres',
-		showLabel: 'Afficher la surimpression',
-		hideLabel: 'Masquer la surimpression',
 		fit: {
 			smaller: (size: number, rows: number) =>
 				rows === 1
@@ -726,6 +764,20 @@ export const fr: Messages = {
 			originalHidden: 'Le discours original est masqué pour laisser la place aux traductions.',
 			action: (move: string, snap: string) => `« ${move} », puis « ${snap} », leur rend la place.`
 		}
+	},
+
+	secondOverlay: {
+		label: 'Sous-titres sur un deuxième écran',
+		note: 'Une deuxième surimpression, de même aspect, sur un autre écran que la première. L’affichage, le masquage et les annonces valent pour les deux.',
+		waiting:
+			'La deuxième surimpression est masquée : aucun autre écran n’est libre. Elle apparaîtra dès que vous en brancherez un.',
+		name: 'Deuxième surimpression.',
+		move: 'Déplacer la deuxième surimpression',
+		doneLabel: 'Terminé : fin du déplacement de la deuxième surimpression',
+		languages: 'Langue des sous-titres sur chaque écran',
+		both: 'Les deux langues sur les deux',
+		each: (first: string, second: string) =>
+			`Première surimpression : ${first}. Deuxième : ${second}`
 	},
 
 	overlayNotice: {
@@ -768,7 +820,9 @@ export const fr: Messages = {
 		keepRunningNote:
 			'Désactivé par défaut : le bouton de fermeture quitte l’application comme d’habitude. Activé, fermer la fenêtre laisse la session sous-titrer, et l’icône de la zone de notification est le moyen d’y revenir.',
 		needsDesktop:
-			'Nécessite l’application de bureau — un aperçu dans un navigateur n’a pas de zone de notification.'
+			'Nécessite l’application de bureau — un aperçu dans un navigateur n’a pas de zone de notification.',
+		reloaded:
+			'Cette fenêtre a été rechargée pendant que l’application continuait son travail. Du texte antérieur peut manquer ici.'
 	},
 
 	support: {
@@ -969,19 +1023,17 @@ export const fr: Messages = {
 		overlay: {
 			title: 'Placement de la surimpression',
 			placed: 'Placée — les sous-titres apparaîtront là où vous les avez verrouillés',
-			unplaced: 'Pas encore placée — les sous-titres se placeront en bas au centre de cet écran',
-			place: 'Déplacer les sous-titres',
-			adjust: 'Déplacer les sous-titres',
-			done: 'Terminé',
-			placeLabel: 'Déplacer les sous-titres',
-			adjustLabel: 'Déplacer les sous-titres',
-			doneLabel: 'Terminer le placement de la surimpression'
+			unplaced: 'Pas encore placée — les sous-titres se placeront en bas au centre de cet écran'
 		},
 
 		cost: {
 			title: 'Coût en cours',
 			billed: 'Facturé à la minute d’audio transmis, tant que la session reste ouverte',
-			free: 'Intégré à l’application — rien n’est facturé'
+			free: 'Intégré à l’application — rien n’est facturé',
+			checked: (date) => `Tarif vérifié le ${date}.`,
+			prices: 'Voir les prix actuels',
+			unpublished: (date) =>
+				`DeepL ne publie pas ce tarif. Le chiffre est celui que d’autres ont rapporté, vérifié le ${date}.`
 		},
 
 		start: {
@@ -1009,17 +1061,16 @@ export const fr: Messages = {
 	key: {
 		title: (name: string) => `Clé ${name}`,
 		saved:
-			'Enregistrée dans le Gestionnaire d’informations d’identification Windows · lue uniquement par le cœur Rust',
+			'Enregistrée dans le Gestionnaire d’informations d’identification Windows · transmise uniquement au fournisseur',
 		desc: {
 			before:
-				'Enregistrée dans le Gestionnaire d’informations d’identification Windows, utilisée uniquement depuis le cœur Rust. Nécessite l’accès à',
+				'Enregistrée dans le Gestionnaire d’informations d’identification Windows et transmise uniquement au fournisseur. Nécessite l’accès à',
 			after: '.'
 		},
 		/** Under the DeepL key field: Voice is not on DeepL's free API. */
 		deeplPlan:
 			'DeepL Voice nécessite un forfait API DeepL payant (Growth ou supérieur) : les clés API gratuites, qui se terminent par :fx, sont refusées.',
 		getKey: 'Obtenir une clé',
-		opensInBrowser: ' (s’ouvre dans votre navigateur)',
 		placeholder: (name: string) => `Collez votre clé API ${name}`,
 		save: 'Enregistrer',
 		saving: 'Enregistrement…',
@@ -1058,6 +1109,7 @@ export const fr: Messages = {
 		format: 'Format d’export',
 		plainText: 'Texte brut',
 		includeOriginal: 'Inclure la parole originale',
+		includeTimes: 'Inclure le minutage',
 		markersNeedFormat: 'Choisissez le texte, Markdown ou WebVTT pour enregistrer les repères.',
 		noTiming:
 			'Cette transcription récupérée ne contient pas d’horodatage. Enregistrez-la en texte ou en Markdown.',
@@ -1084,7 +1136,8 @@ export const fr: Messages = {
 			'Les sous-titres finalisés s’accumulent ici, prêts à être exportés dans le format de votre choix.',
 		side: {
 			microphone: 'Salle',
-			system: 'Distant'
+			system: 'Distant',
+			demo: 'Démo'
 		},
 		recovery: {
 			title: 'Conserver une copie de récupération locale pendant le sous-titrage',
@@ -1112,9 +1165,11 @@ export const fr: Messages = {
 	export: {
 		title: 'Transcription des sous-titres en direct',
 		original: 'Original',
+		translation: 'Traduction',
 		origin: {
 			microphone: 'Salle',
-			system: 'Distant'
+			system: 'Distant',
+			demo: 'Démo'
 		}
 	},
 
@@ -1183,6 +1238,12 @@ export const fr: Messages = {
 			title: (vendor: string) => `Envoyer l’audio à ${vendor} ?`,
 			body: (vendor: string) =>
 				`Avec ce moteur, l’audio capté part de cet ordinateur vers ${vendor} pour être sous-titré, avec tout ce qui y est dit, y compris des noms et d’autres informations personnelles. Il est envoyé avec votre propre compte et votre clé d’API, selon les conditions de ${vendor}, qui peut vous le facturer. Le développeur de cette application ne reçoit rien.`,
+			dataUse: {
+				Gemini:
+					'Avec une clé Gemini gratuite, Google utilise cet audio pour améliorer ses produits et des personnes peuvent l’examiner, sauf dans l’EEE, en Suisse et au Royaume-Uni. Pour tout ce qui est confidentiel, utilisez la clé d’un projet avec facturation.',
+				Mistral:
+					'Mistral peut utiliser cet audio pour améliorer ses services, sauf si vous désactivez « Anonymous improvement data » dans son panneau d’administration, menu Privacy.'
+			},
 			note: 'Demandé une seule fois par fournisseur. La transcription locale et la démo intégrée n’envoient rien. La politique de confidentialité :',
 			send: (vendor: string) => `Envoyer à ${vendor}`,
 			cancel: 'Annuler'
@@ -1221,14 +1282,49 @@ export const fr: Messages = {
 			'Choisissez un moteur local ou cloud pour dicter — la démonstration intégrée n’utilise pas de microphone.',
 		kicker: 'Dictée',
 		listening: 'À l’écoute — parlez dans votre microphone, puis choisissez Arrêter et copier.',
+		paused: 'En pause — choisissez Reprendre pour continuer la dictée, ou Arrêter et copier.',
 		copied: 'Copié dans le presse-papiers — collez avec Ctrl+V',
 		nothingHeard: 'Aucune parole détectée — rien n’a été copié dans le presse-papiers.',
 		copyFailed:
 			'Impossible de copier dans le presse-papiers — copiez le texte ci-dessous manuellement.',
+		earlierWaits: 'Un texte précédent attend encore d’être copié. Fermez celui-ci pour le voir.',
 		copyAgain: 'Copier à nouveau',
 		copiedAgain: 'Copié',
 		dismiss: 'Fermer',
 		translatingNote: (language: string) => `Traduction en ${language}`
+	},
+
+	recording: {
+		open: 'Transcrire un enregistrement…',
+		opening: 'Ouverture de l’enregistrement…',
+		files: 'Audio et vidéo',
+		title: 'Transcrire un enregistrement',
+		intro:
+			'Transcrit, avec les minutages, ce qui est dit dans un fichier audio ou vidéo : à enregistrer en texte, en document Word ou en sous-titres. Le fichier est lu sur cet ordinateur et n’est envoyé nulle part.',
+		lengthUnknown: 'Durée inconnue',
+		modelHint:
+			'Un modèle plus précis prend plus de temps. L’ordinateur reste utilisable pendant ce temps.',
+		translate: 'Traduire en anglais',
+		replaces: 'Sa transcription prend la place de celle qui est à l’écran.',
+		unsaved: 'La transcription à l’écran n’est pas enregistrée, et celle-ci prend sa place.',
+		saveFirst: 'L’enregistrer d’abord…',
+		start: 'Transcrire',
+		startUnsaved: 'Transcrire sans l’enregistrer',
+		stop: 'Arrêter la transcription',
+		activeSession: {
+			title: 'Un enregistrement est en cours de transcription',
+			body: (elapsed: string) =>
+				`La transcription dure depuis ${elapsed}. Fermer l’arrête là, garde ce qui est déjà transcrit, puis quitte l’application.`,
+			keep: 'Continuer la transcription'
+		},
+		another: 'Choisir un autre fichier…',
+		reached: (at: string, length: string) => `${at} sur ${length}`,
+		left: (minutes: number) =>
+			minutes ? `encore ${minutes} min environ` : 'encore moins d’une minute',
+		finished: 'Transcrit jusqu’à la fin.',
+		stopped: (at: string) => `Arrêté à ${at}.`,
+		broken: (at: string) => `Transcrit jusqu’à ${at}.`,
+		nothing: 'Aucune parole n’y a été trouvée.'
 	},
 
 	// One sentence per failure the core can name (`src-tauri/src/errors.rs`). The technical
@@ -1258,15 +1354,15 @@ export const fr: Messages = {
 		recoveryDelete: 'La copie de récupération n’a pas pu être supprimée',
 		historyStorage: 'Le dossier de l’historique n’a pu être ni lu ni modifié',
 		historySessionDeleted: 'Cette session a été supprimée et ne peut plus être renommée',
-		openLink: 'Windows n’a pas pu ouvrir la page dans votre navigateur',
+		openLink: 'Windows n’a pas pu ouvrir la page',
 		taskFailed: 'Une tâche en arrière-plan s’est arrêtée de façon inattendue',
 		micStream:
-			'Le microphone a cessé d’envoyer de l’audio. Vérifiez la connexion dans Paramètres Windows > Système > Son (ms-settings:sound), puis réessayez',
+			'Le microphone a cessé d’envoyer de l’audio. Vérifiez la connexion dans Paramètres Windows > Système > Son, puis réessayez',
 		micCapture:
-			'La capture du microphone a échoué. Si l’accès est bloqué, activez-le dans Paramètres Windows > Confidentialité et sécurité > Microphone (ms-settings:privacy-microphone), puis redémarrez',
+			'La capture du microphone a échoué. Si l’accès est bloqué, activez-le dans Paramètres Windows > Confidentialité et sécurité > Microphone, puis redémarrez',
 		micNone: 'Aucun microphone n’est connecté à ce PC. Branchez-en un ou choisissez Audio système',
 		systemCapture:
-			'La capture de l’audio système a échoué. Vérifiez la sortie sélectionnée dans Paramètres Windows > Système > Son (ms-settings:sound), puis réessayez',
+			'La capture de l’audio système a échoué. Vérifiez la sortie sélectionnée dans Paramètres Windows > Système > Son, puis réessayez',
 		applicationClosed:
 			'L’application sous-titrée a été fermée. Rouvrez-la, sélectionnez-la de nouveau, puis redémarrez',
 		outputDisconnected:
@@ -1275,6 +1371,8 @@ export const fr: Messages = {
 			'Le fournisseur a refusé la connexion — vérifiez la clé API et l’accès au modèle',
 		deeplPaidPlan:
 			'DeepL Voice nécessite un forfait API DeepL payant ; les clés API gratuites, qui se terminent par :fx, ne peuvent pas ouvrir de session vocale',
+		deeplVocabulary: 'DeepL n’a pas listé les glossaires et termes prononcés de votre compte',
+		deeplNoKey: 'Enregistrez d’abord votre clé API DeepL : les listes viennent de votre compte',
 		providerStopped: 'Le fournisseur a mis fin à la session',
 		providerReconnecting: 'La connexion a été perdue ; reconnexion en cours',
 		zoomLink:
@@ -1283,6 +1381,11 @@ export const fr: Messages = {
 			'Zoom a refusé le lien de sous-titrage : il a peut-être expiré, été révoqué ou été copié de façon incomplète. Copiez un nouveau jeton d’API',
 		zoomNotSharing: 'Les sous-titres ne sont pas partagés avec Zoom',
 		clipboardWrite: 'Le texte n’a pas pu être copié dans le presse-papiers',
+		recordingOpen: 'L’enregistrement n’a pas pu être ouvert',
+		recordingFormat:
+			'Ce fichier ne peut pas être lu : il est endommagé, ou dans un format que cette application ne connaît pas. Les fichiers MP3, M4A, WAV, FLAC, Ogg, Opus, MP4, MOV, MKV et WebM conviennent en général',
+		recordingSilent: 'Ce fichier n’a pas de son',
+		recordingRead: 'L’enregistrement n’a pas pu être lu jusqu’à la fin',
 		tipPurchase: 'L’App Store n’a pas pu finaliser le pourboire'
 	}
 };

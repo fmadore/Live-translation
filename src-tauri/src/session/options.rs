@@ -36,6 +36,12 @@ pub(super) fn validate_start(options: &StartOptions) -> Result<()> {
     if options.provider.takes_glossary() {
         glossary::validate(&options.glossary)?;
     }
+    if options.provider == Provider::DeepL {
+        crate::deepl::validate_vocabulary(
+            options.deepl_glossary.as_ref(),
+            options.deepl_spoken_terms.as_ref(),
+        )?;
+    }
     anyhow::ensure!(
         options.target_language.supported_by(options.provider),
         "{:?} does not support caption language {}",
@@ -43,6 +49,7 @@ pub(super) fn validate_start(options: &StartOptions) -> Result<()> {
         options.target_language.bcp47()
     );
     if options.rehearsal.is_none()
+        && options.recording.is_none()
         && options.provider != Provider::OnDevice
         && options.source != AudioSource::Microphone
     {
@@ -53,6 +60,16 @@ pub(super) fn validate_start(options: &StartOptions) -> Result<()> {
     }
     if options.provider == Provider::OnDevice && options.rehearsal.is_some() {
         anyhow::bail!("The built-in demonstration already uses bundled content")
+    }
+    if options.recording.is_some() {
+        anyhow::ensure!(
+            options.provider.is_local_whisper(),
+            "A recording is captioned by a speech engine on this computer"
+        );
+        anyhow::ensure!(
+            options.rehearsal.is_none() && !options.dictate,
+            "A recording cannot be combined with a rehearsal or a dictation"
+        );
     }
     if options.dictate {
         anyhow::ensure!(
@@ -118,17 +135,24 @@ pub(super) fn live_origins(source: AudioSource) -> Vec<Origin> {
 
 /// Whether the session captions people in the room or on the call: neither a rehearsal, which
 /// plays a bundled recording, nor the built-in demonstration, which plays a bundled script, nor
-/// quick dictation, which stays private for the clipboard.
+/// a private run.
 /// Only a live session's captions may leave the machine for an audience (a Zoom share).
 pub(super) fn is_live(options: &StartOptions) -> bool {
-    options.rehearsal.is_none() && options.provider != Provider::OnDevice && !options.dictate
+    options.rehearsal.is_none() && options.provider != Provider::OnDevice && !is_private(options)
+}
+
+/// Whether the run is for the operator alone: a quick dictation, which is for the clipboard, or a
+/// recording, which nobody in the room is listening to.
+pub(super) fn is_private(options: &StartOptions) -> bool {
+    options.dictate || options.recording.is_some()
 }
 
 /// The sources a session runs. A rehearsal runs exactly one origin, System, off the bundled
 /// fixture: `source` and the microphone selection are deliberately ignored, because the point
-/// of the mode is to exercise the pipeline with no audio hardware involved at all.
+/// of the mode is to exercise the pipeline with no audio hardware involved at all. So does a
+/// recording, whose sound comes from the computer.
 pub(super) fn session_origins(options: &StartOptions) -> Vec<Origin> {
-    if options.rehearsal.is_some() {
+    if options.rehearsal.is_some() || options.recording.is_some() {
         vec![Origin::System]
     } else {
         live_origins(options.source)
@@ -363,6 +387,25 @@ mod tests {
     }
 
     #[test]
+    fn the_deepl_vocabulary_is_checked_for_deepl_alone() {
+        let start = |provider: &str, id: &str| {
+            let options: StartOptions = serde_json::from_value(serde_json::json!({
+                "source": "microphone",
+                "targetLanguage": "fr",
+                "provider": provider,
+                "mode": "translate",
+                "deeplGlossary": { "id": id, "name": "Board", "into": ["fr"] },
+            }))
+            .unwrap();
+            validate_start(&options)
+        };
+        assert!(start("deepl", "def3a26b-3e84-45b3-84ae-0c0aaf3525f7").is_ok());
+        let error = start("deepl", "../usage").unwrap_err().to_string();
+        assert!(error.contains("choose them again"), "{error}");
+        assert!(start("openai", "../usage").is_ok());
+    }
+
+    #[test]
     fn whisper_subtitles_are_unchanged() {
         // Subtitles ignore the caption language, whichever one the saved setup holds.
         for target in ["en", "fr", "ja"] {
@@ -436,5 +479,39 @@ mod tests {
         assert!(validate_start(&demo_dict).is_err());
         demo_dict.second_target_language = None;
         assert!(validate_start(&demo_dict).is_ok());
+    }
+
+    #[test]
+    fn a_recording_is_captioned_on_this_computer_as_one_private_source() {
+        let recording = |provider: &str| {
+            let mut options = local(provider, "transcribe", "en");
+            options.source = AudioSource::Both;
+            options.recording = Some(crate::types::Recording {
+                name: "interview.mp3".into(),
+                duration_ms: Some(2_710_000),
+            });
+            options
+        };
+        let mut options = recording("whisper");
+        // An application that is not running, and an engine that cannot be told apart from it, are
+        // the live setup's business.
+        options.system_capture = serde_json::from_value(serde_json::json!({
+            "kind": "application", "id": "gone", "name": "Gone"
+        }))
+        .unwrap();
+        assert!(validate_start(&options).is_ok());
+        assert!(!is_live(&options));
+        assert!(is_private(&options));
+        assert_eq!(session_origins(&options), [Origin::System]);
+
+        // Never to a provider.
+        for provider in ["openai-transcribe", "mistral", "ondevice"] {
+            assert!(validate_start(&recording(provider)).is_err(), "{provider}");
+        }
+        let mut dictated = options.clone();
+        dictated.dictate = true;
+        assert!(validate_start(&dictated).is_err());
+        options.rehearsal = Some(crate::types::DemoLanguage::En);
+        assert!(validate_start(&options).is_err());
     }
 }

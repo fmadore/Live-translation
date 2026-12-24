@@ -1,4 +1,6 @@
+use std::future::Future;
 use std::sync::{Mutex, MutexGuard, TryLockError};
+use std::time::Duration;
 
 /// Lock a mutex, taking it over if a panicking holder poisoned it. Every lock in the crate
 /// guards state that stays consistent between statements (a handle, a counter, a file the next
@@ -23,9 +25,24 @@ pub(crate) fn try_lock<T>(mutex: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
     }
 }
 
+/// Do `work` on this thread, which is not one of the async runtime's, and wait for it no longer
+/// than `limit`: `None` when that was not enough. The timer is made inside the runtime. Made
+/// before it is entered, as in `block_on(timeout(…))`, tokio panics.
+pub(crate) fn wait_at_most<T>(limit: Duration, work: impl Future<Output = T>) -> Option<T> {
+    tauri::async_runtime::block_on(async { tokio::time::timeout(limit, work).await.ok() })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The app crashed when it ended with a session still running.
+    #[test]
+    fn work_is_waited_for_outside_the_runtime_and_no_longer_than_allowed() {
+        assert_eq!(wait_at_most(Duration::from_secs(20), async { 5 }), Some(5));
+        let never = std::future::pending::<()>();
+        assert_eq!(wait_at_most(Duration::from_millis(20), never), None);
+    }
 
     /// A panic caught in the macOS tap's callback poisoned the lock it held, and every buffer
     /// after it was dropped while the source reported Running.

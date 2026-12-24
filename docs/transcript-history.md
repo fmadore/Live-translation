@@ -8,14 +8,17 @@ sessions locally** before starting a meeting (off by default). Switching it on m
 finalised lines from that point onward without saving earlier lines retroactively.
 
 Each Start begins a new session file under
-`%LOCALAPPDATA%\io.github.fmadore.live-translation\history\<session-id>.json` on Windows,
+`%LOCALAPPDATA%\io.github.fmadore.live-translation\history\<session-id>.json` on Windows (the
+Microsoft Store copy has [a folder of its own](privacy.md#windows)),
 `~/Library/Application Support/io.github.fmadore.live-translation/history/` on macOS, or
 `~/.local/share/io.github.fmadore.live-translation/history/` on Linux. The first
 line writes immediately; after that, new lines flush at most every 5 seconds. Stop, quit, retry
 and the next Start flush any pending lines immediately. Stop also drains trailing partial text,
 and Whisper keeps writing finalised lines while its backlog finishes — wait for it to complete
 before exporting. Pause keeps the same history session. After a crash, the file holds everything
-up to the last 5-second flush. Empty sessions create no file.
+up to the last 5-second flush. If only the window is reloaded, as macOS does when its web process
+dies, the session goes on, and what follows is a second entry with the same start. Empty sessions
+create no file.
 
 If every source stops on its own (for example after a provider error), the session ends at that
 moment so its recorded duration does not keep ticking. While the History tab is open during a live
@@ -25,10 +28,14 @@ or antivirus software, it is skipped and logged while the rest of the list loads
 
 Each row shows start date and time, duration and known language details (two-language sessions
 show both, such as `→ FR + DE`). A live session's source speech is always marked
-auto-detected, even when you chose a spoken language; rehearsals and the built-in demo record theirs. Unfinished sessions show duration up to the last save. Click any session
-to read its raw captions and available source text, copy it, or export it as Markdown, plain text,
-WebVTT or SRT via the normal Save As dialog (sharing the toolbar's chosen format). Timed formats
-require valid cue timing. Browsing or exporting history never touches your active transcript.
+auto-detected, even when you chose a spoken language; rehearsals and the built-in demo record theirs.
+[A recording](recordings.md) is listed under the name of its file, and its duration is how far into it
+the transcript goes. Unfinished sessions show duration up to the last save. Click any session
+to read its raw captions in paragraphs, each with the time it began, its speaker and the original
+speech under a translation; the list stays beside the text as you scroll. Copy the session, or
+export it as Word, Markdown, plain text, WebVTT or SRT via the normal Save As dialog (sharing the
+toolbar's chosen format, **Include original speech** and
+[**Include times**](transcript-export.md#times)). Timed formats require valid cue timing. Browsing or exporting history never touches your active transcript.
 
 Saved sessions stay on disk after you clear or export the active transcript, quit the app or turn
 history off. Use **Delete**, then **Delete permanently**, to remove a session. Deleting the
@@ -42,6 +49,12 @@ selected session in the chosen format using the standard filenames, appending ` 
 avoid overwriting existing files. Unreadable sessions — and untimed sessions when SRT or WebVTT is
 selected — are skipped and counted. If any file fails, the rest still complete, the summary reports
 what failed and why, and failed deletions stay ticked so you can retry.
+
+With History on, quitting, signing out or shutting down does not ask about a transcript you have
+not saved (it does up to 2.6.0), because it is already here: the app only writes the lines still waiting. It does ask
+when some of the transcript is not in the history: lines from before you turned it on, a transcript
+restored after a crash, a session you deleted here, or a write that failed. The transcript's
+**Unsaved** label is about a file of your own, so it stays until you save one.
 
 Files are local, unencrypted text with no automatic expiry and no upload. No audio, API keys,
 device names or application identities are saved. History and the single crash-recovery copy are
@@ -65,23 +78,12 @@ replaces the file atomically via a flushed staging file; subsequent writes appen
 Because the log only grows, the History tab sends its cached byte lengths to `list_history` and
 decodes only new or grown files (plus any renamed older-format files).
 
-## Verification
-
-Automated tests cover opt-in behaviour, progressive writes, raw text preservation, separate
-session timelines, trailing partials, duration finalisation, restart readback, atomic replacement,
-interrupted writes, retry, corruption, deletion races, path validation, operator-only permissions
-and History UI actions.
-
-Native release checks run the built-in demo with history enabled, restart the packaged app, reopen
-two sessions, export and delete one, and confirm the other survives — plus ending a disposable demo
-run abruptly to verify its last saved snapshot.
-
 ## Titles and search
 
 Saved sessions can be renamed (up to 120 characters; clearing the title restores the date label),
 even while a session is still live. Renaming never modifies caption text.
 
-![Settings, Transcript history tab: three saved sessions with search, date and language filters, Community gardens — Annual seminar selected with its title field, Copy transcript, export format, Save as, Delete and transcript preview.](assets/guides/transcript-history.png)
+![Settings, Transcript history tab: three saved sessions with search, date and language filters, Community gardens — Annual seminar selected with its title field, Copy transcript, export format, Save as, Delete, and its text with the time each paragraph began.](assets/guides/transcript-history.webp)
 
 Search matches session titles, caption text, markers and available source text. The language
 filter checks the translation target (either target in a two-language session) or known subtitle

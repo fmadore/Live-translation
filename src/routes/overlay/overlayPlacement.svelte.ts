@@ -54,7 +54,9 @@ export function overlayKeyCommand(
 	}
 }
 
-export function createOverlayPlacement(port = api) {
+/** `second`: this window is the second overlay, whose place the pre-flight check does not ask
+ *  for. */
+export function createOverlayPlacement(port = api, second = false) {
 	// Click-through is off and the whole stage becomes a drag handle, so the window can be
 	// dragged and resized into place.
 	let interactive = $state(false);
@@ -133,7 +135,7 @@ export function createOverlayPlacement(port = api) {
 		entryGeometry = null;
 		interactive = false;
 		exits += 1;
-		writeStored(OVERLAY_PLACED_KEY, 'true');
+		if (!second) writeStored(OVERLAY_PLACED_KEY, 'true');
 		report({ interactive: false, placed: true, moveExits: exits });
 	}
 

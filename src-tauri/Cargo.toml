@@ -1,6 +1,6 @@
 [package]
 name = "live-translation"
-version = "2.6.0"
+version = "2.7.0"
 description = "Real-time speech translation and same-language subtitle overlay"
 authors = ["Frédérick Madore"]
 edition = "2024"
@@ -48,6 +48,29 @@ futures-util = "0.3"
 
 # Audio capture.
 cpal = "0.18"
+# Recordings (`src/audio/recording.rs`): what unpacks and decodes an audio or video file the
+# operator chose. Rust throughout, since the file may come from anyone. Symphonia is under the
+# MPL-2.0, so `resources/licenses/symphonia.txt`, which ships with the app, says where its source
+# is: change the version there too. It unpacks Opus but does not decode it; ropus does, as libopus
+# would, and has no `unsafe` in its decoder.
+symphonia = { version = "0.6.1", default-features = false, features = [
+  "aac",
+  "adpcm",
+  "aiff",
+  "alac",
+  "all-meta",
+  "caf",
+  "flac",
+  "isomp4",
+  "mkv",
+  "mpa",
+  "ogg",
+  "opt-simd",
+  "pcm",
+  "vorbis",
+  "wav",
+] }
+ropus = "0.12.18"
 
 # Encoding / config / errors / logging.
 base64 = "0.23"
@@ -63,6 +86,8 @@ whisper-rs-sys = "=0.15.0"
 # model downloads follow the Windows proxy setting that university networks often require.
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
 sha2 = "0.11"
+# The checksums inside a Word export (`src/word.rs`). Tauri compiles it already, for its icons.
+crc32fast = "1.5"
 fs4 = "1.1.1"
 tempfile = "3"
 tracing = "0.1"
@@ -87,14 +112,18 @@ arboard = { version = "3.7.0", default-features = false }
 rfd = { version = "0.18.0", default-features = false }
 
 # Linux: cpal's PulseAudio host, a protocol client in Rust that also speaks to PipeWire through
-# pipewire-pulse. It lists devices by the names the desktop shows, and records an output's
-# `.monitor` source, which is the system-audio source there. rfd's default backend asks the
+# pipewire-pulse. It lists devices by the names the desktop shows. rfd's default backend asks the
 # XDG desktop portal for its dialogs over D-Bus, from any thread and without touching the GTK
 # main loop Tauri runs.
 [target.'cfg(target_os = "linux")'.dependencies]
 cpal = { version = "0.18", features = ["pulseaudio"] }
+# The client library of cpal's PulseAudio host, for the recordings themselves
+# (`src/audio/pulse.rs`). It must stay at the version cpal uses.
+pulseaudio = "0.3"
 rfd = "0.18.0"
 arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
+# For `src/overlay/linux_impl.rs`. It must stay at the version Tauri itself uses.
+gtk = "0.19"
 
 # Unix: child helper cleanup (`whisper/helper.rs`), Linux parent-death signal, and macOS process
 # start times.
@@ -184,6 +213,10 @@ tokio = { version = "1", features = ["test-util"] }
 # keyring's own backend crate, for its in-memory mock store: the `secrets.rs` tests swap it in
 # for Credential Manager. Already in the graph under `keyring`, at the version it pins.
 keyring-core = "1.0"
+
+[target.'cfg(windows)'.dev-dependencies]
+# For the test that the overlay leaves the keyboard to the slides: it hands it to them first.
+windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
 
 [features]
 # Standard Tauri production feature: serve the bundled front-end assets over the custom

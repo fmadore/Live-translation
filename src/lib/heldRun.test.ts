@@ -10,10 +10,10 @@ import {
 	billingChanges,
 	clearTranscript,
 	endHeldRun,
-	heldSince,
 	isRunning,
 	options,
 	pushCaption,
+	run,
 	sessionStartedAt
 } from './stores';
 import { ledgerCost } from './billing';
@@ -84,12 +84,20 @@ async function record() {
 
 it('holds a run whose last source ended on a failure Whisper can take over from', async () => {
 	applyStatus(quota);
-	expect(get(heldSince)).toBe(FAILED);
+	expect(get(run).endedAt).toBe(FAILED);
 	expect(get(isRunning)).toBe(true);
 	expect(get(sessionStartedAt)).toBe(STARTED);
 	expect((await record()).endedAt).toBeNull();
 	// The ended stream stops adding to the estimate.
 	expect(get(billingChanges)).toEqual([{ track: 'system', provider: null, atMs: 60_000 }]);
+});
+
+// The capture of a source whose engine failed is stopped after it, and can fail in turn.
+it('stays held, since its last source ended, whatever that source reports next', () => {
+	applyStatus(quota);
+	vi.setSystemTime(FAILED + 4000);
+	applyStatus({ state: 'error', origin: 'system', message: { id: 'error.systemCapture' } });
+	expect(get(run)).toMatchObject({ phase: 'held', endedAt: FAILED });
 });
 
 it('closes the record at the failure’s time when the operator declines', async () => {
@@ -98,6 +106,7 @@ it('closes the record at the failure’s time when the operator declines', async
 	endHeldRun();
 	expect(get(isRunning)).toBe(false);
 	expect(get(sessionStartedAt)).toBeNull();
+	applyStatus({ state: 'idle' });
 	expect((await record()).endedAt).toBe(new Date(FAILED).toISOString());
 });
 
@@ -105,7 +114,7 @@ it('closes the record at the failure’s time when the operator stops the held r
 	applyStatus(quota);
 	vi.setSystemTime(FAILED + 5 * 60_000);
 	applyStatus({ state: 'idle' });
-	expect(get(heldSince)).toBeNull();
+	expect(get(run).endedAt).toBeNull();
 	expect((await record()).endedAt).toBe(new Date(FAILED).toISOString());
 });
 
@@ -131,15 +140,14 @@ it('resumes the run, clock and record, when the replacement reports', async () =
 	applyStatus(quota);
 	vi.setSystemTime(FAILED + 10_000);
 	applyStatus({ state: 'running', origin: 'system' });
-	expect(get(heldSince)).toBeNull();
+	expect(get(run)).toMatchObject({ endedAt: null, failed: false });
 	expect(get(isRunning)).toBe(true);
 	expect(get(sessionStartedAt)).toBe(STARTED);
 	expect((await record()).endedAt).toBeNull();
 });
 
-it('ends a run whose last source died some other way, as before', async () => {
+it('does not hold a run whose last source died some other way', () => {
 	applyStatus({ state: 'error', origin: 'system', message: { id: 'error.systemCapture' } });
-	expect(get(heldSince)).toBeNull();
+	expect(get(run)).toMatchObject({ phase: 'ending', endedAt: FAILED });
 	expect(get(isRunning)).toBe(false);
-	expect((await record()).endedAt).toBe(new Date(FAILED).toISOString());
 });

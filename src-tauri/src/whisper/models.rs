@@ -539,14 +539,9 @@ impl ModelManager {
             // drive still fails the download, with the system's own error, and keeps the part.
             Err(e) => tracing::warn!(error = %e, "free space on the models' drive unknown"),
         }
-        let client = reqwest::Client::builder()
-            // Plain HTTP exists only for the local test server.
-            .https_only(cfg!(not(test)))
-            .connect_timeout(Duration::from_secs(15));
-        // A developer's own proxy setting must not intercept the tests' loopback server.
-        #[cfg(test)]
-        let client = client.no_proxy();
-        let client = client.build()?;
+        let client = crate::http::builder()
+            .connect_timeout(Duration::from_secs(15))
+            .build()?;
         let open_dir = dir.to_owned();
         let partial = tokio::task::spawn_blocking(move || Partial::open(&open_dir, id)).await??;
         match self

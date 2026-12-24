@@ -10,9 +10,9 @@
 		overlayShowOriginal
 	} from './stores';
 	import { overlayContext } from './operatorContext';
-	import type { CaptionLayout } from './captionLayout';
 	import { HOLD_SECONDS_MAX, HOLD_SECONDS_MIN } from './reading';
 	import { OVERLAY_WIDTH_MAX, OVERLAY_WIDTH_MIN } from './appearance';
+	import CaptionLayoutPicker from './CaptionLayoutPicker.svelte';
 	import Field from './ui/Field.svelte';
 	import Select from './ui/Select.svelte';
 	import Stepper from './ui/Stepper.svelte';
@@ -22,16 +22,10 @@
 </script>
 
 <div class="reading">
-	<Field label={$t.overlayControls.captionLayout}>
-		<Select
-			value={$overlayCaptionLayout}
-			onchange={(e) => overlay.setCaptionLayout(e.currentTarget.value as CaptionLayout)}
-		>
-			<option value="fit">{$t.overlayControls.fitWindow}</option><option value="stable">
-				{$t.overlayControls.stable}
-			</option><option value="compact">{$t.overlayControls.compact}</option>
-		</Select>
-	</Field>
+	<div class="layout">
+		<h2 class="kicker">{$t.overlayControls.captionLayout}</h2>
+		<CaptionLayoutPicker value={$overlayCaptionLayout} onchange={overlay.setCaptionLayout} />
+	</div>
 	{#if $overlayCaptionLayout === 'compact'}<Stepper
 			label={$t.overlayControls.captionWidth}
 			value={$overlayCaptionWidth}
@@ -52,7 +46,7 @@
 		disabled={$overlayCaptionLayout === 'stable'}
 		onchange={overlay.setHoldSeconds}
 	/>
-	<p class="hint">{$t.usability.holdHint}</p>
+	{#if $overlayCaptionLayout === 'stable'}<p class="hint">{$t.usability.holdHint}</p>{/if}
 	<Field label={$t.usability.pace}>
 		<Select
 			value={$overlayPace}
@@ -83,7 +77,8 @@
 </div>
 
 <style>
-	.reading {
+	.reading,
+	.layout {
 		display: grid;
 		gap: var(--space-3);
 	}

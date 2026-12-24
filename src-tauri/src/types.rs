@@ -294,7 +294,7 @@ pub enum OutputMode {
     Transcribe,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartOptions {
     pub source: AudioSource,
@@ -318,7 +318,7 @@ pub struct StartOptions {
     /// exercised with no microphone and no sound in the room. Absent — the normal case — runs
     /// a live session. `source` and `mic_device_name` are ignored while it is set.
     /// See gate 2 in `docs/microsoft-store.md`.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rehearsal: Option<DemoLanguage>,
     /// Caption every source in a second language as well, from a second translation client
     /// fed by the same capture — lane 1, beside `target_language` on lane 0. Translation only.
@@ -342,14 +342,60 @@ pub struct StartOptions {
     /// the engine, so switching away and back does not lose it.
     #[serde(default)]
     pub glossary: Vec<String>,
+    /// DeepL's own answer to that list: a glossary and spoken terms in the operator's account,
+    /// chosen by name (`deepl::vocabulary`). Kept whatever the engine, like `glossary`.
+    #[serde(default)]
+    pub deepl_glossary: Option<DeepLGlossary>,
+    #[serde(default)]
+    pub deepl_spoken_terms: Option<DeepLSpokenTerms>,
     /// Quick dictation to clipboard: captures the microphone alone, skips the caption overlay
     /// and Zoom sharing, and never alters the meeting transcript or history. Per-launch only.
     #[serde(default)]
     pub dictate: bool,
+    /// Caption this recording, the one the operator chose last (`audio::recording`), instead of
+    /// anything heard. On this computer only, for the operator window alone. `source` and the
+    /// devices are ignored while it is set. Per-launch only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recording: Option<Recording>,
+}
+
+/// What the interface knows of a recording the operator chose: never where it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Recording {
+    pub name: String,
+    /// `None` when the file does not say and takes too long to count.
+    pub duration_ms: Option<u64>,
 }
 
 fn graphics_by_default() -> bool {
     true
+}
+
+/// A glossary in the operator's DeepL account.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeepLGlossary {
+    pub id: String,
+    pub name: String,
+    /// The caption languages it has entries for. DeepL applies it to those alone.
+    pub into: Vec<TargetLanguage>,
+}
+
+/// A collection of spoken terms there: names that DeepL then hears as they are written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeepLSpokenTerms {
+    pub id: String,
+    pub name: String,
+}
+
+/// What the account holds, by name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeepLVocabulary {
+    pub glossaries: Vec<DeepLGlossary>,
+    pub spoken_terms: Vec<DeepLSpokenTerms>,
 }
 
 /// Continue one source of the running session with another engine, from the operator's
@@ -372,6 +418,31 @@ pub struct SourceSwitch {
     /// reconnection first. Without it, a source still running is refused.
     #[serde(default)]
     pub reconnecting: bool,
+}
+
+/// An event of a run as the windows get it: a caption, a status or a usage report, with the
+/// number of the run it belongs to (`session::run`).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OfRun<T> {
+    pub run: u64,
+    /// With a status: how long the run had lasted when it was sent, in ms, on the clock its
+    /// captions are timed by.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub elapsed_ms: Option<u64>,
+    #[serde(flatten)]
+    pub event: T,
+}
+
+/// What the core says of the run going on, with its number and how long it has lasted, to an
+/// operator window that was reloaded during it. Never a caption: the core keeps none.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrentRun {
+    pub options: StartOptions,
+    pub paused: bool,
+    /// The last status of each source, or of each caption language it reports on, oldest first.
+    pub statuses: Vec<StatusUpdate>,
 }
 
 /// Borrows the turn's text rather than owning it: a caption is serialized the moment it is
@@ -402,10 +473,10 @@ pub struct Caption<'a> {
     pub detected_language: Option<&'a str>,
 }
 
-/// Incremental real billing usage reported by a cloud provider (`usageMetadata` from Gemini
-/// Live, `usage.prompt_audio_seconds` from Mistral `transcription.done`). The frontend adds
-/// `cost_usd` to the track's reported total and switches that track from time estimates up to
-/// this point.
+/// Incremental real billing usage reported by a cloud provider (`usage.prompt_audio_seconds`
+/// from Mistral `transcription.done`, a `duration` from an OpenAI subtitle completion, tokens from
+/// a Qwen `response.done`). The frontend adds `cost_usd` to the track's reported total and switches
+/// that track from time estimates up to this point.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageUpdate {
@@ -578,9 +649,7 @@ pub mod events {
     pub const USAGE: &str = "usage";
     pub const LEVEL: &str = "audio-level";
     pub const STATUS: &str = "status";
-    /// Windows endpoint and macOS Core Audio notifications, and the Linux device poll; other
-    /// platforms use manual device refresh.
-    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+    /// Windows endpoint and macOS Core Audio notifications, and the Linux device poll.
     pub const AUDIO_DEVICES_CHANGED: &str = "audio-devices-changed";
     /// Deliberately separate from `STATUS`: a preflight audio test is not a session, and
     /// must never move the operator UI's session state machine.

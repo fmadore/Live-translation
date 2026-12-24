@@ -13,3 +13,7 @@ export const isLinux: boolean =
 	typeof navigator !== 'undefined' &&
 	/Linux/.test(navigator.userAgent) &&
 	!/Android/.test(navigator.userAgent);
+
+/** Whether the system's own settings can be opened at a given page (`links.rs`). Every Linux
+ *  desktop has a settings app of its own, so there is none to open there. */
+export const hasSettingsPages = !isLinux;

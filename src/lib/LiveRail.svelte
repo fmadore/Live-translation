@@ -1,22 +1,31 @@
 <script lang="ts">
 	import CaptionAppearance from './CaptionAppearance.svelte';
 	import OverlayMoveButton from './OverlayMoveButton.svelte';
+	import OverlayFitNotice from './OverlayFitNotice.svelte';
 	import OverlayNoticeControl from './OverlayNoticeControl.svelte';
 	import OverlayPresets from './OverlayPresets.svelte';
+	import SecondOverlayControls from './SecondOverlayControls.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
 	import LiveActivity from './LiveActivity.svelte';
 	import { displayLanguageName, languageName } from './languages';
 	import { locale, localeTag, t } from './i18n';
 	import {
-		billingChanges,
 		detectedLanguages,
-		options,
+		isPrivate,
 		pauseRequested,
-		reportedUsage
+		run,
+		runSetup,
+		secondOverlay
 	} from './stores';
-	import { ledgerCost, runTracks } from './billing';
-	import { engineName, formatUsd, providerDetectsLanguage, spokenLanguageFor } from './providers';
-	import { secondCaptionLanguageOf, streamCount } from './types';
+	import {
+		PROVIDER_META,
+		engineName,
+		formatUsd,
+		providerDetectsLanguage,
+		spokenLanguageFor
+	} from './providers';
+	import { secondCaptionLanguageOf } from './types';
+	import type { RunStreams } from './billing';
 	import { overlayContext } from './operatorContext';
 	import type { SessionClock } from './sessionClock.svelte';
 
@@ -24,31 +33,30 @@
 	 *  can change mid-session — incoming audio, cost, the overlay — takes its place. */
 	let {
 		clock,
-		rehearsing,
-		dictating = false,
 		usesMic,
-		usesSystem
+		usesSystem,
+		costUsd,
+		costTags
 	}: {
 		clock: SessionClock;
-		/** The run is fed by the bundled sample recording rather than live audio. */
-		rehearsing: boolean;
-		/** The run is a quick dictation to clipboard (microphone only, no overlay). */
-		dictating?: boolean;
 		usesMic: boolean;
 		usesSystem: boolean;
+		/** The run's cost estimate so far, in US dollars, and what multiplies its rate. */
+		costUsd: number;
+		costTags: RunStreams['tags'];
 	} = $props();
 	const overlay = overlayContext();
+	const kind = $derived($run.kind);
+	/** Nobody in the room reads its captions: there is no overlay to control. */
+	const unseen = $derived(isPrivate(kind));
 
 	// The subtitle engines detect the spoken language themselves, so there is nothing to lock.
 	// Whisper's, Gemini Transcribe's and OpenAI's subtitles are in the spoken language, when one
 	// was chosen; Whisper's translations are in English, the target, like any other translation.
-	const second = $derived(dictating ? null : secondCaptionLanguageOf($options));
-	const billedOptions = $derived(
-		dictating ? { ...$options, secondTargetLanguage: null } : $options
-	);
+	const second = $derived(secondCaptionLanguageOf($runSetup));
 	const spoken = $derived(
-		providerDetectsLanguage($options.provider)
-			? spokenLanguageFor($options.provider, $options.spokenLanguage, $options.whisperModel)
+		providerDetectsLanguage($runSetup.provider)
+			? spokenLanguageFor($runSetup.provider, $runSetup.spokenLanguage, $runSetup.whisperModel)
 			: null
 	);
 	const detectedLabel = $derived.by(() => {
@@ -59,17 +67,15 @@
 	const roomReadsLabel = $derived(
 		spoken
 			? displayLanguageName(spoken, $locale)
-			: providerDetectsLanguage($options.provider)
+			: providerDetectsLanguage($runSetup.provider)
 				? detectedLabel
 					? $t.language.detected(detectedLabel)
 					: $t.language.auto
-				: [$options.targetLanguage, ...(second ? [second] : [])]
+				: [$runSetup.targetLanguage, ...(second ? [second] : [])]
 						.map((code) => languageName(code, $locale))
 						.join(' + ')
 	);
-	// Every source streams once per caption language, and each stream is billed; shared with
-	// the pre-flight checklist's cost row (`streamCount`).
-	const billing = $derived(streamCount(usesMic, usesSystem, billedOptions));
+	const free = $derived(PROVIDER_META[$runSetup.provider].hourlyRate === null);
 </script>
 
 <div class="rail-head">
@@ -94,95 +100,92 @@
 <div class="chips">
 	<div class="chip">
 		<span class="chip-label">{$t.rail.chip.mode}</span>
-		<span class="chip-value">{$t.mode[$options.mode]}</span>
+		<span class="chip-value">{$t.mode[$runSetup.mode]}</span>
 	</div>
 	<div class="chip">
 		<span class="chip-label">{$t.rail.chip.source}</span>
 		<span class="chip-value">
-			{$options.provider === 'ondevice'
+			{$runSetup.provider === 'ondevice'
 				? $t.source.demo
-				: rehearsing
+				: kind === 'rehearsal'
 					? $t.source.sample
-					: dictating
-						? $t.source.microphone
-						: $t.source[$options.source]}
+					: kind === 'recording'
+						? $t.source.recording
+						: $t.source[$runSetup.source]}
 		</span>
 	</div>
 	<div class="chip">
-		<span class="chip-label">{$t.rail.chip.roomReads}</span>
+		<span class="chip-label">
+			{!unseen
+				? $t.rail.chip.roomReads
+				: providerDetectsLanguage($runSetup.provider)
+					? $t.rail.step.spokenLanguage
+					: $t.usability.language}
+		</span>
 		<span class="chip-value">{roomReadsLabel}</span>
 	</div>
 	<div class="chip">
 		<span class="chip-label">{$t.rail.chip.engine}</span>
-		<span class="chip-value">{engineName($t, $options.provider, $options.whisperModel)}</span>
+		<span class="chip-value">{engineName($t, $runSetup.provider, $runSetup.whisperModel)}</span>
 	</div>
 </div>
 
 <p class="rail-note">
 	<!-- The target language is fixed at session start (the backend takes it once),
 	     so no mid-session F2 promise here — the idle sheet carries the F2 hint. -->
-	{#if $pauseRequested}
+	{#if $pauseRequested && kind !== 'recording'}
 		<span>{$t.rail.pauseNote}</span>
 	{/if}
-	{#if $options.provider === 'ondevice'}
+	{#if $runSetup.provider === 'ondevice'}
 		<span>{$t.rail.demoNote}</span>
-	{:else if rehearsing}
+	{:else if kind === 'rehearsal'}
 		<span>{$t.rail.rehearsalNote}</span>
-	{:else if dictating}
+	{:else if kind === 'dictation'}
 		<span>{$t.rail.dictationNote}</span>
+	{:else if kind === 'recording'}
+		<span>{$t.rail.recordingNote}</span>
 	{/if}
-	{#if !dictating}<span>{$t.rail.lockedNote}</span>{/if}
+	{#if !unseen}<span>{$t.rail.lockedNote}</span>{/if}
 </p>
 
-<div class="divider"></div>
+<!-- A recording is read from its file, with nothing to listen for. -->
+{#if kind !== 'recording'}
+	<div class="divider"></div>
 
-<div class="rail-section">
-	<h2 class="kicker">{$t.rail.arriving}</h2>
-	<LiveActivity now={clock.now} microphone={usesMic} system={usesSystem} />
-</div>
+	<div class="rail-section">
+		<h2 class="kicker">{$t.rail.arriving}</h2>
+		<LiveActivity now={clock.now} microphone={usesMic} system={usesSystem} />
+	</div>
+{/if}
 
-<div class="cost-card">
-	<div class="cost-figures">
-		{#if $options.provider !== 'ondevice'}
+<!-- A private run that costs nothing has nothing to say here. -->
+{#if !(free && unseen)}
+	<div class="cost-card">
+		<div class="cost-figures">
 			<div class="figure">
-				<span class="chip-label">{$t.cost.estimate}</span>
+				<span class="chip-label">{free ? $t.preflight.cost.title : $t.cost.estimate}</span>
 				<span class="figure-value mint">
-					{formatUsd(
-						ledgerCost(
-							runTracks(usesMic, usesSystem, billedOptions),
-							$options.provider,
-							$billingChanges,
-							clock.elapsedMs,
-							$reportedUsage
-						),
-						$localeTag
-					)}
+					{free ? $t.cost.free : formatUsd(costUsd, $localeTag)}
 				</span>
 			</div>
-			{#each billing.tags as tag (tag)}
+			{#each free ? [] : costTags as tag (tag)}
 				<span class="cost-tag">{$t.cost[tag]}</span>
 			{/each}
-		{/if}
+		</div>
+		<p class="cost-note">{$t.provider.costNote[$runSetup.provider]}</p>
 	</div>
-	<p class="cost-note">{$t.provider.costNote[$options.provider]}</p>
-</div>
+{/if}
 
-{#if !dictating}
+{#if !unseen}
 	<div class="divider"></div>
 
 	<div class="rail-section">
 		<CaptionAppearance heading={$t.overlayControls.heading} compact collapsibleStyle>
 			{#snippet primaryActions()}
 				<div class="overlay-actions">
-					<!-- Both labels are a single verb on screen, which is all the space allows and
-					     all a sighted operator needs beside the "Overlay" heading; the accessible name
-					     says what is being moved or hidden. -->
-					<OverlayMoveButton wording="move" />
+					<OverlayMoveButton />
 					<ToolButton
 						variant={overlay.overlayVisible ? 'default' : 'warn'}
-						aria-label={overlay.overlayVisible
-							? $t.overlayControls.hideLabel
-							: $t.overlayControls.showLabel}
 						onclick={overlay.toggleOverlayVisible}
 					>
 						<svg
@@ -201,6 +204,10 @@
 						{overlay.overlayVisible ? $t.overlayControls.hide : $t.overlayControls.show}
 					</ToolButton>
 				</div>
+				{#if $secondOverlay}
+					<SecondOverlayControls />
+					<OverlayFitNotice fit={overlay.second.fit} second />
+				{/if}
 				<OverlayPresets />
 				<OverlayNoticeControl />
 			{/snippet}

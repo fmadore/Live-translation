@@ -13,8 +13,9 @@ use tokio_tungstenite::tungstenite::handshake::client::Request;
 
 use super::protocol::{ServerEvent, SessionUpdate};
 use crate::realtime::{
-    CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol, TurnAccumulator,
-    bearer_request, ends_sentence, idle_keepalive_after, parse_or_log, provider_error, ws_url,
+    AUDIO_IDLE_AFTER, CaptionUpdate, Keepalive, MessageControl, MessageOutcome, RealtimeProtocol,
+    ReportedUsage, SILENCE_AFTER_AUDIO, TurnAccumulator, bearer_request, ends_sentence,
+    idle_keepalive_after, parse_or_log, provider_error, ws_url,
 };
 use crate::types::{Origin, TargetLanguage};
 
@@ -22,6 +23,12 @@ use crate::types::{Origin, TargetLanguage};
 pub const DEFAULT_QWEN_MODEL: &str = "qwen3.8-livetranslate-flash-realtime";
 /// International (Singapore) Model Studio endpoint host.
 pub const DEFAULT_QWEN_HOST: &str = "dashscope-intl.aliyuncs.com";
+
+/// Alibaba's list prices in Singapore, in USD for a million tokens: of the speech it takes and of
+/// the text it writes. Of the rest it counts, its own prompt is not billed and no speech is asked
+/// for. `providers.ts` has the hourly figure they come to.
+const AUDIO_INPUT_RATE: f64 = 7.5;
+const TEXT_OUTPUT_RATE: f64 = 20.0;
 
 /// 100 ms of 16 kHz silence keeps a quiet system-audio session within DashScope's gateway idle
 /// timeout (server-side VAD skips silence for billing).
@@ -48,6 +55,7 @@ impl QwenConfig {
             config: self,
             streamed: false,
             source_streamed: false,
+            counted: [0; 2],
         }
     }
 
@@ -78,12 +86,36 @@ pub struct QwenClient {
     /// The same for the source transcript: whether the open item has sent deltas, so its
     /// `completed` transcript is already on screen under the lines it went with.
     source_streamed: bool,
+    /// The tokens of speech and of text that the session had used at its last report.
+    counted: [u64; 2],
+}
+
+impl QwenClient {
+    /// What a finished response adds to the bill. Its `usage` counts from the start of the session,
+    /// so Alibaba asks for the last one rather than their sum.
+    fn added_usage(&mut self, response: &serde_json::Value) -> Option<ReportedUsage> {
+        let count = |tokens: &str| response["usage"].pointer(tokens)?.as_u64();
+        let [speech, text] = self.counted;
+        self.counted = [
+            speech.max(count("/input_tokens_details/audio_tokens")?),
+            text.max(count("/output_tokens_details/text_tokens")?),
+        ];
+        let (speech, text) = (self.counted[0] - speech, self.counted[1] - text);
+        let cost = speech as f64 * AUDIO_INPUT_RATE + text as f64 * TEXT_OUTPUT_RATE;
+        Some(ReportedUsage {
+            cost_usd: cost / 1_000_000.0,
+            input_tokens: Some(speech),
+            output_tokens: Some(text),
+            audio_seconds: None,
+        })
+    }
 }
 
 impl RealtimeProtocol for QwenClient {
     const NAME: &'static str = "Qwen";
     const AUDIO_FRAME: (&'static str, &'static str) =
         (r#"{"type":"input_audio_buffer.append","audio":""#, r#""}"#);
+    const APPENDS: bool = true;
 
     fn origin(&self) -> Origin {
         self.config.origin
@@ -104,6 +136,16 @@ impl RealtimeProtocol for QwenClient {
 
     fn keepalive(&self) -> Option<Keepalive> {
         Some(idle_keepalive_after(KEEPALIVE_AFTER))
+    }
+
+    fn audio_idle_after(&self) -> Option<Duration> {
+        Some(AUDIO_IDLE_AFTER)
+    }
+
+    /// The server's voice detection ends a response after 2.5 seconds of silence, and has no
+    /// frame that asks for it sooner while it is on.
+    fn silence_after_audio(&self) -> Duration {
+        SILENCE_AFTER_AUDIO
     }
 
     fn closing_json(&mut self) -> Result<Vec<String>> {
@@ -138,6 +180,7 @@ impl RealtimeProtocol for QwenClient {
             "session.updated" => {
                 self.streamed = false;
                 self.source_streamed = false;
+                self.counted = [0; 2];
                 MessageOutcome::setup_complete()
             }
             "session.finished" => MessageOutcome::control(MessageControl::Closed),
@@ -205,6 +248,10 @@ impl RealtimeProtocol for QwenClient {
                 }
                 MessageOutcome::default()
             }
+            "response.done" => MessageOutcome {
+                usage: ev.response.and_then(|ended| self.added_usage(&ended)),
+                ..MessageOutcome::default()
+            },
             _ => MessageOutcome::default(),
         }
     }
@@ -216,58 +263,16 @@ impl RealtimeProtocol for QwenClient {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{Arc, Mutex};
-
     use futures_util::{SinkExt, StreamExt};
     use tokio::net::TcpListener;
-    use tokio::sync::{mpsc, watch};
     use tokio_tungstenite::accept_async;
     use tokio_tungstenite::tungstenite::Message;
-    use tokio_util::sync::CancellationToken;
 
     use super::*;
     use crate::audio::AudioChunk;
-    use crate::realtime::test_support::{Emitted, Harness, handshake};
-    use crate::realtime::{Events, Signal, Track, run_session};
-    use crate::timing::SessionClock;
-    use crate::types::{Caption, SessionState, StatusUpdate};
-
-    #[derive(Clone, Debug)]
-    struct RecordedCaption {
-        text: String,
-        source_text: String,
-        final_: bool,
-    }
-
-    #[derive(Clone, Default)]
-    struct Recorder {
-        captions: Arc<Mutex<Vec<RecordedCaption>>>,
-        statuses: Arc<Mutex<Vec<StatusUpdate>>>,
-    }
-
-    impl Recorder {
-        fn captions(&self) -> Vec<RecordedCaption> {
-            self.captions.lock().unwrap().clone()
-        }
-
-        fn statuses(&self) -> Vec<StatusUpdate> {
-            self.statuses.lock().unwrap().clone()
-        }
-    }
-
-    impl Events for Recorder {
-        fn caption(&self, caption: Caption<'_>) {
-            self.captions.lock().unwrap().push(RecordedCaption {
-                text: caption.text.to_string(),
-                source_text: caption.source_text.to_string(),
-                final_: caption.final_,
-            });
-        }
-
-        fn status(&self, update: StatusUpdate) {
-            self.statuses.lock().unwrap().push(update);
-        }
-    }
+    use crate::realtime::Signal;
+    use crate::realtime::test_support::{Client, Emitted, Harness, handshake, interim, status};
+    use crate::types::SessionState;
 
     fn config(api_key: &str) -> QwenConfig {
         QwenConfig {
@@ -282,6 +287,50 @@ mod tests {
 
     fn harness() -> Harness<QwenClient> {
         Harness::new(config("").into_client())
+    }
+
+    /// Alibaba's example of the event that ends a response, with other counts.
+    fn response_done(speech: u64, text: u64) -> String {
+        serde_json::json!({
+            "event_id": "event_1",
+            "type": "response.done",
+            "response": {
+                "id": "resp_1",
+                "status": "completed",
+                "usage": {
+                    "total_tokens": 20 + speech + text,
+                    "input_tokens": 20 + speech,
+                    "output_tokens": text,
+                    "input_tokens_details": { "text_tokens": 20, "audio_tokens": speech },
+                    "output_tokens_details": { "text_tokens": text },
+                },
+            },
+        })
+        .to_string()
+    }
+
+    /// Each response counts from the start of the session, so it adds only what is new in it. The
+    /// first has the counts of the live run of 3 December 2026.
+    #[test]
+    fn a_response_reports_what_it_added_to_the_bill() {
+        let mut h = harness();
+        let report = |cost_usd, speech, text| ReportedUsage {
+            cost_usd,
+            input_tokens: Some(speech),
+            output_tokens: Some(text),
+            audio_seconds: None,
+        };
+        let first = Some(report(0.003_32, 168, 103));
+        assert_eq!(h.send(&response_done(168, 103)).usage, first);
+        let without = h.send(r#"{"type":"response.done","response":{"usage":null}}"#);
+        assert!(without.usage.is_none());
+        let second = Some(report(0.002_59, 132, 80));
+        assert_eq!(h.send(&response_done(300, 183)).usage, second);
+
+        // A new connection is a new session, which counts from nothing.
+        h.send(r#"{"type":"session.updated"}"#);
+        assert_eq!(h.send(&response_done(168, 103)).usage, first);
+        assert!(h.captions.is_empty());
     }
 
     #[test]
@@ -555,11 +604,8 @@ mod tests {
     async fn loopback_session_streams_and_drains_through_session_finish() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let (ready_tx, ready_rx) = tokio::sync::oneshot::channel();
-        let (audio_seen_tx, audio_seen_rx) = tokio::sync::oneshot::channel();
 
         let server = tokio::spawn(async move {
-            let mut audio_seen_tx = Some(audio_seen_tx);
             let (stream, _) = listener.accept().await.unwrap();
             let mut ws = accept_async(stream).await.unwrap();
 
@@ -585,7 +631,6 @@ mod tests {
             ))
             .await
             .unwrap();
-            let _ = ready_tx.send(());
 
             let mut saw_audio = false;
             let mut saw_finish = false;
@@ -606,9 +651,6 @@ mod tests {
                             ))
                             .await
                             .unwrap();
-                            if let Some(tx) = audio_seen_tx.take() {
-                                let _ = tx.send(());
-                            }
                         }
                         Some("session.finish") => {
                             saw_finish = true;
@@ -633,51 +675,19 @@ mod tests {
         let mut cfg = config("sk-loopback");
         cfg.host = addr.to_string();
 
-        let events = Recorder::default();
-        let (audio_tx, audio_rx) = mpsc::channel(4);
-        let cancel = CancellationToken::new();
-        let (_pause_tx, pause_rx) = watch::channel(false);
+        let mut client = Client::start(cfg.into_client());
+        client.expect(status(SessionState::Connecting)).await;
+        client.expect(status(SessionState::Running)).await;
+        let pcm_le = vec![0; 3_200];
+        client.audio.send(AudioChunk { pcm_le }).await.unwrap();
+        client.expect(interim("")).await;
+        client.expect(interim("Hello")).await;
 
-        let runner = tokio::spawn(run_session(
-            events.clone(),
-            cfg.into_client(),
-            audio_rx,
-            cancel.clone(),
-            SessionClock::start(),
-            pause_rx,
-            Track::default(),
-        ));
-
-        // Wait until setup is complete so the initial stale-audio drain does not drop our chunk.
-        tokio::time::timeout(Duration::from_secs(5), ready_rx)
-            .await
-            .unwrap()
-            .unwrap();
-        audio_tx
-            .send(AudioChunk {
-                pcm_le: vec![0; 3_200],
-            })
-            .await
-            .unwrap();
-        // Wait until the server has received the audio chunk and sent the deltas, then stop.
-        tokio::time::timeout(Duration::from_secs(5), audio_seen_rx)
-            .await
-            .unwrap()
-            .unwrap();
-        cancel.cancel();
-
-        runner.await.unwrap();
+        client.cancel.cancel();
+        let last = client.next().await;
+        assert_eq!(last.line(), Some("Hello"));
+        assert_eq!(last.source_text, "Bonjour");
+        client.finished().await;
         server.await.unwrap();
-
-        let states: Vec<SessionState> = events.statuses().into_iter().map(|s| s.state).collect();
-        assert!(states.contains(&SessionState::Running), "{states:?}");
-        assert!(
-            events
-                .captions()
-                .iter()
-                .any(|c| c.final_ && c.text == "Hello" && c.source_text == "Bonjour"),
-            "{:?}",
-            events.captions()
-        );
     }
 }

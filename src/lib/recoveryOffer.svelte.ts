@@ -9,8 +9,10 @@ import { restoreTranscript, statusMessage } from './stores';
 export function createRecoveryOffer(port: Pick<typeof recovery, 'read' | 'clear'> = recovery) {
 	let offer = $state<{ snapshot: RecoverySnapshot; path: string } | null>(null);
 
-	/** Read the spool left by the previous run and offer it, if there is anything to offer. */
-	async function load() {
+	/** Read the spool left by the previous run and offer it, if there is anything to offer. With
+	 *  `restore` it is put back at once, for a window reloaded while that run goes on: there is
+	 *  nothing to decide, and the file stays good until the next write, which has these lines too. */
+	async function load(restore = false) {
 		try {
 			const stored = await port.read();
 			if (!stored) return;
@@ -21,7 +23,8 @@ export function createRecoveryOffer(port: Pick<typeof recovery, 'read' | 'clear'
 				await port.clear();
 				return;
 			}
-			offer = { snapshot, path: stored.path };
+			if (restore) restoreTranscript(snapshot.lines, snapshot.markers ?? []);
+			else offer = { snapshot, path: stored.path };
 		} catch (error) {
 			statusMessage.set(asStatus(error));
 		}

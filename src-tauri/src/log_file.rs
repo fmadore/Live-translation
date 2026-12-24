@@ -54,37 +54,51 @@ impl LogFile {
 
     fn append(&self, line: &[u8]) -> io::Result<()> {
         let mut open = lock(&self.open);
-        let full = |open: &Open| open.bytes + line.len() as u64 > self.max_bytes;
-        if open.is_none() {
-            *open = Some(self.start()?);
-        }
-        if open.as_ref().is_some_and(full) {
+        let size = line.len() as u64;
+        if open
+            .as_ref()
+            .is_some_and(|open| open.bytes + size > self.max_bytes)
+        {
             // Closed first: Windows does not rename an open file.
             *open = None;
-            std::fs::rename(self.dir.join(FILE), self.dir.join(PREVIOUS))?;
-            *open = Some(self.start()?);
+        }
+        if open.is_none() {
+            *open = Some(self.start(size)?);
         }
         if let Some(open) = open.as_mut() {
             open.file.write_all(line)?;
-            open.bytes += line.len() as u64;
+            open.bytes += size;
         }
         Ok(())
     }
 
-    /// Open the file, and say which version writes what follows.
-    fn start(&self) -> io::Result<Open> {
+    /// Open the file for a line of `size` bytes, and say which version writes what follows.
+    ///
+    /// A file with no room left becomes the previous one, and is then started again even if it
+    /// could not be moved: another program may have either of the two open. The problems of the
+    /// moment are the ones someone will want to read, and the policy gives the file a size.
+    fn start(&self, size: u64) -> io::Result<Open> {
         std::fs::create_dir_all(&self.dir)?;
-        let mut file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(self.dir.join(FILE))?;
-        writeln!(
-            file,
-            "--- Live Translation {} ({})",
+        let path = self.dir.join(FILE);
+        let version = format!(
+            "--- Live Translation {} ({})\n",
             env!("CARGO_PKG_VERSION"),
             std::env::consts::ARCH
-        )?;
-        let bytes = file.metadata()?.len();
+        );
+        let mut bytes = std::fs::metadata(&path).map_or(0, |file| file.len());
+        let mut file = if bytes + version.len() as u64 + size <= self.max_bytes {
+            OpenOptions::new().create(true).append(true).open(&path)?
+        } else {
+            let previous = self.dir.join(PREVIOUS);
+            // A file that another program keeps from being renamed can still be copied.
+            if std::fs::rename(&path, &previous).is_err() {
+                let _ = std::fs::copy(&path, &previous);
+            }
+            bytes = 0;
+            File::create(&path)?
+        };
+        file.write_all(version.as_bytes())?;
+        bytes += version.len() as u64;
         Ok(Open { file, bytes })
     }
 }
@@ -185,6 +199,53 @@ mod tests {
         assert!(now.contains("problem 39 "));
         assert!(previous.contains("problem 3"));
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+    }
+
+    /// The problems of the moment matter more than the old ones, and the policy gives a size.
+    #[test]
+    fn a_full_log_that_cannot_be_moved_is_emptied_and_goes_on() {
+        let dir = tempfile::tempdir().unwrap();
+        // A file is neither renamed nor copied onto a folder.
+        std::fs::create_dir(dir.path().join(PREVIOUS)).unwrap();
+        let log = LogFile::new(dir.path().to_owned(), 300);
+        for number in 0..40 {
+            (&log)
+                .write_all(format!("problem {number} {}\n", "x".repeat(40)).as_bytes())
+                .unwrap();
+            let text = std::fs::read_to_string(dir.path().join(FILE)).unwrap();
+            assert!(text.contains(&format!("problem {number} ")), "{text}");
+            assert!(text.len() <= 300, "{} bytes: {text}", text.len());
+        }
+    }
+
+    /// Windows renames no file that another program has open without sharing its deletion. It can
+    /// still be copied, so nothing is lost.
+    #[cfg(windows)]
+    #[test]
+    fn a_full_log_that_another_program_holds_is_copied() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        const FILE_SHARE_READ: u32 = 1;
+        const FILE_SHARE_WRITE: u32 = 2;
+
+        let dir = tempfile::tempdir().unwrap();
+        let log = LogFile::new(dir.path().to_owned(), 300);
+        (&log).write_all(b"the first problem\n").unwrap();
+        let held = OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+            .open(dir.path().join(FILE))
+            .unwrap();
+        for number in 0..6 {
+            (&log)
+                .write_all(format!("problem {number} {}\n", "x".repeat(40)).as_bytes())
+                .unwrap();
+        }
+        drop(held);
+        let read = |name| std::fs::read_to_string(dir.path().join(name)).unwrap();
+        let (now, previous) = (read(FILE), read(PREVIOUS));
+        assert!(previous.contains("the first problem"), "{previous}");
+        assert!(now.contains("problem 5 ") && now.len() <= 300, "{now}");
     }
 
     /// A log that cannot be written is not the session's problem.

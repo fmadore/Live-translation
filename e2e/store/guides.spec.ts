@@ -1,0 +1,326 @@
+// The pictures of the user guides (`docs/assets/guides`): the real interface in English, in the
+// Dark theme of Windows, over the same stand-in for the core as the Stores' screenshots. Each
+// picture is one test, named as its file, and shows only the part its guide speaks of.
+
+import { writeFileSync } from 'node:fs';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { WhisperModelId, WhisperModelInfo } from '../../src/lib/types';
+import { FakeCore } from '../style/fakeCore';
+import { openSettings, press, settle, startsWith, type Operator } from '../style/operator';
+import { CONTENT } from './content';
+import {
+	at,
+	caption,
+	HAS_KEY,
+	history,
+	levels,
+	open,
+	scrollToTop,
+	start,
+	SUBTITLES,
+	translation,
+	webp,
+	WHISPER_READY
+} from './stage';
+
+const say = CONTENT.en;
+
+interface Box {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+async function save(page: Page, clip?: Box) {
+	const png = await page.screenshot({ clip, animations: 'disabled', caret: 'hide' });
+	writeFileSync(`docs/assets/guides/${test.info().title}.webp`, await webp(page, png));
+}
+
+async function shoot(app: Operator, clip?: () => Promise<Box>) {
+	await settle(app);
+	// No focus ring: the window is shown as a mouse leaves it.
+	await app.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+	await save(app.page, await clip?.());
+}
+
+const box = async (part: Locator): Promise<Box> => {
+	const found = await part.boundingBox();
+	if (!found) throw new Error('nothing to show');
+	return found;
+};
+
+/** As wide as `column`, from the top of `first` to the bottom of `last`. */
+async function between(column: Locator, first: Locator, last: Locator, margin = 14): Promise<Box> {
+	const [{ x, width }, top, bottom] = await Promise.all([box(column), box(first), box(last)]);
+	const y = Math.max(0, top.y - margin);
+	return { x, y, width, height: bottom.y + bottom.height + margin - y };
+}
+
+/** Tall enough for a whole column, so that nothing has to be scrolled to. */
+const tall = (page: Page) => page.setViewportSize({ width: 1200, height: 2000 });
+
+const rail = (page: Page) => page.locator('aside.rail');
+const section = (page: Page, heading: string) =>
+	rail(page).locator('section', { has: page.getByRole('heading', { name: heading }) });
+const dialog = (page: Page, name: string) => page.getByRole('dialog', { name });
+
+const model = (id: WhisperModelId, bytes: number, installed: boolean): WhisperModelInfo => ({
+	id,
+	bytes,
+	installed,
+	downloading: false,
+	downloadedBytes: 0,
+	inUse: false
+});
+
+test('whisper-download', async ({ page }) => {
+	const app = await open(
+		page,
+		'en',
+		{ ...SUBTITLES, whisperModel: 'base' },
+		{ prepare: (core) => core.handle('whisper_models', () => [model('base', 59_707_625, false)]) }
+	);
+	await shoot(app);
+});
+
+test('application-capture', async ({ page }) => {
+	const app = await open(
+		page,
+		'en',
+		{ ...SUBTITLES, systemCapture: { kind: 'application', process: null } },
+		{
+			prepare(core) {
+				WHISPER_READY(core);
+				core.handle('list_applications', () => ({
+					supported: true,
+					applications: [
+						{ process: { pid: 4120, createdAt: '1' }, name: 'Firefox' },
+						{ process: { pid: 5236, createdAt: '1' }, name: 'Zoom Workplace' }
+					]
+				}));
+			}
+		}
+	);
+	await shoot(app);
+});
+
+/** *Transcribe a recording*, with a file chosen. */
+async function recording(page: Page) {
+	const app = await open(page, 'en', SUBTITLES, {
+		prepare(core) {
+			core.handle('whisper_models', () => [
+				model('base', 59_707_625, true),
+				model('small', 190_085_487, true),
+				model('turbo', 574_041_195, false)
+			]);
+			core.handle('choose_recording', () => ({
+				name: 'Community gardens — annual seminar.m4a',
+				durationMs: 2_710_000
+			}));
+		}
+	});
+	await press(page, 'button', app.t.recording.open);
+	await expect(dialog(page, app.t.recording.title)).toBeVisible();
+	return app;
+}
+
+test('recording', async ({ page }) => {
+	const app = await recording(page);
+	await shoot(app, () => box(dialog(page, app.t.recording.title)));
+});
+
+test('recording-progress', async ({ page }) => {
+	const app = await recording(page);
+	const { core, t } = app;
+	await press(page, 'button', t.recording.start);
+	await expect.poll(() => core.callsTo('start_session').length).toBe(1);
+	await core.emit('status', { state: 'connecting', origin: 'system' });
+	await core.emit('status', { state: 'running', origin: 'system' });
+	for (const [i, text] of say.talk.entries())
+		await core.emit('caption', caption('system', 4 + i * 9, text));
+	for (const [seconds, reachedMs] of [
+		[60, 400_000],
+		[150, 1_065_000]
+	]) {
+		await at(page, seconds);
+		await core.emit('whisper-progress', {
+			origin: 'system',
+			pendingMs: 28_000,
+			finalizing: false,
+			reachedMs
+		});
+	}
+	// Down to the end of the text: the rest of the window is empty.
+	const text = await box(page.getByText(say.talk[3]));
+	await shoot(app, async () => ({ x: 0, y: 0, width: 1200, height: text.y + text.height + 32 }));
+});
+
+test('language-picker', async ({ page }) => {
+	await tall(page);
+	const app = await open(page, 'en', translation('en'), { prepare: HAS_KEY });
+	const languages = rail(page).locator('[role="combobox"]').first();
+	await languages.focus();
+	await languages.fill('eng');
+	await settle(app);
+	const step = section(page, app.t.rail.step.roomReads);
+	await save(page, await between(rail(page), step, step));
+});
+
+test('names-and-terms', async ({ page }) => {
+	await tall(page);
+	const app = await open(
+		page,
+		'en',
+		translation('en', {
+			glossary: ['UNESCO', 'Université Joseph Ki-Zerbo', 'IWAC', 'Ouagadougou', 'Bayreuth', 'DAAD']
+		}),
+		{ prepare: HAS_KEY }
+	);
+	const terms = page.getByRole('button', { name: startsWith(app.t.rail.glossary.heading) });
+	if ((await terms.getAttribute('aria-expanded')) === 'false') await terms.dispatchEvent('click');
+	await expect(terms).toHaveAttribute('aria-expanded', 'true');
+	const step = section(page, app.t.rail.step.roomReads);
+	await shoot(app, () => between(rail(page), step, step));
+});
+
+test('overlay-positions-notice', async ({ page }) => {
+	await tall(page);
+	const app = await open(page, 'en', translation('en', { source: 'both' }), { prepare: HAS_KEY });
+	await start(app, app.t.preflight.start.translate, ['system', 'microphone']);
+	await levels(app, ['system', 'microphone']);
+	await press(page, 'button', app.t.overlayNotice.openLabel);
+	await page.getByLabel(app.t.overlayNotice.field).fill(say.notice);
+	const heading = page.getByRole('heading', {
+		name: app.t.overlayControls.heading,
+		exact: true
+	});
+	const last = page.getByRole('button', { name: startsWith(app.t.overlayControls.captionStyle) });
+	await shoot(app, () => between(rail(page), heading, last));
+});
+
+test('transcript-marker', async ({ page }) => {
+	const app = await open(page, 'en', translation('en', { source: 'both' }), { prepare: HAS_KEY });
+	const { t, core } = app;
+	await start(app, t.preflight.start.translate, ['system', 'microphone']);
+	await at(page, 60);
+	for (const [i, text] of say.talk.entries())
+		await core.emit(
+			'caption',
+			caption('system', 10 + i * 9, text, { sourceText: say.spoken.talk[i] })
+		);
+	await press(page, 'tab', t.stage.view.transcript);
+	await at(page, 114);
+	await press(page, 'button', t.marker.add);
+	await page.getByLabel(t.marker.field).fill(say.marker);
+	await page.getByLabel(t.marker.field).press('Enter');
+	await at(page, 131);
+	await core.emit('caption', caption('microphone', 118, say.question.caption));
+	await core.emit('caption', caption('system', 125, say.answer.caption, { final: false }));
+	await press(page, 'button', t.transcript.exportMenu);
+	const stage = page.locator('main.stage');
+	const last = page.getByText(say.answer.caption);
+	await shoot(app, async () => {
+		const shown = await between(stage, stage, last, 24);
+		return { ...shown, y: shown.y + 24, height: shown.height - 24 };
+	});
+});
+
+test('transcript-history', async ({ page }) => {
+	const app = await open(page, 'en', SUBTITLES, {
+		prepare(core) {
+			WHISPER_READY(core);
+			core.handle('list_history', () => history('en'));
+		},
+		stored: { 'transcript.historyEnabled': 'true' }
+	});
+	await openSettings(app, app.t.history.heading);
+	await press(page, 'button', startsWith(say.sessions[0]));
+	await shoot(app, () => box(dialog(page, app.t.settings.heading)));
+});
+
+test('reading-settings', async ({ page }) => {
+	const app = await open(page, 'en', SUBTITLES, {
+		prepare: WHISPER_READY,
+		stored: { 'overlay.captionLayout': 'stable', 'overlay.cleanSpeech': 'true' }
+	});
+	await openSettings(app, app.t.design.reading);
+	await shoot(app, () => box(dialog(page, app.t.settings.heading)));
+});
+
+test('spending-guard', async ({ page }) => {
+	const app = await open(page, 'en', SUBTITLES, {
+		prepare: WHISPER_READY,
+		stored: {
+			'guard.idlePauseMinutes': '15',
+			'guard.costWarningUsd': '5',
+			'guard.durationWarningHours': '2'
+		}
+	});
+	await openSettings(app, app.t.design.app);
+	await scrollToTop(page, app.t.window.heading);
+	await shoot(app, () => box(dialog(page, app.t.settings.heading)));
+});
+
+test('zoom-captions-dialog', async ({ page }) => {
+	await page.setViewportSize({ width: 1200, height: 1000 });
+	const app = await open(
+		page,
+		'en',
+		translation('en', { source: 'both', secondTargetLanguage: 'fr' }),
+		{ prepare: HAS_KEY }
+	);
+	await start(app, app.t.preflight.start.translate, ['system', 'microphone']);
+	await press(page, 'button', app.t.zoom.button);
+	const zoom = dialog(page, app.t.zoom.title);
+	await expect(zoom).toBeVisible();
+	await page
+		.getByLabel(app.t.zoom.link)
+		.fill('https://wmcc.zoom.us/closedcaption?id=0&ns=U3RvcmU&expire=0&signature=example');
+	await shoot(app, () => box(zoom));
+});
+
+/** The overlay's own window, `height` pixels high. */
+async function overlay(page: Page, height: number, stored: Record<string, string>) {
+	await page.setViewportSize({ width: 1280, height });
+	await page.addInitScript((pairs) => {
+		for (const [key, value] of Object.entries(pairs)) localStorage.setItem(key, value);
+	}, stored);
+}
+
+/** The overlay as it is over a light slide. */
+async function shootOverSlide(page: Page) {
+	await page.evaluate(() => document.fonts.ready);
+	const { width, height } = page.viewportSize()!;
+	const strip = await page.screenshot({ omitBackground: true, animations: 'disabled' });
+	await page.setViewportSize({ width: width + 80, height: height + 64 });
+	await page.goto('about:blank');
+	await page.setContent(
+		`<body style="margin: 32px 40px; background: #f3f1ea"><img alt="" width="${width}" src="data:image/png;base64,${strip.toString('base64')}">`
+	);
+	await page.locator('img').evaluate((img: HTMLImageElement) => img.decode());
+	await save(page);
+}
+
+test('stable-reading-overlay', async ({ page }) => {
+	const core = await FakeCore.install(page, 'overlay');
+	await overlay(page, 204, {
+		'overlay.captionLayout': 'stable',
+		'overlay.scrimOpacity': '0.92',
+		'overlay.fontSize': '34'
+	});
+	await page.goto('/overlay/');
+	await core.emit('status', { state: 'running', origin: 'system' });
+	for (const [i, text] of say.slide.captions.entries())
+		await core.emit('caption', caption('system', 10 + i * 9, text));
+	await expect(page.locator('.captions')).toContainText(say.slide.captions[1].slice(-12));
+	await shootOverSlide(page);
+});
+
+test('two-languages-overlay', async ({ page }) => {
+	// Four rows, from the captions the page shows by itself where there is no core.
+	await overlay(page, 270, { 'overlay.fontSize': '34' });
+	await page.goto('/overlay/?language=bilingual-both');
+	await expect(page.locator('.captions .name')).toHaveText(['Remote', 'Room']);
+	await shootOverSlide(page);
+});

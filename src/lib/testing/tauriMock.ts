@@ -12,16 +12,19 @@ import { clearMocks, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { emit } from '@tauri-apps/api/event';
 import type { InvokeArgs, InvokeOptions } from '@tauri-apps/api/core';
 import { vi } from 'vitest';
-import { IDLE_CORE, type CommandHandler } from './idleCore';
+import { IDLE_CORE, numberRuns, type CommandHandler } from './idleCore';
 
 export interface TauriMock {
 	/** Every command the window invoked, in order. Event plumbing is not included. */
 	readonly calls: readonly { cmd: string; args: Record<string, unknown> }[];
+	/** The newest run's number. */
+	readonly run: number;
 	/** The arguments of each call to `cmd`, in order. */
 	callsTo(cmd: string): Record<string, unknown>[];
 	/** Answer `cmd` with `handler` from now on. */
 	handle(cmd: string, handler: CommandHandler): void;
-	/** Emit an event as the core does, once the window has subscribed to it. */
+	/** Emit an event as the core does, once the window has subscribed to it. What comes from a run
+	 *  carries the newest one's number, unless `payload` gives another. */
 	emit(event: string, payload?: unknown): Promise<void>;
 	/** Take the mock down. Unmount the component first: its teardown unsubscribes through it. */
 	dispose(): Promise<void>;
@@ -38,6 +41,7 @@ type TauriGlobals = {
 export function mockTauri(label = 'operator'): TauriMock {
 	const handlers = new Map(Object.entries(IDLE_CORE));
 	const calls: { cmd: string; args: Record<string, unknown> }[] = [];
+	const runs = numberRuns();
 	const subscribers = new Map<string, number>();
 
 	mockWindows(label);
@@ -45,7 +49,7 @@ export function mockTauri(label = 'operator'): TauriMock {
 		(cmd, payload) => {
 			const args = (payload ?? {}) as Record<string, unknown>;
 			calls.push({ cmd, args });
-			return handlers.get(cmd)?.(args) ?? null;
+			return runs.answer(cmd, () => handlers.get(cmd)?.(args)) ?? null;
 		},
 		{ shouldMockEvents: true }
 	);
@@ -68,6 +72,9 @@ export function mockTauri(label = 'operator'): TauriMock {
 
 	return {
 		calls,
+		get run() {
+			return runs.newest;
+		},
 		callsTo: (cmd) => calls.filter((call) => call.cmd === cmd).map((call) => call.args),
 		handle(cmd, handler) {
 			handlers.set(cmd, handler);
@@ -76,7 +83,7 @@ export function mockTauri(label = 'operator'): TauriMock {
 			await vi.waitFor(() => {
 				if (!subscribers.get(event)) throw new Error(`nothing listens for "${event}" yet`);
 			});
-			await emit(event, payload);
+			await emit(event, runs.mark(event, payload));
 		},
 		async dispose() {
 			// A page unsubscribes in a promise chain after it unmounts; let that finish against

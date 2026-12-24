@@ -24,12 +24,13 @@
 	} from '#lib/captionLayout.js';
 	import { readFlag } from '#lib/persisted.js';
 	import { captionCssVars } from '#lib/captionColour.js';
-	import { captionFaceStack } from '#lib/captionFont.js';
+	import { captionFaceStack, loadCaptionFont } from '#lib/captionFont.js';
 	import { isLocale, locale, t } from '#lib/i18n/index.js';
 	import { isTargetLanguage } from '#lib/languages.js';
 	import { api, on, isTauri } from '#lib/tauri.js';
 	import { listenAll } from '#lib/coreEvents.js';
 	import {
+		LANES,
 		trackOf,
 		type OverlayConfig,
 		type Lane,
@@ -50,7 +51,10 @@
 		width: initial.width,
 		showOriginal: readFlag(SHOW_ORIGINAL_KEY)
 	});
-	const placement = createOverlayPlacement();
+	/** The second overlay, on another display: the same page, opened by the core at this address
+	 *  (`placement/second.rs`). */
+	const second = new URLSearchParams(window.location.search).has('second');
+	const placement = createOverlayPlacement(api, second);
 
 	// The whole appearance as one value, replaced by each push. The reading settings in it are
 	// handed on to `captions`, which needs them to lay its lines out.
@@ -101,8 +105,11 @@
 	// from the caption.
 	const showSpeakers = $derived(speakers.length > 1);
 	// With two caption languages each row says which one it is, as a code: at projector distance
-	// a language's name would crowd the caption. A row on its own needs neither.
-	const showCodes = $derived(lines.length > 1 && lines.some((line) => line.lane === 1));
+	// a language's name would crowd the caption. A row on its own needs neither, nor do rows in
+	// the one language this display shows.
+	const showCodes = $derived(
+		captions.only === undefined && lines.length > 1 && lines.some((line) => line.lane === 1)
+	);
 	function rowLanguage(line: { origin: Origin; lane: Lane; detectedLanguage?: string }) {
 		const override = trackLanguages?.[trackOf(line.origin, line.lane)];
 		// `null`: the engine writes the language it hears, which only the line can say.
@@ -146,18 +153,10 @@
 		};
 		measure();
 		let mounted = true;
-		void document.fonts.ready.then(() => {
-			if (mounted) fontsLoaded += 1;
-		});
-		const fontsChanged = () => {
-			fontsLoaded += 1;
-		};
-		document.fonts.addEventListener('loadingdone', fontsChanged);
 		window.addEventListener('resize', measure);
 		const cleanup = () => {
 			mounted = false;
 			window.removeEventListener('resize', measure);
-			document.fonts.removeEventListener('loadingdone', fontsChanged);
 			captions.dispose();
 		};
 
@@ -206,10 +205,12 @@
 				// Checked again here, whatever the operator window did: plain text, one line,
 				// bounded. Absent clears it, as every push carries the whole of it.
 				notice = normalizeNotice(cfg.notice);
-				if (typeof cfg.interactive === 'boolean')
+				const own = second ? cfg.second : cfg;
+				captions.setOnly(LANES.find((lane) => lane === own?.lane));
+				if (typeof own?.interactive === 'boolean')
 					placement.setInteractive(
-						cfg.interactive,
-						typeof cfg.moveExitsSeen === 'number' ? cfg.moveExitsSeen : undefined
+						own.interactive,
+						typeof own.moveExitsSeen === 'number' ? own.moveExitsSeen : undefined
 					);
 			})
 		]);
@@ -227,6 +228,19 @@
 			cleanup();
 			events.stop();
 		};
+	});
+
+	// The font is there before the first caption, a space standing for plain Latin text, and a
+	// caption with other letters is fitted again once theirs has loaded.
+	const written = $derived(
+		notice || lines.map((line) => `${line.lead} ${line.text} ${line.original}`).join(' ') || ' '
+	);
+	$effect(() => {
+		void loadCaptionFont(document.fonts, captionFace, written)
+			.then((loaded) => {
+				if (loaded) fontsLoaded += 1;
+			})
+			.catch(() => {});
 	});
 
 	// What the operator window is told about the fit, so its size control does not say 38 px
@@ -395,7 +409,7 @@
 	.stable .captions {
 		top: 0;
 		bottom: auto;
-		background: var(--caption-scrim-strong);
+		background: var(--caption-scrim);
 	}
 	/* The window itself is transparent (Tauri transparent:true). Nothing here may paint a
 	   full-window background in audience view — the scrim is the only ink, and only while
@@ -415,9 +429,8 @@
 		cursor: move;
 	}
 
-	/* The backing fade is the container's own background, so it is exactly as tall as the
-	   captions plus the padded fade-out above them — a light veil the slide shows through,
-	   not a band that blanks its lower half. The text shadow carries the legibility. */
+	/* The backing is the container's own background, so it is exactly as tall as the captions
+	   plus the padding above them, where it fades out. */
 	.captions {
 		position: absolute;
 		left: 0;
@@ -433,14 +446,13 @@
 		/* The audience view only. Move-mode chrome stays on the app's own face: it is this
 		   operator's interface, not the thing being projected. */
 		font-family: var(--caption-face);
-		/* Operator-chosen, and the shape is the point: strongest at the bottom edge, thinner
-		   where the text sits, gone at the top. Moving the opacity scales all three stops
-		   together, so the veil never becomes a band with an edge. */
+		/* Whole behind every row, whatever their number: a backing that thinned toward the top
+		   let a white slide through the upper rows. Only the padding above the first row fades,
+		   so the band has no hard edge over the slide. */
 		background: linear-gradient(
 			to top,
-			var(--caption-scrim-strong) 0%,
-			var(--caption-scrim-mid) 55%,
-			var(--caption-scrim-none) 100%
+			var(--caption-scrim) calc(100% - var(--top-pad)),
+			var(--caption-scrim-none)
 		);
 	}
 	/* Centred like cinema subtitles, beside up to two columns of labels: who is speaking, then
@@ -511,8 +523,8 @@
 		line-height: 1;
 		letter-spacing: var(--tracking-caps);
 		text-transform: uppercase;
-		/* A finished caption's ink and halo: the backing is thin where the top row sits, and over
-		   a bright slide a fainter label was lost there. Its size and capitals set it apart. */
+		/* A finished caption's ink and halo: over a bright slide a fainter label was lost. Its
+		   size and capitals set it apart. */
 		color: var(--caption-ink-final);
 		text-shadow:
 			0 1px 3px var(--caption-halo-tight),

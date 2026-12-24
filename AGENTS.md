@@ -37,7 +37,8 @@ packaging. This file and the docs win where they differ, and every rule here hol
   includes `emit`) or core window permissions (they take any window's label); it gets
   overlay-only commands that act on the overlay alone.
 - **Providers are called from Rust only.** Keys stay in Credential Manager or the Keychain and
-  never reach the renderer, logs or the transcript; the CSP keeps `connect-src 'self'`.
+  never reach the renderer, logs or the transcript; the CSP's `connect-src` allows the app itself
+  and Tauri's own channel to the core (`ipc:`, `http://ipc.localhost`), and nothing else.
 - **Errors cross as `{ id, detail? }`.** The core names the failure in `errors.rs`; the
   interface words it in the catalogues ([docs/localization.md](docs/localization.md)).
 - **Types are written on both sides** (`src-tauri/src/types.rs` and `src/lib/types.ts`).

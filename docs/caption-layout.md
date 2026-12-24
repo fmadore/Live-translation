@@ -6,9 +6,12 @@ update and which filler words are hidden on screen.
 *Inspired by [issue #77](https://github.com/fmadore/Live-translation/issues/77), with thanks to
 @valentinrabot for the responsive-layout suggestion.*
 
+**Settings → Reading → Caption layout** shows the three layouts side by side, each drawn as it
+sets its lines.
+
 ## Fit window
 
-**Settings → Reading → Caption layout → Fit window** is the default layout, and Settings stays
+**Fit window** is the default layout, and Settings stays
 accessible while a session runs. Making the overlay wider fits more words per line; making it
 taller reveals more recent context. Font size stays fixed, captions stay bottom-aligned with
 margins, and the newest words always take priority when space tightens.
@@ -29,11 +32,11 @@ overlay in a strip along the bottom of the primary display, as **Snap to bottom*
 
 For operators who switch between displays or room layouts mid-event (for instance, projector bottom
 and laptop top), **Save position…** under the overlay controls in the live rail and **Settings →
-Captions** stores up to six named placements (`overlay.presets` in local storage). Clicking any
-saved position moves the overlay immediately without entering move mode or reloading a meeting
-profile; saving again under the same name updates that preset in place.
+Captions** stores up to six named placements. Clicking any saved position moves the overlay
+immediately without entering move mode or reloading a meeting profile; saving again under the same
+name updates it.
 
-![Saved overlay positions (Projector bottom, Laptop top), Save position, and the Notice on the overlay controls in the running rail.](assets/guides/overlay-positions-notice.png)
+![Saved overlay positions (Projector bottom, Laptop top), Save position, and the Notice on the overlay controls in the running rail.](assets/guides/overlay-positions-notice.webp)
 
 When both sources have visible captions, system audio sits above the microphone with origin labels
 and shares the available height; a single visible source uses the full strip without a label. If
@@ -63,18 +66,14 @@ naturally. Once the area fills, the viewport advances one complete rendered line
 there is no continuous centring, animated scrolling, or moving caret. Earlier turns keep the
 same colour, so finishing a turn does not appear to move the reading point.
 
-This mode keeps the session's caption context in memory, including during pauses; Stop
-clears it. Once 180 lines have scrolled out of view, the oldest are dropped at the start of a
-rendered line, keeping 60 hidden lines; cutting only at a line start means no line already on
-screen re-wraps. A single turn that streams for minutes is bounded too, as Fit window and
-Compact bound theirs: past 12,000 characters only its newest 10,000 to 12,000 are laid out,
-cut at a word, with no context before them (`stableTurnTail`). The cut moves in 2,000-character
-steps rather than with every word, and lands thousands of characters above the lines on
-screen, so those keep their wrap. The two sources remain independent and share the window.
-Resizing, changing fonts, adding a second source, or provider corrections can still reflow text.
+This mode keeps the session's caption context in memory, including during pauses. When the session
+ends, its last lines stay for the reading pause below, then clear. The oldest lines are dropped once
+they are far out of view, without moving those on the screen. The two sources remain independent and
+share the window. Resizing, changing fonts, adding a second source, or provider corrections can still
+reflow text.
 The backing is even across the reading area, so top-aligned text is readable over light content.
 
-![Stable reading on the overlay over a light slide: three left-aligned lines of English captions on an even dark backing.](assets/guides/stable-reading-overlay.png)
+![Stable reading on the overlay over a light slide: three lines of English captions, aligned on the left, on an even dark backing.](assets/guides/stable-reading-overlay.webp)
 
 ## Hide filler words
 
@@ -101,7 +100,7 @@ While the option is on, **Settings → Reading** shows the active list under it
 word, including the built-in ones, add words one at a time, and use **Reset to defaults**. Each
 change reaches the overlay at once, without restarting the session.
 
-![Settings, Reading tab: Caption layout set to Stable reading, Hide filler words on with its word list (um, uh, erm, hmm, euh, heu), an Add a word field and Reset to defaults.](assets/guides/reading-settings.png)
+![Settings, Reading tab: the three caption layouts, each with a drawing and a sentence, Stable reading chosen, then Hide filler words on, with its word list (um, uh, erm, hmm, euh, heu) and an Add a word field.](assets/guides/reading-settings.webp)
 
 - **Whole words only.** A listed word matches only between spaces or punctuation, in any
   script and without regard to case; `eh` never matches inside `ehé`. It is removed wherever it
@@ -113,8 +112,7 @@ change reaches the overlay at once, without restarting the session.
   per-language lists are not supported. The list holds up to 100 words of up to 40 characters.
 - **Languages written without spaces.** In Chinese, Japanese and Thai captions a listed word is
   removed only when it stands alone between spaces or punctuation.
-- **Storage.** Nothing is stored while the list is the built-in one. A customised list is saved
-  as JSON under `overlay.fillerWords`; an emptied list is saved as `[]` and removes nothing.
+- **An empty list hides nothing.** **Reset to defaults** brings the built-in words back.
 
 The option and the list are kept after a relaunch and stay in step with the live controls. The
 list is not part of the appearance: resetting the appearance switches the option off but keeps
@@ -123,24 +121,18 @@ the list, and meeting profiles do not store it.
 ## Original speech under translations
 
 Settings → Reading → **Show the original speech under translations** adds a smaller (0.6×),
-dimmed line under each translated caption, for people following the speaker's own language.
-It is the current turn's source text, fitted by the same measured tail search as the caption,
-two lines when the row has room for them and one otherwise. Like the caption, it reaches that
-search as at most its last 12,000 characters, cut at a word. It is left out of Stable reading —
+dimmed line under each translated caption, for people following the speaker's own language: two lines
+when the row has room for them, and one otherwise. It is left out of Stable reading —
 a second, separately scrolling language under one flowing paragraph would be two things to read
 at once — and subtitles have no separate original to show. Snap to bottom makes room for one
-line of it per row. Off by default. The browser preview shows it on the remote row when the
-setting is on.
+line of it per row. Off by default.
 
 ## A notice instead of the captions
 
 During a break the operator can show one line on the overlay in place of the captions
-([usability](usability.md#notice-on-the-overlay)). It is set like a finished caption, centred,
-at the size one caption row would have in the strip (`fitRows` with one row), and
-`fitNoticeFont` shrinks it until the whole line fits the strip's height, down to the 12 px
-floor rows have; below that it is clipped as a row would be. A notice is never cut with an
-ellipsis like a caption: it is short and read whole. While it is up, the overlay reports no fit
-to the operator window, since no caption rows are drawn.
+([meeting controls](usability.md#notice-on-the-overlay)). It is set like a finished caption, centred,
+and shrinks, down to 12 px, until the whole line fits the strip. A notice is never cut with an
+ellipsis like a caption: it is short and read whole.
 
 ## Two caption languages
 
@@ -149,30 +141,36 @@ language, the first above the second, in the order remote-first, room-second. Ea
 labelled with its language code — `FR`, `EN` — since a language's name would crowd the caption
 at projector distance. When both sources are on screen, each speaker's two rows are held
 together: the source name appears once, centred on the pair beside a thin rule, and the space
-between the two speakers is wider than the space between one speaker's languages (26 px and
-10 px, or 9 px and 3 px in a strip too shallow for the chosen size). All the captions centre on
-the same line, whatever the width of the labels beside them. Each row is marked up with its
-own language. The original speech, when shown, goes under the first language only: the second
-comes from the same speech. Snap to bottom sizes the strip for up to four rows. `?language=bilingual`
-previews it in a browser, and `?language=bilingual-both` previews both sources in both
-languages: four rows.
+between the two speakers is wider than the space between one speaker's languages. All the captions
+centre on the same line, whatever the width of the labels beside them. The original speech, when
+shown, goes under the first language only: the second comes from the same speech. Snap to bottom
+sizes the strip for up to four rows. With a second display, each language can have
+[its own](#captions-on-a-second-display).
 
-![The overlay with two speakers, each captioned in French and English: the names Remote and Room each stand once beside a rule, with the two languages of that speaker next to it.](assets/guides/two-languages-overlay.png)
+![The overlay with two speakers, each captioned in French and English: the names Remote and Room each stand once beside a rule, with the two languages of that speaker next to it.](assets/guides/two-languages-overlay.webp)
 
-## Fitting cost
+## Captions on a second display
 
-Fit window hands the fitting search up to 12,000 characters of context, and every probe is a
-synchronous layout. The search starts from the tail the region could possibly show
-(`captionReach`: two rows of slack, glyphs a fifth of the line height wide) and falls back to
-the whole text only if even that tail fits, so the result is unchanged. In headless Chromium at
-1500 px wide and 38 px with 12,000 characters of context, this took the median fit from 4.1 ms
-to 0.7 ms per caption per source. Line height is read once per font.
+*From 2.7.0.*
 
-The same 12,000 characters (`CAPTION_TAIL_CHARS` in `captionLayout.ts`) bound everything else
-that streams with a turn: the current turn in Fit window, its original speech, and the operator
-window's live stage, which shows the newest part of each current turn and its original rather
-than laying a turn of several minutes out again on every interim. The transcript keeps every
-word.
+For a projector and a second screen, or one screen for each language, turn on **Settings → Captions
+→ Captions on a second display**. A second overlay opens along the bottom of a display the first one
+is not on. It shows the same captions in the same look and size, and notices, **Hide overlay** and
+**Show overlay** apply to both. It is off by default, and switching it off removes it.
+
+- **Languages.** With [two caption languages](#two-caption-languages), **Caption language on each
+  display** shows both languages on both displays, or one on each: the first language on the first
+  overlay and the second on the other, or the other way round. A display with one language shows no
+  language codes. While a source is [continued with
+  Whisper](local-whisper.md#when-a-cloud-engine-stops-continue-with-whisper), which writes one
+  language, both displays show all there is.
+- **Placement.** **Move second overlay**, in Settings and in the live rail, moves and resizes it with
+  the same handles, buttons and keys as the first. Where you lock it is remembered for each display
+  arrangement, separately from the first overlay. The app never puts both on one display; you can, by
+  dragging the second one there. Saved positions and meeting profiles are for the first overlay only.
+- **A display that goes away.** The second overlay goes with its display and comes back with it. It
+  also makes way when the first overlay has to move to the only display left. While no other display
+  is free, the settings and the live rail say so, and the first overlay shows both languages.
 
 ## Recent context and the transcript
 
@@ -184,47 +182,15 @@ shortened so their newest characters still fit.
 In Fit window and Compact, captions clear after the [reading pause](#reading-pace-and-preview),
 and clearing also removes that source's reading context. This is a live-caption view, not a
 scrolling transcript viewer. The full operator transcript and exported files are unaffected by
-overlay trimming or expiry. No additional audio capture, provider request, disk history or
-telemetry is introduced.
-
-## Release verification
-
-Repeat this matrix against the current release's x64 and ARM64 MSIX packages. The last recorded
-browser and native pass was for 1.2.4 (14 September 2026).
-
-| Check | Expected result |
-| --- | --- |
-| Clean preferences | Fit window is selected; compact width is hidden. |
-| Wider, same height and font | Longer lines use the available width without horizontal clipping. |
-| Taller, same width and font | More available recent context is visible; newest words remain visible. |
-| Shrink and enlarge again | Oldest words disappear first; retained context returns when space permits. |
-| Short turns and long continuous speech | Recent short turns accumulate; long text remains bounded and responsive. |
-| Microphone, system, then Both | Each source works alone; simultaneous rows remain labelled and fit together. |
-| One source expires | Its row clears; the other source gains the available space. |
-| Long words, URLs, punctuation and emoji | No horizontal overflow or broken Unicode in shortened tokens. |
-| Caption fonts at 20, 38 and 96px | Text refits after size/typeface changes; no partly clipped lines. |
-| Windows scaling | Check 100%, 150%, 200% display scaling and moving between monitors with different DPI. |
-| Compact and reset | Width is adjustable only in Compact; switching retains it; reset returns to Fit window. |
-| Relaunch | Layout and appearance persist; the fresh session does not resurrect old captions. |
-| Placement and locking | Move/resize, Enter, Escape and click-through still work; the move-mode preview stays readable over a white slide (1.6.1); Done in the operator window marks the overlay placed (1.7.0). |
-| Placement across launches | Placed on the projector, it reopens there; launched without the projector it opens fully on the laptop, and with the projector reconnected it is back on it. With the laptop at 150% and the projector at 100%, the size is kept, not scaled. No visible jump from the centre at launch. |
-| Display changes while running (#137) | With the overlay on the projector, unplug the projector without quitting: within a couple of seconds the overlay is fully on the laptop, and **Move overlay** shows it there, draggable. Plug the projector back in: the overlay returns to its projector placement. Repeat with the overlay hidden (it stays hidden, then shows on the laptop), in move mode (Escape leaves it on the laptop), with a projector to the left of or above the laptop, and by switching Windows projection mode (Win+P: PC screen only, Extend, Second screen only). A running session keeps captioning throughout. |
-| Idle and export | Existing fade-out works; full transcript remains available and exports correctly. |
-| Stable reading, long session | Past 180 hidden lines the context trims with no visible re-wrap; changing Hide filler words or its word list changes the live turn and new captions only. |
-| English and French | Labels, keyboard access and layout choice work in both the rail and settings. |
-| Light/dark content | Current text and dimmed history remain readable over slides and video calls. |
-
-The built-in demo provides a free first check. Use live speech for continuous long-turn,
-two-source and meeting tests; those use the operator's chosen provider and account.
-See [accessibility](accessibility.md#release-checklist-manual-on-windows) and the
-[release handoff](store-updates.md) for the remaining release gates.
+overlay trimming or expiry, and this history is never written to disk.
 
 ## Reading pace and preview
 
 Fit window and Compact keep finished captions for a configurable **2–30 seconds** (default
 4 seconds). This is a per-source reading pause after its latest completed caption, not a
 minimum display time that delays new speech. Unfinished, stalled text still expires after
-3 seconds. Stable reading keeps its session-long context, bounded as described above.
+3 seconds. Stable reading keeps its session-long context, bounded as described above, and
+gives the last lines of a session the same pause.
 
 **Immediate** is the default. **Steadier** presents the most recent interim hypothesis
 every 450 ms per source, without waiting indefinitely for silence. Final text and turn

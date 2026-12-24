@@ -5,6 +5,22 @@ A clearer window, steadier sessions and dictation, and Mistral subtitles on **Vo
 [review of the whole app](https://github.com/fmadore/Live-translation/blob/main/docs/app-review-2026-12-21.md)
 on 21 December 2026. Saved setups, profiles and transcripts carry over unchanged.
 
+## Download
+
+| Your computer | Recommended | Or a file from this page |
+| --- | --- | --- |
+| **Windows 11**, Intel or AMD | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) | [Installer](https://github.com/fmadore/Live-translation/releases/download/v2.6.0/Live.Translation_2.6.0_x64-setup.exe), or the [MSI](https://github.com/fmadore/Live-translation/releases/download/v2.6.0/Live.Translation_2.6.0_x64_en-US.msi) for a PC you manage |
+| **Windows 11**, ARM (Snapdragon) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) | None: both installers are made for Intel and AMD |
+| **macOS 15 or later**, Apple silicon | [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754), or `brew install --cask fmadore/tap/live-translation` | [Disk image](https://github.com/fmadore/Live-translation/releases/download/v2.6.0/Live.Translation_2.6.0_aarch64.dmg), signed and notarised |
+| **Linux**, x64 | | [.deb](https://github.com/fmadore/Live-translation/releases/download/v2.6.0/Live.Translation_2.6.0_amd64.deb) for Debian and Ubuntu, [.rpm](https://github.com/fmadore/Live-translation/releases/download/v2.6.0/Live.Translation_2.6.0_x86_64.rpm) for Fedora, or for any other distribution, openSUSE included, the [AppImage](https://github.com/fmadore/Live-translation/releases/download/v2.6.0/Live.Translation_2.6.0_amd64.AppImage) |
+
+The two stores offer a new version once they have approved it, some days after this page. The Windows
+installers and the Linux packages are not signed, so Windows shows a warning first:
+[installing, step by step](https://live-translation.frederickmadore.com/installing.html).
+
+The `.msixbundle` and `.msix` files listed under *Assets* are for the Microsoft Store, which signs
+them. They are not for installing: Windows refuses them.
+
 ## A clearer window
 
 - **Start says what it waits for.** While Start is greyed out, a short reason sits beside it, such
@@ -71,23 +87,3 @@ on 21 December 2026. Saved setups, profiles and transcripts carry over unchanged
   Mac, the Dock and log-out question, the translated menu, the new screens and an output that
   changes during a session; on Windows, a Bluetooth headset connected during a session; and the
   two-speaker overlay on a projector.
-
-## Downloads
-
-- **Windows:** for the Microsoft Store, upload
-  [Live.Translation_2.6.0.msixbundle](https://github.com/fmadore/Live-translation/releases/download/v2.6.0/Live.Translation_2.6.0.msixbundle),
-  with native x64 and ARM64 packages at version **2.6.0.0**; the Store signs accepted packages.
-  The separate MSIX files are for per-architecture testing, and the EXE and MSI installers for
-  installing outside the Store (they are unsigned).
-- **macOS 15 or later, Apple silicon:** install from the
-  [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754) (once 2.6.0
-  passes review), via Homebrew (`brew install --cask fmadore/tap/live-translation`), or download
-  `Live.Translation_2.6.0_aarch64.dmg`, signed with the developer's Developer ID and notarised by
-  Apple.
-- **Linux, x64:** `Live.Translation_2.6.0_amd64.deb`,
-  `Live.Translation_2.6.0_x86_64.rpm` or `Live.Translation_2.6.0_amd64.AppImage` (unsigned);
-  [installing](https://live-translation.frederickmadore.com/linux.html#installing).
-
-The [release handoff](https://github.com/fmadore/Live-translation/blob/main/docs/store-updates.md#release-260-handoff)
-and [Mac App Store notes](https://github.com/fmadore/Live-translation/blob/main/docs/mac-app-store.md)
-record the package checks and the Store submission steps.

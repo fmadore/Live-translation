@@ -279,6 +279,21 @@ describe('session history', () => {
 			endedAt: '2026-09-19T10:01:00.000Z'
 		});
 	});
+	it('names a recording’s record after the file, and measures it by its lines', async () => {
+		const { disk, history } = setup();
+		const recording = { name: 'interview.mp3', durationMs: 2_710_000 };
+		history.begin({ ...options, provider: 'whisper', mode: 'transcribe', recording }, start, id);
+		// Twenty seconds of work, and 12 minutes into the recording.
+		const later = new Date(start.getTime() + 20_000);
+		history.append({ ...line, startMs: 700_000, endMs: 720_000 }, later);
+		await history.finish(later);
+		expect(decodeSession(disk.get(id)!, id)).toMatchObject({
+			title: 'interview.mp3',
+			durationMs: 720_000,
+			endedAt: later.toISOString()
+		});
+	});
+
 	it('keeps consecutive sessions separate, including queued writes', async () => {
 		const s = setup();
 		s.history.begin(options, start, id);

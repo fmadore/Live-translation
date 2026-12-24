@@ -31,6 +31,8 @@ mod segment;
 pub mod spool;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tiny_model;
 pub(crate) mod vad;
 
 use anyhow::{Result, ensure};

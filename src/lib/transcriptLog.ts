@@ -3,8 +3,9 @@
 
 import { derived, get, writable } from 'svelte/store';
 import { cleanMarkerLabel, isDirty, newestDocumentId, NOTHING_SAVED } from './document';
-import { sessionHistory } from './history';
-import { options } from './preferences';
+import { historyEnabled, historyError, historyRevision, sessionHistory } from './history';
+import { recovery } from './recovery';
+import { runSetup } from './run';
 import { noteActivity } from './sourceActivity';
 import { providerDetectsLanguage } from './providers';
 import { laneCount, laneLanguage, trackLane, trackOf } from './types';
@@ -74,6 +75,23 @@ export const transcriptDirty = derived(
 	([lines, marks, saved]) => isDirty(lines, saved, marks)
 );
 
+/** Highest id restored from a recovery copy. A restored document keeps the ids of the run that
+ *  crashed, which this run may have given to lines of its own: what the history says of them is
+ *  not about these. */
+let restoredId = NOTHING_SAVED;
+
+/** True while closing would lose text: something in the log is neither in a file the operator
+ *  saved nor, with History on and none of its writes failing, in the history. The save badge and
+ *  Clear go by `transcriptDirty` all the same, as the operator may want a file elsewhere. */
+export const transcriptAtRisk = derived(
+	[transcript, markers, savedLineId, historyEnabled, historyError, historyRevision],
+	([lines, marks, saved, keeping, failure]) => {
+		const kept = ({ id }: { id: number }) =>
+			id <= saved || (keeping && !failure && id > restoredId && sessionHistory.holds(id));
+		return !(lines.every(kept) && marks.every(kept));
+	}
+);
+
 /** Record a successful write: everything logged up to now — the lines, and the markers that
  *  were written with them — is on disk at `path`. */
 export function markTranscriptSaved(
@@ -93,8 +111,8 @@ const pending: Partial<Record<Track, Caption>> = {};
 let nextLineId = 1;
 let transcriptTimeOffset = 0;
 
-/** A caption as the log line it becomes, on the document's timeline. `setup` is the current
- *  options, read once by the caller rather than once per field. */
+/** A caption as the log line it becomes, on the document's timeline. `setup` is the run's, read
+ *  once by the caller rather than once per field. */
 function toLine(c: Caption, id: number, setup: StartOptions): TranscriptLine {
 	return {
 		id,
@@ -104,6 +122,8 @@ function toLine(c: Caption, id: number, setup: StartOptions): TranscriptLine {
 		...(c.lane ? { lane: c.lane } : {}),
 		// With two caption languages, each line says which it is in; see `TranscriptLine`.
 		...(laneCount(setup) === 2 ? { language: laneLanguage(setup, c.lane ?? 0) } : {}),
+		...(setup.provider === 'ondevice' ? { played: 'demo' } : {}),
+		...(setup.recording ? { played: 'recording' } : {}),
 		// The committed caption's own interval: the turn's start, and the moment this text
 		// was the last thing the provider had to say about it.
 		startMs: c.startMs === undefined ? undefined : c.startMs + transcriptTimeOffset,
@@ -128,7 +148,7 @@ export function loggedLanguage(line: { id: number; language?: TargetLanguage }) 
 
 function commit(c: Caption) {
 	if (!c.text.trim()) return;
-	const setup = get(options);
+	const setup = get(runSetup);
 	const line = toLine(c, nextLineId++, setup);
 	const language = trackLanguage(setup, trackOf(c.origin, c.lane)) ?? c.detectedLanguage;
 	if (language) lineLanguages.set(line.id, language);
@@ -151,7 +171,7 @@ function inFlight(captions: Partial<Record<Track, Caption>>): Caption[] {
  * draws these lines, subscribes; Copy reads it once with `get()` when pressed (review E4).
  */
 export const inFlightLines = derived([currentCaptions, transcript, markers], ([captions]) => {
-	const setup = get(options);
+	const setup = get(runSetup);
 	return inFlight(captions).map((c, i) => toLine(c, nextLineId + i, setup));
 });
 
@@ -232,18 +252,27 @@ export function endTranscriptSession(at?: Date): Promise<void> {
 	return sessionHistory.finish(at);
 }
 
-/** The transcript's part of `beginSession`: close the previous run's record and open this
- *  one's, without discarding already finalized lines. */
-export function beginTranscriptRun(sessionOptions: StartOptions) {
-	void endTranscriptSession();
+/** The transcript's part of `beginSession`: open the run's record, without discarding already
+ *  finalized lines. Only a recording's transcript is a document of its own, so that its times are
+ *  the recording's; its dialog has asked about the one on screen. */
+export function beginTranscriptRun(sessionOptions: StartOptions, elapsedMs: number) {
+	// One that has lasted already is taken up again, and what is there is its own.
+	if (sessionOptions.recording && !elapsedMs) {
+		clearTranscript();
+		// The copy kept against a crash is of what was there.
+		void recovery.clear().catch(() => {});
+	}
 	trackEngines.set({});
 	detectedLanguages.set({});
 	sessionHistory.begin(sessionOptions);
-	// Retried/new sessions append to one document without resetting its cue timeline.
-	transcriptTimeOffset = Math.max(
+	// Retried/new sessions append to one document without resetting its cue timeline. The last
+	// lines in it can be this run's own, restored to a window reloaded `elapsedMs` into it. A
+	// recording's are timed by the file.
+	const end = Math.max(
 		get(transcript).reduce((end, line) => Math.max(end, line.endMs ?? 0), 0),
 		get(markers).reduce((end, marker) => Math.max(end, marker.atMs), 0)
 	);
+	transcriptTimeOffset = sessionOptions.recording ? 0 : Math.max(0, end - elapsedMs);
 }
 
 /** Clear both finalized and in-flight transcript state, and the saved marker with them —
@@ -266,9 +295,10 @@ export function clearTranscript() {
  *  above the snapshot so a later run cannot collide with them. */
 export function restoreTranscript(lines: TranscriptLine[], restored: TranscriptMarker[] = []) {
 	lineLanguages.clear();
+	restoredId = newestDocumentId(lines, restored);
 	transcript.set(lines);
 	markers.set(restored);
 	savedLineId.set(NOTHING_SAVED);
 	savedPath.set('');
-	nextLineId = Math.max(nextLineId, newestDocumentId(lines, restored) + 1);
+	nextLineId = Math.max(nextLineId, restoredId + 1);
 }

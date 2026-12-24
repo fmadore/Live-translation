@@ -28,7 +28,7 @@
 //!
 //! The decisions are pure (`Guard`, no Tauri, a clock passed in) and tested here; `EchoGuard`
 //! is the app's copy, which every caption passes through on its way out of the core
-//! (`Events::caption` for `AppHandle`), and which emits under its lock, so a withdrawal can
+//! (`session::run::RunEvents`), and which emits under its lock, so a withdrawal can
 //! never overtake the caption it withdraws. Words are split once, as a caption grows, and only
 //! the last `TAIL` of a turn are kept with their pairs, so the work under that lock does not
 //! grow with a turn's length.
@@ -38,8 +38,9 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
+use crate::session::RunEvents;
 use crate::sync::lock;
 use crate::types::{AudioLevel, Caption, Origin};
 use crate::whisper::reconcile::unspaced;
@@ -750,42 +751,42 @@ impl EchoGuard {
         lock(&self.0).level(level.source, level.rms, Instant::now());
     }
 
-    /// Pass `caption` on through `deliver`, or what the guard makes of it.
-    pub fn filter(
-        &self,
-        app: &AppHandle,
-        caption: &Caption<'_>,
-        deliver: fn(&AppHandle, &Caption<'_>),
-    ) {
+    /// Deliver `caption`, or what the guard makes of it.
+    pub fn filter(&self, events: &RunEvents, caption: &Caption<'_>) {
         let mut guard = lock(&self.0);
         let outcome = guard.caption(caption, Instant::now());
         for early in &outcome.before {
-            deliver(app, &early.as_caption());
+            events.deliver(&early.as_caption());
         }
         if outcome.pass {
-            deliver(app, caption);
+            events.deliver(caption);
         }
+        let started = guard.started;
         drop(guard);
         if let Some(wake) = outcome.wake {
-            let app = app.clone();
+            let events = events.clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep_until(wake.into()).await;
-                let Some(state) = app.try_state::<EchoGuard>() else {
+                let Some(state) = events.app.try_state::<EchoGuard>() else {
                     return;
                 };
                 let mut guard = lock(&state.0);
+                // What it holds since the next start is that run's, and must carry its number.
+                if guard.started != started {
+                    return;
+                }
                 for line in guard.due(Instant::now()) {
-                    deliver(&app, &line.as_caption());
+                    events.deliver(&line.as_caption());
                 }
             });
         }
     }
 
     /// The session has ended: commit what is still held, before its Idle goes out.
-    pub fn finish(&self, app: &AppHandle, deliver: fn(&AppHandle, &Caption<'_>)) {
+    pub fn finish(&self, events: &RunEvents) {
         let mut guard = lock(&self.0);
         for line in guard.finish() {
-            deliver(app, &line.as_caption());
+            events.deliver(&line.as_caption());
         }
     }
 }

@@ -3,10 +3,10 @@
 	import {
 		activityTimes,
 		micLevel,
-		options,
 		originState,
 		originStates,
 		runningSince,
+		runSetup,
 		systemLevel
 	} from './stores';
 	import { activity } from './liveActivity';
@@ -32,7 +32,7 @@
 	);
 	const id = $props.id();
 	function sourceName(origin: Origin): string {
-		return $options.provider === 'ondevice' ? $t.stage.origin.demo : $t.stage.origin[origin];
+		return $runSetup.provider === 'ondevice' ? $t.stage.origin.demo : $t.stage.origin[origin];
 	}
 	// What a screen reader is told: only a source that has gone wrong — an error, audio with
 	// no captions for 15 seconds, or sound playing that the system keeps from being recorded. The visible labels flip on every three-second gap in speech,

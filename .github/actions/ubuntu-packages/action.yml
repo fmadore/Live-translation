@@ -1,0 +1,43 @@
+name: Ubuntu packages
+description: >-
+  Installs packages with apt-get, with a time limit and a new try for the part that waits for a
+  server. It takes about forty seconds; one day the mirror nearest the runners sent 54 kB/s, and
+  the job was cut off after forty minutes of it.
+
+inputs:
+  packages:
+    description: The packages, separated by spaces.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Download and install the packages
+      shell: bash
+      env:
+        INPUT: ${{ inputs.packages }}
+      run: |
+        read -ra packages <<< "$INPUT"
+        # apt's own time-outs are for a server that sends nothing, not for a slow one.
+        limited() { sudo timeout --kill-after=10s "$@"; }
+
+        downloaded=no
+        for try in 1 2 3; do
+          # The image also lists repositories that nothing here comes from: Microsoft's has answered
+          # 403, which fails the update though every list this needs is there. The download decides.
+          limited 2m apt-get update || echo "::warning::apt-get update did not finish (try $try)."
+          if limited 4m apt-get install -y --download-only "${packages[@]}"; then
+            downloaded=yes
+            break
+          fi
+          echo "::warning::The packages did not download in time (try $try)."
+          # The runner's list of mirrors starts with that nearest one. Without it, Ubuntu's own.
+          sudo sed -i '/azure\./d' /etc/apt/apt-mirrors.txt || true
+        done
+        if [ "$downloaded" = no ]; then
+          echo "::error::The packages could not be downloaded."
+          exit 1
+        fi
+
+        # Nothing left to wait for, and no limit: dpkg must not be stopped half-way.
+        sudo apt-get install -y "${packages[@]}"

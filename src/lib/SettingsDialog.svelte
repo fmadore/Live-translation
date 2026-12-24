@@ -12,6 +12,7 @@
 	import OverlayMoveButton from './OverlayMoveButton.svelte';
 	import OverlayPresets from './OverlayPresets.svelte';
 	import ReadingPreferences from './ReadingPreferences.svelte';
+	import SecondOverlaySetting from './SecondOverlaySetting.svelte';
 	import TranscriptHistory from './TranscriptHistory.svelte';
 	import KeyboardHelp from './KeyboardHelp.svelte';
 	import GlobalShortcutsSetting from './GlobalShortcutsSetting.svelte';
@@ -121,8 +122,9 @@
 					<!-- Placement mode is the preview: the overlay stands a sample caption in, set in
 					     whatever is chosen above. Same button and same labels as the pre-flight
 					     check, because it is the same thing being done. -->
-					<OverlayMoveButton wording="place" wide disabled={browserMode} />
+					<OverlayMoveButton wide disabled={browserMode} />
 					<OverlayPresets disabled={browserMode} />
+					<SecondOverlaySetting disabled={browserMode} />
 				</div>
 			{:else if tab === 'reading'}
 				<ReadingPreferences />
@@ -279,6 +281,11 @@
 	}
 	.settings > :global(*) {
 		flex-shrink: 0;
+	}
+	/* A menu or a stepper as wide as the panel puts its value a screen away from its label. */
+	.settings :global(:is(.ui-field, .ui-stepper)),
+	.settings > .rail-section > :global(:is(.ui-select, .ui-tool.wide)) {
+		max-width: 26rem;
 	}
 	.kicker {
 		flex: 0 0 auto;

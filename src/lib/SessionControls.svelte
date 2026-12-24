@@ -3,7 +3,7 @@
 	import { t } from './i18n';
 	import ToolButton from './ui/ToolButton.svelte';
 	import { ariaKeyShortcut, keyLabel } from './shortcuts';
-	import { isRunning, options } from './stores';
+	import { isRunning, options, run } from './stores';
 
 	let {
 		busy,
@@ -11,7 +11,6 @@
 		startReason = '',
 		rehearseDisabled,
 		dictateDisabled = false,
-		dictating = false,
 		paused,
 		onStart,
 		onRehearse,
@@ -27,8 +26,6 @@
 		startReason?: string;
 		rehearseDisabled: boolean;
 		dictateDisabled?: boolean;
-		/** The running session is a quick dictation to clipboard. */
-		dictating?: boolean;
 		/** The running session is paused. */
 		paused: boolean;
 		onStart: () => void;
@@ -47,6 +44,8 @@
 	const dictateKeys = $derived(keyLabel('toggleDictate', $t.keys));
 	const ariaDictateKeys = ariaKeyShortcut('toggleDictate');
 	const pauseKeys = $derived(keyLabel('togglePause', $t.keys));
+
+	const dictating = $derived($run.kind === 'dictation');
 
 	const reasonId = $props.id();
 
@@ -70,15 +69,65 @@
 	// Start, Rehearse and Dictate make way for Stop and Pause (or Cancel) as a run begins, and
 	// the other way round as it ends, so the button the keyboard was on is removed and focus
 	// falls to the page. Noted before the swap reaches the DOM, and handed to the counterpart
-	// once it is there: Stop after a start, Start after a stop. Only when focus was on one of
-	// these, so a run ending by itself never pulls the keyboard out of the setup or a transcript.
+	// once it is there: Stop after a start, Start after a stop, Stop & copy after a dictation's
+	// Resume. Only when focus was on one of these, so a run ending by itself never pulls the
+	// keyboard out of the setup or a transcript.
 	$effect.pre(() => {
 		const running = $isRunning;
+		void paused;
 		const held = untrack(() => [startEl, rehearseEl, dictateEl, stopEl, pauseEl, cancelDictateEl]);
-		if (!held.some((button) => button !== null && button === document.activeElement)) return;
-		void tick().then(() => (running ? stopEl : startEl)?.focus());
+		const focused = held.find((button) => button !== null && button === document.activeElement);
+		if (!focused) return;
+		void tick().then(() => {
+			if (!focused.isConnected) (running ? stopEl : startEl)?.focus();
+		});
 	});
 </script>
+
+<!-- Pausing keeps the session, its clock and its transcript: only the caption engine is let go, so
+     a coffee break or a video clip is not billed. The label says what a press does, Pause or
+     Resume, so it is not also a toggle: Narrator read a pressed "Resume" as "Resume, toggle
+     button, pressed". In a dictation Stop & copy keeps the green. -->
+{#snippet pauseButton()}
+	<ToolButton
+		variant={paused && !dictating ? 'primary' : 'ghost'}
+		size="lg"
+		bind:element={pauseEl}
+		disabled={busy}
+		aria-keyshortcuts={ariaKeyShortcut('togglePause')}
+		onclick={onPause}
+	>
+		{#if paused}
+			<svg
+				width="0.875rem"
+				height="0.875rem"
+				viewBox="0 0 24 24"
+				fill="currentColor"
+				aria-hidden="true"
+			>
+				<path d="M8 5.5l11 6.5-11 6.5z" />
+			</svg>
+		{:else}
+			<svg
+				width="0.875rem"
+				height="0.875rem"
+				viewBox="0 0 24 24"
+				fill="currentColor"
+				aria-hidden="true"
+			>
+				<rect x="6" y="5" width="4" height="14" rx="1.2" /><rect
+					x="14"
+					y="5"
+					width="4"
+					height="14"
+					rx="1.2"
+				/>
+			</svg>
+		{/if}
+		{paused ? $t.rail.resume : $t.rail.pause}
+		<span class="shortcut" aria-hidden="true">{pauseKeys}</span>
+	</ToolButton>
+{/snippet}
 
 <!-- Start and Stop live in the window's one bar, so they stay in the same place while setup,
      captions and transcripts scroll underneath.
@@ -113,6 +162,9 @@
 			{busy ? $t.rail.stopping : $t.dictation.stopAndCopy}
 			<span class="shortcut" aria-hidden="true">{dictateKeys}</span>
 		</ToolButton>
+		<!-- No Pause in a dictation, which is short; the spending guard or the Pause key may have
+		     paused it, though. -->
+		{#if paused}{@render pauseButton()}{/if}
 		{#if onCancelDictate}
 			<ToolButton
 				variant="ghost"
@@ -148,51 +200,10 @@
 			>
 				<rect x="6" y="6" width="12" height="12" rx="2" />
 			</svg>
-			{busy ? $t.rail.stopping : $t.rail.stop}
+			{busy ? $t.rail.stopping : $run.kind === 'recording' ? $t.recording.stop : $t.rail.stop}
 			<span class="shortcut" aria-hidden="true">{keys}</span>
 		</ToolButton>
-		<!-- Pausing keeps the session, its clock and its transcript: only the caption engine is
-		     let go, so a coffee break or a video clip is not billed. The label says what a
-		     press does, Pause or Resume, so it is not also a toggle: Narrator read a pressed
-		     "Resume" as "Resume, toggle button, pressed". -->
-		<ToolButton
-			variant={paused ? 'primary' : 'ghost'}
-			size="lg"
-			bind:element={pauseEl}
-			disabled={busy}
-			aria-keyshortcuts={ariaKeyShortcut('togglePause')}
-			onclick={onPause}
-		>
-			{#if paused}
-				<svg
-					width="0.875rem"
-					height="0.875rem"
-					viewBox="0 0 24 24"
-					fill="currentColor"
-					aria-hidden="true"
-				>
-					<path d="M8 5.5l11 6.5-11 6.5z" />
-				</svg>
-			{:else}
-				<svg
-					width="0.875rem"
-					height="0.875rem"
-					viewBox="0 0 24 24"
-					fill="currentColor"
-					aria-hidden="true"
-				>
-					<rect x="6" y="5" width="4" height="14" rx="1.2" /><rect
-						x="14"
-						y="5"
-						width="4"
-						height="14"
-						rx="1.2"
-					/>
-				</svg>
-			{/if}
-			{paused ? $t.rail.resume : $t.rail.pause}
-			<span class="shortcut" aria-hidden="true">{pauseKeys}</span>
-		</ToolButton>
+		{@render pauseButton()}
 	{:else}
 		<ToolButton
 			variant="primary"
@@ -319,7 +330,8 @@
 		pointer-events: none;
 	}
 	/* The key as secondary text: the button's own colour and face, set off by a hairline of
-	   that colour so it reads as a note on the action rather than part of its name. */
+	   that colour so it reads as a note on the action rather than part of its name. The bar
+	   drops it when it runs out of room (`OperatorToolbar.svelte`). */
 	.shortcut {
 		margin-left: var(--space-1);
 		padding-left: var(--space-2);
@@ -328,14 +340,6 @@
 		font-size: var(--type-caption);
 		font-weight: 500;
 		white-space: nowrap;
-	}
-	/* Once the bar can no longer hold it on one line — a narrow window, or a large Windows text
-	   size, since the query is in `em` — the printed key goes and the buttons keep their room.
-	   It is still announced, and still listed under Settings → App → Keyboard shortcuts. */
-	@container window (max-width: 48em) {
-		.shortcut {
-			display: none;
-		}
 	}
 	/* A contrast theme greys a `disabled` button by itself, but not an `aria-disabled` one. */
 	@media (forced-colors: active) {

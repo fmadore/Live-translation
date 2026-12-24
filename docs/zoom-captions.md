@@ -3,9 +3,8 @@
 Send live captions straight into a Zoom meeting's built-in caption bar, so attendees turn
 captions on in Zoom with nothing to install. This uses Zoom's third-party closed-captioning
 interface, documented in
-[Zoom's support article](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0060368)
-(available since 1.12.0; see [release notes](release-1.12.0.md) and
-[live verification](#live-verification)).
+[Zoom's support article](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0060368).
+It works with a free (Basic) Zoom account, tried in a meeting on 27 October 2026.
 
 Sharing sends **caption text only**. Audio capture and engine setup stay unchanged: use a
 microphone for the room, system or application audio for remote participants, and either a
@@ -38,7 +37,7 @@ page.
 4. Click **Send test caption** to post one test line to the meeting and confirm delivery.
 5. **Attendees** turn captions on with **Show Captions** (or **CC**) in their own Zoom controls.
 
-![The Captions in Zoom dialog: the three setup steps, the step-by-step guide link, the masked Caption link (API token) field with Show link toggle, caption language and source options, Show captions on this screen too, Not sharing and Start sharing.](assets/guides/zoom-captions-dialog.png)
+![The Captions in Zoom dialog: the three setup steps, the step-by-step guide link, the masked Caption link (API token) field with its Show link button, the caption language, the sources to share, Show captions on this screen too, Not sharing and Start sharing.](assets/guides/zoom-captions-dialog.webp)
 
 You can start sharing before or during a caption session, and it stays active across Stop and
 Start until you click **Stop sharing** or quit the app. To switch languages or sources, stop
@@ -58,7 +57,9 @@ Ctrl+Shift+O, without affecting Zoom sharing.
 | Refused | Zoom returned 401, 403 or 404: the link expired, was revoked or was copied incompletely. Copy a new API token. |
 | Cannot reach Zoom | No connection, a timeout or a Zoom server error. Each new caption tries again. |
 
-Captions that cannot be delivered in time are counted as skipped.
+A caption that Zoom has not taken after about 5 seconds, or that has waited for 15, is counted as
+skipped, so that attendees see current speech after an outage rather than a delayed backlog. A slow
+or unreachable Zoom never delays the overlay, the transcript or your exports.
 
 ## What is sent, and when
 
@@ -83,47 +84,16 @@ Only finalised text is sent, so attendees never see shifting interim hypotheses:
 Each Zoom caption is capped at 120 characters, split between sentences where possible and between
 words otherwise. Newlines become spaces.
 
-Only one caption language goes to a meeting: the language selected when sharing starts. The app
-omits Zoom's undocumented `lang` parameter because Zoom reportedly displays all posted languages
-simultaneously rather than letting attendees pick one.
-
-## Delivery
-
-- Every caption carries Zoom's sequence number `seq`, incrementing from the last accepted caption.
-  Retries reuse the same number. If a caption is dropped, the app queries Zoom for the latest
-  accepted sequence number before sending the next one.
-- Requests time out after 3 seconds. Retryable failures (400, 403, 405, 408, 429, 500, 502, 503,
-  504 and network errors) retry with randomised exponential backoff for about 5 seconds; all other
-  errors give up immediately.
-- At most 64 captions queue for delivery, and any caption still waiting after 15 seconds is
-  skipped so attendees see current speech after an outage rather than a delayed backlog.
-- Delivery runs on its own background task: a slow or unreachable Zoom endpoint never delays
-  audio capture, the overlay, the transcript or exports.
+Only one caption language goes to a meeting: the language selected when sharing starts. Zoom
+reportedly shows every language it is sent at once rather than letting attendees pick one.
 
 ## Limits
 
 - Breakout rooms (`subconfid` links), Zoom Rooms and running Zoom's built-in automatic or
   translated captions alongside manual captions have not been tested.
-- Zoom documents no line or character limit for its caption bar; the 120-character cap follows
-  Microsoft's guidance for Teams and may be adjusted after live testing.
+- Zoom documents no line or character limit for its caption bar; the cap of 120 characters follows
+  Microsoft's guidance for Teams.
 - Users on Zoom's developer forum report a delay of 15 seconds or more before a meeting's first
   caption appears.
 - Whether shared captions appear in Zoom's saved transcript or cloud recording has not been
   verified.
-
-## Live verification
-
-Tested in a real meeting on 27 October 2026 on a free (Basic) Zoom account: the caption API token
-is available on Basic accounts and captions arrived in Zoom's caption bar. The remaining checks
-below are open for recording with the Zoom client version, account type and date:
-
-- [x] Host setup on a Basic (free) account (27 October 2026).
-- [ ] Host setup on a licensed account.
-- [ ] Start check against a meeting that has not started, one in progress, and an expired link.
-- [ ] Attendees on Windows, macOS, mobile and the web client see captions with accents and
-      right-to-left scripts intact.
-- [ ] Reading pace: how many lines Zoom's caption bar displays and whether 120 characters reads
-      comfortably.
-- [ ] End-to-end delay from overlay to Zoom's caption bar with local Whisper and a cloud engine.
-- [ ] Pause and resume, Stop and Start while sharing, Wi-Fi dropout recovery, and a long meeting.
-- [ ] Interaction with Zoom's built-in captions and with another manual captioner.

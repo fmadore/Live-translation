@@ -425,16 +425,11 @@ impl std::fmt::Display for Failure {
 /// a bounded request, no redirect, and a User-Agent that is the app's name and version and
 /// nothing else. GitHub refuses a request without one.
 fn client(timeout: Duration) -> reqwest::Result<Client> {
-    let builder = Client::builder()
-        // Plain HTTP exists only for the tests' loopback server.
-        .https_only(cfg!(not(test)))
+    crate::http::builder()
         .timeout(timeout)
         .redirect(reqwest::redirect::Policy::none())
-        .user_agent(concat!("LiveTranslation/", env!("CARGO_PKG_VERSION")));
-    // A developer's own proxy setting must not intercept the tests' loopback server.
-    #[cfg(test)]
-    let builder = builder.no_proxy();
-    builder.build()
+        .user_agent(concat!("LiveTranslation/", env!("CARGO_PKG_VERSION")))
+        .build()
 }
 
 /// The fields of GitHub's release object that matter here.
@@ -495,12 +490,6 @@ pub(crate) fn installed_from_github() -> bool {
 #[cfg(target_os = "linux")]
 pub(crate) fn installed_from_github() -> bool {
     !Path::new("/.flatpak-info").exists()
-}
-
-/// No other system has a release to be told about.
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-pub(crate) fn installed_from_github() -> bool {
-    false
 }
 
 #[cfg(windows)]
@@ -585,8 +574,8 @@ pub async fn skip_update_version(app: AppHandle) -> Result<UpdateStatus, AppErro
     blocking(app, |updates, cx| updates.skip(cx)).await
 }
 
-/// Open the release page of the version on offer in the default browser. No argument, for the
-/// reason `open_support_page` takes none: the page is built here, from the version number.
+/// Open the release page of the version on offer in the default browser. No argument, so the
+/// interface cannot choose the address (`links.rs`): it is built here, from the version number.
 #[tauri::command]
 pub async fn open_release_page(app: AppHandle) -> Result<(), AppError> {
     let page = blocking(app, |updates, cx| updates.release_page(cx)).await?;
@@ -596,5 +585,5 @@ pub async fn open_release_page(app: AppHandle) -> Result<(), AppError> {
             "no newer version is on offer",
         ));
     };
-    blocking::run(move || crate::support::open(&page)).await?
+    blocking::run(move || crate::links::open(&page)).await?
 }

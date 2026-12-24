@@ -251,3 +251,13 @@ describe('where a model id breaks', () => {
 		expect(modelIdParts('')).toEqual(['']);
 	});
 });
+
+describe('the published rates', () => {
+	it.each(PROVIDERS)('%s has a day it was checked exactly when it has a rate', (provider) => {
+		const { hourlyRate, rateChecked, priceUrl } = PROVIDER_META[provider];
+		expect(rateChecked === null).toBe(hourlyRate === null);
+		// A free engine has no prices to look up; DeepL does not publish its own.
+		expect(priceUrl === null).toBe(hourlyRate === null || provider === 'deepl');
+		if (rateChecked) expect(new Date(rateChecked).toISOString().slice(0, 10)).toBe(rateChecked);
+	});
+});

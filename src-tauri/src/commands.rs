@@ -11,14 +11,20 @@
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::audio::list_input_devices;
+use crate::audio::recording::{self, ChosenRecording};
 use crate::blocking;
+use crate::deepl;
 use crate::errors::{AppError, id};
 use crate::ondevice::{self, OnDeviceReadiness};
 use crate::overlay::{self, OVERLAY_LABEL};
+use crate::placement::second::SecondOverlay;
 use crate::secrets;
-use crate::session::{SessionManager, capture_lost};
+use crate::session::{SessionManager, capture_lost, deepl_api_base};
 use crate::textscale;
-use crate::types::{AudioDevice, AudioSource, Provider, SourceSwitch, StartOptions, events};
+use crate::types::{
+    AudioDevice, AudioSource, CurrentRun, DeepLVocabulary, OfRun, Provider, Recording,
+    SourceSwitch, StartOptions, events,
+};
 
 #[tauri::command]
 pub async fn list_microphones() -> Result<Vec<AudioDevice>, AppError> {
@@ -33,6 +39,22 @@ pub async fn list_outputs() -> Result<Vec<AudioDevice>, AppError> {
 #[tauri::command]
 pub async fn has_api_key(provider: Provider) -> Result<bool, AppError> {
     blocking::run_as(id::KEYCHAIN, move || secrets::has_api_key(provider)).await
+}
+
+/// The glossaries and spoken terms in the operator's DeepL account, for the setup to offer.
+#[tauri::command]
+pub async fn deepl_vocabulary() -> Result<DeepLVocabulary, AppError> {
+    let key = blocking::run_as(id::KEYCHAIN, || {
+        secrets::has_api_key(Provider::DeepL)?
+            .then(|| secrets::resolve_api_key(Provider::DeepL))
+            .transpose()
+    })
+    .await?
+    .ok_or_else(|| AppError::complete(id::DEEPL_NO_KEY))?;
+    secrets::check_plan(Provider::DeepL, &key).map_err(|_| paid_plan_required())?;
+    deepl::vocabulary(&deepl_api_base(), &key)
+        .await
+        .map_err(|error| AppError::with(id::DEEPL_VOCABULARY, error))
 }
 
 #[tauri::command]
@@ -70,12 +92,25 @@ pub async fn ondevice_readiness(app: AppHandle) -> Result<OnDeviceReadiness, App
     blocking::run_or(id::DEMO_UNAVAILABLE, move || ondevice::readiness(&app)).await
 }
 
+/// Ask for a recording to caption, and look into it. The window learns its name and its length,
+/// and gives them back to `start_session`; where the file is stays here. `None` when the dialog is
+/// cancelled. `kind` says what the dialog lists.
+#[tauri::command]
+pub async fn choose_recording(
+    window: tauri::WebviewWindow,
+    chosen: State<'_, ChosenRecording>,
+    kind: String,
+) -> Result<Option<Recording>, AppError> {
+    let file = blocking::run(move || recording::choose(window, kind)).await??;
+    Ok(file.map(|file| chosen.set(file)))
+}
+
 #[tauri::command]
 pub async fn start_session(
     app: AppHandle,
     manager: State<'_, SessionManager>,
     options: StartOptions,
-) -> Result<(), AppError> {
+) -> Result<u64, AppError> {
     // Checked before anything is stopped or opened, and given its own sentence: "the session
     // could not be started" would not tell the operator that no retry can help on this PC.
     if options.provider.is_local_whisper() {
@@ -228,9 +263,17 @@ pub fn discard_whisper_pending(manager: State<'_, SessionManager>) {
 pub async fn stop_session(
     app: AppHandle,
     manager: State<'_, SessionManager>,
-) -> Result<(), AppError> {
-    manager.stop(&app).await;
-    Ok(())
+) -> Result<Option<u64>, AppError> {
+    Ok(manager.stop(&app).await)
+}
+
+/// The run going on, or nothing, for an operator window that was reloaded during it. The operator
+/// window's alone: it answers with the setup, and the overlay has no use for a run.
+#[tauri::command]
+pub async fn current_run(
+    manager: State<'_, SessionManager>,
+) -> Result<Option<OfRun<CurrentRun>>, AppError> {
+    Ok(manager.current_run().await)
 }
 
 /// Start level-only capture from the preflight so the operator can confirm a source is
@@ -270,38 +313,41 @@ pub async fn stop_audio_test(
 /// never steals clicks from the slides; disabled by "Move overlay" in the operator window
 /// so the overlay can be dragged and resized into place. The overlay itself may only restore
 /// click-through (`enabled == true`), enforcing the boundary documented in `capabilities/overlay.json`.
+/// `second`: which overlay the operator window means. An overlay means itself.
 #[tauri::command]
 pub async fn set_overlay_click_through(
-    app: AppHandle,
     window: tauri::WebviewWindow,
     enabled: bool,
+    second: Option<bool>,
 ) -> Result<(), AppError> {
-    if !enabled && window.label() == OVERLAY_LABEL {
+    if !enabled && overlay::is_overlay(window.label()) {
         return Err(AppError::with(
             id::OVERLAY_WINDOW,
             "The caption overlay may only restore click-through",
         ));
     }
-    if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
-        win.set_ignore_cursor_events(enabled)
-            .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))?;
-        // Click-through and no-activate go together: while captioning the overlay must never
-        // take focus, but in move mode it has to in order to be dragged.
-        overlay::set_no_activate(&win, enabled);
-    }
+    let win = overlay::meant(&window, second)?;
+    win.set_ignore_cursor_events(enabled)
+        .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))?;
+    // Click-through and no-activate go together: while captioning the overlay must never
+    // take focus, but in move mode it has to in order to be dragged.
+    overlay::set_no_activate(&win, enabled);
     Ok(())
 }
 
 /// The overlay's side of the conversation with the operator window: sent on as
-/// `events::OVERLAY_STATE`. Overlay-only. It replaces the overlay's own `emit`, which could
-/// send any event under any name; see `overlay::OverlayState`.
+/// `events::OVERLAY_STATE`, with which overlay it is. Overlay-only. It replaces the overlay's own
+/// `emit`, which could send any event under any name; see `overlay::OverlayState`.
 #[tauri::command]
 pub async fn report_overlay_state(
-    app: AppHandle,
+    window: tauri::WebviewWindow,
     state: overlay::OverlayState,
 ) -> Result<(), AppError> {
+    let window = overlay::itself(window)?;
+    let state = state.said_by(window.label());
     // Broadcast, like every other core event; see the comment in `lib.rs`.
-    app.emit(events::OVERLAY_STATE, state)
+    window
+        .emit(events::OVERLAY_STATE, state)
         .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))
 }
 
@@ -309,24 +355,23 @@ pub async fn report_overlay_state(
 /// `start_dragging`, which takes any window's label: the overlay may move itself and nothing
 /// else.
 #[tauri::command]
-pub async fn start_overlay_drag(app: AppHandle) -> Result<(), AppError> {
-    if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
-        win.start_dragging()
-            .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))?;
-    }
-    Ok(())
+pub async fn start_overlay_drag(window: tauri::WebviewWindow) -> Result<(), AppError> {
+    overlay::itself(window)?
+        .start_dragging()
+        .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))
 }
 
+/// Show or hide the captions, on every overlay there is.
 #[tauri::command]
-pub async fn show_overlay(app: AppHandle, visible: bool) -> Result<(), AppError> {
+pub async fn show_overlay(
+    app: AppHandle,
+    second: State<'_, SecondOverlay>,
+    visible: bool,
+) -> Result<(), AppError> {
     if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
-        let r = if visible { win.show() } else { win.hide() };
-        r.map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))?;
-        if visible {
-            overlay::raise(&win);
-        }
+        overlay::show(&win, visible)?;
     }
-    Ok(())
+    second.show(&app, visible).await
 }
 
 /// The operator's Windows text-scale factor, asked for once as the window boots.

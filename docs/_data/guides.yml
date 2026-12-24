@@ -1,9 +1,15 @@
 # The user guides, in the order the home page lists them (docs/index.html, section #guides).
 # _layouts/default.html calls a page in this list a guide and lists the others at its foot.
 # Adding a guide: add it here and to the home page's Guides section, with the same words.
+- page: installing.md
+  title: Installing and updating
+  blurb: Which file to download, what Windows and macOS ask, the first start, and removing the app.
 - page: local-whisper.md
   title: Offline captions with Whisper and Cohere
   blurb: Whisper and Cohere models, languages, offline English translation, GPU acceleration and cloud fallback.
+- page: recordings.md
+  title: Transcribing a recording
+  blurb: Turn an audio or video file into a transcript with times, on your computer, for free.
 - page: application-capture.md
   title: Capturing one application
   blurb: Isolate a single app's audio instead of captioning the whole system.
@@ -15,7 +21,7 @@
   blurb: Alibaba Cloud Model Studio API key (Singapore region) for 60 languages.
 - page: usability.md
   title: Meeting controls and profiles
-  blurb: Pause, two caption languages, spending guard, profiles and shortcuts.
+  blurb: Pause, quick dictation, two caption languages, spending guard, profiles and shortcuts.
 - page: names-and-terms.md
   title: Names and terms
   blurb: Teach the engine speakers' names and jargon, one at a time or a list of up to 1,000.
@@ -27,10 +33,13 @@
   blurb: Supported spoken and target languages across every engine.
 - page: transcript-export.md
   title: Transcript export
-  blurb: Plain text, Markdown, SRT and WebVTT, with original speech and markers.
+  blurb: Word, Markdown, plain text, SRT and WebVTT, with times, original speech and markers.
 - page: transcript-history.md
   title: Transcript history
   blurb: Automatic local saving, search, bulk actions and reopening past sessions.
 - page: accessibility.md
   title: Accessibility
   blurb: Keyboard control, Narrator, adjustable text size and contrast themes.
+- page: troubleshooting.md
+  title: Troubleshooting
+  blurb: No captions, a source that stops, a refused key, late captions, a hidden overlay, and what to do.

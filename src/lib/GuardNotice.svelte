@@ -20,8 +20,9 @@
 		onResume: () => void;
 		/** The paused suggestion, in the language the room reads (`noticeLocale`). */
 		pausedNotice: string;
-		/** Put the paused notice on the overlay. */
-		onShowNotice: () => void;
+		/** Put the paused notice on the overlay. Left out of a dictation, which nobody in the room
+		 *  reads. */
+		onShowNotice?: () => void;
 	} = $props();
 
 	const notices = $derived(
@@ -55,7 +56,7 @@
 		<div class="actions">
 			{#if notice.kind === 'idle'}
 				<ToolButton size="sm" variant="primary" onclick={onResume}>{$t.guard.resume}</ToolButton>
-				{#if !overlayNoticeShown}
+				{#if onShowNotice && !overlayNoticeShown}
 					<ToolButton size="sm" onclick={onShowNotice}>
 						{$t.guard.showNotice(pausedNotice)}
 					</ToolButton>

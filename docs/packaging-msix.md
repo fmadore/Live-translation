@@ -5,8 +5,8 @@ install it, and check what CI cannot: microphone capture, WASAPI loopback, Crede
 the overlay and the export path, all running under package identity.
 
 [`microsoft-store.md`](microsoft-store.md) has the certification approach, the assigned identity
-values and the acceptance checklist; the [release handoffs](store-updates.md)
-have what each release still needs. The package carries `whisper-vulkan.exe` and `models/` since
+values and the acceptance checklist; [the release route](store-updates.md)
+has the steps of a submission. The package carries `whisper-vulkan.exe` and `models/` since
 1.13.0 and `transcribe-helper.exe` since 2.0.0.
 
 ## What is committed
@@ -131,7 +131,7 @@ preferences:
 They are for local feedback, not proof of MSIX compatibility, and neither identity belongs in
 a Store package. The ignored `src-tauri/target/local-test.conf.json` override must not be used
 for release packages: build with the normal committed configuration and complete the
-[release verification](caption-layout.md#release-verification).
+[release verification](release-checks.md#caption-layout).
 
 ## Prerequisites
 
@@ -317,13 +317,13 @@ nothing. Then work through the list; the
 | Check | What "pass" looks like |
 | --- | --- |
 | **Whisper (first-launch default)** | A clean install selects Whisper, Base and automatic detection. No download or capture starts automatically. Download a model, select/test the audio source and start; verify offline captions after download and complete Stop draining. On a processor without AVX2 (x64) or dot-product (ARM64) the built-in demo is selected instead and Whisper is listed as unavailable with its reason; see [processor requirements](local-whisper.md#processor-requirements). |
-| **Whisper translation into English** | Under Translation, Local Whisper with Small and English as the caption language translates real non-English speech offline; any other caption language is refused and Start waits for English. |
+| **Whisper translation into English** | Under Translation, *On this computer* with Whisper's Small and English as the caption language translates real non-English speech offline; any other caption language is refused and Start waits for English. |
 | **Built-in demo (optional)** | Select Built-in demo, then click *Start demo subtitles*, without audio hardware or network. Demo status, elapsed time, level movement, partial/final captions, overlay, Stop and export work. Repeat in English and French. |
 | **Microphone (optional live mode)** | With Mistral/Gemini/OpenAI configured, the app appears under Settings → Privacy & security → Microphone and captures with access on. With access blocked, it reports the exact Settings path. |
 | **WASAPI loopback** | Join a real Teams or Zoom call from the same machine, run *System audio* or *Both*, and confirm the far end is captioned. This is the highest-risk item in the whole plan: it cannot be tested in CI and it invalidates the route if it fails. |
 | **Credential Manager** | Save a provider key in an *unpackaged* build first (`npm run tauri build`, or dev), then start the MSIX build and confirm the key is already there. `Control Panel → Credential Manager → Windows Credentials` should show one generic credential `io.github.fmadore.live-translation`, not two, and no `org.stias.live-translation`, which 1.2.0 migrates across and deletes on first read. |
 | **Overlay** | Transparent background, click-through to the window behind, always on top over a full-screen slide deck, and move mode still drags it. Placed and confirmed with Done, it reopens in the same place at the next launch, including on a second display at another scaling. |
-| **Export** | Use native Save As to choose a folder and filename for text, Markdown, SRT and VTT. Verify remembered folder, overwrite confirmation and cancellation (including the quit prompt); check the file exists at the exact selected path. See [transcript export](transcript-export.md#verification). Older packages may use the previous Documents export path. |
+| **Export** | Use native Save As to choose a folder and filename for text, Markdown, SRT and VTT. Verify remembered folder, overwrite confirmation and cancellation (including the quit prompt); check the file exists at the exact selected path. See [transcript export](release-checks.md#transcript-export). Older packages may use the previous Documents export path. |
 
 Anything that fails here is a bug to fix before submission, not a packaging setting to tweak:
 the same binary runs in both shapes.
@@ -363,12 +363,14 @@ packaging above: single-architecture, and not what the release workflow uses.
 ## What CI does
 
 Once the `prepare` job has created the draft release, the `vulkan-helper` job in
-`.github/workflows/release.yml` builds the Vulkan helper once per architecture and hands it on
-as a workflow artefact, which the installer build and the `msix` job download and check is a
-program for their architecture. The `msix` job runs the same build command natively per
-architecture, checks that the package carries `live-translation.exe`,
-`whisper-vulkan.exe`, `transcribe-helper.exe` and `models/ggml-silero-v5.1.2.bin`, and uploads
-`Live.Translation_<version>_<arch>.msix`. The `bundle` job then combines both into
-`Live.Translation_<version>.msixbundle` with MakeAppx and uploads that single Store bundle.
-Nothing is signed: Partner Center expects an unsigned package and the Store applies its own
+`.github/workflows/release.yml` builds the Vulkan helper once per architecture and hands it on as a
+workflow artefact, which the installer build and the `msix` job download and check is a program for
+their architecture. The `msix` job runs the same build command natively per architecture and checks
+that the package carries `live-translation.exe`, `whisper-vulkan.exe`, `transcribe-helper.exe` and
+`models/ggml-silero-v5.1.2.bin`. It also starts the ARM64 program, without its package, with
+[`scripts/check-windows-start.ps1`](https://github.com/fmadore/Live-translation/blob/main/scripts/check-windows-start.ps1);
+the installer job does the same with the x64 one. The `windows-attach` job, which has the right to,
+puts both `Live.Translation_<version>_<arch>.msix` on the release. The `bundle` job then combines
+them into `Live.Translation_<version>.msixbundle` with MakeAppx and uploads that single Store
+bundle. Nothing is signed: Partner Center expects an unsigned package and the Store applies its own
 signature.

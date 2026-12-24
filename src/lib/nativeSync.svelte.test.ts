@@ -7,10 +7,18 @@ import { mockTauri, type TauriMock } from './testing/tauriMock';
 import { createOverlayController } from './overlayController.svelte';
 import { syncNative } from './nativeSync.svelte';
 import type { SessionClock } from './sessionClock.svelte';
-import { applyStatus, options, trackEngines } from './stores';
+import {
+	applyStatus,
+	beginSession,
+	clearTranscript,
+	options,
+	pushCaption,
+	trackEngines
+} from './stores';
+import { historyEnabled, sessionHistory } from './history';
 import { on } from './tauri';
 import { de, en, setLocale } from './i18n';
-import type { OverlayConfig } from './types';
+import type { Caption, OverlayConfig } from './types';
 
 let core: TauriMock;
 let stop: (() => void) | undefined;
@@ -39,6 +47,16 @@ async function mount(clock = { elapsedMs: 0 } as SessionClock) {
 }
 
 const lastTray = () => core.callsTo('set_tray_state').at(-1);
+const guards = () => core.callsTo('set_close_guard').map(({ guard }) => guard);
+const spoken: Caption = {
+	turnId: 1,
+	text: 'The last words',
+	sourceText: '',
+	origin: 'microphone',
+	final: false,
+	startMs: 0,
+	endMs: 1000
+};
 
 /** Every `overlay-config` push the operator window sends, as the overlay would hear them. */
 async function overlayPushes() {
@@ -170,4 +188,60 @@ it('sends the application menu in the interface language, again when it changes'
 	} finally {
 		setLocale('en');
 	}
+});
+
+// A sign-out is held up, and a close comes through the window, only while something would be
+// lost: with History on, that is until the core has answered for the last line.
+it('holds the app until the history has written the last line, and again for a late caption', async () => {
+	let written!: () => void;
+	core.handle('write_history', () => new Promise<void>((done) => (written = done)));
+	historyEnabled.set(true);
+	try {
+		await mount();
+		beginSession();
+		applyStatus({ state: 'running', origin: 'microphone' });
+		pushCaption(spoken);
+		flushSync();
+		applyStatus({ state: 'idle' });
+		flushSync();
+		await expect.poll(() => core.callsTo('write_history')).toHaveLength(1);
+		// Sent as it changes, not with every turn.
+		expect(guards()).toEqual([false, true]);
+
+		written();
+		await expect.poll(guards).toEqual([false, true, false]);
+
+		// Nothing commits it until the next Start or a quit.
+		pushCaption({ ...spoken, turnId: 2, text: 'Late' });
+		await expect.poll(guards).toEqual([false, true, false, true]);
+	} finally {
+		core.handle('write_history', () => null);
+		clearTranscript();
+		await sessionHistory.retry();
+		historyEnabled.set(false);
+	}
+});
+
+// Its last words are on their way, and nothing else would hold the app for them.
+it('holds the app until a run that ended by itself is over', async () => {
+	await mount();
+	beginSession();
+	try {
+		applyStatus({ state: 'running', origin: 'microphone' });
+		await expect.poll(guards).toEqual([false, true]);
+		applyStatus({ state: 'error', origin: 'microphone', message: { id: 'error.micStream' } });
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(guards()).toEqual([false, true]);
+	} finally {
+		applyStatus({ state: 'idle' });
+	}
+	await expect.poll(guards).toEqual([false, true, false]);
+});
+
+it('holds the app for captions that are in no file while History is off', async () => {
+	await mount();
+	pushCaption({ ...spoken, final: true });
+	await expect.poll(guards).toEqual([false, true]);
+	clearTranscript();
+	await expect.poll(guards).toEqual([false, true, false]);
 });

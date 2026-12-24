@@ -2,18 +2,18 @@
 //!
 //! This module owns the lifecycle — start, pause, stop — and what a running session holds.
 //! `options` validates a start and decides its sources and caption languages, `settings`
-//! resolves the provider and spawns its clients, `builder` wires each source's producer to
-//! them, `capture` covers the devices, and `preflight` is the level-only test that shares the
-//! lifecycle lock.
+//! configures and spawns their clients, `builder` wires each source's producer to
+//! them, `run` numbers what they send the windows, `capture` covers the devices, and `preflight`
+//! is the level-only test that shares the lifecycle lock.
 
 mod builder;
 mod capture;
 mod options;
 mod preflight;
+mod run;
 mod settings;
 
 use std::future::Future;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -27,14 +27,14 @@ use tokio::sync::mpsc::Sender;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
+use crate::audio::recording::ChosenRecording;
 use crate::errors::AppError;
-use crate::realtime::Events;
 use crate::realtime::TurnCounter;
 use crate::secrets;
 use crate::sync::lock;
-use crate::timing::SessionClock;
 use crate::types::{
-    AudioLevel, Origin, Provider, SessionState, SourceSwitch, StartOptions, StatusUpdate,
+    AudioLevel, CurrentRun, OfRun, Origin, Provider, SessionState, SourceSwitch, StartOptions,
+    StatusUpdate,
 };
 use crate::whisper::models::ModelId;
 use crate::whisper::{self, LoadedModel};
@@ -43,7 +43,9 @@ pub(crate) use capture::capture_lost;
 use capture::{CaptureTarget, join_threads, spawn_level_forwarder};
 use options::{caption_languages, is_live, session_origins, validate_start};
 use preflight::ActiveTest;
-use settings::ProviderSettings;
+pub use run::RunEvents;
+use run::{Reports, Run, Runs};
+pub use settings::deepl_api_base;
 
 const CLIENT_DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -104,9 +106,7 @@ pub struct SessionManager {
     switching: Mutex<CancellationToken>,
     /// Parks an idle local model across sessions for 180 s so Stop then Start is immediate.
     model_cache: Option<whisper::ModelCache>,
-    /// True from the start of a dictation run until its last drained caption has finished.
-    /// Checked by `realtime::deliver` so private dictation never reaches the overlay or Zoom.
-    dictating: AtomicBool,
+    runs: Runs,
 }
 
 impl SessionManager {
@@ -128,9 +128,8 @@ struct ActiveSession {
     slots: Vec<SourceSlot>,
     /// What a source is built from, kept for as long as the session runs.
     options: StartOptions,
-    /// One clock for the session, copied into every source, so the microphone and system
-    /// timelines agree in a transcript that interleaves them. See `timing::SessionClock`.
-    clock: SessionClock,
+    /// Its number and its clock, which every source is given.
+    run: Run,
     capture: CaptureTarget,
     level_tx: Sender<AudioLevel>,
     /// Prevents system sleep while the session is active.
@@ -278,18 +277,21 @@ impl SessionManager {
         lock(&self.active).is_some()
     }
 
-    /// Whether the active (or draining) session is a quick dictation to clipboard.
-    pub fn is_dictating(&self) -> bool {
-        self.dictating.load(Ordering::Acquire)
-    }
-
-    pub async fn start(&self, app: &AppHandle, options: StartOptions) -> Result<()> {
+    /// Start a session, and answer with its run's number.
+    pub async fn start(&self, app: &AppHandle, options: StartOptions) -> Result<u64> {
         self.cancel_switches();
         let _lifecycle = self.lifecycle.lock().await;
         self.stop_active(app).await;
         // A preflight test is holding the very devices this session is about to open.
         self.stop_test_active(app).await;
         validate_start(&options)?;
+        let recording = match &options.recording {
+            Some(recording) => {
+                let chosen = app.state::<ChosenRecording>().get(recording);
+                Some(chosen.context("This recording is not the one chosen last")?)
+            }
+            None => None,
+        };
         let origins = session_origins(&options);
         // Only a live session hearing both the room and the computer can caption one voice
         // twice, and only the operator decides to drop the copy; the demonstration scripts its
@@ -331,9 +333,6 @@ impl SessionManager {
         } else {
             None
         };
-        let settings = ProviderSettings::resolve(provider)?
-            .with_glossary(&options.glossary)
-            .with_spoken_language(options.spoken_language.as_deref());
         // Made before the model loads, so discarding (and quitting) also ends a load that hangs.
         let abort = CancellationToken::new();
         let mut local_abort = None;
@@ -361,25 +360,17 @@ impl SessionManager {
             abort,
             pause: watch::Sender::new(false),
             slots: Vec::with_capacity(origins.len()),
-            capture: CaptureTarget::for_session(&options),
+            capture: CaptureTarget::for_session(&options, recording),
+            run: self.runs.start(&options),
             options,
-            clock: SessionClock::start(),
             level_tx: spawn_level_forwarder(app),
             // Starts a process on Linux.
             _awake: tauri::async_runtime::spawn_blocking(crate::awake::hold)
                 .await
                 .ok(),
         };
-        let builder = SessionBuilder {
-            app,
-            settings,
-            api_key,
-            vad,
-        };
-        // Set before any source starts capturing so even the earliest caption stays off the
-        // overlay; cleared in `shutdown` only after every slot has drained.
-        self.dictating
-            .store(session.options.dictate, Ordering::Release);
+        let builder = SessionBuilder { app, api_key, vad };
+        let number = session.run.number();
         for origin in origins {
             let mut slot = SourceSlot::new(origin, provider, session.cancel.child_token());
             slot.model.clone_from(&local_model);
@@ -416,7 +407,7 @@ impl SessionManager {
             local_abort.keep();
         }
         cancel_guard.disarm();
-        Ok(())
+        Ok(number)
     }
 
     /// Pause or resume the running session. While paused every client closes its provider
@@ -424,7 +415,7 @@ impl SessionManager {
     /// operator can see when the room starts talking again. Not behind the lifecycle lock: a
     /// pause is a signal to the clients, and must not wait out a start or stop. `events` is the
     /// app, or the tests' recorder.
-    pub fn set_paused(&self, events: &impl Events, paused: bool) -> Result<()> {
+    pub fn set_paused(&self, events: &impl Reports, paused: bool) -> Result<()> {
         let active = lock(&self.active);
         let session = active
             .as_ref()
@@ -442,12 +433,14 @@ impl SessionManager {
             } else {
                 SessionState::Running
             };
-            events.status(StatusUpdate::source(slot.origin, state, None));
+            events.report(&session.run, StatusUpdate::source(slot.origin, state, None));
         }
         Ok(())
     }
 
-    /// Available while Stop owns the lifecycle lock and drains a long local backlog.
+    /// Throw away what the local engines have left to transcribe, and end the session with it:
+    /// the window offers it only while every source still at work is finishing, and uses it to
+    /// cancel a dictation. Available while Stop owns the lifecycle lock and drains a long backlog.
     pub fn discard_local_pending(&self) {
         if let Some(abort) = lock(&self.local_abort).as_ref() {
             abort.cancel();
@@ -460,10 +453,27 @@ impl SessionManager {
         }
     }
 
-    pub async fn stop(&self, events: &impl Events) {
+    /// Stop the session and answer with its run's number, or nothing when none was running.
+    pub async fn stop(&self, events: &impl Reports) -> Option<u64> {
         self.cancel_switches();
         let _lifecycle = self.lifecycle.lock().await;
-        self.stop_active(events).await;
+        self.stop_active(events).await
+    }
+
+    /// The run going on, for an operator window that was reloaded during it: the page that asked
+    /// for it is gone, and the new one hears only what comes next. Behind the lifecycle lock, so a
+    /// window that asks while a session starts is told of it, model load and all, and one that
+    /// asks while a session drains is not.
+    pub async fn current_run(&self) -> Option<OfRun<CurrentRun>> {
+        let _lifecycle = self.lifecycle.lock().await;
+        let active = lock(&self.active);
+        let ActiveSession {
+            run,
+            options,
+            pause,
+            ..
+        } = active.as_ref()?;
+        Some(run.current(options.clone(), *pause.borrow()))
     }
 
     /// End every source switch in flight at its next wait, so a Stop or Start behind it gets
@@ -492,7 +502,6 @@ impl SessionManager {
             |session, slot| {
                 SessionBuilder {
                     app,
-                    settings: ProviderSettings::Whisper,
                     api_key: String::new(),
                     vad: None,
                 }
@@ -512,7 +521,7 @@ impl SessionManager {
     /// tests can stand in for both.
     async fn switch_with<Load, Loading>(
         &self,
-        events: &impl Events,
+        events: &impl Reports,
         request: &SourceSwitch,
         load: Load,
         build: impl FnOnce(&ActiveSession, &mut SourceSlot) -> Result<()>,
@@ -528,7 +537,7 @@ impl SessionManager {
         };
 
         // Take what the source still runs, under the compare-and-swap.
-        let (draining, loaded, unused, abort, choice) = {
+        let (draining, loaded, unused, abort, choice, run) = {
             let mut active = lock(&self.active);
             let session = active.as_mut().ok_or(Refused("no session is running"))?;
             anyhow::ensure!(
@@ -583,7 +592,8 @@ impl SessionManager {
                 None
             };
             let abort = session.abort.clone();
-            (slot.take_running(), loaded, unused, abort, choice)
+            let run = session.run.clone();
+            (slot.take_running(), loaded, unused, abort, choice, run)
         };
 
         // The old engine's capture and clients, outside the mutex: the device is free before it
@@ -596,11 +606,11 @@ impl SessionManager {
         // replacement fails, retire that source in the window before releasing the lifecycle lock.
         let report_failure = |error: &anyhow::Error| {
             if request.reconnecting {
-                events.status(StatusUpdate::source(
-                    request.origin,
-                    SessionState::Error,
-                    Some(switch_error(error)),
-                ));
+                let failed = Some(switch_error(error));
+                events.report(
+                    &run,
+                    StatusUpdate::source(request.origin, SessionState::Error, failed),
+                );
             }
         };
         let mut local_abort = None;
@@ -684,17 +694,14 @@ impl SessionManager {
         }
     }
 
-    async fn stop_active(&self, events: &impl Events) {
-        let session = lock(&self.active).take();
-        if let Some(session) = session {
-            let failure = session.failure.clone();
-            self.shutdown(session).await;
-            events.status(StatusUpdate::session(
-                SessionState::Idle,
-                lock(&failure).clone(),
-            ));
-            tracing::info!("session stopped");
-        }
+    async fn stop_active(&self, events: &impl Reports) -> Option<u64> {
+        let session = lock(&self.active).take()?;
+        let (run, failure) = (session.run.clone(), session.failure.clone());
+        self.shutdown(session).await;
+        let failure = lock(&failure).clone();
+        events.report(&run, StatusUpdate::session(SessionState::Idle, failure));
+        tracing::info!("session stopped");
+        Some(run.number())
     }
 
     /// Cancel a session and wait for everything it started: capture, playback, relays and
@@ -707,7 +714,6 @@ impl SessionManager {
         let mut models: Vec<_> = slots.iter().filter_map(|slot| slot.model.clone()).collect();
         models.dedup_by(|a, b| Arc::ptr_eq(a, b));
         drain_slots(slots).await;
-        self.dictating.store(false, Ordering::Release);
         self.retire(models, !session.abort.is_cancelled()).await;
         if local {
             *lock(&self.local_abort) = None;
@@ -802,6 +808,7 @@ async fn drain_slot(mut slot: SourceSlot) {
 mod tests {
     use super::*;
     use crate::errors::id;
+    use crate::realtime::Events;
 
     /// The statuses a session reports, recorded in place of the app's events. Shared by the
     /// submodules' tests.
@@ -819,6 +826,12 @@ mod tests {
 
         fn status(&self, update: StatusUpdate) {
             lock(&self.0).push(update);
+        }
+    }
+
+    impl Reports for Statuses {
+        fn report(&self, _: &Run, update: StatusUpdate) {
+            self.status(update);
         }
     }
 
@@ -850,9 +863,9 @@ mod tests {
             pause: watch::Sender::new(false),
             slots,
             cancel,
-            capture: CaptureTarget::for_session(&options),
+            capture: CaptureTarget::for_session(&options, None),
+            run: Runs::default().start(&options),
             options,
-            clock: SessionClock::start(),
             level_tx: tokio::sync::mpsc::channel(1).0,
             _awake: None,
         }
@@ -937,6 +950,73 @@ mod tests {
         // Nothing is left to stop.
         manager.stop(&events).await;
         assert!(events.take().is_empty());
+    }
+
+    /// Stop says which run it ended, and what the manager reports of a session is reported as its
+    /// run's, so a window can tell this Idle from the next run's first status.
+    #[tokio::test]
+    async fn stop_answers_with_the_run_it_ended() {
+        #[derive(Default)]
+        struct Numbers(Mutex<Vec<(u64, SessionState)>>);
+        impl Reports for Numbers {
+            fn report(&self, run: &Run, update: StatusUpdate) {
+                lock(&self.0).push((run.number(), update.state));
+            }
+        }
+
+        let mut active = session(true, &[Origin::Microphone], ends_with_its_source);
+        let runs = Runs::default();
+        runs.start(&active.options);
+        active.run = runs.start(&active.options);
+        let manager = manager_with(active);
+        let reported = Numbers::default();
+
+        manager.set_paused(&reported, true).unwrap();
+        assert_eq!(manager.stop(&reported).await, Some(2));
+        assert_eq!(
+            *lock(&reported.0),
+            [(2, SessionState::Paused), (2, SessionState::Idle)]
+        );
+        assert_eq!(manager.stop(&reported).await, None, "nothing was running");
+    }
+
+    /// A reloaded operator window finds the session it had, paused or not, and none once it has
+    /// been stopped.
+    #[tokio::test]
+    async fn a_reloaded_window_finds_the_session_going_on() {
+        let manager = SessionManager::default();
+        assert!(manager.current_run().await.is_none(), "nothing is running");
+
+        *lock(&manager.active) = Some(session(
+            false,
+            &[Origin::Microphone, Origin::System],
+            ends_with_its_source,
+        ));
+        let running = manager.current_run().await.expect("a session is running");
+        assert_eq!(running.run, 1);
+        assert!(running.elapsed_ms.is_some());
+        assert!(!running.event.paused);
+
+        let events = Statuses::default();
+        manager.set_paused(&events, true).unwrap();
+        assert!(manager.current_run().await.unwrap().event.paused);
+        assert!(manager.stop(&events).await.is_some());
+        assert!(manager.current_run().await.is_none(), "it was stopped");
+    }
+
+    /// A window reloaded while a session starts, which a large model's load draws out, is told
+    /// once there is an answer, rather than that nothing is running.
+    #[tokio::test]
+    async fn a_window_that_asks_during_a_start_waits_for_its_outcome() {
+        let manager = SessionManager::default();
+        let starting = manager.lifecycle.lock().await;
+        let mut asked = std::pin::pin!(manager.current_run());
+        assert!(futures_util::poll!(&mut asked).is_pending());
+
+        *lock(&manager.active) = Some(session(true, &[Origin::Microphone], ends_with_its_source));
+        drop(starting);
+        assert_eq!(asked.await.map(|current| current.run), Some(1));
+        manager.stop(&Statuses::default()).await;
     }
 
     /// A cloud client that is still draining after `CLIENT_DRAIN_TIMEOUT` is cut off, so Stop,

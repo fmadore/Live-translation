@@ -32,9 +32,10 @@ fn decodes_samples(float: bool, bits: u16) -> bool {
     matches!((float, bits), (true, 32) | (false, 16 | 32))
 }
 
-/// What to report when an output's capture was lost and could not be opened again, on macOS and
-/// Linux: why it was lost, unless the output has gone meanwhile, which has its own sentence.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+/// What to report when an output's capture was lost and could not be opened again: why it was
+/// lost, unless the output has gone meanwhile, which has its own sentence. A default that changed
+/// (no interruption) is why it was opened again, not what went wrong.
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn recovery_failure(
     interruption: Option<anyhow::Error>,
     reopening: anyhow::Error,
@@ -62,18 +63,6 @@ impl TapFormat {
     pub(super) fn differs(self, now: Option<Self>) -> bool {
         now.is_some_and(|now| now != self)
     }
-}
-
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-pub fn run_system_loopback(
-    _device_id: Option<String>,
-    _capture: super::applications::SystemCapture,
-    _target_rate: u32,
-    _level_tx: Sender<AudioLevel>,
-    _chunk_tx: crate::audio::sink::AudioSink,
-    _cancel: &CancellationToken,
-) -> Result<()> {
-    anyhow::bail!("System (loopback) capture is only supported on Windows, macOS and Linux")
 }
 
 #[cfg(target_os = "linux")]
@@ -208,7 +197,7 @@ mod recovery_tests {
         }
     }
 
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     #[test]
     fn an_output_that_does_not_come_back_is_reported_as_disconnected_or_by_its_error() {
         use super::recovery_failure;
@@ -220,79 +209,8 @@ mod recovery_tests {
         assert!(restarting.to_string().contains("invalidated"));
         let rebound = recovery_failure(None, anyhow::anyhow!("no sound server"));
         assert_eq!(rebound.to_string(), "no sound server");
-    }
-}
-
-/// Against a live sound server, so ignored by default; CI has none. With something playing
-/// to the default output, run `cargo test --all-features -- --ignored live_sound_server`.
-#[cfg(all(test, target_os = "linux"))]
-mod live_sound_server {
-    use std::time::Duration;
-
-    use tokio::sync::mpsc::channel;
-    use tokio_util::sync::CancellationToken;
-
-    use crate::audio::applications::SystemCapture;
-
-    #[test]
-    #[ignore = "needs a PulseAudio or PipeWire server with audio playing"]
-    fn records_what_plays_to_the_default_output() {
-        let outputs = crate::audio::devices::list_outputs().unwrap();
-        assert!(
-            outputs.iter().any(|output| output.is_default),
-            "{outputs:?}"
-        );
-        let microphones = crate::audio::list_input_devices().unwrap();
-        assert!(
-            microphones
-                .iter()
-                .all(|input| !input.id.ends_with(crate::audio::MONITOR_SUFFIX)),
-            "{microphones:?}"
-        );
-
-        let (level_tx, mut levels) = channel(64);
-        let (chunk_tx, mut chunks) = channel(64);
-        let cancel = CancellationToken::new();
-        let stop = cancel.clone();
-        let timer = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(3000));
-            stop.cancel();
-        });
-        super::run_system_loopback(
-            None,
-            SystemCapture::Output,
-            16_000,
-            level_tx,
-            chunk_tx.into(),
-            &cancel,
-        )
-        .unwrap();
-        timer.join().unwrap();
-
-        let mut received = 0;
-        while let Ok(chunk) = chunks.try_recv() {
-            assert_eq!(chunk.pcm_le.len(), 2 * crate::audio::chunk_samples(16_000));
-            received += 1;
-        }
-        let mut peak = 0f32;
-        while let Ok(level) = levels.try_recv() {
-            peak = peak.max(level.peak);
-        }
-        // A second of the three at least: the stream starts after the server says so, which
-        // can take a second of its own.
-        assert!(received >= 10, "only {received} chunks in 3 s");
-        assert!(peak > 0.05, "nothing heard (peak {peak})");
-    }
-
-    #[test]
-    #[ignore = "needs a PulseAudio or PipeWire server"]
-    fn an_output_that_is_not_there_is_reported_as_disconnected() {
-        let error = crate::audio::devices::pick_monitor(Some("pulseaudio:no-such-output"))
-            .err()
-            .unwrap();
-        assert_eq!(
-            error.downcast_ref::<crate::audio::CaptureLost>(),
-            Some(&crate::audio::CaptureLost::OutputDisconnected)
-        );
+        // Seen to go, by the check of the endpoint's state on Windows.
+        let lost = Some(CaptureLost::OutputDisconnected.into());
+        assert!(recovery_failure(lost, anyhow::anyhow!("no sound server")).is::<CaptureLost>());
     }
 }

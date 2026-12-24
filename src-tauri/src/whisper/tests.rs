@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 use super::backend::*;
 use super::models::{self, ModelId, ModelManager};
 use super::pipeline::*;
+use super::segment::AtPauses;
 use super::spool::{Spool, TimedChunk};
 use super::*;
 use crate::errors::{AppError, id};
@@ -28,7 +29,8 @@ fn speech(start_ms: u64) -> TimedChunk {
 enum Recorded {
     Status(SessionState, Option<&'static str>),
     Caption(String),
-    Progress(u64),
+    /// The backlog, and whether the source is finishing.
+    Progress(u64, bool),
     Turn(u64),
 }
 
@@ -60,14 +62,6 @@ impl Recorder {
             .iter()
             .filter(|r| matches!(r, Recorded::Caption(_)))
             .count()
-    }
-
-    fn last_progress(&self) -> Option<u64> {
-        let recorded = self.0.lock().unwrap();
-        recorded.iter().rev().find_map(|r| match r {
-            Recorded::Progress(pending_ms) => Some(*pending_ms),
-            _ => None,
-        })
     }
 }
 
@@ -101,7 +95,7 @@ impl Events for Recorder {
 
 impl LocalEvents for Recorder {
     fn progress(&self, progress: Progress) {
-        self.push(Recorded::Progress(progress.pending_ms));
+        self.push(Recorded::Progress(progress.pending_ms, progress.finalizing));
     }
 }
 
@@ -123,6 +117,13 @@ fn pipeline() -> (Pipeline<Recorder>, tokio::sync::mpsc::Sender<TimedChunk>) {
     (pipeline, input_tx)
 }
 
+/// Audio as it is spoken, let go after `idle_ms` without any.
+fn live(idle_ms: u64) -> Pace<'static> {
+    Pace::Live {
+        idle: Duration::from_millis(idle_ms),
+    }
+}
+
 /// Whisper's stand-in: one caption per speech window, through the production pump.
 fn echo(
     spool: &Spool,
@@ -130,8 +131,8 @@ fn echo(
     emit: Emit<'_>,
     report: Report<'_>,
 ) -> Result<()> {
-    pump(spool, abort, Duration::from_millis(10), |window| {
-        spool.complete(window.consumed);
+    pump(spool, abort, live(10), |window| {
+        spool.complete(window.consumed, window.consumed_ms);
         if window.speech {
             let end_ms = window.start_ms + window.samples.len() as u64 / 16;
             emit("words", window.start_ms, end_ms, 0);
@@ -171,8 +172,46 @@ async fn stop_drains_every_accepted_frame_then_reports_idle() {
     assert_eq!(events.statuses(), [RUNNING, IDLE]);
     assert!(events.captions() > 0);
     assert_eq!(spool.pending_ms(), 0);
-    assert_eq!(events.last_progress(), Some(0));
     assert!(failure.lock().unwrap().is_none());
+}
+
+/// The window shows a source as finishing from the end of its input until told otherwise, and in
+/// a session on two sources the other one goes on: the source that ended kept the strip, and its
+/// Discard, up for the rest of the session. The report comes after the status, so that a source
+/// never seems to run on while it is neither finishing nor ended.
+#[tokio::test]
+async fn however_a_source_ends_the_last_it_says_is_that_nothing_is_left_to_finish() {
+    type Infer = fn(&Spool, &CancellationToken, Emit<'_>, Report<'_>) -> Result<()>;
+    let endings: [(&str, bool, Infer); 3] = [
+        ("transcribed", false, echo),
+        ("discarded", true, echo),
+        ("failed", false, |_, _, _, _| panic!("ggml aborted")),
+    ];
+    for (ending, discard, infer) in endings {
+        let (pipeline, input) = pipeline();
+        let events = pipeline.events.clone();
+        for i in 0..20 {
+            input.send(speech(i * 100)).await.unwrap();
+        }
+        drop(input);
+        if discard {
+            pipeline.abort.cancel();
+        }
+        drive(pipeline, infer).await;
+
+        let recorded = events.0.lock().unwrap();
+        assert!(
+            recorded
+                .iter()
+                .any(|r| matches!(r, Recorded::Progress(_, true))),
+            "{ending}: {recorded:?}"
+        );
+        assert_eq!(
+            recorded.last(),
+            Some(&Recorded::Progress(0, false)),
+            "{ending}: {recorded:?}"
+        );
+    }
 }
 
 /// A source continued by Whisper after its cloud engine ended: its lines carry on from the
@@ -190,8 +229,8 @@ async fn a_local_replacement_continues_the_turn_ids() {
     drop(input);
     drive(pipeline, move |spool, abort, emit, report| {
         let mut reconciler = super::reconcile::Reconciler::continuing(turns);
-        pump(spool, abort, Duration::from_millis(10), |window| {
-            spool.complete(window.consumed);
+        pump(spool, abort, live(10), |window| {
+            spool.complete(window.consumed, window.consumed_ms);
             if window.speech {
                 let segment = super::reconcile::RawSegment {
                     text: format!("words at {}", window.start_ms),
@@ -397,17 +436,12 @@ fn quiet_input_releases_held_speech_without_waiting_for_more_audio() {
     let (sent, windows) = std::sync::mpsc::channel();
     let reader = spool.clone();
     let worker = std::thread::spawn(move || {
-        pump(
-            &reader,
-            &CancellationToken::new(),
-            Duration::from_millis(100),
-            |window| {
-                reader.complete(window.consumed);
-                sent.send((window.start_ms, window.consumed, window.speech))
-                    .unwrap();
-                Ok(())
-            },
-        )
+        pump(&reader, &CancellationToken::new(), live(100), |window| {
+            reader.complete(window.consumed, window.consumed_ms);
+            sent.send((window.start_ms, window.consumed, window.speech))
+                .unwrap();
+            Ok(())
+        })
     });
     // Input is still open, as during Pause: only going idle can release these two seconds.
     let window = windows.recv_timeout(Duration::from_secs(10)).unwrap();
@@ -430,16 +464,11 @@ fn a_backlog_is_worked_through_in_long_windows_then_normal_ones() {
     }
     spool.finish();
     let mut cuts = Vec::new();
-    pump(
-        &spool,
-        &CancellationToken::new(),
-        Duration::from_secs(5),
-        |window| {
-            spool.complete(window.consumed);
-            cuts.push((window.start_ms, window.samples.len()));
-            Ok(())
-        },
-    )
+    pump(&spool, &CancellationToken::new(), live(5_000), |window| {
+        spool.complete(window.consumed, window.consumed_ms);
+        cuts.push((window.start_ms, window.samples.len()));
+        Ok(())
+    })
     .unwrap();
     // 40 s queued: one 28 s window, after which 13 s remain and 10 s windows resume.
     assert_eq!(
@@ -454,6 +483,75 @@ fn a_backlog_is_worked_through_in_long_windows_then_normal_ones() {
 }
 
 #[test]
+fn a_recording_is_read_to_its_end_in_long_windows() {
+    let spool = Spool::new().unwrap();
+    for i in 0..600 {
+        spool.push(&speech(i * 100)).unwrap();
+    }
+    spool.finish();
+    // Somebody always speaks, but for half a second after 20 of whatever is held.
+    let pause = 20 * 16_000..20 * 16_000 + 8_000;
+    let find = |samples: &[f32]| match samples.len() {
+        length if length > pause.end => vec![pause.clone()],
+        _ => Vec::new(),
+    };
+    let pauses = AtPauses {
+        find: &find,
+        detecting: false,
+    };
+    let mut cuts = Vec::new();
+    pump(
+        &spool,
+        &CancellationToken::new(),
+        Pace::Recording(pauses),
+        |window| {
+            spool.complete(window.consumed, window.consumed_ms);
+            cuts.push((window.start_ms, window.samples.len() / 1600));
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert_eq!(cuts, [(0, 202), (20_250, 202), (40_500, 195)]);
+    assert_eq!(spool.pending_ms(), 0);
+    assert_eq!(spool.reached_ms(), 60_000);
+}
+
+#[test]
+fn nothing_that_holds_a_recording_up_ends_its_window_early() {
+    let spool = Arc::new(Spool::new().unwrap());
+    let reader = spool.clone();
+    let (sent, windows) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        let pauses = AtPauses {
+            find: &|_| Vec::new(),
+            detecting: true,
+        };
+        pump(
+            &reader,
+            &CancellationToken::new(),
+            Pace::Recording(pauses),
+            |window| {
+                sent.send((window.start_ms, window.samples.len() / 1600))
+                    .unwrap();
+                Ok(())
+            },
+        )
+    });
+    for i in 0..20 {
+        spool.push(&speech(i * 100)).unwrap();
+    }
+    // The operator has paused it, for longer than the second after which a live source's words are
+    // transcribed as they stand.
+    assert!(windows.recv_timeout(Duration::from_millis(1500)).is_err());
+    for i in 20..40 {
+        spool.push(&speech(i * 100)).unwrap();
+    }
+    spool.finish();
+    worker.join().unwrap().unwrap();
+    assert_eq!(windows.try_iter().collect::<Vec<_>>(), [(0, 40)]);
+}
+
+#[test]
 fn discarding_stops_the_pump_without_flushing() {
     let spool = Spool::new().unwrap();
     spool.push(&speech(0)).unwrap();
@@ -461,7 +559,7 @@ fn discarding_stops_the_pump_without_flushing() {
     let abort = CancellationToken::new();
     abort.cancel();
     let mut windows = 0;
-    pump(&spool, &abort, Duration::from_millis(10), |_| {
+    pump(&spool, &abort, live(10), |_| {
         windows += 1;
         Ok(())
     })
@@ -611,6 +709,7 @@ fn local_cohere_smoke() {
                 language,
                 translate: false,
                 glossary: &glossary,
+                recording: false,
                 turns: TurnCounter::default(),
             },
         );
@@ -624,6 +723,7 @@ fn local_cohere_smoke() {
         language: Some("en"),
         translate: false,
         glossary: &[],
+        recording: false,
         turns: TurnCounter::default(),
     };
     let text = decode_samples(&model, &silence, &task);
@@ -687,6 +787,7 @@ async fn smoke(placement: &Placement<'_>, expected_device: &str) {
                 language,
                 translate,
                 glossary: terms,
+                recording: false,
                 turns: TurnCounter::default(),
             },
         );
@@ -710,6 +811,7 @@ fn quiet_audio_with_a_prompt(model: &LoadedModel, glossary: &[String]) {
         language: Some("en"),
         translate: false,
         glossary,
+        recording: false,
         turns: TurnCounter::default(),
     };
     let only_terms = |text: &str| {

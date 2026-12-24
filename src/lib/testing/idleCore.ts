@@ -11,8 +11,11 @@ import type { Placement } from '../profiles';
 import type {
 	ApplicationList,
 	AudioDevice,
+	CurrentRun,
+	DeepLVocabulary,
 	GlobalShortcutStatus,
 	OnDeviceReadiness,
+	Recording,
 	StoredRecovery,
 	TipCatalog,
 	TipPurchaseOutcome,
@@ -34,6 +37,59 @@ const INELIGIBLE_UPDATES: UpdateStatus = {
 /** How one command is answered. A thrown error, or a rejected promise, is the command failing. */
 export type CommandHandler = (args: Record<string, unknown>) => unknown;
 
+/** The newest run's number. It goes on from one stand-in core to the next: the window's modules
+ *  outlive a test, and expect a new run to have a higher number than any before it. */
+let run = 0;
+
+/** The runs of a stand-in core, numbered as the core numbers them (`session/run.rs`): each start
+ *  takes the next number, and what is emitted from then on belongs to that run. A test that plays
+ *  an earlier run's late event gives its number itself. */
+export function numberRuns() {
+	let startedAt = 0;
+	let open = false;
+	const orElse = async (answer: unknown, number: number | null) => (await answer) ?? number;
+	/** The run a test says goes on as the window loads, unless this core has begun one itself. */
+	const goingOn = async (answer: unknown) => {
+		const current = (await answer) as Omit<CurrentRun, 'run'> | null | undefined;
+		if (!current) return null;
+		if (!open) {
+			run += 1;
+			startedAt = Date.now() - current.elapsedMs;
+			open = true;
+		}
+		return { run, ...current };
+	};
+	return {
+		get newest() {
+			return run;
+		},
+		/** Answer `cmd`: a start, a stop or the run going on with its number, where the test's own
+		 *  answer names none. */
+		answer(cmd: string, answer: () => unknown): unknown {
+			if (cmd === 'start_session') {
+				run += 1;
+				startedAt = Date.now();
+				open = true;
+				return orElse(answer(), run);
+			}
+			if (cmd === 'stop_session') {
+				const ended = open ? run : null;
+				open = false;
+				return orElse(answer(), ended);
+			}
+			if (cmd === 'current_run') return goingOn(answer());
+			return answer();
+		},
+		/** An event as the core sends it: what comes from a run says which, and a status how long
+		 *  the run has lasted. */
+		mark(event: string, payload: unknown): unknown {
+			if (event !== 'caption' && event !== 'status' && event !== 'usage') return payload;
+			const elapsed = event === 'status' ? { elapsedMs: Date.now() - startedAt } : {};
+			return { run, ...elapsed, ...(payload as object) };
+		}
+	};
+}
+
 /** The core on a machine with one microphone, one output and one display, no saved key, no
  *  Whisper model and nothing to recover. A command not listed here answers `null`, as the
  *  core's unit-returning ones do; every command that returns a value is listed, as
@@ -47,12 +103,19 @@ export const IDLE_CORE: Readonly<Record<string, CommandHandler>> = {
 	list_outputs: (): AudioDevice[] => [{ id: 'render-1', name: 'Room speakers', isDefault: true }],
 	list_applications: (): ApplicationList => ({ supported: true, applications: [] }),
 	has_api_key: () => false,
+	deepl_vocabulary: (): DeepLVocabulary => ({ glossaries: [], spokenTerms: [] }),
 	ondevice_readiness: (): OnDeviceReadiness => ({
 		ready: true,
 		engine: 'built-in-demo',
 		state: 'ready',
 		canPrepare: false
 	}),
+	// The dialog cancelled.
+	choose_recording: (): Recording | null => null,
+	// The number of the run each began or ended: see `numberRuns`.
+	start_session: () => null,
+	stop_session: () => null,
+	current_run: (): CurrentRun | null => null,
 	text_scale_factor: () => 1,
 	support_link_allowed: () => true,
 	list_tips: (): TipCatalog => ({ available: false, products: [] }),
@@ -68,6 +131,8 @@ export const IDLE_CORE: Readonly<Record<string, CommandHandler>> = {
 	get_overlay_placement: (): Placement => ({ x: 320, y: 460, width: 1280, height: 160 }),
 	// …which is on that display, so there is nothing to recover.
 	recover_overlay_placement: () => false,
+	// No other display for a second overlay.
+	set_second_overlay: (): Placement | null => null,
 	read_recovery: (): StoredRecovery | null => null,
 	list_history: (): HistoryListing => ({ sessions: [], removed: [] }),
 	// Nothing is shared with Zoom until the operator starts it, as `ZoomStatus::off` says.

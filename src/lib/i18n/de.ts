@@ -3,8 +3,7 @@
 // Terminology is kept consistent with the German Windows shell, because the operator has to
 // find these things on their own screen: **Infobereich** for the tray (not "Tray"),
 // **Windows-Anmeldeinformationsverwaltung** for Credential Manager, and the settings paths
-// under **Windows-Einstellungen**. The `ms-settings:` URIs are not translated — they are
-// identifiers the operator types or clicks.
+// under **Windows-Einstellungen**.
 //
 // **Overlay** and **Engine** are kept as they are: both are current in German software and
 // both are what the Store listing will say. **Untertitel** covers captions and subtitles
@@ -123,7 +122,8 @@ export const de: Messages = {
 		shortcutDictate: 'In die Zwischenablage diktieren / stoppen und kopieren',
 		shortcutOverlay: 'Overlay ein- / ausblenden',
 		shortcutSize: 'Untertitel vergrößern / verkleinern',
-		shortcutDirection: 'Vor dem Start die ersten beiden Favoriten tauschen mit F2',
+		shortcutDirection:
+			'Untertitelsprache zwischen Ihren ersten beiden Favoriten wechseln, vor dem Start',
 		shortcutPause: 'Untertitel pausieren / fortsetzen',
 		shortcutMarker: 'Während der Untertitelung eine Marke ins Transkript setzen',
 		shortcutFind: 'Im Transkript suchen, auf dem Reiter Transkript',
@@ -198,7 +198,8 @@ export const de: Messages = {
 		error: 'Fehler',
 		/** Shown in place of "Live" while the bundled demonstration is playing. */
 		demo: 'Demo',
-		dictating: 'Diktat'
+		dictating: 'Diktat',
+		transcribing: 'Transkription'
 	},
 
 	/** Spoken by the status region on a state change. Never drawn. */
@@ -223,7 +224,8 @@ export const de: Messages = {
 		/** The microphone tile and meter while the built-in demonstration is selected. */
 		demo: 'Demo-Audio',
 		/** The source chip during a rehearsal, which plays a bundled recording. */
-		sample: 'Beispiel'
+		sample: 'Beispiel',
+		recording: 'Aufnahme'
 	},
 
 	whisper: {
@@ -408,7 +410,7 @@ export const de: Messages = {
 
 	applications: {
 		recovery:
-			'Die Aufnahme der ausgewählten Anwendung wurde beendet. Wählen Sie sie erneut aus, sobald sie geschlossen oder neu gestartet wurde. Anderes Systemaudio wird nie automatisch ausgewählt.',
+			'Wählen Sie die Anwendung erneut aus, sobald sie geöffnet ist. Anderes Systemaudio wird nie automatisch ausgewählt.',
 		mode: 'Systemaufnahme',
 		output: 'Gesamtes Audio der ausgewählten Ausgabe',
 		application: 'Eine Anwendung',
@@ -418,18 +420,28 @@ export const de: Messages = {
 		hint: 'Nimmt die ausgewählte Anwendung und ihre Unterprozesse auf, einschließlich ihrer Benachrichtigungen. Bei einem Browser können mehrere Tabs enthalten sein.',
 		missing: 'Anwendung nicht verfügbar – erneut auswählen',
 		empty:
-			'Keine zugänglichen Anwendungsfenster gefunden. Öffnen Sie die Anwendung und aktualisieren Sie.',
-		reselect: 'Beenden und Anwendung auswählen'
+			'Keine zugänglichen Anwendungsfenster gefunden. Öffnen Sie die Anwendung und aktualisieren Sie.'
 	},
 	devices: {
 		refresh: 'Geräte aktualisieren',
 		refreshing: 'Geräte werden aktualisiert…',
 		output: 'Systemaudio-Ausgabe',
 		missing: 'Ausgewähltes Gerät nicht verfügbar',
-		retry: 'Sitzung beenden und erneut versuchen',
-		fallback: 'Beenden und mit Standardgerät erneut versuchen',
-		recovery:
-			'Ein Aufnahmegerät ist ausgefallen. Ein erneuter Versuch beendet die laufende Sitzung einschließlich aller noch aktiven Quellen und startet eine neue. Ihr Transkript bleibt erhalten.',
+		lost: 'Audiogerät verloren',
+		alone: {
+			recovery: 'Ein erneuter Versuch startet eine neue Sitzung. Ihr Transkript bleibt erhalten.',
+			retry: 'Erneut versuchen',
+			fallback: 'Standardgerät verwenden',
+			reselect: 'Anwendung auswählen'
+		},
+		withOther: {
+			recovery:
+				'Die andere Quelle wird weiter untertitelt: Ein erneuter Versuch beendet sie und startet eine neue Sitzung. Ihr Transkript bleibt erhalten.',
+			retry: 'Beenden und erneut versuchen',
+			fallback: 'Beenden und Standardgerät verwenden',
+			reselect: 'Beenden und Anwendung auswählen'
+		},
+		systemSettings: 'Systemeinstellungen öffnen',
 		idleFallback:
 			'Ein gespeichertes Audiogerät ist nicht verfügbar. Die nächste Sitzung verwendet den Windows-Standard.'
 	},
@@ -447,6 +459,7 @@ export const de: Messages = {
 			`Offline-${engine} kann nicht in ${language} übersetzen: Die Untertitel werden in der gesprochenen Sprache fortgesetzt.`,
 		modelCannotTranslate: (model: string) =>
 			`${model} kann nicht übersetzen: Die Untertitel werden in der gesprochenen Sprache fortgesetzt.`,
+		both: 'Beide Quellen',
 		bothSources: 'Beide Quellen werden damit fortgesetzt.',
 		switching: 'Engine wird gewechselt…',
 		continued: (source: string, engine: string) => `${source} wird mit ${engine} fortgesetzt.`,
@@ -462,6 +475,8 @@ export const de: Messages = {
 		rehearsalNote: 'Eine Beispielaufnahme läuft – im Raum wird nichts aufgenommen.',
 		dictationNote:
 			'Schnelldiktat: nimmt nur das Mikrofon auf und kopiert beim Stoppen in die Zwischenablage. Overlay, Zoom-Freigabe und Transkript bleiben unberührt.',
+		recordingNote:
+			'Die Datei wird so schnell gelesen, wie dieser Computer sie transkribieren kann. Im Raum wird nichts aufgenommen, und nichts erscheint im Overlay oder geht an Zoom.',
 		chip: {
 			mode: 'Modus',
 			source: 'Quelle',
@@ -492,7 +507,7 @@ export const de: Messages = {
 		},
 		transcribe: {
 			title: 'Untertitel',
-			desc: 'Sprache lokal mit Whisper oder Cohere oder in der Cloud mit Voxtral, Gemini oder OpenAI transkribieren. Export als Text, Markdown, SRT oder VTT.'
+			desc: 'Sprache lokal mit Whisper oder Cohere oder in der Cloud mit Voxtral, Gemini oder OpenAI transkribieren. Export als Word, Text, Markdown, SRT oder VTT.'
 		},
 
 		sourceHint:
@@ -510,9 +525,23 @@ export const de: Messages = {
 
 		geminiLanguageHint:
 			'Gemini schreibt Untertitel in der gesprochenen Sprache. Wählen Sie sie, wenn Sie sie kennen: Kurze Sätze werden dann sicherer erkannt. Die automatische Erkennung folgt Sprechenden, die die Sprache wechseln.',
-		flipHint: 'Vor dem Start die ersten beiden Favoriten tauschen mit',
+		flipHint: 'Zwischen Ihren ersten beiden Favoriten wechseln, vor dem Start',
 		demoLanguageHint:
 			'Wählen Sie die Sprache der integrierten Demonstration. Dieser Modus führt Overlay und Export vor; er hört den Raum nicht ab.',
+
+		deepl: {
+			heading: 'Glossar und gesprochene Begriffe',
+			glossary: 'Glossar',
+			spokenTerms: 'Gesprochene Begriffe',
+			none: 'Keine',
+			refresh: 'Mein DeepL-Konto lesen',
+			asking: 'DeepL wird gefragt …',
+			empty: 'In Ihrem DeepL-Konto gibt es noch keine.',
+			gone: (name) => `„${name}“ ist nicht mehr in Ihrem DeepL-Konto.`,
+			notInto: (name, languages) =>
+				`„${name}“ hat keine Einträge für: ${languages}. Dort wird es nicht verwendet.`,
+			hint: 'Anzulegen auf der Website von DeepL, in Ihrem Konto. Ein Glossar legt fest, wie ein Begriff übersetzt wird, gesprochene Begriffe, wie ein Name gehört wird. Gilt ab dem nächsten Start.'
+		},
 
 		/** Step 04: the names and terms the engine is asked to favour for the session. */
 		glossary: {
@@ -628,7 +657,6 @@ export const de: Messages = {
 				: `${failed} von ${total} ausgewählten Sitzungen wurden nicht abgeschlossen.`
 	},
 	overlayControls: {
-		stable: 'Ruhiger Lesemodus',
 		cleanSpeech: 'Fülllaute ausblenden',
 		cleanSpeechHint: 'Nur im Overlay. Das Transkript behält den Originaltext.',
 		showOriginal: 'Originalwortlaut unter der Übersetzung zeigen',
@@ -662,8 +690,20 @@ export const de: Messages = {
 		smaller: 'Kleinere Untertitel',
 		larger: 'Größere Untertitel',
 		captionLayout: 'Untertitel-Layout',
-		fitWindow: 'An Fenster anpassen',
-		compact: 'Kompakt',
+		layouts: {
+			fit: {
+				name: 'An Fenster anpassen',
+				note: 'Füllt das Overlay mit so vielen Zeilen, wie passen. Die neuesten Wörter bleiben unten.'
+			},
+			stable: {
+				name: 'Ruhiger Lesemodus',
+				note: 'Die Zeilen beginnen links und bleiben stehen, zum Mitlesen. Ältere rollen heraus.'
+			},
+			compact: {
+				name: 'Kompakt',
+				note: 'Kurze, zentrierte Zeilen in der Breite, die Sie einstellen.'
+			}
+		},
 		captionWidth: 'Zeilenbreite',
 		narrower: 'Kürzere Untertitelzeilen',
 		wider: 'Längere Untertitelzeilen',
@@ -698,12 +738,9 @@ export const de: Messages = {
 		resetLabel: 'Overlay auf das Standardaussehen zurücksetzen',
 		move: 'Untertitel verschieben',
 		done: 'Fertig',
-		moveLabel: 'Untertitel verschieben',
-		moveDoneLabel: 'Verschieben des Overlays beenden',
+		doneLabel: 'Fertig mit dem Verschieben der Untertitel',
 		show: 'Untertitel einblenden',
 		hide: 'Untertitel ausblenden',
-		showLabel: 'Overlay einblenden',
-		hideLabel: 'Overlay ausblenden',
 		fit: {
 			smaller: (size: number, rows: number) =>
 				rows === 1
@@ -720,6 +757,19 @@ export const de: Messages = {
 			originalHidden: 'Die Originalsprache ist ausgeblendet, damit die Übersetzungen Platz haben.',
 			action: (move: string, snap: string) => `„${move}“ und dann „${snap}“ schafft ihnen Platz.`
 		}
+	},
+
+	secondOverlay: {
+		label: 'Untertitel auf einem zweiten Bildschirm',
+		note: 'Ein zweites Overlay mit demselben Aussehen, auf einem anderen Bildschirm als das erste. Einblenden, Ausblenden und Hinweise gelten für beide.',
+		waiting:
+			'Das zweite Overlay ist ausgeblendet: Kein anderer Bildschirm ist frei. Es erscheint, sobald Sie einen anschließen.',
+		name: 'Zweites Overlay.',
+		move: 'Zweites Overlay verschieben',
+		doneLabel: 'Fertig mit dem Verschieben des zweiten Overlays',
+		languages: 'Untertitelsprache auf jedem Bildschirm',
+		both: 'Beide Sprachen auf beiden',
+		each: (first: string, second: string) => `Erstes Overlay: ${first}. Zweites Overlay: ${second}`
 	},
 
 	overlayNotice: {
@@ -760,7 +810,9 @@ export const de: Messages = {
 		keepRunning: 'Im Infobereich weiterlaufen lassen, wenn ich dieses Fenster schließe',
 		keepRunningNote:
 			'Standardmäßig aus, sodass die Schaltfläche zum Schließen wie gewohnt beendet. Ist die Option an, untertitelt die Sitzung nach dem Schließen weiter, und das Symbol im Infobereich ist der Weg zurück.',
-		needsDesktop: 'Erfordert die Desktop-App – eine Browser-Vorschau hat keinen Infobereich.'
+		needsDesktop: 'Erfordert die Desktop-App – eine Browser-Vorschau hat keinen Infobereich.',
+		reloaded:
+			'Dieses Fenster wurde neu geladen, während die App weitergearbeitet hat. Früherer Text kann hier fehlen.'
 	},
 
 	support: {
@@ -964,19 +1016,17 @@ export const de: Messages = {
 		overlay: {
 			title: 'Overlay-Platzierung',
 			placed: 'Platziert – Untertitel erscheinen dort, wo Sie sie verankert haben',
-			unplaced: 'Noch nicht platziert – Untertitel sitzen unten mittig auf diesem Bildschirm',
-			place: 'Untertitel verschieben',
-			adjust: 'Untertitel verschieben',
-			done: 'Fertig',
-			placeLabel: 'Untertitel verschieben',
-			adjustLabel: 'Untertitel verschieben',
-			doneLabel: 'Platzieren des Overlays beenden'
+			unplaced: 'Noch nicht platziert – Untertitel sitzen unten mittig auf diesem Bildschirm'
 		},
 
 		cost: {
 			title: 'Laufende Kosten',
 			billed: 'Abrechnung pro Minute übertragenem Audio, solange die Sitzung offen ist',
-			free: 'In der App enthalten – es wird nichts abgerechnet'
+			free: 'In der App enthalten – es wird nichts abgerechnet',
+			checked: (date) => `Preis geprüft am ${date}.`,
+			prices: 'Aktuelle Preise ansehen',
+			unpublished: (date) =>
+				`DeepL veröffentlicht diesen Preis nicht. Die Zahl stammt aus Angaben Dritter, geprüft am ${date}.`
 		},
 
 		start: {
@@ -1003,17 +1053,17 @@ export const de: Messages = {
 
 	key: {
 		title: (name: string) => `${name}-Schlüssel`,
-		saved: 'In der Windows-Anmeldeinformationsverwaltung gespeichert · nur vom Rust-Kern gelesen',
+		saved:
+			'In der Windows-Anmeldeinformationsverwaltung gespeichert · nur an den Anbieter gesendet',
 		desc: {
 			before:
-				'In der Windows-Anmeldeinformationsverwaltung gespeichert, nur vom Rust-Kern verwendet. Benötigt Zugriff auf',
+				'In der Windows-Anmeldeinformationsverwaltung gespeichert und nur an den Anbieter gesendet. Benötigt Zugriff auf',
 			after: '.'
 		},
 		/** Under the DeepL key field: Voice is not on DeepL's free API. */
 		deeplPlan:
 			'DeepL Voice erfordert einen kostenpflichtigen DeepL-API-Tarif (Growth oder höher): Kostenlose API-Schlüssel, die auf :fx enden, werden abgelehnt.',
 		getKey: 'Schlüssel holen',
-		opensInBrowser: ' (öffnet sich im Browser)',
 		placeholder: (name: string) => `${name}-API-Schlüssel einfügen`,
 		save: 'Speichern',
 		saving: 'Wird gespeichert…',
@@ -1050,6 +1100,7 @@ export const de: Messages = {
 		format: 'Exportformat',
 		plainText: 'Reiner Text',
 		includeOriginal: 'Originalwortlaut einschließen',
+		includeTimes: 'Zeitangaben einschließen',
 		markersNeedFormat: 'Wählen Sie Text, Markdown oder WebVTT, um die Marken zu speichern.',
 		noTiming:
 			'Dieses wiederhergestellte Transkript hat keine Zeitangaben. Speichern Sie es als Text oder Markdown.',
@@ -1076,7 +1127,8 @@ export const de: Messages = {
 			'Fertige Untertitel sammeln sich hier und können im gewählten Format exportiert werden.',
 		side: {
 			microphone: 'Raum',
-			system: 'Remote'
+			system: 'Remote',
+			demo: 'Demo'
 		},
 		recovery: {
 			title: 'Während des Untertitelns eine lokale Wiederherstellungskopie behalten',
@@ -1103,9 +1155,11 @@ export const de: Messages = {
 	export: {
 		title: 'Transkript der Live-Untertitel',
 		original: 'Original',
+		translation: 'Übersetzung',
 		origin: {
 			microphone: 'Raum',
-			system: 'Remote'
+			system: 'Remote',
+			demo: 'Demo'
 		}
 	},
 
@@ -1172,6 +1226,12 @@ export const de: Messages = {
 			title: (vendor: string) => `Audio an ${vendor} senden?`,
 			body: (vendor: string) =>
 				`Mit dieser Engine geht das aufgenommene Audio von diesem Computer an ${vendor}, um untertitelt zu werden – mit allem, was darin gesagt wird, auch Namen und anderen personenbezogenen Daten. Es läuft über Ihr eigenes Konto und Ihren API-Schlüssel, zu den Bedingungen von ${vendor}, die Ihnen dafür Kosten berechnen können. Der Entwickler dieser App erhält nichts.`,
+			dataUse: {
+				Gemini:
+					'Mit einem kostenlosen Gemini-Schlüssel nutzt Google dieses Audio, um seine Produkte zu verbessern, und Menschen können es auswerten, außer im EWR, in der Schweiz und im Vereinigten Königreich. Für Vertrauliches verwenden Sie den Schlüssel eines Projekts mit Abrechnung.',
+				Mistral:
+					'Mistral kann dieses Audio nutzen, um seine Dienste zu verbessern. Abschalten lässt sich das im Admin-Bereich von Mistral unter Privacy: „Anonymous improvement data“.'
+			},
 			note: 'Wird einmal pro Anbieter gefragt. Lokale Transkription und die integrierte Demo senden nichts. Die Datenschutzerklärung:',
 			send: (vendor: string) => `An ${vendor} senden`,
 			cancel: 'Abbrechen'
@@ -1213,14 +1273,50 @@ export const de: Messages = {
 			'Wählen Sie eine lokale oder Cloud-Engine zum Diktieren – die integrierte Demo verwendet kein Mikrofon.',
 		kicker: 'Diktat',
 		listening: 'Hört zu – sprechen Sie ins Mikrofon und wählen Sie dann Stoppen & kopieren.',
+		paused: 'Pausiert – wählen Sie Fortsetzen, um weiter zu diktieren, oder Stoppen & kopieren.',
 		copied: 'In die Zwischenablage kopiert – mit Strg+V einfügen',
 		nothingHeard: 'Nichts erkannt – nichts in die Zwischenablage kopiert.',
 		copyFailed:
 			'Kopieren in die Zwischenablage fehlgeschlagen – kopieren Sie den Text unten manuell.',
+		earlierWaits:
+			'Ein früherer Text wartet noch darauf, kopiert zu werden. Schließen Sie diesen, um ihn zu sehen.',
 		copyAgain: 'Erneut kopieren',
 		copiedAgain: 'Kopiert',
 		dismiss: 'Schließen',
 		translatingNote: (language: string) => `Übersetzung: ${language}`
+	},
+
+	recording: {
+		open: 'Aufnahme transkribieren…',
+		opening: 'Aufnahme wird geöffnet…',
+		files: 'Audio und Video',
+		title: 'Aufnahme transkribieren',
+		intro:
+			'Macht aus dem, was in einer Audio- oder Videodatei gesagt wird, ein Transkript mit Zeitangaben, das sich als Text, Word-Dokument oder Untertitel speichern lässt. Die Datei wird auf diesem Computer gelesen und nirgendwohin gesendet.',
+		lengthUnknown: 'Länge unbekannt',
+		modelHint:
+			'Ein genaueres Modell braucht länger. Sie können den Computer währenddessen weiter benutzen.',
+		translate: 'Ins Englische übersetzen',
+		replaces: 'Ihr Transkript ersetzt das angezeigte.',
+		unsaved: 'Das angezeigte Transkript ist nicht gespeichert und wird durch das neue ersetzt.',
+		saveFirst: 'Zuerst speichern…',
+		start: 'Transkribieren',
+		startUnsaved: 'Ohne Speichern transkribieren',
+		stop: 'Transkription beenden',
+		activeSession: {
+			title: 'Eine Aufnahme wird transkribiert',
+			body: (elapsed: string) =>
+				`Die Transkription läuft seit ${elapsed}. Beim Schließen wird sie an dieser Stelle beendet, das bisherige Transkript bleibt erhalten, und die App wird danach geschlossen.`,
+			keep: 'Weiter transkribieren'
+		},
+		another: 'Andere Datei auswählen…',
+		reached: (at: string, length: string) => `${at} von ${length}`,
+		left: (minutes: number) =>
+			minutes ? `noch etwa ${minutes} Min.` : 'noch weniger als eine Minute',
+		finished: 'Bis zum Ende transkribiert.',
+		stopped: (at: string) => `Bei ${at} beendet.`,
+		broken: (at: string) => `Bis ${at} transkribiert.`,
+		nothing: 'Darin wurde keine Sprache gefunden.'
 	},
 
 	error: {
@@ -1247,16 +1343,16 @@ export const de: Messages = {
 		recoveryDelete: 'Die Wiederherstellungskopie konnte nicht gelöscht werden',
 		historyStorage: 'Der Verlaufsordner konnte nicht gelesen oder geändert werden',
 		historySessionDeleted: 'Diese Sitzung wurde gelöscht und kann nicht mehr umbenannt werden',
-		openLink: 'Windows konnte die Seite nicht im Browser öffnen',
+		openLink: 'Windows konnte die Seite nicht öffnen',
 		taskFailed: 'Eine Hintergrundaufgabe wurde unerwartet beendet',
 		micStream:
-			'Das Mikrofon sendet kein Audio mehr. Prüfen Sie die Verbindung unter Windows-Einstellungen > System > Sound (ms-settings:sound) und versuchen Sie es erneut',
+			'Das Mikrofon sendet kein Audio mehr. Prüfen Sie die Verbindung unter Windows-Einstellungen > System > Sound und versuchen Sie es erneut',
 		micCapture:
-			'Die Mikrofonaufnahme ist fehlgeschlagen. Falls der Zugriff blockiert ist, aktivieren Sie ihn unter Windows-Einstellungen > Datenschutz und Sicherheit > Mikrofon (ms-settings:privacy-microphone) und starten Sie erneut',
+			'Die Mikrofonaufnahme ist fehlgeschlagen. Falls der Zugriff blockiert ist, aktivieren Sie ihn unter Windows-Einstellungen > Datenschutz und Sicherheit > Mikrofon und starten Sie erneut',
 		micNone:
 			'An diesen PC ist kein Mikrofon angeschlossen. Schließen Sie eines an oder wählen Sie Systemaudio',
 		systemCapture:
-			'Die Aufnahme des Systemaudios ist fehlgeschlagen. Prüfen Sie die ausgewählte Ausgabe unter Windows-Einstellungen > System > Sound (ms-settings:sound) und versuchen Sie es erneut',
+			'Die Aufnahme des Systemaudios ist fehlgeschlagen. Prüfen Sie die ausgewählte Ausgabe unter Windows-Einstellungen > System > Sound und versuchen Sie es erneut',
 		applicationClosed:
 			'Die untertitelte Anwendung wurde geschlossen. Öffnen Sie sie, wählen Sie sie erneut aus und starten Sie erneut',
 		outputDisconnected:
@@ -1265,6 +1361,9 @@ export const de: Messages = {
 			'Der Anbieter hat die Verbindung abgelehnt – prüfen Sie den API-Schlüssel und den Modellzugriff',
 		deeplPaidPlan:
 			'DeepL Voice erfordert einen kostenpflichtigen DeepL-API-Tarif; kostenlose API-Schlüssel, die auf :fx enden, können keine Sprachsitzung öffnen',
+		deeplVocabulary:
+			'DeepL hat die Glossare und gesprochenen Begriffe Ihres Kontos nicht aufgelistet',
+		deeplNoKey: 'Speichern Sie zuerst Ihren DeepL-API-Schlüssel: Die Listen kommen aus Ihrem Konto',
 		providerStopped: 'Der Anbieter hat die Sitzung beendet',
 		providerReconnecting: 'Die Verbindung wurde unterbrochen; Neuverbindung läuft',
 		zoomLink:
@@ -1273,6 +1372,11 @@ export const de: Messages = {
 			'Zoom hat den Untertitel-Link abgelehnt: Er ist möglicherweise abgelaufen, wurde widerrufen oder unvollständig kopiert. Kopieren Sie ein neues API-Token',
 		zoomNotSharing: 'Es werden keine Untertitel mit Zoom geteilt',
 		clipboardWrite: 'Der Text konnte nicht in die Zwischenablage kopiert werden',
+		recordingOpen: 'Die Aufnahme konnte nicht geöffnet werden',
+		recordingFormat:
+			'Diese Datei lässt sich nicht lesen: Sie ist beschädigt oder in einem Format, das diese App nicht kennt. MP3, M4A, WAV, FLAC, Ogg, Opus, MP4, MOV, MKV und WebM funktionieren in der Regel',
+		recordingSilent: 'Diese Datei hat keinen Ton',
+		recordingRead: 'Die Aufnahme konnte nicht bis zum Ende gelesen werden',
 		tipPurchase: 'Der App Store konnte das Trinkgeld nicht abschließen'
 	}
 };

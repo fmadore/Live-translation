@@ -25,7 +25,8 @@ it('opens on the current value, filters and selects with Enter, and restores on 
 	expect(view.getAllByRole('status').map((s) => s.textContent)).toEqual(['', '']);
 	expect(input.selectionEnd).toBe(input.value.length);
 	await fireEvent.input(input, { target: { value: 'francais' } });
-	await waitFor(() => expect(view.getAllByRole('option')).toHaveLength(1));
+	// French, then its Canadian variant, which only DeepL offers.
+	await waitFor(() => expect(view.getAllByRole('option')).toHaveLength(2));
 	expect(
 		document.getElementById(input.getAttribute('aria-activedescendant')!)?.textContent
 	).toContain('French');

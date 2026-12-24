@@ -88,6 +88,10 @@ pub mod id {
     /// refused when saved and a session refused at Start, before any request is made. Raised
     /// without a detail: the sentence is complete, and the detail would not be translated.
     pub const DEEPL_PAID_PLAN: &str = "error.deeplPaidPlan";
+    /// The glossaries and spoken terms of the DeepL account could not be listed.
+    pub const DEEPL_VOCABULARY: &str = "error.deeplVocabulary";
+    /// They were asked for with no DeepL key saved. Raised without a detail.
+    pub const DEEPL_NO_KEY: &str = "error.deeplNoKey";
     /// The bundled demonstration could not be prepared or inspected.
     pub const DEMO_UNAVAILABLE: &str = "error.demoUnavailable";
     /// A session could not be started — bad options, no key, no device.
@@ -133,6 +137,14 @@ pub mod id {
     pub const APPLICATION_CLOSED: &str = "error.applicationClosed";
     /// The output whose sound was being captured was unplugged, disabled or removed.
     pub const OUTPUT_DISCONNECTED: &str = "error.outputDisconnected";
+    /// The recording to caption could not be opened.
+    pub const RECORDING_OPEN: &str = "error.recordingOpen";
+    /// Nothing in the app reads what the recording holds.
+    pub const RECORDING_FORMAT: &str = "error.recordingFormat";
+    /// The recording has no sound.
+    pub const RECORDING_SILENT: &str = "error.recordingSilent";
+    /// The recording could not be read to its end.
+    pub const RECORDING_READ: &str = "error.recordingRead";
     /// The provider refused the connection outright — wrong key, or no access to the model.
     pub const PROVIDER_REJECTED: &str = "error.providerRejected";
     /// The provider ended the session and said why.
