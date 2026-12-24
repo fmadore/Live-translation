@@ -4,8 +4,8 @@ Scope: a full audit of `main` at `b043c0a` (2.6.0 and [#414](https://github.com/
 defects, speed, visual design, refactoring, new features and the open GitHub issues. Items that the
 [21 December](app-review-2026-12-21.md) and earlier reviews fixed or declined are not repeated.
 
-**Status:** each item below carries its own. All are done on `claude/elegant-dirac-ujjze1` except G4 and
-H8, which are the maintainer's to decide, and F9, found while the rest was being done. *Done* means
+**Status:** each item below carries its own. All are done on `claude/elegant-dirac-ujjze1` except H8,
+which is the owner's to do, and F9, found while the rest was being done. *Done* means
 changed, with tests, on Linux. The tests for Windows were also built and run in Wine: 812 of 814 pass, and
 the other two call functions that Wine does not have. What nobody has tried on Windows, on a Mac or with a
 key is in the roadmap's
@@ -152,7 +152,7 @@ The rest is sound: a finished caption costs 4 to 21 ms with 2,000 to 12,000 line
 | F6 | macOS: one failed read of the list of processes ends the capture of an application. Read. | Low | S | `audio/loopback/macos_impl.rs:115` | Done |
 | F7 | A Whisper helper stuck in the graphics driver could hold Stop for ever. Suspected. | Low | S | `whisper/helper.rs:630` | Done |
 | F8 | Linux, found while following a new default output: a headset or webcam plugged in during a session, on a computer that had no microphone, turns system audio into its microphone, and the engine hears the room. PulseAudio and PipeWire move a recording along with the default input unless asked not to, and cpal cannot ask. Part of what plays on a virtual output is lost as well. Reproduced on both servers. | High | S–M | `audio/capture.rs`, `audio/loopback/linux_impl.rs` | Done |
-| F9 | Found at the end: with a chosen spoken language, Whisper's silence filter never acts. whisper.cpp 1.8.3 reads its no-speech probability from a decoder output that it computes only when it detects the language, so the value is what the last window left, mostly 0. On silence it then writes "you" or "Thank you.", where detection gives nothing. Speech detection keeps silence and steady noise from it, but not people talking in the background. Measured with Tiny and Base. | Low | S | `reconcile.rs:26`, whisper.cpp | Open. One more decoder step after a doubtful window, 1 to 4 ms on the processor, gives the right value; it needs a try on a graphics processor, and a report to whisper.cpp |
+| F9 | Found at the end: with a chosen spoken language, Whisper's silence filter never acts. whisper.cpp 1.8.3 reads its no-speech probability from a decoder output that it computes only when it detects the language, so the value is what the last window left, mostly 0. On silence it then writes "you" or "Thank you.", where detection gives nothing. Speech detection keeps silence and steady noise from it, but not people talking in the background. Measured with Tiny and Base. | Low | S | `reconcile.rs:26`, whisper.cpp | Open, as [#415](https://github.com/fmadore/Live-translation/issues/415). One more decoder step after a doubtful window, 1 to 4 ms on the processor, gives the right value; it needs a try on a graphics processor, and a report to whisper.cpp |
 
 ## G. Desktop shell, keys and storage
 
@@ -161,7 +161,7 @@ The rest is sound: a finished caption costs 4 to 21 ms with 2,000 to 12,000 line
 | G1 | *Get a key* opens nothing, on any system: Tauri refuses new windows unless told otherwise. It is the app's only link to the page where a key is made. Reproduced with CI's Linux build, where the support link in the same window works; for Windows and macOS, read in Tauri's source. Five comments still say that a window would open. | High | S | `ApiKeyPanel.svelte:252` | Done |
 | G2 | An API key set in the environment for another tool is used and billed by the released app, is shown as "Saved in" the keychain, and is used again after *Remove*. The privacy policy says that deleting a key stops all traffic. Reproduced with a dummy key; *Remove* was read. | Medium | S | `secrets.rs:210`, `privacy.md:343` | Done |
 | G3 | With History on, quitting and signing out are still held back because captions "would be lost", although every line is on disk. A decision to take. Read. | Low | M | `transcriptLog.ts:72`, `lifecycle.rs:259` | Done: the app asks only for text that would be lost |
-| G4 | The page's security policy refuses Tauri's main channel, so every command takes a slower way round: 1.2 s instead of 0.4 s for 10 MB. Allowing Tauri's own two local addresses opens nothing to the outside, but `AGENTS.md` fixes this rule, so it is the maintainer's choice. Reproduced. | Low | S | `tauri.conf.json:15`, `security.test.ts` | Open: the maintainer's choice |
+| G4 | The page's security policy refuses Tauri's main channel, so every command takes a slower way round: 1.2 s instead of 0.4 s for 10 MB. Allowing Tauri's own two local addresses opens nothing to the outside, but `AGENTS.md` fixes this rule, so it is the maintainer's choice. Reproduced. | Low | S | `tauri.conf.json:15`, `security.test.ts` | Done, at the maintainer's request: the two addresses are allowed, and nothing outside is. Measured again in the real Linux app, the gain is in long answers only: the history list takes about 90 ms in place of 150 with 20 long sessions, and 0.8 s in place of 1.4 with 200. A small command takes 0.3 to 0.8 ms more |
 | G5 | Linux: an idle app is woken 20 times a second by the listener for system-wide keys, which are off by default. Measured. | Low | S | `lib.rs:235` | Done |
 | G6 | When the problem log is full and cannot be renamed, it keeps growing and loses the messages. Since #414. Reproduced. | Low | S | `log_file.rs:61` | Done |
 | G7 | Found while working on F8: when the app ends with a session still running, it crashes instead of stopping the session, because a timer is made outside the async runtime. That happens when the window hangs and is closed, and when Windows ends a sign-out by force. In 2.6.0 too. Reproduced. | Low | S | `lifecycle.rs:380` | Done |
@@ -177,7 +177,7 @@ The rest is sound: a finished caption costs 4 to 21 ms with 2,000 to 12,000 line
 | H5 | Installing the Linux packages has no time limit: one job spent 40 minutes on it and was cut off. The model download on ARM64 has the same weakness. | Medium | S | `ci.yml:207`, `:349`, `linux.yml:68` | Done |
 | H6 | The check that the Linux builds need no glibc newer than 2.35 prints the version and never fails. | Low | S | `linux.yml:164` | Done |
 | H7 | Dependabot does not watch the three composite actions. | Low | S | `dependabot.yml:68` | Done |
-| H8 | Six draft releases, from 1.1.0-rc.1 to 1.7.1-rc.1, are still there. | Low | S | GitHub | Open: the owner's to delete |
+| H8 | Six draft releases, from 1.1.0-rc.1 to 1.7.1-rc.1, are still there. | Low | S | GitHub | Open: the owner's to delete. Each was checked on 24 December: three repeat a published release and hold no file, and the three candidates were followed by their release |
 
 ## I. Documentation, website and stores
 

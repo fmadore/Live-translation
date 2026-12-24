@@ -2,11 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // The windows' Content Security Policy, which only `src-tauri/tauri.conf.json` holds. Above all
-// `connect-src 'self'` (AGENTS.md): providers are called from Rust only, so the interface never
-// opens a connection of its own, and a key could not leave from the renderer even if script
-// there were compromised. Tauri adds its own IPC sources to the policy at run time; nothing
-// written here needs them. A change to this policy is a security decision, made here on
-// purpose and explained in SECURITY.md, never a side effect.
+// `connect-src` (AGENTS.md): providers are called from Rust only, so the interface never opens a
+// connection to the outside, and a key could not leave from the renderer even if script there were
+// compromised. Beside the app itself it allows the two addresses of Tauri's own channel to the
+// core, `ipc:` on macOS and Linux and `http://ipc.localhost` on Windows. Tauri does not add them:
+// without them every command is refused once, then takes a slower way. A change to this policy is
+// a security decision, made here on purpose and explained in SECURITY.md, never a side effect.
 
 const TAURI = new URL('../../src-tauri/', import.meta.url);
 
@@ -18,7 +19,7 @@ const config = (file: string) =>
 
 const CSP =
 	"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
-	"connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'";
+	"connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'";
 
 /** The policy as directive name → sources. */
 function directives(csp: string): Map<string, string[]> {
@@ -37,9 +38,13 @@ describe('Content Security Policy', () => {
 		expect(csp).toBe(CSP);
 	});
 
-	it("lets the interface connect to its own origin only (connect-src 'self')", () => {
+	it('lets the interface connect to the app itself and to the core, and nowhere else', () => {
 		expect(typeof csp).toBe('string');
-		expect(directives(csp as string).get('connect-src')).toEqual(["'self'"]);
+		expect(directives(csp as string).get('connect-src')).toEqual([
+			"'self'",
+			'ipc:',
+			'http://ipc.localhost'
+		]);
 	});
 
 	it('is not loosened by a platform or build configuration', () => {

@@ -17,8 +17,10 @@ rather than opening a public issue. Expect an acknowledgement within a week.
   Windows Credential Manager, the macOS Keychain or, on Linux, the desktop's keyring (Secret
   Service) — and are read only by the Rust core. They are never written to
   frontend storage, application settings, transcript files or logs.
-- The webview runs under a restrictive CSP (`connect-src 'self'`); all provider WebSocket
-  traffic originates from Rust, not the frontend.
+- The webview runs under a restrictive CSP. Its `connect-src` allows the app's own files and Tauri's
+  channel to the Rust core (`ipc:` on macOS and Linux, `http://ipc.localhost` on Windows, which the
+  app answers itself), and no address on the internet; all provider WebSocket traffic originates
+  from Rust, not the frontend.
 - `.env` is git-ignored and intended for development only. `.env.example` contains variable
   names, never values. Only debug builds load `.env` or honour the `*_WS_HOST` host
   overrides, so a stray `.env` cannot redirect a provider key in a release build. Nor does a

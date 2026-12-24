@@ -744,7 +744,7 @@ release page, and downloads nothing; there is no updater plugin and no signed up
 - **What it asks.** One unauthenticated `GET https://api.github.com/repos/fmadore/Live-translation/releases/latest`
   from Rust with the core's `reqwest` (native TLS, the system proxy), 15 seconds at most, no
   redirect, a body of at most 1 MiB, and a User-Agent of the app's name and version alone. The
-  webview's CSP keeps `connect-src 'self'`. That endpoint leaves out drafts and prereleases; a
+  webview's CSP allows no address on the internet. That endpoint leaves out drafts and prereleases; a
   tag that still reads as one (`v1.15.0-rc.1`, or `prerelease: true`) is ignored, and anything
   that is not exactly `vMAJOR.MINOR.PATCH` is malformed. Versions are compared field by field,
   by a dozen lines rather than a crate. Every failure is logged at info and shown nowhere.
