@@ -854,7 +854,9 @@ reach both pages, as every event does: what differs for the second one is under
   the row has room for them and one otherwise.
 - **Compact** retains the previous-turn character budget and an adjustable typographic width.
 - **Stable reading** retains context per origin in a top-left viewport whose height is rounded
-  down to complete lines, and scrolls by whole lines; font and resize changes re-measure. The
+  down to complete lines, and scrolls by whole lines; font and resize changes re-measure. A line's
+  height is measured, not read from its style: WebKit gives each line whole pixels, 50 where the
+  style says 50.92, and scrolling by the style's value cut through the rows as a session grew. The
   context is trimmed only at a rendered line start: once 180 lines are hidden, the line
   component measures the live layout and hands back the offset that leaves 60, so no visible
   line re-wraps. It goes with the session: once the hold the other layouts give a finished caption
@@ -870,7 +872,7 @@ every probe is a synchronous layout. The search starts from the tail the region 
 (`captionReach`: two rows of slack, glyphs a fifth of the line height wide) and falls back to
 the whole text only if even that tail fits, so the result is unchanged. In headless Chromium at
 1500 px wide and 38 px with 12,000 characters of context, this took the median fit from 4.1 ms
-to 0.7 ms per caption per source. Line height is read once per font.
+to 0.7 ms per caption per source. Line height is measured once per font.
 
 The same 12,000 characters (`CAPTION_TAIL_CHARS` in `captionLayout.ts`), cut at a word, bound
 everything else that streams with a turn: the current turn in Fit window, its original speech, and the

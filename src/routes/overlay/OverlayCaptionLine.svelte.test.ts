@@ -33,8 +33,12 @@ it('holds earlier rows until a full line overflows and refits whole rows after r
 	) {
 		return this.tagName === 'P' ? rows * 40 : 120;
 	});
+	// A line takes 40 px although its style says a little more, as in WebKit.
+	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+		height: 40
+	} as DOMRect);
 	vi.spyOn(window, 'getComputedStyle').mockReturnValue({
-		lineHeight: '40px'
+		lineHeight: '40.9px'
 	} as CSSStyleDeclaration);
 	const props = {
 		stable: true,
@@ -111,9 +115,6 @@ it('hands back whole lines of stable context once it runs far past the viewport'
 	) {
 		return { top: 0, height: linesOf(this) * 40 } as DOMRect;
 	});
-	vi.spyOn(window, 'getComputedStyle').mockReturnValue({
-		lineHeight: '40px'
-	} as CSSStyleDeclaration);
 	const rangeRect = Range.prototype.getBoundingClientRect;
 	Range.prototype.getBoundingClientRect = function (this: Range) {
 		return { top: Math.floor(this.startOffset / 10) * 40 } as DOMRect;

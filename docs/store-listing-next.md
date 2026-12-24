@@ -110,7 +110,8 @@ One sentence each, for What's new (1,500 characters, so choose) and for the rele
 - A full stop that arrives late is no longer a line of its own.
 - On Windows, showing hidden captions again no longer takes the keyboard from the slides, which then
   did not answer the clicker.
-- On a Mac and on Linux, the last row of the first caption is no longer cut off.
+- On a Mac and on Linux, the last row of the first caption is no longer cut off, and *Stable reading*
+  no longer cuts through its lines in a long session.
 
 **Sessions**
 

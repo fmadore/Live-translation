@@ -313,15 +313,6 @@ function fakeStrip(width = 1280, height = 160, letter = () => 0.5) {
 			const lines = Math.ceil((chars * fs * letter()) / regionWidth);
 			return new DOMRect(0, 0, regionWidth, lines * fs * 1.34);
 		});
-	const realStyle = window.getComputedStyle.bind(window);
-	vi.stubGlobal('getComputedStyle', (el: Element) => {
-		const style = realStyle(el);
-		if (!el.classList.contains('probe')) return style;
-		return new Proxy(style, {
-			get: (target, key) =>
-				key === 'lineHeight' ? `${size(el) * 1.34}px` : Reflect.get(target, key, target)
-		});
-	});
 	return () => {
 		clientWidth.mockRestore();
 		rect.mockRestore();
