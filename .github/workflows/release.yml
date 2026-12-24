@@ -239,14 +239,14 @@ jobs:
               ;;
           esac
 
-  # Whisper on the graphics processor (docs/local-whisper.md#graphics-processor): the helper
+  # Whisper on the graphics processor (docs/local-engines.md#graphics-processor): the helper
   # program, built once per architecture and handed to the jobs that package it, `build` (x64)
   # and both `msix` packages. Each consumer used to install the Vulkan SDK and build it cold,
   # about ten minutes, so x64 was built twice. It is a release-profile build, which nothing on
   # main makes (CI lints and tests the helper in the debug profile), so there is no cache to
   # restore, and a tag run's own cache would be scoped to the tag. The artefact is this run's
   # own: no other run's helper can reach a release, and each consumer checks its architecture.
-  # The Cohere helper (docs/local-whisper.md#cohere-transcribe) is built here too, a few minutes
+  # The Cohere helper (docs/local-engines.md#cohere-transcribe) is built here too, a few minutes
   # more, and travels in the same artefact.
   vulkan-helper:
     name: Whisper Vulkan and Cohere helpers (${{ matrix.arch }})

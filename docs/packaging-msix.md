@@ -62,7 +62,7 @@ network access. The package carries no speech model, Windows AI runtime, WinRT r
 `systemAIModels` declaration. Live capture uses microphone/WASAPI through the full-trust
 desktop process. Whisper CPU inference is statically linked; `whisper-vulkan.exe`, the
 graphics-processor helper, and `transcribe-helper.exe`, the
-[Cohere helper](local-whisper.md#cohere-transcribe), sit beside the executable, with the
+[Cohere helper](local-engines.md#cohere-transcribe), sit beside the executable, with the
 speech-detection model under `models/`; Whisper's and Cohere's model weights download only at
 the user's request.
 
@@ -71,7 +71,7 @@ the user's request.
 bundler stages the two helpers declared there as sidecars, then removes it: an ordinary build
 or `tauri dev` does not need them. Build them first with
 `node scripts/build-whisper-vulkan.mjs <target>`, which needs LunarG's Vulkan SDK, and
-`node scripts/build-transcribe-helper.mjs <target>` ([local Whisper notes](local-whisper.md#building)). Kalamu's packaging uses the same pattern.
+`node scripts/build-transcribe-helper.mjs <target>` ([local Whisper notes](local-engines.md#building)). Kalamu's packaging uses the same pattern.
 
 `Version` is the field that moves: the bundler stamps it from `tauri.conf.json`, with a fourth
 component appended.
@@ -145,7 +145,7 @@ for release packages: build with the normal committed configuration and complete
 - **LunarG's Vulkan SDK** for the graphics-processor helper (`whisper-vulkan.exe`), built with
   `node scripts/build-whisper-vulkan.mjs <target>` before `npm run bundle:msix:<arch>`, as is the
   Cohere helper (`transcribe-helper.exe`) with `node scripts/build-transcribe-helper.mjs <target>`.
-  Configure the matching Visual Studio target environment as in [local Whisper](local-whisper.md#building).
+  Configure the matching Visual Studio target environment as in [local Whisper](local-engines.md#building).
   Prefer native builds for each architecture, as CI does; cross-compilation also needs the
   target C++ libraries and Windows SDK.
 
@@ -316,7 +316,7 @@ nothing. Then work through the list; the
 
 | Check | What "pass" looks like |
 | --- | --- |
-| **Whisper (first-launch default)** | A clean install selects Whisper, Base and automatic detection. No download or capture starts automatically. Download a model, select/test the audio source and start; verify offline captions after download and complete Stop draining. On a processor without AVX2 (x64) or dot-product (ARM64) the built-in demo is selected instead and Whisper is listed as unavailable with its reason; see [processor requirements](local-whisper.md#processor-requirements). |
+| **Whisper (first-launch default)** | A clean install selects Whisper, Base and automatic detection. No download or capture starts automatically. Download a model, select/test the audio source and start; verify offline captions after download and complete Stop draining. On a processor without AVX2 (x64) or dot-product (ARM64) the built-in demo is selected instead and Whisper is listed as unavailable with its reason; see [processor requirements](local-engines.md#processor-requirements). |
 | **Whisper translation into English** | Under Translation, *On this computer* with Whisper's Small and English as the caption language translates real non-English speech offline; any other caption language is refused and Start waits for English. |
 | **Built-in demo (optional)** | Select Built-in demo, then click *Start demo subtitles*, without audio hardware or network. Demo status, elapsed time, level movement, partial/final captions, overlay, Stop and export work. Repeat in English and French. |
 | **Microphone (optional live mode)** | With Mistral/Gemini/OpenAI configured, the app appears under Settings → Privacy & security → Microphone and captures with access on. With access blocked, it reports the exact Settings path. |

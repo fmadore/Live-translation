@@ -91,7 +91,7 @@ export default defineConfig({
 				test: {
 					name: 'logic',
 					environment: 'node',
-					include: ['src/**/*.test.ts'],
+					include: ['src/**/*.test.ts', 'site/*.test.ts'],
 					exclude: ['src/**/*.svelte.test.ts']
 				}
 			},

@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Caption, Origin, StartOptions } from '../../src/lib/types';
 import type { FakeCore } from '../style/fakeCore';
-import { openWindow, press, type Locale, type Operator } from '../style/operator';
+import { openWindow, press, type Locale, type Operator, type Theme } from '../style/operator';
 import { CONTENT } from './content';
 
 const START = new Date('2026-12-22T17:00:00Z');
@@ -24,6 +24,10 @@ export const WHISPER_READY = (core: FakeCore) =>
 
 /** Whether this is the Mac App Store's set. */
 export const onMac = () => test.info().project.name === 'mac';
+
+/** The app's theme in this set of pictures. */
+export const setTheme = (): Theme =>
+	test.info().project.use.colorScheme === 'light' ? 'light' : 'dark';
 
 export const HAS_KEY = (core: FakeCore) => core.handle('has_api_key', () => true);
 
@@ -51,12 +55,20 @@ export function open(
 	page: Page,
 	locale: Locale,
 	options: Partial<StartOptions>,
-	{ prepare, stored }: { prepare?: (core: FakeCore) => void; stored?: Record<string, string> } = {}
+	{
+		prepare,
+		stored,
+		theme = setTheme()
+	}: {
+		prepare?: (core: FakeCore) => void;
+		stored?: Record<string, string>;
+		theme?: Theme;
+	} = {}
 ): Promise<Operator> {
 	const [first, second] = CONTENT[locale].positions;
 	return openWindow(page, {
 		locale,
-		theme: onMac() ? 'light' : 'dark',
+		theme,
 		now: START,
 		prepare(core) {
 			// The Mac App Store build offers no link to a donation page (App Review 3.1.1).

@@ -71,5 +71,5 @@ them. They are not for installing: Windows refuses them.
   captions.
 - An installed Windows app keeps a small log of its own problems on the computer. It is never sent and
   holds no captions, audio or keys, but a line can name an audio device or a folder.
-- The [privacy policy](https://live-translation.frederickmadore.com/privacy.html), effective 23 December
+- The [privacy policy](https://live-translation.frederickmadore.com/privacy.html), effective 24 December
   2026, covers both. No new permission, network recipient or price.

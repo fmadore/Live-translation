@@ -50,7 +50,7 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
    recogniser preserves meeting timing. ggml is compiled for AVX2 on x64 and for dot-product on
    ARM64, so `whisper/cpu.rs` refuses an older processor before any native code runs and the
    interface offers another engine. Where the windows are decoded, and why not on the graphics
-   processor if it failed, is sent to the interface on `whisper-engine` (`whisper::Engine`). See [local Whisper](local-whisper.md).
+   processor if it failed, is sent to the interface on `whisper-engine` (`whisper::Engine`). See [the local engines](local-engines.md).
 5. **Render/export.** Both windows receive caption events. Pending turns are keyed by
    `(origin, turnId)` and finalised lines remain available for plain-text or Markdown export.
 6. **Quick dictation to clipboard.** When a start carries `dictate: true`, `SessionManager`
@@ -378,7 +378,7 @@ capture even on unwind, and producer outcome guards publish failures before EOF.
 processing the backlog but drops newly captured frames before the writer queue; a second of
 idle input releases the window the worker holds, so the last words before a Pause or a quiet
 spell are captioned at once. Quit discards the backlog rather than waiting for it. Backlog
-limits and disk or overflow failures are covered in [local Whisper](local-whisper.md).
+limits and disk or overflow failures are covered in [the local engines](local-engines.md).
 
 **Continuing a source with Whisper**
 ([#248](https://github.com/fmadore/Live-translation/issues/248)). `switch_source_engine`,
@@ -548,10 +548,10 @@ minimum window size, apart from two overflows listed as intended. `e2e/native`
 history, models and WebView2 profile never touch a developer's own, and drives both real
 windows over WebView2's DevTools port. Each test starts on a first-launch profile and can quit
 and relaunch the app on it, as the placement spec does to check that the overlay reopens where
-it was placed. Both suites test the last `npm run build`. `npm run screenshots:store` and
-`npm run screenshots:guides` reuse the first one's stand-in core to take both Stores' screenshots and
-the guides' pictures ([how](store-screenshots/README.md#recapturing)); they check nothing and CI does
-not run them.
+it was placed. Both suites test the last `npm run build`. `npm run screenshots:store`,
+`npm run screenshots:guides` and `npm run screenshots:website` reuse the first one's stand-in core to
+take the pictures of both Stores, the guides and the home page of the public site
+([how](store-screenshots/README.md#recapturing)); they check nothing and CI does not run them.
 
 ESLint (`eslint.config.js`) holds only typed checks that svelte-check cannot make: promises
 nobody handles, and Svelte's reactivity mistakes. Its promise rules cannot see an async
@@ -603,7 +603,7 @@ Stop, quit, retry and the next Start. It retries failures, orders deletion after
 write, finishes the record of a run whose sources all end by themselves, and
 keeps a tombstone so an active deleted session cannot reappear.
 
-A session file is a log ([file format](transcript-history.md#file-format)). After the first
+A session file is a log ([file format](#file-format)). After the first
 write, `append_history` adds only the new lines; the first write and any write after a failure
 replace the file whole with the same flushed staging-and-replace operation as recovery.
 `rename_history` is serialized under the native history I/O mutex and changes only the title
@@ -617,6 +617,24 @@ with NFKC, uses inclusive local-calendar dates and matches either caption langua
 two-language session. Only the operator has permission to list, save, rename or delete these
 files, and UUID validation prevents renderer paths escaping the folder. History is opt-in, off
 by default and independent of crash recovery. See [history](transcript-history.md).
+
+### File format
+
+Each session is a single UUID-named JSON Lines file under the app's `history` folder:
+
+1. a header (`version: 2`, ID, start time, mode, languages and title);
+2. one `{"line": …}` record per finalised line, oldest first;
+3. a progress record (`savedAt`, `durationMs`, `endedAt`) after each write;
+4. a `{"title": …}` record for each rename;
+5. a `{"marker": {"id", "atMs", "label"}}` record for each transcript marker, timed on the
+   session's own clock.
+
+The latest progress and title records win. Older builds skip unknown marker records cleanly, and a
+damaged marker record is skipped rather than failing the whole session. The History reader renders
+markers as headings and searches their text. The first write (and any write after an error)
+replaces the file atomically via a flushed staging file; subsequent writes append only new lines.
+Because the log only grows, the History tab sends its cached byte lengths to `list_history` and
+decodes only new or grown files (plus any renamed older-format files).
 
 ## Two caption languages
 
@@ -1002,6 +1020,12 @@ core, only a press (not a release) of a key it holds acts, and presses of the sa
 less than 400 ms apart count as one, so a held key or a system that repeats acts once (Windows is
 asked for no auto-repeat). There is
 deliberately no Start or Stop key.
+
+The two combinations are the window's own P and O with Alt (Option) added, and Control rather than
+Command on a Mac. Ctrl+Shift+P opens a private browser window and ⇧⌘P is taken in many Mac apps, while
+PowerPoint, Keynote, Zoom, Teams and the browsers leave Ctrl+Alt+Shift and ⌃⌥⇧ alone. Ctrl+Alt is AltGr
+on some keyboard layouts, where a character typed with AltGr+Shift+P or O (the Polish Ó, for one) is out of
+reach while the keys are held, which is one more reason to hold them only during a session.
 
 Registration is Rust-only. The plugin's JavaScript package is not installed and no window is
 granted a `global-shortcut:` permission (pinned in `command_names.rs`): a window that could

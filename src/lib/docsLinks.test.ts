@@ -1,24 +1,16 @@
-// GitHub Pages publishes `docs/` and nothing above it (issue #252). A Markdown link that climbs
-// out of the folder — `](../ROADMAP.md)` from `docs/README.md` — works on github.com, which
-// renders the whole repository, and is a 404 on the published site. Those links were fixed by
-// hand once; this keeps them from coming back. A file outside `docs/` is linked by its GitHub
-// URL instead (`https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md`).
+// The guides in `docs/` are read in two places: on GitHub, and on the public site, which is built
+// from them (`site/README.md`). A Markdown link that climbs out of the folder, `](../ROADMAP.md)`
+// from `docs/README.md`, works on github.com only. Those links were fixed by hand once (issue #252);
+// this keeps them from coming back. A file outside `docs/` is linked by its GitHub URL instead
+// (`https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md`).
 //
-// The public home page, `docs/index.html` and its French and German versions, is held to more:
-// every relative link and image in it must resolve to a file in `docs/`, and every in-page anchor
-// to an id on the page. `homePages.test.ts` holds the three to each other.
+// `site/site.test.ts` checks the links again on the pages made from them.
 
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 const DOCS = join(process.cwd(), 'docs');
-const read = (...path: string[]) => readFileSync(join(DOCS, ...path), 'utf8');
-
-/** The user guides, from the list the pages take their names and the links at their foot from. */
-const GUIDES = [
-	...read('_data', 'guides.yml').matchAll(/^- page: (.+)\.md\n\s+title: (.+)\n\s+blurb: (.+)$/gm)
-].map(([, name, title, blurb]) => ({ name, title, blurb }));
 
 function markdownFiles(dir: string): string[] {
 	return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -39,7 +31,7 @@ function pathOf(target: string): string {
 }
 
 /** Whether a link, written in `file`, points outside `docs/`. A root-relative link (`/x`) does
- *  too: on Pages the root is the account's site, not this repository's. */
+ *  too: GitHub takes it from the root of github.com. */
 function leavesDocs(file: string, target: string): boolean {
 	if (isExternal(target)) return false;
 	const path = pathOf(target);
@@ -61,7 +53,7 @@ function markdownTargets(source: string): string[] {
 	return [...inline, ...references, ...html];
 }
 
-/** The places a link can name in a Markdown page: the ids that GitHub and Pages both make from its
+/** The places a link can name in a Markdown page: the ids that GitHub and the site both make from its
  *  headings, a second heading of the same words numbered. */
 function headingIds(source: string): Set<string> {
 	const ids = new Set<string>();
@@ -97,7 +89,7 @@ describe('Markdown links in docs/', () => {
 		expect(markdownFiles(DOCS).length).toBeGreaterThan(20);
 	});
 
-	it('never leave docs/, which is all GitHub Pages publishes', () => {
+	it('never leave docs/, which is all the site is built from', () => {
 		const leaving = markdownFiles(DOCS).flatMap((file) =>
 			markdownTargets(readFileSync(file, 'utf8'))
 				.filter((target) => leavesDocs(file, target))
@@ -132,101 +124,5 @@ describe('Markdown links in docs/', () => {
 		expect(leaving).toEqual(['../ROADMAP.md', '../art.png', '../SECURITY.md', '../LICENSE']);
 		expect(leavesDocs(join(DOCS, 'decisions', 'x.md'), '../macos.md')).toBe(false);
 		expect(leavesDocs(file, '/Live-translation/privacy')).toBe(true);
-	});
-});
-
-describe.each(['index.html', 'fr/index.html', 'de/index.html'])('the home page %s', (name) => {
-	const folder = join(DOCS, dirname(name));
-	const page = read(name);
-	// Attributes only, so the comment at the top of the file, which names paths, is not read.
-	const body = page.replace(/<!--[\s\S]*?-->/g, '');
-	const targets = [
-		...[...body.matchAll(/\b(?:href|src)\s*=\s*"([^"]*)"/g)].map((m) => m[1]),
-		...[...body.matchAll(/url\(\s*'([^']+)'\s*\)/g)].map((m) => m[1])
-	];
-	const ids = new Set([...body.matchAll(/\bid\s*=\s*"([^"]+)"/g)].map((m) => m[1]));
-
-	/** What Pages serves for a relative link: the file itself, the Markdown page Jekyll renders
-	 *  as `name.html`, or a folder's index. */
-	function served(target: string): boolean {
-		const path = resolve(folder, pathOf(target));
-		if (existsSync(path) && statSync(path).isFile()) return true;
-		if (path.endsWith('.html') && existsSync(path.replace(/\.html$/, '.md'))) return true;
-		return ['index.html', 'README.md'].some((index) => existsSync(join(path, index)));
-	}
-
-	it('links to files that are published with it', () => {
-		const relativeTargets = targets.filter((target) => !isExternal(target) && pathOf(target));
-		expect(relativeTargets.length).toBeGreaterThan(10);
-		expect(relativeTargets.filter((target) => leavesDocs(join(DOCS, name), target))).toEqual([]);
-		expect(relativeTargets.filter((target) => !served(target))).toEqual([]);
-	});
-
-	it('links within the page to ids that exist', () => {
-		const anchors = targets.filter((target) => target.startsWith('#') && target.length > 1);
-		expect(anchors.length).toBeGreaterThan(0);
-		expect(anchors.filter((anchor) => !ids.has(anchor.slice(1)))).toEqual([]);
-	});
-
-	it('lists the guides the site has, and in English as the pages name them', () => {
-		const guides = /<section id="guides"[\s\S]*?<\/section>/.exec(body)?.[0] ?? '';
-		const shown = [
-			...guides.matchAll(
-				/<a href="(?:\.\.\/)?([a-z-]+)\.html"[^>]*>\s*<strong>(.+?)<\/strong>\s*<span\s*>([\s\S]+?)<\/span\s*>/g
-			)
-		].map(([, name, title, blurb]) => ({ name, title, blurb: blurb.replace(/\s+/g, ' ') }));
-		expect(GUIDES.length).toBeGreaterThan(10);
-		expect(shown.map((guide) => guide.name)).toEqual(GUIDES.map((guide) => guide.name));
-		if (name === 'index.html') expect(shown).toEqual(GUIDES);
-	});
-
-	// A screenshot as the Stores want it, in PNG, is more than twice the size.
-	it('shows its pictures as WebP, and so do the guides', () => {
-		const pictures = [
-			...targets,
-			...GUIDES.flatMap(({ name }) => markdownTargets(read(`${name}.md`)))
-		].filter((target) => !isExternal(target) && /\.(png|jpe?g|gif|webp)$/.test(target));
-		expect(pictures.length).toBeGreaterThan(30);
-		expect(
-			pictures.filter((picture) => !/\.webp$|(^|\/)apple-touch-icon\.png$/.test(picture))
-		).toEqual([]);
-	});
-
-	it('describes every image', () => {
-		const images = [...body.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]);
-		expect(images.length).toBeGreaterThan(0);
-		expect(images.filter((image) => !/\balt="[^"]+"/.test(image))).toEqual([]);
-	});
-
-	// The Mac App Store build hides the support link (App Review Guideline 3.1.1, see
-	// src-tauri/src/support.rs), and the Stores may link to this page, so it must not become a
-	// way round that.
-	it('carries no tip or payment link', () => {
-		expect(body).not.toMatch(/buymeacoffee|ko-fi|paypal|patreon/i);
-	});
-});
-
-// GitHub Pages renders the layout, so only its text can be read here.
-describe('what the site tells search engines', () => {
-	const layout = read('_layouts', 'default.html');
-
-	it('leads them to the pages for users, not to the notes for developers', () => {
-		expect(layout).toMatch(
-			/\{%- if guide or is_privacy %\}\s*<link rel="canonical"[^>]+>\s*\{%- else %\}\s*<meta name="robots" content="noindex" \/>\s*\{%- endif %\}/
-		);
-		expect([...read('sitemap.xml').matchAll(/<loc>\{\{ (\S+)/g)].map((m) => m[1])).toEqual([
-			"'/'",
-			"'/fr/'",
-			"'/de/'",
-			'guide.page',
-			"'/privacy.html'"
-		]);
-		// A page a crawler may not fetch is a page whose tag it never sees.
-		expect(read('robots.txt')).not.toMatch(/^Disallow:/m);
-	});
-
-	it('describes each page, not the app on every page', () => {
-		expect(layout.match(/ content="\{\{ page_description \| escape_once \}\}"/g)).toHaveLength(2);
-		expect(new Set(GUIDES.map((guide) => guide.blurb)).size).toBe(GUIDES.length);
 	});
 });

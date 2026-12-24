@@ -1,0 +1,84 @@
+name: Website
+
+# Builds the public site, https://live-translation.frederickmadore.com/, from site/ and the guides
+# in docs/ (site/README.md), and publishes it on GitHub Pages. The repository's Settings → Pages
+# has *GitHub Actions* as its source, and the custom domain.
+#
+# A pull request builds it without publishing: the result is the run's `github-pages` artefact.
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "docs/**"
+      - "site/**"
+      # The rates, the models and the languages, which the site reads from the app's tables: files
+      # of this folder that import one another, so all of it and not a list to keep.
+      - "src/lib/*"
+      - "package-lock.json"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    paths: *paths
+  # The download links name the files of the latest release, so a new release builds the site
+  # again. Not `on: release`: release.yml publishes with the workflow's own token, and what that
+  # token does starts no other workflow.
+  workflow_run:
+    workflows: ["Release installers"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publication at a time, and the last one wins. A pull request never waits for them.
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: >-
+      github.repository_owner == 'fmadore' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # With the history, which has the day each guide last changed; its old files are not needed.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the site
+        env:
+          # For the latest release. Without a token GitHub answers 60 times an hour for all the
+          # programs behind the runner's address, and often refuses.
+          RELEASE_TOKEN: ${{ github.token }}
+        run: npm run site -- --ci
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

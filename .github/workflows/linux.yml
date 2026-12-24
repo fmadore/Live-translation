@@ -100,7 +100,7 @@ jobs:
       - name: Build the Whisper Vulkan helper
         run: node scripts/build-whisper-vulkan.mjs x86_64-unknown-linux-gnu
 
-      # The Cohere helper, processor only (docs/local-whisper.md#cohere-transcribe).
+      # The Cohere helper, processor only (docs/local-engines.md#cohere-transcribe).
       - name: Build the Cohere helper
         run: node scripts/build-transcribe-helper.mjs x86_64-unknown-linux-gnu
 

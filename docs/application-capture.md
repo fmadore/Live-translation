@@ -10,7 +10,7 @@ output**, listens to your default or chosen output device as usual. Every engine
 application, those on your computer included. Rehearsal and the built-in demonstration play their own
 sample and never capture an application.
 
-![System audio with System capture set to One application and no application chosen yet: the System audio check asks to choose an application before Start.](assets/guides/application-capture.webp)
+![Where the audio comes from: System audio, with System capture set to One application and Zoom Workplace (PID 5236) selected.](assets/guides/application-capture.webp)
 
 The list shows each open application once, however many windows it has, by a window's title and its
 process number (PID). Programs without a window are left out, and so are those that the system does

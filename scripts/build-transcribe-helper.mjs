@@ -1,7 +1,7 @@
 // Builds the Cohere helper (src-tauri/transcribe-helper) for one target and puts it where a
 // release build looks for it: src-tauri/binaries/transcribe-helper-<target>[.exe], the sidecar
 // that tauri.vulkan.conf.json (Windows and Linux) and tauri.cohere.conf.json (macOS) declare
-// (see docs/local-whisper.md#cohere-transcribe).
+// (see docs/local-engines.md#cohere-transcribe).
 //
 //   node scripts/build-transcribe-helper.mjs x86_64-pc-windows-msvc|aarch64-pc-windows-msvc
 //   node scripts/build-transcribe-helper.mjs x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu

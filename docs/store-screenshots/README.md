@@ -97,10 +97,9 @@ npm run screenshots:store
 
 It opens the production interface in Edge, the engine WebView2 embeds, over the stand-in core of
 the style tests, plays the sample talk and writes over nine Microsoft Store files and ten Mac
-App Store ones in each language. With each it writes the copy the home page's tour shows in that
-language, in `docs/assets/tour/`: WebP, in well under half the bytes. Nothing is captured, sent or
-billed: the meters, captions, saved sessions and cost come from `e2e/store/`, where the talk is in
-`content.ts` and each image is one test in `screenshots.spec.ts`. Each set has the user agent of
+App Store ones in each language. Nothing is captured, sent or billed: the meters, captions, saved
+sessions and cost come from `e2e/store/`, where the talk is in `content.ts` and each image is one
+test in `screenshots.spec.ts`. Each set has the user agent of
 its own system on any machine, and with it that system's wording. `-- --project mac` takes one
 set, `-- -g " fr "` one language, and `BROWSER_PATH` names another Chromium where Edge is missing,
 as for the set of 22 December 2026. Look at every image before uploading it, and at the app itself
@@ -113,13 +112,15 @@ Check the current Microsoft
 [screenshot requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images)
 and the [Store rules](../store-updates.md#screenshots) first.
 
-The home page shows that one twice, at its top and in its tour, in each of its three languages.
-`npm run screenshots:store -- --project windows -g "2-overlay"` writes its copies of the files you
-took.
+The public site has pictures of its own, taken in the same way and kept as WebP:
 
-The guides have pictures of their own, in `docs/assets/guides/`, which
-`npm run screenshots:guides` takes in the same way: the window of Windows in English, in the Dark
-theme, each picture cut to what its guide speaks of. No store asks for them, so they are kept as
-WebP alone, at the same quality. Each is one test in `e2e/store/guides.spec.ts`, named as its file.
-A guide describes its pictures for those who do not see them: read that sentence again when a
-picture changes.
+- **The guides'**, in `docs/assets/guides/`, by `npm run screenshots:guides`: the window of Windows in
+  English, each picture cut to what its guide speaks of. Each is one test in
+  `e2e/store/guides.spec.ts`, named as its file, and is taken in both themes: a guide names the
+  light one, and the site shows the `-dark` one to a visitor whose system is dark.
+- **The home page's**, in `site/assets/app/`, by `npm run screenshots:website`: parts of the window in
+  three languages, two themes and, for the wide ones, a second cut for phones. The same command draws
+  the picture that comes with a shared link, `site/assets/social-card.jpg` and its translations.
+
+Each picture is described for those who do not see it, in the guide or in `site/content/`: read that
+sentence again when a picture changes.

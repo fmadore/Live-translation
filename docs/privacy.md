@@ -1,6 +1,10 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 23 December 2026 (from 2.7.0, the installed Windows app keeps a
+**Effective date:** 24 December 2026 (a visit to [the website](#the-website) now reaches nobody but
+GitHub, which hosts it: its home page no longer loads badges from Microsoft and Apple, nor asks
+GitHub for the latest release. The app is unchanged)
+
+Previous version: 23 December 2026 (from 2.7.0, the installed Windows app keeps a
 small log of its own problems on your computer, described under
 [Problem log](#problem-log-windows); it is never sent, and holds no captions, audio or keys. The app
 can also transcribe an audio or video file you choose, which it reads on your computer and sends to
@@ -263,11 +267,11 @@ The app stores ordinary interface preferences locally on your device:
   where, caption size, typeface and colours, layout (Fit window, Compact or Stable reading), compact line width, caption hold time and
   update pace, filler-word cleanup and its word list, and whether a break notice clears itself
   when captions resume (the notice text itself is never stored).
-- **Session and app behaviour:** the interface language, theme and text size, cloud spending-guard choices, whether history or crash recovery
-  is enabled, the new-version check state on GitHub installs
-  ([above](#new-version-check-copies-installed-from-github)), whether a running session opens on
-  Live or Transcript, whether closing the window keeps the app in the notification area (or macOS
-  menu bar), whether system-wide shortcuts are enabled, the last export folder and format, and
+- **Session and app behaviour:** the interface language, theme and text size, cloud spending-guard choices,
+  whether history or crash recovery is enabled, the state of
+  [the new-version check](#new-version-check-copies-installed-from-github) on GitHub installs, whether a
+  running session opens on Live or Transcript, whether closing the window keeps the app in the notification
+  area (or macOS menu bar), whether system-wide shortcuts are enabled, the last export folder and format, and
   whether system capture listens to an output device or a single application.
 
 Selected application process identities are never saved (choose the application again after
@@ -372,14 +376,11 @@ prices.
 ## The website
 
 This policy and the guides are at <https://live-translation.frederickmadore.com/>, on GitHub Pages,
-and GitHub logs the IP address of everyone who opens a page there, for security. The home page, in
-each of its languages, also loads two badges, from Microsoft (`get.microsoft.com`) and Apple
-(`toolbox.marketingtools.apple.com`), and asks GitHub (`api.github.com`) which files the latest
-release has, so that its download buttons lead straight to them.
+and GitHub logs the IP address of everyone who opens a page there, for security. The pages load
+nothing from anyone else: their pictures, fonts and script come from the website itself.
 
-The website sets no cookies, has no accounts, forms or analytics, and loads nothing from anyone
-else. The developer sees GitHub's totals of downloads and of visits to the code repository, which
-name nobody.
+The website sets no cookies and has no accounts, forms or analytics. The developer sees GitHub's
+totals of downloads and of visits to the code repository, which name nobody.
 
 ## Third-party processing
 

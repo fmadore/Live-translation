@@ -3,11 +3,7 @@
 // and no provider is called. The two projects are the two listings: Windows in the Dark theme,
 // macOS in the Light one. The Windows `2-overlay.png` is not taken here: it is a photograph of
 // the overlay over a slide on a real desktop.
-//
-// The website's tour shows the same pictures, so each run also writes its copies.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FakeCore } from '../style/fakeCore';
 import {
@@ -32,21 +28,11 @@ import {
 	start,
 	SUBTITLES,
 	translation,
-	webp,
 	WHISPER_READY
 } from './stage';
 
 const file = (locale: Locale, name: string) =>
 	`docs/store-screenshots/${onMac() ? 'mac/' : ''}${locale}/${name}.png`;
-
-/** Write the copy of a picture that the website's home page shows in that language, as WebP: the
- *  Stores want PNG. */
-async function copyForWebsite(page: Page, locale: Locale, name: string) {
-	const png = file(locale, name);
-	const copy = png.replace('store-screenshots', 'assets/tour').replace(/png$/, 'webp');
-	mkdirSync(dirname(copy), { recursive: true });
-	writeFileSync(copy, await webp(page, readFileSync(png)));
-}
 
 async function shoot(app: Operator, locale: Locale, name: string) {
 	await settle(app);
@@ -57,7 +43,6 @@ async function shoot(app: Operator, locale: Locale, name: string) {
 		animations: 'disabled',
 		caret: 'hide'
 	});
-	await copyForWebsite(app.page, locale, name);
 }
 
 for (const locale of LOCALES) {
@@ -82,7 +67,6 @@ for (const locale of LOCALES) {
 		});
 
 		test('2-overlay', async ({ page }) => {
-			if (!onMac()) await copyForWebsite(page, locale, '2-overlay');
 			test.skip(!onMac(), 'taken by hand on Windows');
 			// The overlay's own window, see-through where the app leaves it so, then laid over the
 			// slide where macOS would show it.
@@ -107,7 +91,6 @@ for (const locale of LOCALES) {
 			await page.setContent(slide(say.slide, overlay.toString('base64'), strip));
 			await page.locator('img').evaluate((img: HTMLImageElement) => img.decode());
 			await page.screenshot({ path: file(locale, '2-overlay') });
-			await copyForWebsite(page, locale, '2-overlay');
 		});
 
 		/** A Gemini session on system audio in two caption languages, under way. */

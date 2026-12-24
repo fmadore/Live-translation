@@ -1,26 +1,16 @@
 # Transcript export
 
-Export your session transcript as a Word document, Markdown, plain text, SubRip (SRT) or WebVTT,
-or copy recent minutes to the clipboard while a meeting is still under way.
+Save what was captioned as a Word document, Markdown, plain text, or subtitles in SRT or WebVTT, or copy the
+last minutes while the session is still running.
 
 *Word and **Include times** come with 2.7.0.*
 
-Choose a format in the transcript toolbar and click **Save as…**. While captions run, the toolbar
-keeps to **Add marker**, **Find** (on the Transcript tab) and **Copy**: **Export** opens the format,
-**Include original speech**, **Include times**, **Save as…** and **Clear** in a row under it, and
-Escape puts them away. The
-chosen format carries across Start, Stop, restarts and the History view. Your system's native Save
-As dialog opens, asks before overwriting an existing file, and adds the default file extension.
-The app remembers the last successful export folder across restarts, falling back to Documents if
-that folder no longer exists. The overlay window has no filesystem access.
+Choose a format above the transcript and click **Save as…**. While captions run, **Export** opens these
+choices in a row, and Escape closes it. The app remembers the format and the last folder, and asks before
+it replaces a file.
 
-Cancelling the dialog leaves the transcript, saved status and recovery copy untouched; cancelling
-from the quit prompt keeps the app open. Saving from the quit prompt uses the toolbar's chosen
-format, falling back to Markdown if WebVTT or SRT is selected on an older recovered transcript
-with no cue timing. Each export writes a snapshot of finalised captions — anything arriving while
-the dialog is open stays unsaved and eligible for recovery. Writes go to a flushed temporary file
-in the target folder before replacing the destination, so a failed write never truncates an
-existing file.
+The file holds the captions that were finished when you clicked. What arrives while the dialog is open is
+not in it, and stays marked as unsaved. If a save fails, an older file of the same name is left as it was.
 
 ## Formats
 
@@ -32,98 +22,78 @@ existing file.
 | **SRT** (`.srt`) | Subtitles for a video: almost every player and video editor reads it |
 | **WebVTT** (`.vtt`) | Subtitles for a video on a web page; it also keeps the markers |
 
-Word, Markdown and plain text preserve paragraph grouping and localised source labels: **Room** for
-the microphone and **Remote** for system audio, the same words the window and the overlay use. Lines
-of the built-in demonstration say **Demo**, and those of [a recording](recordings.md) name no speaker.
-The Word document has a title, the date and real heading and paragraph styles, so its look can be changed
-in one place, and each text is marked with its language for Word's spelling check. WebVTT
-uses voice tags, and SRT prefixes each cue with its localised source name. Both keep every finalised line,
-order cues by start time, allow overlapping microphone and system cues, and support durations past
-24 hours. Single-frame turns get a minimum 1 ms duration. A cue is one caption line. Lines end at a
-pause, or after a few sentences when the speaker does not pause; Gemini Transcribe and Whisper end
-them where their own segments end.
+**Word, Markdown and plain text** keep the paragraphs, and name the source of each as the window does:
+**Room** for the microphone, **Remote** for the sound of the computer. The Word document has a title, the
+date, and real headings and styles, so that you can change its look in one place. Each text is marked with
+its language for Word's spelling check.
+
+**SRT and WebVTT** give each caption line its times and its source. Lines of the two sources may overlap. A
+line ends at a pause, or after a few sentences when the speaker does not pause.
+
+The lines of the built-in demo say **Demo**, and those of [a recording](recordings.md) name nobody.
 
 ## Times
 
-**Include times** writes when each paragraph began beside its speaker, as `Room · 0:42:10` in Word
-and plain text and `**Room** · 0:42:10` in Markdown: the times the Transcript tab and History show. It
-applies to Copy, Save, History and the quit prompt, and is off by default. WebVTT and SRT always
-time every line, so it changes nothing there. A recovered transcript without timing has none to
-write, and the choice is hidden.
+**Include times** writes beside the speaker when each paragraph began: `Room · 0:42:10` in Word and plain
+text, `**Room** · 0:42:10` in Markdown. It applies to Copy, Save, the history and the question before you
+quit, and is off by default. SRT and WebVTT always have the time of every line.
 
-Cue timing comes from the app's monotonic session clock rather than wall-clock timestamps; for
-[a recording](recordings.md) it is the place in the file. Cloud provider latency is included, so these are caption timings rather than
-forced speech alignment. Whisper maps segment offsets back to capture timestamps so processing
-delays do not drift cues; wait for Stop to finish Whisper's backlog before exporting a complete
-transcript (discarding the backlog inserts an incomplete-transcript notice). Reconnects share the
-session clock, and separate sessions kept in one transcript are appended after the previous last
-cue without idle gaps. Older recovery files without timing remain exportable as Word, Markdown or
-plain text, with timed formats disabled and explained rather than given guessed timestamps.
+Times count from the start of the session, or of [the recording](recordings.md), and not from the clock on
+the wall. With a cloud engine they are those at which the captions arrived, a moment after the voice.
+Whisper and Cohere take them from the sound itself. Several sessions kept in one transcript are put one
+after the other. A transcript recovered from an old version may have no times: it can be saved as Word,
+Markdown or plain text, but not as subtitles, and copied only as a whole.
 
 ## Reading back and copying during a session
 
-While a session runs, the stage offers two tabs: **Live** (current turns with the transcript
-underneath) and **Transcript**, which gives the full log the entire stage. Your choice is
-remembered. The transcript view displays turns still being spoken at the bottom, plus the original
-speech under each paragraph when **Include original speech** is ticked, as Save and Copy write it.
-Each paragraph has the time it began beside it, counted from the start of the session, to find a
-passage again or to quote it; the times are left out of a selection. New lines never jump the scroll position while you are scrolled up or
-selecting text; click **Jump to latest** to return to the bottom, and press Ctrl+A inside the log
-to select only the transcript.
+While a session runs, **Live** shows what is being said, with the transcript underneath, and **Transcript**
+gives the transcript the whole space. There, each paragraph has the time at which it began beside it, and
+what is being spoken now is at the end. The text stays still while you read further up or select something:
+**Jump to latest** goes back to the end. Ctrl+A in the text selects the transcript alone, without the times.
 
-**Copy** puts plain text on the clipboard — matching a plain-text export, with speaker labels and no
-header — ready to paste into chat or notes mid-meeting. Choose the last 5, 10 or 30 minutes or the
-whole transcript, including turns still being spoken. Captions that began before the selected
-window and extend into it are copied whole. A recovered transcript without timing can only be
-copied whole. Copying does not mark the transcript as saved.
+**Copy** puts the last 5, 10 or 30 minutes, or everything, on the clipboard as plain text, for a chat or for
+your notes. It includes what is still being said. A caption that began earlier and reaches into
+those minutes is copied whole. Copying does not count as saving.
 
-Session titles, history search, reading pace, hold duration and the local filler filter never
-alter exported text or the date-based filename. Raw export text is what the provider returned:
-Gemini Transcribe returns it word for word, fillers and false starts included. See
-[history titles and search](transcript-history.md#titles-and-search) and
-[reading controls](caption-layout.md#reading-pace-and-preview).
+The text is always what the engine returned. Titles given in the history, the reading pace and
+[hidden filler words](caption-layout.md#hide-filler-words) change nothing in it. Gemini subtitles are word
+for word, with their fillers and false starts.
 
-## Bilingual and two-language exports
+## The original beside the translation
 
-Translation keeps what was said before translating it. Whenever a transcript includes original
-speech, **Include original speech** appears beside the format selector (and in History), and the
-quit prompt follows the same choice. Word sets the original and the translation side by side in a
-table. Plain text adds `Original: …` beneath each paragraph, Markdown uses a `> *Original:* …`
-blockquote, and WebVTT and SRT put the original on an italic second line (`<i>…</i>`). Subtitles
-have no separate original, so the toggle is hidden. It is off by default.
+A translation keeps what was said before it was translated. **Include original speech**, beside the format,
+adds it. It is off by default, and is not there for subtitles, which have no other original.
 
-A Word export of a two-language session sets the two languages side by side too, to compare them or
-check one against the other, with the original as a third column on a landscape page when it is
-included. The two engines end their sentences at different moments, so each line of the second
-language stands beside the paragraph of the first it was said with, by its time. Speech that only
-one language has, as when the speaker already used the other, keeps a row with one empty cell.
+- **Word** sets the original and the translation side by side in a table.
+- **Plain text** adds `Original: …` under each paragraph, and **Markdown** a quote, `> *Original:* …`.
+- **SRT and WebVTT** put it on a second line, in italics.
 
-The other formats group paragraphs by language rather than alternating line by line: plain text and
-Markdown export one headed section per language, while WebVTT and SRT interleave cues by start time
-with source and language labels so subtitle players stack them cleanly. Original speech, when
-included, appears once under the first language. Single-language transcripts export as usual.
+## Two caption languages
+
+**Word** sets the two languages side by side, to compare them or to check one against the other. With the
+original, it is a third column on a page turned sideways. The two translations end their sentences at different
+moments, so each line of the second language stands beside the paragraph of the first that was said at the
+same time. What only one of them has keeps a row with an empty cell.
+
+**Plain text and Markdown** give each language a section of its own. **SRT and WebVTT** put the lines of both
+in the order of their times, each with its language, and a player shows them together. The original, if you
+include it, appears once, under the first language.
 
 ## Markers
 
-Transcript markers (**Add marker**, see
-[meeting controls](usability.md#markers-and-find-in-the-transcript)) store an optional label and
-the exact session timestamp at which you added them. Because they sit beside the caption lines
-rather than inside them, timed exports, the overlay and Zoom sharing never mistake a marker for
-speech, and each marker cleanly ends the paragraph before it.
+A marker (**Add marker**, see [meeting controls](usability.md#markers-and-find-in-the-transcript)) keeps a
+moment of the session, with a label if you give it one. It is never taken for speech: not on the overlay,
+not in Zoom, not in the subtitles. The paragraph before it ends there.
 
 ![The Transcript tab during a session: Add marker, Find, the time range, Copy and Export, whose row holds Include original speech, Include times, the export format, Save as and Clear, then a paragraph with the time it began, a marker, Q&A — Questions from the room, at 0:01:54, a question, and an answer still being spoken.](assets/guides/transcript-marker.webp)
 
-- **Word:** a heading, listed in Word's navigation pane. A table ends before it and starts again
-  after it.
-- **Plain text:** a divider line between paragraphs, `--- Talk 2 starts · 0:42:10 ---`.
-- **Markdown:** a heading, `## Talk 2 starts · 0:42:10` (or `###` under each language heading in
-  a two-language export).
-- **WebVTT:** a `NOTE 0:42:10 Talk 2 starts` comment block before the first cue at or after that
-  moment (a marker-only document contains just these comments). Players ignore comments, cue
-  numbering is unaffected, and any `-->` inside the label is escaped to `->`.
-- **SubRip:** omitted, because SRT has no comment syntax and a marker cue would appear as a
-  subtitle.
+| Format | What a marker becomes |
+| --- | --- |
+| **Word** | A heading, also in Word's navigation pane |
+| **Plain text** | A line between two paragraphs, `--- Talk 2 starts · 0:42:10 ---` |
+| **Markdown** | A heading, `## Talk 2 starts · 0:42:10` |
+| **WebVTT** | A comment, `NOTE 0:42:10 Talk 2 starts`, which players do not show |
+| **SRT** | Nothing: the format has no comments, and the marker would show as a subtitle |
 
-Blank markers are numbered automatically in the interface language (**Section 2**,
-**Abschnitt 2**). Copy includes markers inside its time window, and History Copy and Save format
-markers identically.
+A marker without a label gets a number, such as **Section 2**. Copy takes the markers of the minutes you
+chose, and the history writes them in the same way.

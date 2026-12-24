@@ -16,7 +16,7 @@ start and stop, pause, show or hide the overlay, caption size, marker and find
 - **The overlay** can be placed without a mouse: press **Move overlay** and switch to it, with Alt+Tab on
   Windows. The arrow keys then move it by one pixel, or by ten with Shift; `+` and `-` change the
   caption size, Enter leaves it there and Escape puts it back. Its width and height need the mouse, but
-  **Snap to bottom** gives it a good strip, and [saved positions](caption-layout.md#fit-window) bring it
+  **Snap to bottom** gives it a good strip, and [saved positions](caption-layout.md#placing-the-overlay) bring it
   back with one press.
 - With voice control, a button answers to the words printed on it.
 
@@ -59,8 +59,8 @@ Captions**.
 
 - **Settings → Captions** sets the typeface, the size, the colours and the backing behind the text. The
   line under the colours gives the lowest contrast over a bright and a dark slide, and says when a part
-  of the caption is too faint. **Reading presets**, under **Settings → Reading**, has a set for a
-  *Large room* and one for *High contrast*.
+  of the caption is too faint. The presets above them have a set for a *Large
+  room* and one for *High contrast*.
 - Look at the captions from the back of the room, over your brightest and your darkest slide.
 - [Stable reading](caption-layout.md#stable-reading) keeps lines where they are, for people who read
   along; **Steadier** updates change less often.

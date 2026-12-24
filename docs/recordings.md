@@ -13,7 +13,7 @@ Transcribe: it needs no account or API key, costs nothing and sends nothing.
 2. Choose the **model**. The one you use for live captions is proposed, or else the most accurate
    you have downloaded; one you do not have yet can be downloaded from here. Nobody is waiting to
    read along, so a slower and more accurate model than live captions allow is often worth it
-   ([the models](local-whisper.md#using-it)).
+   ([the models](local-whisper.md#which-model)).
    ![Transcribe a recording: the chosen file and its length, the model, the spoken language left to be detected, Translate into English, and the Transcribe button.](assets/guides/recording.webp)
 
 3. Choose the **spoken language**, or leave **Detect automatically**, which can also follow a
@@ -26,7 +26,7 @@ Transcribe: it needs no account or API key, costs nothing and sends nothing.
 6. **Save as…** writes it in any of the [export formats](transcript-export.md): Word, Markdown and
    text, or SRT and WebVTT to caption the video.
 
-![A recording being transcribed: how far it has got, 17:45 of 45:10, about 4 minutes left, with the text so far below and Stop transcribing and Pause in the toolbar.](assets/guides/recording-progress.webp)
+![A recording being transcribed: how far it has got, 17:45 of 45:10, about 4 minutes left, with the text so far below.](assets/guides/recording-progress.webp)
 
 A new transcript takes the place of the one on screen. If that one has not been saved, the dialog
 says so and offers to save it first.

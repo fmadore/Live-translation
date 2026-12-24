@@ -27,15 +27,16 @@ env:
 
 jobs:
   # Whether a pull request changes anything but prose, for the slow jobs (rust, styles, e2e):
-  # a pull request that only edits Markdown, docs/ or LICENSE skips them. Everything else runs
-  # them, and so does every push to main: release.yml's `prepare` releases a commit only once
-  # a CI run on it has concluded `success`, and a run whose jobs were skipped concludes
-  # `success` too, so a docs-only commit on main would otherwise pass that check on the
-  # strength of whatever main's last code commit did, failed or not. Main always gets the full
-  # run, and its caches stay warm. `frontend` and the cheap jobs always run, which matters:
-  # vitest reads the version files, CITATION.cff and source, and `docsLinks.test.ts` reads every
-  # page under docs/, so a prose-only pull request is still checked there. A slow job's test
-  # that starts to read docs/ or a Markdown file must take its file out of the pattern below.
+  # a pull request that only edits Markdown, docs/, the public site (site/) or LICENSE skips
+  # them. Everything else runs them, and so does every push to main: release.yml's `prepare`
+  # releases a commit only once a CI run on it has concluded `success`, and a run whose jobs were
+  # skipped concludes `success` too, so a docs-only commit on main would otherwise pass that check
+  # on the strength of whatever main's last code commit did, failed or not. Main always gets the
+  # full run, and its caches stay warm. `frontend` and the cheap jobs always run, which matters:
+  # vitest reads the version files, CITATION.cff and source, `docsLinks.test.ts` every page
+  # under docs/ and `site.test.ts` every page of the site, so such a pull request is still
+  # checked there. A slow job's test that starts to read docs/, site/ or a Markdown file must
+  # take its file out of the pattern below.
   # No branch rule requires these checks today. If one is added, a skipped job reports success
   # to it, though a skipped matrix job reports under its unexpanded name ("rust"), not as
   # "rust (windows-latest)".
@@ -72,10 +73,10 @@ jobs:
             files=$(git diff --name-only 'HEAD^1' HEAD) && [ -n "$files" ]; then
             echo "Changed files:"
             echo "$files"
-            # Prose: Markdown anywhere, docs/ and LICENSE. Anything else is code.
-            if ! printf '%s\n' "$files" | grep -Ev '\.md$|^docs/|^LICENSE$' > /dev/null; then
+            # Prose: Markdown anywhere, docs/, site/ and LICENSE. Anything else is code.
+            if ! printf '%s\n' "$files" | grep -Ev '\.md$|^(docs|site)/|^LICENSE$' > /dev/null; then
               code=false
-              echo "Only prose changed: rust, styles and e2e are skipped."
+              echo "Only prose or the site changed: rust, styles and e2e are skipped."
             fi
             # What the Rust lanes read: the crates, the toolchain and compiler settings, this
             # workflow and its actions, and the interface's language lists, which Rust includes

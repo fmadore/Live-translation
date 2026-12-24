@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
   <!-- The repository's social preview, drawn in the app's own palette and type: every colour
        is a token from src/app.css, set in Archivo. The text is laid out for that face, so
-       render it with it loaded (docs/assets/fonts), not as a bare SVG with system fallbacks,
+       render it with it loaded (site/assets/fonts), not as a bare SVG with system fallbacks,
        and with social-preview-art.jpg beside it. -->
   <defs>
     <!-- Ground: surface-0, lifting to surface-1 across the middle. -->

@@ -195,7 +195,7 @@ node scripts/build-transcribe-helper.mjs x86_64-unknown-linux-gnu
 npx tauri build --config src-tauri/tauri.vulkan.conf.json
 ```
 
-The [Cohere helper](local-whisper.md#cohere-transcribe) (`transcribe-helper`) needs nothing but
+The [Cohere helper](local-engines.md#cohere-transcribe) (`transcribe-helper`) needs nothing but
 CMake and a C++ compiler, and the packages install it in `/usr/bin` beside the app.
 
 The

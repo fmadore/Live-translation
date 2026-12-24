@@ -43,7 +43,7 @@ some budget Celeron and Pentium Silver PCs, Whisper is listed as unavailable wit
 a selected Whisper, including the first-launch default, becomes the built-in demo. A clean
 install on a reviewer's PC therefore always opens on something that starts. The listing
 requirements and certification notes say so; see
-[processor requirements](local-whisper.md#processor-requirements).
+[processor requirements](local-engines.md#processor-requirements).
 
 Review the current [Microsoft Store policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)
 when submitting: metadata must describe dependencies and costs accurately, advertised features

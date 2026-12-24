@@ -86,8 +86,8 @@ describe('what a guide calls newer than the last release', () => {
 
 	it('has its number once there is a next version', () => {
 		const pages = readdirSync(new URL('../../docs', import.meta.url))
-			.filter((name) => /\.(md|html)$/.test(name) && !name.startsWith('app-review-'))
-			.concat('fr/index.html', 'de/index.html', '../README.md');
+			.filter((name) => name.endsWith('.md') && !name.startsWith('app-review-'))
+			.concat('../README.md', ...['en', 'fr', 'de'].map((lang) => `../site/content/${lang}.ts`));
 		const stale = pages.flatMap((name) =>
 			newerThan(read(`docs/${name}`))
 				.filter((version) => version !== VERSION)

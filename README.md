@@ -160,7 +160,7 @@ providers bill their own usage separately.
 On Windows, install Node 22.13+, 24 or 26, rustup (`rust-toolchain.toml` pins the Rust version, which
 rustup installs on first use), Visual Studio C++ Build Tools and the Windows SDK. Building Whisper
 also requires LLVM/Clang with libclang, CMake and Ninja; follow the
-[native compiler setup](docs/local-whisper.md#building) before building the desktop app. On macOS
+[native compiler setup](docs/local-engines.md#building) before building the desktop app. On macOS
 (Apple silicon), install Xcode Command Line Tools, rustup, Node and CMake (required by Whisper's
 native build; already present on CI runners); see [macOS](docs/macos.md). On Linux (whose
 `.deb`, `.rpm` and AppImage come with each release from 1.18.2), install the WebKitGTK and AppIndicator packages listed in [Linux](docs/linux.md#building).
@@ -170,7 +170,8 @@ npm ci
 npm run tauri dev
 ```
 
-`npm run dev` previews the interface in a browser without audio capture or native engines.
+`npm run dev` previews the interface in a browser without audio capture or native engines, and
+`npm run site:dev` the [public site](site/README.md).
 Before committing, run:
 
 ```powershell
@@ -185,13 +186,13 @@ and `test:style` in sequence, stopping on the first failure. `npm run verify:rus
 for the Cohere helper, matching CI.
 `npm run verify:vulkan` lints and tests the Whisper Vulkan helper; it requires the Vulkan SDK and,
 on Windows, a short `CARGO_TARGET_DIR` such as `C:\wv` (see
-[local Whisper](docs/local-whisper.md#graphics-processor)).
+[the local engines](docs/local-engines.md#building)).
 
 Build installers with `npm run tauri build`, or Store packages with `npm run bundle:msix:arm64` /
 `npm run bundle:msix:x64` in the matching compiler environment. On its own, `npm run tauri build`
 leaves out the Cohere Transcribe helper, without a warning: build the helper first and pass its
 configuration, as [macOS](docs/macos.md#building-from-source) and
-[local Whisper](docs/local-whisper.md#building) show. See
+[the local engines](docs/local-engines.md#building) show. See
 [MSIX packaging](docs/packaging-msix.md), [architecture](docs/architecture.md),
 [security](SECURITY.md) and the [roadmap](ROADMAP.md). `npm run test:style` checks the operator
 window's styles and overflow in Edge, while `npm run test:e2e` builds a debug copy of the app and

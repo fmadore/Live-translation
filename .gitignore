@@ -5,6 +5,8 @@ node_modules/
 /build/
 /.svelte-kit/
 /dist/
+# The public site (`npm run site`)
+/site/dist/
 src-tauri/target/
 # `npm run test:coverage`
 /coverage/
