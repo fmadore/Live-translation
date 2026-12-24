@@ -100,11 +100,12 @@
 		return false;
 	});
 
-	// Copy takes the end of the conversation for an assistant or a chat (issue #124). A time
-	// window needs every line placed on the timeline; a recovered log without timing is
-	// copied whole.
+	// Copy takes the end of the conversation for an assistant or a chat (issue #124), and all of a
+	// recording, whose end is no more recent than the rest. A time window needs every line placed
+	// on the timeline; a recovered log without timing is copied whole.
 	const COPY_WINDOWS = [5, 10, 30, 0] as const;
-	let copyMinutes = $state<(typeof COPY_WINDOWS)[number]>(10);
+	const ofRecording = $derived($run.kind === 'recording');
+	let copyMinutes = $derived<(typeof COPY_WINDOWS)[number]>(ofRecording ? 0 : 10);
 	const copyWindow = $derived(timed ? copyMinutes : 0);
 	let copying = $state(false);
 	let copyNotice = $state('');
