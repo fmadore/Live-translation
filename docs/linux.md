@@ -285,10 +285,11 @@ window manager after the other, with a slide in full screen and focused:
 | Mutter 46 as a Wayland compositor, the app under XWayland | not tried | in front |
 
 Under each, the overlay was dragged, resized, put back with Escape, hidden, shown and closed with
-Alt+F4 in move mode, and let a click through; under Wayland, only moved. KWin, Xfwm and Marco were
-also killed and started again under the running app, and with KWin and Xfwm the overlay was put on
-a second display, which was then unplugged and plugged in again. Not tried: a real screen, KDE
-Plasma under Wayland, and other desktops.
+Alt+F4 in move mode, and let a click through; under Wayland, only moved. KWin has that key from a
+Plasma service that was not running, so there the overlay was sent the close request itself. KWin,
+Xfwm and Marco were also killed and started again under the running app, and with KWin and Xfwm the
+overlay was put on a second display, which was then unplugged and plugged in again. Not tried: a
+real screen, KDE Plasma under Wayland, and other desktops.
 
 On 24 December 2026 KWin and Xfwm also had
 [a second overlay](caption-layout.md#captions-on-a-second-display) on another virtual display: one
