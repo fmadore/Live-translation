@@ -5,8 +5,10 @@ defects, speed, visual design, refactoring, new features and the open GitHub iss
 [21 December](app-review-2026-12-21.md) and earlier reviews fixed or declined are not repeated.
 
 **Status:** each item below carries its own. All are done on `claude/elegant-dirac-ujjze1` except G4 and
-H8, which are the maintainer's to decide, and F9, found while the rest was being done. *Done* means changed, with tests, on Linux: what nobody has
-tried on Windows, on a Mac or with a key is in the roadmap's
+H8, which are the maintainer's to decide, and F9, found while the rest was being done. *Done* means
+changed, with tests, on Linux. The tests for Windows were also built and run in Wine: 812 of 814 pass, and
+the other two call functions that Wine does not have. What nobody has tried on Windows, on a Mac or with a
+key is in the roadmap's
 [Open verification](https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md#open-verification).
 The findings are kept as they were written before the work.
 
