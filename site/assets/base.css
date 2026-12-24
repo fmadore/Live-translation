@@ -251,7 +251,8 @@ code {
 .foot {
 	margin-top: 96px;
 	border-top: 1px solid var(--line);
-	padding-block: 40px 56px;
+	/* Room below its last words for the way back to the top. */
+	padding-block: 40px 76px;
 	color: var(--quiet);
 	font-size: 0.9375rem;
 }
@@ -268,4 +269,52 @@ code {
 }
 .foot p + p {
 	margin-top: 4px;
+}
+
+/* The way back to the top, on a long page (site.js) */
+.to-top {
+	position: fixed;
+	right: 16px;
+	bottom: 16px;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border: 1px solid var(--line-strong);
+	border-radius: 7px;
+	background: var(--raised);
+	color: var(--ink);
+	box-shadow: var(--shadow);
+	opacity: 0;
+	visibility: hidden;
+}
+.to-top[hidden] {
+	display: none;
+}
+.to-top.is-shown {
+	opacity: 1;
+	visibility: visible;
+}
+.to-top:hover {
+	border-color: var(--mint);
+	color: var(--mint);
+}
+.to-top svg {
+	width: 20px;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.to-top {
+		transform: translateY(8px);
+		transition: 0.16s ease-out;
+		transition-property: opacity, transform, visibility;
+	}
+	.to-top.is-shown {
+		transform: none;
+	}
+}
+@media print {
+	.to-top {
+		display: none;
+	}
 }

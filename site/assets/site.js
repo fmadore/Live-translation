@@ -1,6 +1,7 @@
 // @ts-check
 // What the pages do beyond being read. Without this script they say the same: the buttons are in
-// the order of the page, the captions stand still, and a picture opens by itself.
+// the order of the page, the captions stand still, a picture opens by itself, and the way back to
+// the top is to scroll.
 
 const root = document.documentElement;
 
@@ -15,6 +16,7 @@ for (const own of document.body.querySelectorAll(`[data-system='${root.dataset.s
 captions(document.querySelector('.demo'));
 pictures(document.querySelectorAll('a.picture'));
 contents(document.querySelector('.toc'));
+backToTop(document.querySelector('.to-top'));
 
 /** Writes the captions over the slide a word at a time, as an engine sends them.
  *  @param {HTMLElement | null} demo */
@@ -120,4 +122,16 @@ function contents(list) {
 	};
 	mark();
 	addEventListener('scroll', () => requestAnimationFrame(mark), { passive: true });
+}
+
+/** Offers the way back to the top once that is more than a screen away.
+ *  @param {HTMLElement | null} link */
+function backToTop(link) {
+	const bar = document.querySelector('.masthead');
+	if (!link || !bar) return;
+	link.hidden = false;
+	new IntersectionObserver(
+		(seen) => link.classList.toggle('is-shown', !seen[seen.length - 1].isIntersecting),
+		{ rootMargin: '100% 0px 0px' }
+	).observe(bar);
 }

@@ -23,6 +23,7 @@ const words = ({ count, checked, languages }: Facts): Content => ({
 	card: 'Une diapositive et, sur sa partie basse, des sous-titres en direct en français et en allemand.',
 
 	skip: 'Aller au contenu',
+	top: 'Retour en haut de la page',
 	nav: {
 		label: 'Site',
 		features: 'Fonctions',

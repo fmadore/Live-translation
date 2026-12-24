@@ -26,6 +26,7 @@ export const en = ({ count, checked, languages }: Facts) => ({
 	card: 'A slide with live captions in English and German across its lower part.',
 
 	skip: 'Skip to content',
+	top: 'Back to top',
 	nav: {
 		label: 'Site',
 		features: 'Features',

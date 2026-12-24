@@ -26,7 +26,8 @@ use tokio_tungstenite::{WebSocketStream, accept_async};
 
 use super::policy::{INITIAL_BACKOFF, MAX_SETUP_FAILURES, STABLE_CONNECTION, UNCONFIRMED_OPEN};
 use super::socket::{
-    CLOSE_DRAIN_TIMEOUT, INBOUND_TIMEOUT, QUIET_BEFORE_CLOSE, SETUP_TIMEOUT, USAGE_DRAIN_TIMEOUT,
+    CLOSE_DRAIN_TIMEOUT, INBOUND_TIMEOUT, QUIET_BEFORE_CLOSE, SEND_TIMEOUT, SETUP_TIMEOUT,
+    USAGE_DRAIN_TIMEOUT,
 };
 use super::test_support::{Client, Event, GUARD, Report, final_, interim, status};
 use super::turn_timer::MAX_HOLD;
@@ -898,8 +899,8 @@ async fn speech_during_a_slow_replay_is_kept() {
     client.finished().await;
 }
 
-/// A Pause while a handover's gap is being sent takes no longer than any other: it used to wait
-/// until all of it was out.
+/// A Pause while a handover's gap is being sent waits for the chunk on its way out, and for no more
+/// of the gap than any other Pause: it used to wait until all of it was out.
 #[tokio::test(start_paused = true)]
 async fn a_pause_during_a_slow_replay_is_obeyed() {
     tick_clock();
@@ -915,8 +916,10 @@ async fn a_pause_during_a_slow_replay_is_obeyed() {
     });
     let at = client.expect(status(SessionState::Paused)).await;
     let waited = at - paused_at;
+    // How long that chunk takes is up to the system, which may want much of its buffer free first:
+    // almost two seconds with a large one. No send may take longer than `SEND_TIMEOUT`.
     assert!(
-        waited < CLOSE_DRAIN_TIMEOUT + Duration::from_millis(500),
+        waited < SEND_TIMEOUT + CLOSE_DRAIN_TIMEOUT,
         "paused after {waited:?}"
     );
 

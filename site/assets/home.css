@@ -442,23 +442,39 @@ summary:hover {
 	color: var(--mint);
 }
 .scroll {
+	/* With its own layers, and the words only a screen reader hears scrolling along. */
+	position: relative;
+	isolation: isolate;
 	max-height: 26rem;
 	overflow: auto;
 	border-top: 1px solid var(--line);
 }
+/* The heading stays while the rows go by: its line has to be its own, not one shared with them. */
+.all-languages table {
+	border-collapse: separate;
+	border-spacing: 0;
+}
 .all-languages thead th {
 	position: sticky;
 	top: 0;
+	/* Over the ticks: what is rotated is painted above anything without a layer. */
+	z-index: 1;
 	padding: 10px 12px 10px 0;
+	border-bottom: 1px solid var(--line-strong);
 	background: var(--ground);
 	color: var(--ink);
 	font-weight: 600;
 }
-.all-languages tbody tr {
+.all-languages tbody tr + tr > * {
 	border-top: 1px solid var(--line);
 }
 .all-languages tbody :is(th, td) {
 	padding: 5px 12px 5px 0;
+}
+.all-languages tbody th {
+	/* The longest names, German ones above all, would push the last column off a phone. */
+	hyphens: auto;
+	overflow-wrap: anywhere;
 }
 .yes::before {
 	content: '';

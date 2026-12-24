@@ -10,6 +10,7 @@ export const de = ({ count, checked, languages }: Facts): Content => ({
 	card: 'Eine Folie mit Live-Untertiteln auf Deutsch und Englisch über ihrem unteren Teil.',
 
 	skip: 'Zum Inhalt springen',
+	top: 'Zum Seitenanfang',
 	nav: {
 		label: 'Website',
 		features: 'Funktionen',
