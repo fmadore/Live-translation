@@ -228,6 +228,11 @@ or pull its edge to make it taller.
 They are meant to, so that you can go on working in what is under it. **Move overlay** makes it a
 window that you can drag and resize, until you click **Done**.
 
+### The slides no longer turn after the captions are shown again
+
+On Windows, up to 2.6.0, captions that come back after **Hide overlay** also take the keyboard, so the
+arrow keys and the clicker no longer reach the slides. Click the slides once.
+
 ### The overlay stays behind other windows
 
 On Linux with Wayland, the desktop decides which window is in front, and GNOME ignores what the app

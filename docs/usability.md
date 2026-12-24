@@ -292,6 +292,8 @@ front** (off by default) adds two system-wide keys:
   works, the window's own shortcuts still work, and Settings says which combination
   could not be registered. On a Mac the system may accept a combination
   another app also uses, so a clash is not always reported there.
+- **The slides keep the keyboard.** On Windows, up to 2.6.0, showing the overlay takes it from them:
+  click the slides once, or the next press of the clicker does nothing.
 
 ## Markers and find in the transcript
 

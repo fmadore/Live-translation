@@ -6,9 +6,10 @@
 //! activated, which is exactly when captions matter most. So on Windows the overlay is re-raised
 //! to the top of the topmost band on a short timer while it is visible.
 //!
-//! On Windows the overlay is also marked no-activate while it is click-through, so raising
-//! it can never pull focus away from the presenter's application. That flag is cleared in
-//! "Move overlay" mode, where the window has to be focusable to be dragged and resized.
+//! On Windows the overlay is also marked no-activate while it is click-through, and shown and
+//! raised without being activated (`windows_impl`), so it never pulls focus away from the
+//! presenter's application. That flag is cleared in "Move overlay" mode, where the window has to
+//! be focusable to be dragged and resized.
 //!
 //! macOS has no such contest within a band, only window levels: the overlay is put once at the
 //! screen-saver level, above other applications' floating panels and full-screen windows, and
@@ -32,6 +33,8 @@ use crate::errors::{AppError, id};
 
 #[cfg(target_os = "linux")]
 mod linux_impl;
+#[cfg(windows)]
+mod windows_impl;
 
 pub const OVERLAY_LABEL: &str = "overlay";
 /// The second overlay, on another display: there only while it is switched on
@@ -53,7 +56,7 @@ pub fn all(app: &AppHandle) -> Vec<WebviewWindow> {
 /// Show an overlay, in front, or hide it.
 pub fn show(window: &WebviewWindow, visible: bool) -> Result<(), AppError> {
     let done = if visible {
-        window.show()
+        appear(window)
     } else {
         window.hide()
     };
@@ -62,6 +65,30 @@ pub fn show(window: &WebviewWindow, visible: bool) -> Result<(), AppError> {
         raise(window);
     }
     Ok(())
+}
+
+/// Put an overlay on the screen, never with the keyboard: it is shown over slides in full screen,
+/// which have to go on hearing their keys and the clicker.
+#[cfg(windows)]
+fn appear(window: &WebviewWindow) -> tauri::Result<()> {
+    let target = window.clone();
+    window.run_on_main_thread(move || {
+        let show = || {
+            if let Err(error) = target.show() {
+                tracing::warn!("could not show the overlay: {error}");
+            }
+        };
+        match target.hwnd() {
+            Ok(hwnd) => windows_impl::without_activating(hwnd.0 as _, show),
+            Err(_) => show(),
+        }
+    })
+}
+
+/// Elsewhere a click-through overlay cannot take the keyboard (`set_no_activate`).
+#[cfg(not(windows))]
+fn appear(window: &WebviewWindow) -> tauri::Result<()> {
+    window.show()
 }
 
 /// Hide every overlay, as Hide overlay does: one button shows and hides them all.
@@ -213,7 +240,12 @@ pub fn raise(window: &WebviewWindow) {
     {
         let target = window.clone();
         #[cfg(windows)]
-        let raise = move || raise_window(&target);
+        let raise = move || match target.hwnd() {
+            Ok(hwnd) => windows_impl::raise(hwnd.0 as _),
+            Err(_) => {
+                let _ = target.set_always_on_top(true);
+            }
+        };
         #[cfg(target_os = "macos")]
         let raise = move || macos::float(&target);
         if window.run_on_main_thread(raise).is_ok() {
@@ -226,91 +258,18 @@ pub fn raise(window: &WebviewWindow) {
     let _ = window.set_always_on_top(true);
 }
 
-#[cfg(windows)]
-fn raise_window(window: &WebviewWindow) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSENDCHANGING,
-        SWP_NOSIZE, SetWindowPos,
-    };
-
-    let Ok(hwnd) = window.hwnd() else {
-        let _ = window.set_always_on_top(true);
-        return;
-    };
-    // SAFETY: `hwnd` is a live handle to a window owned by this process. The call only reorders
-    // it (NOMOVE | NOSIZE) and never activates it (NOACTIVATE), so it cannot steal focus from
-    // the slides.
-    unsafe {
-        SetWindowPos(
-            hwnd.0 as _,
-            HWND_TOPMOST,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING,
-        );
-    }
-}
-
-#[cfg(windows)]
-fn set_no_activate_style(window: &WebviewWindow, enabled: bool) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetWindowLongPtrW, SetWindowLongPtrW, WS_EX_NOACTIVATE,
-    };
-
-    let Ok(hwnd) = window.hwnd() else {
-        return;
-    };
-    // SAFETY: `hwnd` is a live handle to a window owned by this process; only the
-    // extended-style bit for activation is flipped, everything else is preserved.
-    unsafe {
-        let hwnd = hwnd.0 as _;
-        let current = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        #[expect(
-            clippy::cast_possible_wrap,
-            reason = "0x0800_0000 is clear of the sign bit"
-        )]
-        let bit = WS_EX_NOACTIVATE as isize;
-        let next = if enabled {
-            current | bit
-        } else {
-            current & !bit
-        };
-        if next != current {
-            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
-        }
-    }
-}
-
-/// Keep the overlay out of the activation chain (Windows `WS_EX_NOACTIVATE`), and under X11 out
-/// of the window manager's hands.
+/// Keep the overlay out of the activation chain, and under X11 out of the window manager's hands.
 ///
 /// Enabled together with click-through so the repeated raises stay invisible to the user;
 /// disabled in move mode so the window can take focus to be dragged.
 pub fn set_no_activate(window: &WebviewWindow, enabled: bool) {
-    // On the main thread, after the click-through change the caller has just queued there: both
-    // rewrite the window's one set of extended styles, and from another thread this could put
-    // back the click-through bit that change had just cleared, or the reverse.
-    #[cfg(windows)]
-    {
-        let target = window.clone();
-        if let Err(error) =
-            window.run_on_main_thread(move || set_no_activate_style(&target, enabled))
-        {
-            tracing::warn!("could not change whether the overlay takes focus: {error}");
-        }
-    }
-
-    // macOS: a window that cannot become key takes no keystrokes and never pulls the
-    // keyboard from the slides, which is what no-activate gives on Windows. Tao's `focusable`
-    // flag is that, through `canBecomeKeyWindow`. On Linux the same flag is GTK's
-    // `accept-focus`, which an X11 window manager honours when it maps or raises the window.
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
-    {
-        if let Err(error) = window.set_focusable(!enabled) {
-            tracing::warn!("could not change whether the overlay takes focus: {error}");
-        }
+    // Tao's `focusable` flag. On Windows it is `WS_EX_NOACTIVATE`, which tao then keeps when it
+    // writes the window's styles anew, as it does to show or hide it; set beside tao, it would be
+    // gone after that. On macOS a window that cannot become key (`canBecomeKeyWindow`) takes no
+    // keystrokes and never pulls the keyboard from the slides. On Linux it is GTK's `accept-focus`,
+    // which an X11 window manager honours when it maps or raises the window.
+    if let Err(error) = window.set_focusable(!enabled) {
+        tracing::warn!("could not change whether the overlay takes focus: {error}");
     }
 
     // After the flags above, which the window manager reads as it takes the window back.

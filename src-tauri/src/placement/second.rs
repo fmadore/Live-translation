@@ -113,7 +113,7 @@ pub async fn set_second_overlay(
         config.height,
     );
     let Some(place) = place else {
-        // Not hidden to be shown again: on Windows that can take the keyboard from the slides.
+        // Not hidden, to be shown again: that would keep its page's memory for nothing.
         if let Some(window) = open {
             destroy(&window).await?;
         }
@@ -149,8 +149,7 @@ fn config(app: &AppHandle) -> Result<WindowConfig, AppError> {
         .ok_or_else(|| AppError::with(id::OVERLAY_WINDOW, "Overlay not configured"))
 }
 
-/// The same window under the second one's names. Visible as soon as it is made, where the first one
-/// is too: on Windows a window shown later can take the keyboard, a new one does not.
+/// The same window under the second one's names, visible where the first one is.
 fn create(
     app: &AppHandle,
     mut config: WindowConfig,

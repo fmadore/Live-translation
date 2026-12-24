@@ -108,6 +108,8 @@ One sentence each, for What's new (1,500 characters, so choose) and for the rele
 - With OpenAI translation, a sentence translated after speech already in the caption language is
   timed when it was said, and shows only its own original.
 - A full stop that arrives late is no longer a line of its own.
+- On Windows, showing hidden captions again no longer takes the keyboard from the slides, which then
+  did not answer the clicker.
 
 **Sessions**
 

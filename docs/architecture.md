@@ -824,9 +824,15 @@ has been placed or the displays have changed. The core chooses the place (`free_
 operator left it (`overlay.second.geometry`, kept like the first one's), else where it was, else along
 the bottom of a display the first overlay is not on. With no such display there is no second window,
 and none appears on the main display in place of one unplugged. The window is destroyed then and when
-the setting goes off, not hidden: that gives back its page's memory, and showing a hidden window can
-take the keyboard on Windows. The core remembers its last place itself, because Windows and macOS move the
-windows of a display that has gone.
+the setting goes off, not hidden: that gives back its page's memory. The core remembers its last place
+itself, because Windows and macOS move the windows of a display that has gone.
+
+**The overlay never takes the keyboard while it is click-through**: slides in full screen would stop
+answering their keys and the clicker. `set_no_activate` is tao's `focusable` flag on every system; on
+Windows that is `WS_EX_NOACTIVATE`, which tao writes again with each change of the window. The flag
+does not cover being shown: since 0.37.1 tao shows a hidden window with `SW_SHOW`, which activates it.
+So `overlay::show` puts it on the screen itself, with `SW_SHOWNA`, and lets tao take note while the window
+stays marked as visible (`overlay/windows_impl.rs`).
 
 The command is `async` because making a web view in a synchronous one deadlocks on Windows.
 `overlay::prepare` gives a new overlay its click-through and its no-activate in one turn of the main

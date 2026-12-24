@@ -40,7 +40,8 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 [2.6.0 handoff](docs/store-updates.md#release-260-handoff) lists what to try first.
 
 - **The next version**, before its tag:
-  - *On Windows:* a chosen output unplugged during a session, and one that is unplugged at Start; the
+  - *On Windows:* captions hidden and shown again over slides in full screen, which have to go on
+    answering their keys; a chosen output unplugged during a session, and one that is unplugged at Start; the
     buttons that open the system's settings; F5 during a session; quitting and signing out with history
     on; a recording from a phone, one from Zoom and a two-hour one; its Word file opened in Word, in one
     language and in two; captions on a second display, with another scaling than the first, unplugged and
