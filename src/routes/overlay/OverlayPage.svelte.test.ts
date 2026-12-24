@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import Page from './+page.svelte';
@@ -35,6 +35,22 @@ vi.mock('#lib/tauri.js', () => ({
 	}
 }));
 
+/** The page's font files: all there from the start, unless a test holds one back. */
+const files = { check: vi.fn<FontFaceSet['check']>(), load: vi.fn<FontFaceSet['load']>() };
+
+beforeEach(() => {
+	vi.stubGlobal(
+		'ResizeObserver',
+		class {
+			observe() {}
+			unobserve() {}
+			disconnect() {}
+		}
+	);
+	files.check.mockReset().mockReturnValue(true);
+	files.load.mockReset().mockResolvedValue([]);
+	Object.defineProperty(document, 'fonts', { configurable: true, value: files });
+});
 afterEach(() => {
 	reported.length = 0;
 	vi.useRealTimers();
@@ -44,18 +60,6 @@ afterEach(() => {
 
 it('retains stable captions across pauses, cleans only displayed text, and clears on Stop', async () => {
 	vi.useFakeTimers();
-	vi.stubGlobal(
-		'ResizeObserver',
-		class {
-			observe() {}
-			unobserve() {}
-			disconnect() {}
-		}
-	);
-	Object.defineProperty(document, 'fonts', {
-		configurable: true,
-		value: { ready: Promise.resolve(), addEventListener() {}, removeEventListener() {} }
-	});
 	localStorage.setItem('overlay.captionLayout', 'stable');
 	const view = render(Page);
 	await tick();
@@ -89,18 +93,6 @@ it('retains stable captions across pauses, cleans only displayed text, and clear
 // Whisper's translate task returns English and no transcription of what was said. With the
 // original speech switched on, such a caption is the caption alone: no empty second line.
 it('shows no original line for a translation that has none, and one for a translation that has', async () => {
-	vi.stubGlobal(
-		'ResizeObserver',
-		class {
-			observe() {}
-			unobserve() {}
-			disconnect() {}
-		}
-	);
-	Object.defineProperty(document, 'fonts', {
-		configurable: true,
-		value: { ready: Promise.resolve(), addEventListener() {}, removeEventListener() {} }
-	});
 	const view = render(Page);
 	await tick();
 	handlers.config({ fontSize: 38, captionLayout: 'compact', showOriginal: true });
@@ -139,18 +131,6 @@ it('shows no original line for a translation that has none, and one for a transl
 
 it('restores caption expiry when leaving stable mode after its old timer elapsed', async () => {
 	vi.useFakeTimers();
-	vi.stubGlobal(
-		'ResizeObserver',
-		class {
-			observe() {}
-			unobserve() {}
-			disconnect() {}
-		}
-	);
-	Object.defineProperty(document, 'fonts', {
-		configurable: true,
-		value: { ready: Promise.resolve(), addEventListener() {}, removeEventListener() {} }
-	});
 	localStorage.setItem('overlay.captionLayout', 'stable');
 	const view = render(Page);
 	await tick();
@@ -176,18 +156,6 @@ it('restores caption expiry when leaving stable mode after its old timer elapsed
 
 it('honors a custom hold time, in Stable reading for the last words of a session', async () => {
 	vi.useFakeTimers();
-	vi.stubGlobal(
-		'ResizeObserver',
-		class {
-			observe() {}
-			unobserve() {}
-			disconnect() {}
-		}
-	);
-	Object.defineProperty(document, 'fonts', {
-		configurable: true,
-		value: { ready: Promise.resolve(), addEventListener() {}, removeEventListener() {} }
-	});
 	const view = render(Page);
 	await tick();
 	handlers.config({ fontSize: 38, captionLayout: 'fit', holdSeconds: 8, pace: 'steady' });
@@ -225,18 +193,6 @@ it('honors a custom hold time, in Stable reading for the last words of a session
 
 it('starts from the stored word list and follows the lists the operator pushes', async () => {
 	vi.useFakeTimers();
-	vi.stubGlobal(
-		'ResizeObserver',
-		class {
-			observe() {}
-			unobserve() {}
-			disconnect() {}
-		}
-	);
-	Object.defineProperty(document, 'fonts', {
-		configurable: true,
-		value: { ready: Promise.resolve(), addEventListener() {}, removeEventListener() {} }
-	});
 	// Stable reading paints text without measuring it, which jsdom cannot do.
 	localStorage.setItem('overlay.captionLayout', 'stable');
 	localStorage.setItem('overlay.cleanSpeech', 'true');
@@ -286,14 +242,6 @@ it('starts from the stored word list and follows the lists the operator pushes',
 it('keeps the dark tokens when the operator picked the light theme', async () => {
 	document.documentElement.removeAttribute('data-theme');
 	localStorage.setItem('appearance.theme', 'light');
-	vi.stubGlobal(
-		'ResizeObserver',
-		class {
-			observe() {}
-			unobserve() {}
-			disconnect() {}
-		}
-	);
 	render(Page);
 	await tick();
 	expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
@@ -302,18 +250,6 @@ it('keeps the dark tokens when the operator picked the light theme', async () =>
 // U5: an overlay that loads after the operator's first push would otherwise wait for the next
 // change to learn its caption languages. It says when it can hear, and not before.
 it('reports ready once its listeners are in place', async () => {
-	vi.stubGlobal(
-		'ResizeObserver',
-		class {
-			observe() {}
-			unobserve() {}
-			disconnect() {}
-		}
-	);
-	Object.defineProperty(document, 'fonts', {
-		configurable: true,
-		value: { ready: Promise.resolve(), addEventListener() {}, removeEventListener() {} }
-	});
 	const view = render(Page);
 	await vi.waitFor(() => expect(reported).toEqual([{ ready: true }]));
 	view.unmount();
@@ -324,18 +260,6 @@ it('reports ready once its listeners are in place', async () => {
 // long as the drag lasted.
 it('keeps a caption to its hold time through pushes that do not change it', async () => {
 	vi.useFakeTimers();
-	vi.stubGlobal(
-		'ResizeObserver',
-		class {
-			observe() {}
-			unobserve() {}
-			disconnect() {}
-		}
-	);
-	Object.defineProperty(document, 'fonts', {
-		configurable: true,
-		value: { ready: Promise.resolve(), addEventListener() {}, removeEventListener() {} }
-	});
 	const view = render(Page);
 	await tick();
 	const config: OverlayConfig = {
@@ -367,22 +291,11 @@ it('keeps a caption to its hold time through pushes that do not change it', asyn
 
 /** A layout jsdom can do: a 1280 × 160 window whose caption probe wraps text at half an em a
  *  character and sets lines 1.34 em apart, at the size the stage hands its rows. Enough to run
- *  the real fitting search, which jsdom alone answers with nothing at all. */
-function fakeStrip(width = 1280, height = 160) {
+ *  the real fitting search, which jsdom alone answers with nothing at all. `letter` is a
+ *  character's width in ems, for a face that is not the usual one. */
+function fakeStrip(width = 1280, height = 160, letter = () => 0.5) {
 	vi.stubGlobal('innerWidth', width);
 	vi.stubGlobal('innerHeight', height);
-	vi.stubGlobal(
-		'ResizeObserver',
-		class {
-			observe() {}
-			unobserve() {}
-			disconnect() {}
-		}
-	);
-	Object.defineProperty(document, 'fonts', {
-		configurable: true,
-		value: { ready: Promise.resolve(), addEventListener() {}, removeEventListener() {} }
-	});
 	const size = (el: Element) => {
 		const stage = el.closest<HTMLElement>('.stage');
 		const fs = parseFloat(stage?.style.getPropertyValue('--fs') ?? '') || 16;
@@ -397,7 +310,7 @@ function fakeStrip(width = 1280, height = 160) {
 		.mockImplementation(function (this: HTMLElement) {
 			const fs = size(this);
 			const chars = this.classList.contains('probe') ? (this.textContent ?? '').length + 2 : 0;
-			const lines = Math.ceil((chars * fs * 0.5) / regionWidth);
+			const lines = Math.ceil((chars * fs * letter()) / regionWidth);
 			return new DOMRect(0, 0, regionWidth, lines * fs * 1.34);
 		});
 	const realStyle = window.getComputedStyle.bind(window);
@@ -476,6 +389,52 @@ for (const { rows, original } of [
 		restore();
 	});
 }
+
+// A caption can come before its font. Fitted in the narrower face that stands in, it kept its
+// size when the real one arrived, and the newest words were cut off. On a Mac and on Linux no
+// event says that a font has loaded.
+it('fits a caption again once its font has loaded', async () => {
+	let there = false;
+	let arrive = () => {};
+	files.check.mockImplementation(() => there);
+	files.load.mockImplementation(
+		() =>
+			new Promise((resolve) => {
+				const earlier = arrive;
+				arrive = () => {
+					earlier();
+					there = true;
+					resolve([]);
+				};
+			})
+	);
+	const restore = fakeStrip(1280, 160, () => (there ? 0.5 : 0.4));
+	const view = render(Page);
+	await tick();
+	expect(files.load).toHaveBeenCalledWith(expect.stringMatching(/^600 .*Archivo/), ' ');
+
+	handlers.config({ fontSize: 38, captionLayout: 'fit', pace: 'immediate' });
+	const text = `The earlier words. ${'A sentence that is as long as a caption can be. '.repeat(2)}The newest words.`;
+	handlers.caption({
+		turnId: 1,
+		text,
+		sourceText: '',
+		origin: 'system',
+		final: true,
+		startMs: 0,
+		endMs: 1000
+	});
+	await vi.waitFor(() => expect(rowTexts(view.container)).toEqual([text]));
+
+	arrive();
+	await vi.waitFor(() => {
+		const [shown] = rowTexts(view.container);
+		expect(shown).toMatch(/The newest words\.$/);
+		expect(shown).not.toContain('The earlier words.');
+	});
+	view.unmount();
+	restore();
+});
 
 it('names each speaker once over both their languages, and nobody when one is on screen', async () => {
 	const restore = fakeStrip();
@@ -608,18 +567,6 @@ it('reports a fit that needs no notice when one row has room, and an empty one a
 // F6: the operator's notice for a break replaces the captions, as text, checked again here, and
 // the captions are back the moment a push clears it.
 it('shows a break notice in place of the captions, as plain text, until a push clears it', async () => {
-	vi.stubGlobal(
-		'ResizeObserver',
-		class {
-			observe() {}
-			unobserve() {}
-			disconnect() {}
-		}
-	);
-	Object.defineProperty(document, 'fonts', {
-		configurable: true,
-		value: { ready: Promise.resolve(), addEventListener() {}, removeEventListener() {} }
-	});
 	const view = render(Page);
 	await tick();
 	handlers.config({ fontSize: 38, captionLayout: 'fit' });

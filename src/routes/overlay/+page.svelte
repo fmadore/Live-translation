@@ -24,7 +24,7 @@
 	} from '#lib/captionLayout.js';
 	import { readFlag } from '#lib/persisted.js';
 	import { captionCssVars } from '#lib/captionColour.js';
-	import { captionFaceStack } from '#lib/captionFont.js';
+	import { captionFaceStack, loadCaptionFont } from '#lib/captionFont.js';
 	import { isLocale, locale, t } from '#lib/i18n/index.js';
 	import { isTargetLanguage } from '#lib/languages.js';
 	import { api, on, isTauri } from '#lib/tauri.js';
@@ -153,18 +153,10 @@
 		};
 		measure();
 		let mounted = true;
-		void document.fonts.ready.then(() => {
-			if (mounted) fontsLoaded += 1;
-		});
-		const fontsChanged = () => {
-			fontsLoaded += 1;
-		};
-		document.fonts.addEventListener('loadingdone', fontsChanged);
 		window.addEventListener('resize', measure);
 		const cleanup = () => {
 			mounted = false;
 			window.removeEventListener('resize', measure);
-			document.fonts.removeEventListener('loadingdone', fontsChanged);
 			captions.dispose();
 		};
 
@@ -236,6 +228,19 @@
 			cleanup();
 			events.stop();
 		};
+	});
+
+	// The font is there before the first caption, a space standing for plain Latin text, and a
+	// caption with other letters is fitted again once theirs has loaded.
+	const written = $derived(
+		notice || lines.map((line) => `${line.lead} ${line.text} ${line.original}`).join(' ') || ' '
+	);
+	$effect(() => {
+		void loadCaptionFont(document.fonts, captionFace, written)
+			.then((loaded) => {
+				if (loaded) fontsLoaded += 1;
+			})
+			.catch(() => {});
 	});
 
 	// What the operator window is told about the fit, so its size control does not say 38 px

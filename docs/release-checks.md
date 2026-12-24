@@ -95,6 +95,7 @@ browser and native pass was for 1.2.4 (14 September 2026).
 | One source expires | Its row clears; the other source gains the available space. |
 | Long words, URLs, punctuation and emoji | No horizontal overflow or broken Unicode in shortened tokens. |
 | Caption fonts at 20, 38 and 96px | Text refits after size/typeface changes; no partly clipped lines. |
+| The first caption after launch | It is in the chosen font from its first moment, with no row cut off. On a Mac above all, with offline Whisper and a sentence of more than two rows. |
 | Windows scaling | Check 100%, 150%, 200% display scaling and moving between monitors with different DPI. |
 | Compact and reset | Width is adjustable only in Compact; switching retains it; reset returns to Fit window. |
 | Relaunch | Layout and appearance persist; the fresh session does not resurrect old captions. |

@@ -844,7 +844,11 @@ reach both pages, as every event does: what differs for the second one is under
 - **Fit window.** `OverlayCaptionLine.svelte` measures candidate text in a hidden paragraph
   with the visible text's font, line height, available width and live-caret footprint.
   `captionLayout.ts` finds a fitting suffix, preserving the newest words and handling long
-  unbroken tokens. Viewport size, measured row width and font changes trigger refitting.
+  unbroken tokens. Viewport size, measured row width and font changes trigger refitting. The page
+  asks for the font files itself (`loadCaptionFont`), as it opens and when a caption has letters
+  from another file: a browser fetches them only when text needs them and draws a narrower stand-in
+  meanwhile, and WebKit, on a Mac and on Linux, never sends the `loadingdone` that would say when to
+  fit again.
   Visible origins share the usable height after padding and row gaps, with system audio above
   the microphone. The original speech, when shown, goes through the same search, in two lines when
   the row has room for them and one otherwise.

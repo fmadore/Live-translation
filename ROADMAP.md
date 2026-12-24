@@ -48,7 +48,7 @@ package or a native speaker, kept distinct from unit and fixture tests. The
     plugged in again ([what to check](docs/release-checks.md)).
   - *On a Mac:* the same, with the sandboxed build for the file dialog; one application captured while
     others start and stop playing; two sources with Whisper on Metal, and their memory; the window
-    loaded again during a session.
+    loaded again during a session; the rows of the first caption after launch.
   - *On Linux:* a session longer than ten minutes on a real sound card and over Bluetooth, with a headset
     plugged in and the default output changed during it; the overlay over full-screen slides on KDE
     Plasma, GNOME and MATE; the `.rpm` on openSUSE.
