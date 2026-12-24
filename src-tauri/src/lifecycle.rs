@@ -377,10 +377,7 @@ fn release_everything(app: &AppHandle) {
     let manager = app.state::<SessionManager>();
     manager.discard_local_pending();
     if manager.is_active() {
-        let _ = tauri::async_runtime::block_on(tokio::time::timeout(
-            EXIT_STOP_TIMEOUT,
-            manager.stop(app),
-        ));
+        let _ = crate::sync::wait_at_most(EXIT_STOP_TIMEOUT, manager.stop(app));
     }
     app.state::<crate::whisper::ModelCache>().clear();
     crate::whisper::end_all_helpers();
