@@ -494,6 +494,11 @@ impl LoadedModel {
         }
     }
 
+    /// Whether the model ends whatever it is given as a finished sentence, as Cohere's do.
+    pub(super) fn closes_every_text(&self) -> bool {
+        matches!(&*lock(&self.inference), Backend::Cohere { .. })
+    }
+
     pub(super) fn tokenize(&self, text: &str) -> Option<Vec<i32>> {
         match &mut *lock(&self.inference) {
             // Every token stands for at least one byte, so the text's length is room enough:

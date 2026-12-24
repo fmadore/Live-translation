@@ -72,6 +72,8 @@ export const en = {
 		hold: 'Keep finished captions (seconds)',
 		holdHint:
 			'Fit window and Compact only. Stable reading keeps captions until they scroll out or the session stops.',
+		holdLocal: (seconds: number) =>
+			`At least ${seconds} seconds with a model on this computer, which writes its captions about every 10 seconds.`,
 		pace: 'Caption updates',
 		immediate: 'Immediate',
 		steady: 'Steadier',
@@ -1228,6 +1230,8 @@ export const en = {
 	// the part of this app that leaves the machine.
 	export: {
 		title: 'Live captions transcript',
+		/** The title for a recording's transcript, with the file's name when it is known. */
+		recording: (name: string) => (name ? `Transcript of ${name}` : 'Transcript of a recording'),
 		original: 'Original',
 		/** Heads the column beside it in a Word document. */
 		translation: 'Translation',

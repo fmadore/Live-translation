@@ -15,8 +15,8 @@ use super::backend::LoadedModel;
 use super::engine;
 use super::language::Languages;
 use super::prompt::Prompt;
-use super::reconcile::Reconciler;
-use super::segment::{AtPauses, Segmenter, Window};
+use super::reconcile::{Reconciler, without_invented_stop};
+use super::segment::{AtPauses, FindPauses, Segmenter, Window};
 use super::spool::{Next, Spool, TimedChunk};
 use super::validate_language;
 use crate::errors::{AppError, id};
@@ -374,8 +374,11 @@ pub(super) struct Task<'a> {
 #[derive(Clone, Copy)]
 pub(super) enum Pace<'a> {
     /// As it is spoken. Captions should follow soon, and what is held is let go once nothing has
-    /// arrived for `idle`.
-    Live { idle: Duration },
+    /// arrived for `idle`. A full window ends at a pause, where `find` finds one.
+    Live {
+        idle: Duration,
+        find: FindPauses<'a>,
+    },
     /// From a recording, as fast as it is transcribed: in long windows that end where nobody
     /// speaks. Nothing that holds the reading up, the operator's Pause or a slow disk, ends one.
     Recording(AtPauses<'a>),
@@ -419,14 +422,21 @@ pub(super) fn transcribe(
                 return Ok(());
             };
             let mut captioned = false;
-            for segment in &decoded.segments {
+            let window_end_ms = window.start_ms + (window.samples.len() / 16) as u64;
+            let cut_off = window.mid_speech && model.closes_every_text();
+            for (i, segment) in decoded.segments.iter().enumerate() {
                 if prompt.is_echo(&segment.text) {
                     continue;
                 }
                 let start_ms = window.start_ms + speech.original_start_ms(segment.start_cs);
                 let end_ms = window.start_ms + speech.original_end_ms(segment.end_cs);
                 if let Some(line) = reconciler.accept_timed(start_ms, end_ms, segment) {
-                    emit(&line.text, line.start_ms, line.end_ms, line.turn);
+                    let text = if cut_off && i + 1 == decoded.segments.len() {
+                        without_invented_stop(&line.text, line.end_ms, window_end_ms)
+                    } else {
+                        &line.text
+                    };
+                    emit(text, line.start_ms, line.end_ms, line.turn);
                     captioned = true;
                 }
             }
@@ -448,7 +458,10 @@ pub(super) fn transcribe(
             detecting: task.language.is_none(),
         })
     } else {
-        Pace::Live { idle: IDLE }
+        Pace::Live {
+            idle: IDLE,
+            find: &find,
+        }
     };
     pump(spool, abort, pace, process)
 }
@@ -481,7 +494,7 @@ pub(super) fn pump(
     mut process: impl FnMut(Window) -> Result<()>,
 ) -> Result<()> {
     let (mut segmenter, idle, recording) = match pace {
-        Pace::Live { idle } => (Segmenter::default(), idle, false),
+        Pace::Live { idle, find } => (Segmenter::live(find), idle, false),
         Pace::Recording(pauses) => (Segmenter::at_pauses(pauses), IDLE, true),
     };
     while !abort.is_cancelled() {

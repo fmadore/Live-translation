@@ -10,7 +10,8 @@
 		overlayShowOriginal
 	} from './stores';
 	import { overlayContext } from './operatorContext';
-	import { HOLD_SECONDS_MAX, HOLD_SECONDS_MIN } from './reading';
+	import { isLocalWhisper } from './providers';
+	import { HOLD_SECONDS_MAX, HOLD_SECONDS_MIN, LOCAL_HOLD_SECONDS } from './reading';
 	import { OVERLAY_WIDTH_MAX, OVERLAY_WIDTH_MIN } from './appearance';
 	import CaptionLayoutPicker from './CaptionLayoutPicker.svelte';
 	import Field from './ui/Field.svelte';
@@ -46,7 +47,10 @@
 		disabled={$overlayCaptionLayout === 'stable'}
 		onchange={overlay.setHoldSeconds}
 	/>
-	{#if $overlayCaptionLayout === 'stable'}<p class="hint">{$t.usability.holdHint}</p>{/if}
+	{#if $overlayCaptionLayout === 'stable'}<p class="hint">{$t.usability.holdHint}</p>
+	{:else if isLocalWhisper($options.provider)}<p class="hint">
+			{$t.usability.holdLocal(LOCAL_HOLD_SECONDS)}
+		</p>{/if}
 	<Field label={$t.usability.pace}>
 		<Select
 			value={$overlayPace}

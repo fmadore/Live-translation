@@ -175,8 +175,8 @@ installs on openSUSE.
 - **Languages:** the packages now declare English, French and German. Partner Center then asks for a
   listing in each, which all three have; the Mac App Store shows them under *Languages*.
 - **Screenshots:** the setup, the running rail, the transcript and *Settings → Captions* and *→ Reading*
-  look different from 2.6.0's, so all but the overlay are to be retaken with
-  `npm run screenshots:store`. 2.6.0 has been submitted, so its set can be overwritten.
+  look different from 2.6.0's, so all but the Windows overlay were retaken on 24 December 2026 with
+  `npm run screenshots:store`: replace them in both Stores.
 
 ## What 2.6.0 adds
 

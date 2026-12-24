@@ -73,6 +73,8 @@ export const de: Messages = {
 		hold: 'Anzeigedauer fertiger Untertitel (Sekunden)',
 		holdHint:
 			'Nur für „An Fenster anpassen“ und „Kompakt“. Der ruhige Lesemodus behält Untertitel, bis sie herausrollen oder die Sitzung endet.',
+		holdLocal: (seconds: number) =>
+			`Mindestens ${seconds} Sekunden mit einem Modell auf diesem Computer, das seine Untertitel etwa alle 10 Sekunden schreibt.`,
 		pace: 'Aktualisierung der Untertitel',
 		immediate: 'Sofort',
 		steady: 'Ruhiger',
@@ -1154,6 +1156,7 @@ export const de: Messages = {
 	// the part of this app that leaves the machine.
 	export: {
 		title: 'Transkript der Live-Untertitel',
+		recording: (name: string) => (name ? `Transkript von ${name}` : 'Transkript einer Aufnahme'),
 		original: 'Original',
 		translation: 'Übersetzung',
 		origin: {

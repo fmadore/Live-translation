@@ -24,7 +24,8 @@ Transcribe: it needs no account or API key, costs nothing and sends nothing.
 5. Click **Transcribe**. The text appears as it is made, with how far it has got and about how long
    the rest will take. **Pause** and **Stop** work as in a session, and Stop keeps what is there.
 6. **Save as…** writes it in any of the [export formats](transcript-export.md): Word, Markdown and
-   text, or SRT and WebVTT to caption the video.
+   text, or SRT and WebVTT to caption the video. Word and Markdown name the file in the title. With
+   the spoken language chosen in step 3, Word checks the spelling in it.
 
 ![A recording being transcribed: how far it has got, 17:45 of 45:10, about 4 minutes left, with the text so far below.](assets/guides/recording-progress.webp)
 

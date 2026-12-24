@@ -17,6 +17,10 @@ export const DEFAULT_HOLD_SECONDS = 4;
 /** The range the reading pause is kept in, and the range its stepper offers. */
 export const HOLD_SECONDS_MIN = 2;
 export const HOLD_SECONDS_MAX = 30;
+/** The least a finished caption stays up when a model on this computer writes it. Those come a
+ *  window of up to ten seconds of speech at a time (`whisper/segment.rs`), and with less the
+ *  overlay is empty for part of every window while somebody is speaking. */
+export const LOCAL_HOLD_SECONDS = 12;
 export function holdSeconds(value: unknown): number {
 	return typeof value === 'number' && Number.isFinite(value)
 		? Math.max(HOLD_SECONDS_MIN, Math.min(HOLD_SECONDS_MAX, Math.round(value)))

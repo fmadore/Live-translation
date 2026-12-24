@@ -25,7 +25,8 @@ not in it, and stays marked as unsaved. If a save fails, an older file of the sa
 **Word, Markdown and plain text** keep the paragraphs, and name the source of each as the window does:
 **Room** for the microphone, **Remote** for the sound of the computer. The Word document has a title, the
 date, and real headings and styles, so that you can change its look in one place. Each text is marked with
-its language for Word's spelling check.
+its language for Word's spelling check. For subtitles that is the spoken language, when you chose it or the
+engine reported it. The transcript of [a recording](recordings.md) has the name of its file in the title.
 
 **SRT and WebVTT** give each caption line its times and its source. Lines of the two sources may overlap. A
 line ends at a pause, or after a few sentences when the speaker does not pause.
