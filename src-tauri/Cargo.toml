@@ -214,6 +214,10 @@ tokio = { version = "1", features = ["test-util"] }
 # for Credential Manager. Already in the graph under `keyring`, at the version it pins.
 keyring-core = "1.0"
 
+[target.'cfg(windows)'.dev-dependencies]
+# For the test that the overlay leaves the keyboard to the slides: it hands it to them first.
+windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+
 [features]
 # Standard Tauri production feature: serve the bundled front-end assets over the custom
 # protocol instead of the dev server. Enabled automatically by `tauri build`.

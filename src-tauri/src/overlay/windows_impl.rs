@@ -84,6 +84,7 @@ mod tests {
     use std::ptr::{null, null_mut};
 
     use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetActiveWindow;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DestroyWindow, GUITHREADINFO, GetGUIThreadInfo, GetWindowLongW,
         IsWindowVisible, SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOZORDER, SetWindowLongW,
@@ -156,12 +157,15 @@ mod tests {
     #[test]
     fn showing_the_overlay_leaves_the_slides_the_keyboard() {
         let (slides, overlay) = (window(0), window(WS_EX_NOACTIVATE));
-        // SAFETY: calls on live windows of this thread, here and below. Hiding the active window
-        // hands the keyboard to the other one.
+        // SAFETY: calls on live windows of this thread, here and below. Which window Windows picks
+        // when the active one is hidden is its own affair, so the slides are put in front again.
         unsafe { ShowWindow(slides, SW_SHOW) };
         as_tao_does(overlay);
-        let taken_without_us = active() == overlay;
-        unsafe { ShowWindow(overlay, SW_HIDE) };
+        unsafe {
+            ShowWindow(overlay, SW_HIDE);
+            SetActiveWindow(slides);
+        }
+        let before = active();
 
         let mut shown_first = false;
         without_activating(overlay, || {
@@ -174,12 +178,12 @@ mod tests {
             DestroyWindow(slides);
         }
 
+        assert_eq!(before, slides, "the slides have the keyboard to begin with");
         assert!(shown_first, "it is on the screen before tao is told");
         assert!(stays, "and still there afterwards");
-        if taken_without_us {
-            assert_eq!(after, slides, "the slides keep the keyboard");
-        } else {
-            eprintln!("this session activates no window, so there was nothing to take");
-        }
+        assert_eq!(
+            after, slides,
+            "the slides keep it, not the overlay ({overlay:?})"
+        );
     }
 }
