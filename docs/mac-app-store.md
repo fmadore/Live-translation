@@ -11,9 +11,10 @@ version. The port itself is described in [macos.md](macos.md); the Microsoft Sto
 Which version the Mac App Store has, and since when, is in
 [Releases](release-notes.md#published-releases). The first was 1.16.0, on 21 December 2026.
 
-**2.6.0** is uploaded (22 December 2026). The What's New and review notes below say what changed since
+**2.6.0** is uploaded (22 December 2026) and has been submitted. The What's New and review notes below say what changed since
 2.4.0, the optional tip jar of 2.5.0 included, so they serve whether or not 2.5.0 goes live first
-([#203](https://github.com/fmadore/Live-translation/issues/203)). What is left to do for it:
+([#203](https://github.com/fmadore/Live-translation/issues/203)). What it needed, to look at
+again with 2.7.0 if it went without:
 
 - Attach the three consumable tip products, with their Settings → App review screenshot, unless a
   2.5.0 submission already carried them.

@@ -7,11 +7,11 @@ The Microsoft Store set is in `en/`, `fr/` and `de/`, `1920×1080` at 125% scali
 [caption](../store-listing.md#screenshots).
 
 - **Nine were taken on 22 December 2026** with `npm run screenshots:store`, from the interface
-  of 2.6.0. Upload them with 2.6.0, not before: the Store must show the app people install.
+  of 2.6.0, which has been submitted. 2.7.0 looks different: retake them for it.
 - **`2-overlay.png` is from the v2.2.0 build** (11 December 2026). One speaker in one language
   looks the same since.
 
-The Store still shows the v2.2.0 set until then; it is in this folder at the tag `v2.5.0`.
+The Store shows the v2.2.0 set until 2.6.0 is live; it is in this folder at the tag `v2.5.0`.
 
 | File | Shows |
 | --- | --- |

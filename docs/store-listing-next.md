@@ -1,7 +1,7 @@
 # Next Store submission
 
-**2.6.0 goes first.** It is on GitHub since 22 December 2026, and its texts for both Stores are ready
-([release notes](release-2.6.0.md), [handoff](store-updates.md#release-260-handoff)). On that day the
+**2.6.0 has been submitted to both Stores**, so 2.7.0 is the next submission. 2.6.0 is on GitHub since
+22 December 2026 ([release notes](release-2.6.0.md), [handoff](store-updates.md#release-260-handoff)). On that day the
 public pages showed **2.4.0.0 live in the Microsoft Store** and **2.4.0 live in the Mac App Store**,
 so the texts say what changed since 2.4.0. What to replace in each is listed at the top of
 [store-listing.md](store-listing.md) for Windows, and under *Status* in
@@ -176,7 +176,7 @@ installs on openSUSE.
   listing in each, which all three have; the Mac App Store shows them under *Languages*.
 - **Screenshots:** the setup, the running rail, the transcript and *Settings → Captions* and *→ Reading*
   look different from 2.6.0's, so all but the overlay are to be retaken with
-  `npm run screenshots:store`, once 2.6.0 has been submitted with its own.
+  `npm run screenshots:store`. 2.6.0 has been submitted, so its set can be overwritten.
 
 ## What 2.6.0 adds
 

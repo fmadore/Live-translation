@@ -547,5 +547,5 @@ ran, and completed a Sandbox purchase; the compact `ExportFormatSelect` dropdown
 1. **The rest of the first-run checklist** (above); then the decisions the issue leaves to
    evidence: the oldest macOS supported (14.6 if it runs there), and Whisper's speed on Metal,
    now on by default, measured against the CPU with the setup's graphics-processor switch.
-2. **Mac App Store 2.6.0**: attach the three tip products to the uploaded build, add the
-   French and German listings and submit for App Review ([mac-app-store.md](mac-app-store.md)).
+2. **Mac App Store**: 2.6.0 has been submitted. If it went without the three tip products or the
+   French and German listings, they go with 2.7.0 ([mac-app-store.md](mac-app-store.md)).

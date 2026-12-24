@@ -5,14 +5,14 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 2.6.0 on GitHub; 2.4.0 live in both Stores
+## Current status — 2.6.0 on GitHub and submitted to both Stores
 
 **2.7.0** is prepared, not released ([release notes](docs/release-2.7.0.md)). It carries the [23 December review](docs/app-review-2026-12-23.md): its fixes, and
 new features such as transcribing a recording and exporting to Word
 ([all of it](docs/store-listing-next.md#what-270-adds)). None of it has run on Windows, on
 a Mac or with a provider's key yet.
 
-**2.6.0** was published on GitHub on 22 December 2026 ([release notes](docs/release-2.6.0.md),
+**2.6.0** was published on GitHub on 22 December 2026 and has been submitted to both Stores ([release notes](docs/release-2.6.0.md),
 [handoff](docs/store-updates.md#release-260-handoff),
 [Mac App Store notes](docs/mac-app-store.md)). It carries the
 [21 December review](docs/app-review-2026-12-21.md): a clearer window, dictation and reconnection

@@ -200,8 +200,8 @@ for certification.
 ## Release 2.6.0 handoff
 
 **Published on GitHub on 22 December 2026**, and its Mac build uploaded to App Store Connect the same
-day ([run 51012075895](https://github.com/fmadore/Live-translation/actions/runs/51012075895)). Whether
-it was submitted to either Store is not recorded here yet. The public pages of that day show
+day ([run 51012075895](https://github.com/fmadore/Live-translation/actions/runs/51012075895)). It has
+been submitted to both Stores (recorded on 24 December 2026). The public pages of 22 December show
 **2.4.0.0** live in the Microsoft Store and **2.4.0** live in the Mac App Store. Target
 version: **2.6.0**, MSIX **2.6.0.0**, in `Live.Translation_2.6.0.msixbundle`, with
 `Live.Translation_2.6.0_aarch64.dmg` (and the Homebrew cask) for the Mac, a Mac App Store upload from
@@ -250,12 +250,15 @@ The version was tagged without these.
 
 - [x] Tag `v2.6.0` (annotated: `"Live Translation & Subtitles v2.6.0"`) on the merged commit;
   `release.yml` publishes the release with all nine assets and updates the Homebrew cask.
-- [ ] **Microsoft Store:** submit 2.6.0.0 with the
+- [x] **Microsoft Store:** submit 2.6.0.0 with the
   [walkthrough](partner-center-walkthrough.md). Rollout **gradual**, starting at 10%.
-- [ ] **Mac App Store:** the build is uploaded; go on with
+- [x] **Mac App Store:** the build is uploaded; go on with
   [each version's steps](mac-app-store.md#each-version). Add the **French and German** listings,
   which the store does not have yet, and attach the three tip products unless a 2.5.0 submission
-  already carried them.
+  already carried them. (Submitted; whether the two languages and the tips went with it is not
+  recorded.)
+- [ ] Both: write the date in the version's row of [Releases](release-notes.md#published-releases) once
+  the public page shows 2.6.0.
 - [ ] What earlier versions left to try is in the
   [roadmap](https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md#open-verification).
 
