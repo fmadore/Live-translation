@@ -6,8 +6,9 @@ Two sets of ten images in English, French and German: the Microsoft Store's here
 The Microsoft Store set is in `en/`, `fr/` and `de/`, `1920×1080` at 125% scaling, Dark theme. Upload each language's images in filename order, with the matching
 [caption](../store-listing.md#screenshots).
 
-- **Nine were taken on 22 December 2026** with `npm run screenshots:store`, from the interface
-  of 2.6.0, which has been submitted. 2.7.0 looks different: retake them for it.
+- **Nine were taken on 24 December 2026** with `npm run screenshots:store`, from the interface
+  of 2.7.0 (`v2.7.0-rc1`). 2.6.0's set, which has been submitted, is in this folder at the tag
+  `v2.6.0`.
 - **`2-overlay.png` is from the v2.2.0 build** (11 December 2026). One speaker in one language
   looks the same since.
 
@@ -44,9 +45,9 @@ each listing language.
 **2560 × 1600** (1280 × 800 on a Retina display), one of the four sizes App Store Connect takes for
 a Mac, in the Light theme and with no alpha channel. Upload them in filename order.
 
-They were taken on 22 December 2026 with `npm run screenshots:store`, from the interface of
-2.6.0, so they go up with it. They replace the ten English images
-captured on a Mac from the 2.4.0 sandboxed build, which are in this folder at the tag `v2.5.0`.
+They were taken on 24 December 2026 with `npm run screenshots:store`, from the interface of
+2.7.0, so they go up with it. 2.6.0's set is in this folder at the tag `v2.6.0`, and the ten English
+images captured on a Mac from the 2.4.0 sandboxed build at the tag `v2.5.0`.
 What makes them the Mac's:
 
 - The wording and keys are the Mac app's: Keychain, menu bar, *on this Mac*, `⇧⌘Space`.
