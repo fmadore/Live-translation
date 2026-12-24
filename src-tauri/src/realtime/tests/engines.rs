@@ -164,7 +164,9 @@ enum Sent {
 }
 
 /// One thing sent, or a run of silence: from and until how many milliseconds after the test began
-/// to listen, to the nearest ten.
+/// to listen, rounded down to a tenth of a second, which is when all of it is due. A message is
+/// never seen early, but it can be late: the paused clock runs on while it is on its way, and a
+/// Mac's loopback takes longer than Linux's.
 #[derive(Debug, PartialEq, Eq)]
 struct Told {
     from: u128,
@@ -215,7 +217,7 @@ impl Connected {
             let Message::Text(frame) = message.expect("the client went away").unwrap() else {
                 continue;
             };
-            let at = (began.elapsed().as_millis() + 5) / 10 * 10;
+            let at = began.elapsed().as_millis() / 100 * 100;
             match (self.read(&frame), told.last_mut()) {
                 (
                     Sent::Silence(more),
