@@ -123,10 +123,14 @@ h1 {
 	line-height: 1.45;
 }
 .table :is(th, td) {
-	min-width: 7.5rem;
+	/* Three columns fit a phone. */
+	min-width: 6.5rem;
 	padding: 10px 20px 10px 0;
 	text-align: start;
 	vertical-align: top;
+}
+.table :is(th, td):last-child {
+	padding-inline-end: 0;
 }
 .table tbody tr {
 	border-top: 1px solid var(--line);
@@ -310,7 +314,8 @@ h1 {
 		top: 0;
 		align-self: start;
 		max-height: 100dvh;
-		padding-block: 24px;
+		/* Its last line can be scrolled clear of the way back to the top. */
+		padding-block: 24px 76px;
 		margin-top: -24px;
 		overflow-y: auto;
 	}

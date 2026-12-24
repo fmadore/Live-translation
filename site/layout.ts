@@ -82,6 +82,17 @@ const LOGO = html`<svg viewBox="0 0 1024 1024" aria-hidden="true">
 	</g>
 </svg>`;
 
+const ARROW = html`<svg viewBox="0 0 20 20" aria-hidden="true">
+	<path
+		fill="none"
+		stroke="currentColor"
+		stroke-width="2"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+		d="M10 16.5V4M4.5 9.5 10 4l5.5 5.5"
+	/>
+</svg>`;
+
 function head(page: Page): Html {
 	const url = ORIGIN + page.path;
 	return html`
@@ -208,6 +219,9 @@ function footer({ lang, words }: Page): Html {
 			<p>${inline(text.credit)}</p>
 			<p>${text.zoom}</p>
 		</div>
+		<a class="to-top" href="#top" title="${words.top}" hidden
+			>${ARROW}<span class="sr-only">${words.top}</span></a
+		>
 	</footer>`;
 }
 
@@ -217,7 +231,7 @@ export function document(page: Page): string {
 			<head>
 				${head(page)}
 			</head>
-			<body>
+			<body id="top">
 				<a class="skip" href="#main">${page.words.skip}</a>
 				${masthead(page)} ${page.body} ${footer(page)}
 			</body>
