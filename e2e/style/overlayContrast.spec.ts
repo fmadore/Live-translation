@@ -33,9 +33,13 @@ async function openOverlay(page: Page, query: string, slide: string, palette: Ca
 		localStorage.setItem('overlay.scrimOpacity', String(p.scrimOpacity));
 	}, palette);
 	await page.goto(`/overlay/${query}`);
+	// On a layer of their own the captions are drawn in plain grey edges, as in the real window, which
+	// is transparent. On the opaque slide below them, Windows would colour the edges of the letters,
+	// and a small name would be measured by its fringes.
 	await page.addStyleTag({
 		content:
 			`.stage::before { content: ''; position: fixed; inset: 0; z-index: -1; background: ${slide}; }` +
+			'.captions { will-change: transform; }' +
 			'.caret { visibility: hidden; }'
 	});
 	await page.evaluate(() => document.fonts.ready);
