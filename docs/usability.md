@@ -58,7 +58,7 @@ what you speak into another language when Translation mode is selected.
 
 ### A recording instead of live sound
 
-*From the version after 2.6.0.*
+*From 2.7.0.*
 
 **Transcribe a recording…**, under *Where the audio comes from*, turns an audio or video file into a
 transcript on your computer, whatever engine is chosen for live captions. Nothing is captured

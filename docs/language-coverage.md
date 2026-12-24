@@ -1,7 +1,7 @@
 # Caption languages
 
 Which spoken and translation languages each engine supports, how to find and pin the ones you use, and
-what happens when an engine does not have yours. Current for the version after 2.6.0; 2.6.0 itself has 42
+what happens when an engine does not have yours. Current for 2.7.0; 2.6.0 has 42
 of DeepL's 48 languages.
 
 The numbers are those that each provider or model gives. For subtitles, two providers publish no list:

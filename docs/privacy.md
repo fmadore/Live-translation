@@ -1,6 +1,6 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 23 December 2026 (from the version after 2.6.0, the installed Windows app keeps a
+**Effective date:** 23 December 2026 (from 2.7.0, the installed Windows app keeps a
 small log of its own problems on your computer, described under
 [Problem log](#problem-log-windows); it is never sent, and holds no captions, audio or keys. The app
 can also transcribe an audio or video file you choose, which it reads on your computer and sends to

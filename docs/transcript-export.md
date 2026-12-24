@@ -3,7 +3,7 @@
 Export your session transcript as a Word document, Markdown, plain text, SubRip (SRT) or WebVTT,
 or copy recent minutes to the clipboard while a meeting is still under way.
 
-*Word and **Include times** come with the version after 2.6.0.*
+*Word and **Include times** come with 2.7.0.*
 
 Choose a format in the transcript toolbar and click **Save as…**. While captions run, the toolbar
 keeps to **Add marker**, **Find** (on the Transcript tab) and **Copy**: **Export** opens the format,

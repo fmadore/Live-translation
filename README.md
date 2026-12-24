@@ -52,7 +52,7 @@ English, French and German interface · MIT licence**
 - **Offline translation into English.** Whisper translates speech from any of its 99 languages into
   English locally, with no API key (Large v3 Turbo only transcribes). Pick Small for translation,
   as Tiny and Base translate poorly.
-- **Recordings too** *(from the version after 2.6.0)*. Turn an audio or video file into a transcript
+- **Recordings too** *(from 2.7.0)*. Turn an audio or video file into a transcript
   with times, with Whisper or Cohere on your computer: MP3, M4A, MP4, WAV, FLAC, Opus, WebM and more
   ([guide](docs/recordings.md)).
 - **Cloud translation and subtitles.** Translate into 78 languages with Gemini, 60 with Qwen
@@ -72,8 +72,8 @@ English, French and German interface · MIT licence**
   When capturing both, an echo filter suppresses the remote call picked up by the room microphone
   so the call is captioned once. Check input levels before going live.
 - **Captions where people look.** Place a transparent, always-on-top, click-through overlay over
-  slides, calls or any other window; it remembers its position for each display setup. From the
-  version after 2.6.0, a second display can have captions too, in the same language or another. Adjust
+  slides, calls or any other window; it remembers its position for each display setup. From
+  2.7.0, a second display can have captions too, in the same language or another. Adjust
   typeface, colour, contrast, size and reading pace, and switch between Fit window, Compact and
   Stable reading, with right-to-left script support. For game voice chat in another language, run
   the game in windowed or borderless mode so the separate overlay window sits cleanly on top.

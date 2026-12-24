@@ -6,7 +6,7 @@ Store has, and since when, is in [Releases](release-notes.md#published-releases)
 [screens of Partner Center](partner-center-walkthrough.md).
 
 The English, French and German listings are live. The Store's page gives English as the only supported
-language, because the package's manifest declared `en-us` alone up to 2.6.0; the next version declares
+language, because the package's manifest declared `en-us` alone up to 2.6.0; 2.7.0 declares
 the three.
 
 Two choices made for earlier versions still shape every submission:

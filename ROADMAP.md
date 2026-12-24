@@ -7,9 +7,9 @@ history keep the detail.
 
 ## Current status — 2.6.0 on GitHub; 2.4.0 live in both Stores
 
-**The next version** carries the [23 December review](docs/app-review-2026-12-23.md): its fixes, and
+**2.7.0** is prepared, not released ([release notes](docs/release-2.7.0.md)). It carries the [23 December review](docs/app-review-2026-12-23.md): its fixes, and
 new features such as transcribing a recording and exporting to Word
-([all of it](docs/store-listing-next.md#what-the-next-version-adds)). None of it has run on Windows, on
+([all of it](docs/store-listing-next.md#what-270-adds)). None of it has run on Windows, on
 a Mac or with a provider's key yet.
 
 **2.6.0** was published on GitHub on 22 December 2026 ([release notes](docs/release-2.6.0.md),
@@ -39,7 +39,7 @@ The code for these has landed; what remains is evidence from Windows hardware, a
 package or a native speaker, kept distinct from unit and fixture tests. The
 [2.6.0 handoff](docs/store-updates.md#release-260-handoff) lists what to try first.
 
-- **The next version**, before its tag:
+- **2.7.0**, before its tag:
   - *On Windows:* captions hidden and shown again over slides in full screen, which have to go on
     answering their keys; a chosen output unplugged during a session, and one that is unplugged at Start; the
     buttons that open the system's settings; F5 during a session; quitting and signing out with history

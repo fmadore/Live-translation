@@ -48,7 +48,7 @@ body:
       description: >-
         On Windows, in Settings › Apps › Installed apps. On a Mac, in the menu Live Translation ›
         About Live Translation. On Linux, in the name of the file you installed.
-      placeholder: "2.6.0"
+      placeholder: "2.7.0"
     validations:
       required: true
   - type: input
@@ -89,7 +89,7 @@ body:
     attributes:
       label: Relevant diagnostics
       description: >-
-        The message the app showed, word for word. After version 2.6.0, an installed Windows app also
+        The message the app showed, word for word. From version 2.7.0, an installed Windows app also
         keeps its problems in
         %LOCALAPPDATA%\io.github.fmadore.live-translation\logs\live-translation.log, or, installed from
         the Microsoft Store, in

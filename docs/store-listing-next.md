@@ -6,7 +6,7 @@ public pages showed **2.4.0.0 live in the Microsoft Store** and **2.4.0 live in 
 so the texts say what changed since 2.4.0. What to replace in each is listed at the top of
 [store-listing.md](store-listing.md) for Windows, and under *Status* in
 [mac-app-store.md](mac-app-store.md) for the Mac, whose French and German listings are still to be
-added. What the version after it will have to say is [next on this page](#what-the-next-version-adds).
+added. What 2.7.0 will have to say is [next on this page](#what-270-adds).
 
 2.5.0 was tagged on 21 December 2026 ([release notes](release-2.5.0.md)) and its Mac build uploaded;
 whether either Store received it as a submission is not recorded. Its optional StoreKit 2 tip jar was
@@ -68,7 +68,7 @@ controls. New installations open on Whisper / Base / automatic detection, and ex
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
 
-## What the next version adds
+## What 2.7.0 adds
 
 From the [23 December review](app-review-2026-12-23.md): its fixes and its new features. Nothing here
 has run on Windows or on a Mac yet, nor with a provider's key.

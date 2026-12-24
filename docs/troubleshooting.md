@@ -96,7 +96,7 @@ put right.
 programs can lose their sound until you close the app. Restarting the app gives another three
 minutes. And on a computer without a microphone, a headset or a webcam plugged in during a session
 can take the place of system audio, so that its microphone is captioned: plug it in before you start.
-The next version corrects both.
+2.7.0 corrects both.
 
 ## A cloud engine does not work
 
@@ -285,7 +285,7 @@ version, the system, the source and the engine, and for the exact words of the m
 
 - **Your version:** on Windows, **Settings → Apps → Installed apps**; on a Mac, **About Live Translation** in
   the app's menu; on Linux, `apt show live-translation` or `rpm -q live-translation`.
-- **The problem log**, on Windows only and from the version after 2.6.0, is a small text file:
+- **The problem log**, on Windows only and from 2.7.0, is a small text file:
   `%LOCALAPPDATA%\io.github.fmadore.live-translation\logs\live-translation.log`
   ([elsewhere for the Store copy](privacy.md#windows)). It holds no captions and no keys. It can name your
   audio devices and your Windows user name, so read it before you attach it.

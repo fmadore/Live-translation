@@ -25,7 +25,7 @@ Which version the Mac App Store has, and since when, is in
 the English text. The French and German listings below are ready to add: in App Store Connect, add
 both languages to the version page, then paste each one's texts and upload its screenshots. The
 store also gives English as the app's only language, because the app declared no other to macOS up
-to 2.6.0; the next version declares the three.
+to 2.6.0; 2.7.0 declares the three.
 
 The listing's primary language is English (U.K.). The store build never checks for new versions;
 only the disk image can. The screenshots of 2.6.0 (ten images at 2560 × 1600 in English, French and

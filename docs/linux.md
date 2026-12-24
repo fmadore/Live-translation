@@ -164,7 +164,7 @@ GitHub).
   `sudo apt install ./Live.Translation_<version>_amd64.deb`, which also installs AppIndicator
   for the tray.
 - **`.rpm`** for Fedora: `sudo dnf install ./Live.Translation_<version>_x86_64.rpm`. For openSUSE,
-  `sudo zypper install --allow-unsigned-rpm` with the same file, from the version after 2.6.0: up to
+  `sudo zypper install --allow-unsigned-rpm` with the same file, from 2.7.0: up to
   2.6.0 it asked for a library by Fedora's name, so take the AppImage.
 - **AppImage** for any distribution with glibc 2.35 or later (Ubuntu 22.04 and later): make it
   executable (`chmod +x`) and run it.

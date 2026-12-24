@@ -88,8 +88,8 @@ x64 computers:
 
 - **Debian, Ubuntu and their relatives:** `sudo apt install ./Live.Translation_<version>_amd64.deb`
 - **Fedora:** `sudo dnf install ./Live.Translation_<version>_x86_64.rpm`
-- **openSUSE:** `sudo zypper install --allow-unsigned-rpm ./Live.Translation_<version>_x86_64.rpm`, for
-  versions after 2.6.0. Up to 2.6.0, take the AppImage.
+- **openSUSE:** `sudo zypper install --allow-unsigned-rpm ./Live.Translation_<version>_x86_64.rpm`, from
+  2.7.0. Up to 2.6.0, take the AppImage.
 - **Any other distribution with glibc 2.35 or later** (Ubuntu 22.04 or later, for instance): the
   AppImage. Make it executable with `chmod +x`, then run it.
 

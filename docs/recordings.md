@@ -4,7 +4,7 @@ Turn an interview, a lecture or a video on your computer into a transcript with 
 a Word document, text or subtitles. The file is read on your computer by Whisper or Cohere
 Transcribe: it needs no account or API key, costs nothing and sends nothing.
 
-*From the version after 2.6.0.*
+*From 2.7.0.*
 
 ## Using it
 

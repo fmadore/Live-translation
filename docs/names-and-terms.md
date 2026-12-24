@@ -55,7 +55,7 @@ The list cannot be changed while a session runs: changes apply from the next Sta
 
 ## With DeepL
 
-*From the version after 2.6.0.*
+*From 2.7.0.*
 
 DeepL reads no list from the app. It uses what you keep in your DeepL account, and does more with
 it than favour a spelling:
