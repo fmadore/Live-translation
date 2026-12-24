@@ -27,7 +27,8 @@ again.
 | What nobody has tried yet | [Open verification](https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md#open-verification) in the roadmap: one list for every version | Add what the version leaves open; take out what has been tried |
 
 The steps below are the checklist, the same for every version, so a version needs no handoff of its
-own. A guide that describes something newer than the published version says from which one.
+own. A guide that describes something newer than the published version says so: *From the version after
+X.Y.Z*, that one's number. At the next version, `npm test` lists the pages where its own number goes.
 
 ## The route
 

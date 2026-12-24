@@ -58,6 +58,8 @@ what you speak into another language when Translation mode is selected.
 
 ### A recording instead of live sound
 
+*From the version after 2.6.0.*
+
 **Transcribe a recording…**, under *Where the audio comes from*, turns an audio or video file into a
 transcript on your computer, whatever engine is chosen for live captions. Nothing is captured
 meanwhile, and nothing is shown on the overlay or sent to Zoom. See
@@ -259,7 +261,8 @@ them have a twin that can, once you turn it on ([below](#system-wide-pause-and-o
 Shortcut help lives in **Settings → App**. Start and Stop show their shortcut inside the button. Existing overlay
 move-mode keys are unchanged. On a Mac each Ctrl is ⌘ (⇧⌘M, ⌘F). Outside the
 Transcript tab Ctrl+F does nothing. The browser keys of the webview are off: F5 and Ctrl+R do
-not reload the window, which would lose the transcript on screen during a session.
+not reload the window, which would lose the transcript on screen during a session. (Up to 2.6.0 they
+do: leave them alone while captions run.)
 
 ### System-wide Pause and overlay keys
 

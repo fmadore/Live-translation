@@ -151,6 +151,8 @@ sizes the strip for up to four rows. With a second display, each language can ha
 
 ## Captions on a second display
 
+*From the version after 2.6.0.*
+
 For a projector and a second screen, or one screen for each language, turn on **Settings → Captions
 → Captions on a second display**. A second overlay opens along the bottom of a display the first one
 is not on. It shows the same captions in the same look and size, and notices, **Hide overlay** and

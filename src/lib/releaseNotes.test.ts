@@ -70,3 +70,29 @@ describe('the table of releases', () => {
 		expect(dates.filter((date) => !said.test(date))).toEqual([]);
 	});
 });
+
+// A guide goes online with its feature, before the release, and says so: "the version after 2.6.0".
+// Once that version is there, nobody should have to work out which it was.
+describe('what a guide calls newer than the last release', () => {
+	const newerThan = (page: string) =>
+		[...page.matchAll(/\bversion\s+(?:after|qui\s+suit\s+la|nach)\s+(\d+\.\d+\.\d+)/gi)].map(
+			([, version]) => version
+		);
+
+	it('is found in the three languages, across the end of a line', () => {
+		const said = 'the version\nafter 1.2.3, la version qui suit la 1.2.4, der Version nach 1.2.5';
+		expect(newerThan(said)).toEqual(['1.2.3', '1.2.4', '1.2.5']);
+	});
+
+	it('has its number once there is a next version', () => {
+		const pages = readdirSync(new URL('../../docs', import.meta.url))
+			.filter((name) => /\.(md|html)$/.test(name) && !name.startsWith('app-review-'))
+			.concat('fr/index.html', 'de/index.html', '../README.md');
+		const stale = pages.flatMap((name) =>
+			newerThan(read(`docs/${name}`))
+				.filter((version) => version !== VERSION)
+				.map((version) => `${name}: the version after ${version}`)
+		);
+		expect(stale).toEqual([]);
+	});
+});
