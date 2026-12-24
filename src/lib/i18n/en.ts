@@ -543,7 +543,7 @@ export const en = {
 		},
 		transcribe: {
 			title: 'Subtitles',
-			desc: 'Transcribe speech locally with Whisper or Cohere, or in the cloud with Voxtral, Gemini or OpenAI. Export as text, Markdown, SRT or VTT.'
+			desc: 'Transcribe speech locally with Whisper or Cohere, or in the cloud with Voxtral, Gemini or OpenAI. Export as Word, text, Markdown, SRT or VTT.'
 		},
 
 		sourceHint:

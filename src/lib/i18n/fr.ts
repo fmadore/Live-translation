@@ -511,7 +511,7 @@ export const fr: Messages = {
 		},
 		transcribe: {
 			title: 'Sous-titres',
-			desc: 'Transcrivez la parole localement avec Whisper ou Cohere, ou dans le cloud avec Voxtral, Gemini ou OpenAI. Export en texte, Markdown, SRT ou VTT.'
+			desc: 'Transcrivez la parole localement avec Whisper ou Cohere, ou dans le cloud avec Voxtral, Gemini ou OpenAI. Export en Word, texte, Markdown, SRT ou VTT.'
 		},
 
 		sourceHint:
