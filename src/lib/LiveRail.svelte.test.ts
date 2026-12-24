@@ -5,7 +5,7 @@ import LiveRail from './LiveRail.svelte';
 import { createOverlayController } from './overlayController.svelte';
 import { api } from './tauri';
 import { setLocale } from './i18n';
-import { beginRun, options } from './stores';
+import { beginRun, options, secondOverlay } from './stores';
 import { DEFAULT_START_OPTIONS } from './startOptions';
 import type { StartOptions } from './types';
 import type { SessionClock } from './sessionClock.svelte';
@@ -21,10 +21,10 @@ const clock = {
 const costs = { costUsd: 3.46, costTags: ['twoSources' as const] };
 
 /** The rail of a run started with the saved setup and `extra`. */
-function rail(extra: Partial<StartOptions> = {}) {
+function rail(extra: Partial<StartOptions> = {}, overlay = createOverlayController()) {
 	beginRun({ ...get(options), ...extra });
 	return render(LiveRail, {
-		context: operatorContextMap({ overlay: createOverlayController() }),
+		context: operatorContextMap({ overlay }),
 		props: { clock, usesMic: true, usesSystem: true, ...costs }
 	});
 }
@@ -145,4 +145,19 @@ it('names the move button by what a press does, without a pressed state', async 
 	const done = await waitFor(() => view.getByRole('button', { name: 'Done moving the overlay' }));
 	expect(done).not.toHaveAttribute('aria-pressed');
 	view.unmount();
+});
+
+it('moves the second overlay from here too, once there is one', async () => {
+	const without = rail();
+	expect(without.queryByRole('button', { name: 'Move second overlay' })).toBeNull();
+	without.unmount();
+	secondOverlay.set(true);
+	const overlay = createOverlayController();
+	const fit = { fontSize: 20, rows: 3, squeezed: true, originalHidden: false, room: true };
+	overlay.applyState({ second: true, fit });
+	const view = rail({}, overlay);
+	expect(view.getByRole('button', { name: 'Move second overlay' })).toBeInTheDocument();
+	expect(view.container.querySelector('.fit-notice')).toHaveTextContent(/^Second overlay/);
+	view.unmount();
+	secondOverlay.set(false);
 });

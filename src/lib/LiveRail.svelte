@@ -1,13 +1,22 @@
 <script lang="ts">
 	import CaptionAppearance from './CaptionAppearance.svelte';
 	import OverlayMoveButton from './OverlayMoveButton.svelte';
+	import OverlayFitNotice from './OverlayFitNotice.svelte';
 	import OverlayNoticeControl from './OverlayNoticeControl.svelte';
 	import OverlayPresets from './OverlayPresets.svelte';
+	import SecondOverlayControls from './SecondOverlayControls.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
 	import LiveActivity from './LiveActivity.svelte';
 	import { displayLanguageName, languageName } from './languages';
 	import { locale, localeTag, t } from './i18n';
-	import { detectedLanguages, isPrivate, pauseRequested, run, runSetup } from './stores';
+	import {
+		detectedLanguages,
+		isPrivate,
+		pauseRequested,
+		run,
+		runSetup,
+		secondOverlay
+	} from './stores';
 	import {
 		PROVIDER_META,
 		engineName,
@@ -195,6 +204,10 @@
 						{overlay.overlayVisible ? $t.overlayControls.hide : $t.overlayControls.show}
 					</ToolButton>
 				</div>
+				{#if $secondOverlay}
+					<SecondOverlayControls />
+					<OverlayFitNotice fit={overlay.second.fit} second />
+				{/if}
 				<OverlayPresets />
 				<OverlayNoticeControl />
 			{/snippet}

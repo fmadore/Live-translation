@@ -34,7 +34,8 @@ use crate::errors::{AppError, id};
 mod linux_impl;
 
 pub const OVERLAY_LABEL: &str = "overlay";
-/// The second overlay, on another display: there only while it is switched on.
+/// The second overlay, on another display: there only while it is switched on
+/// (`placement::second`).
 pub const SECOND_OVERLAY_LABEL: &str = "overlay-2";
 
 pub fn is_overlay(label: &str) -> bool {

@@ -30,6 +30,7 @@
 	import { api, on, isTauri } from '#lib/tauri.js';
 	import { listenAll } from '#lib/coreEvents.js';
 	import {
+		LANES,
 		trackOf,
 		type OverlayConfig,
 		type Lane,
@@ -50,7 +51,10 @@
 		width: initial.width,
 		showOriginal: readFlag(SHOW_ORIGINAL_KEY)
 	});
-	const placement = createOverlayPlacement();
+	/** The second overlay, on another display: the same page, opened by the core at this address
+	 *  (`placement/second.rs`). */
+	const second = new URLSearchParams(window.location.search).has('second');
+	const placement = createOverlayPlacement(api, second);
 
 	// The whole appearance as one value, replaced by each push. The reading settings in it are
 	// handed on to `captions`, which needs them to lay its lines out.
@@ -101,8 +105,11 @@
 	// from the caption.
 	const showSpeakers = $derived(speakers.length > 1);
 	// With two caption languages each row says which one it is, as a code: at projector distance
-	// a language's name would crowd the caption. A row on its own needs neither.
-	const showCodes = $derived(lines.length > 1 && lines.some((line) => line.lane === 1));
+	// a language's name would crowd the caption. A row on its own needs neither, nor do rows in
+	// the one language this display shows.
+	const showCodes = $derived(
+		captions.only === undefined && lines.length > 1 && lines.some((line) => line.lane === 1)
+	);
 	function rowLanguage(line: { origin: Origin; lane: Lane; detectedLanguage?: string }) {
 		const override = trackLanguages?.[trackOf(line.origin, line.lane)];
 		// `null`: the engine writes the language it hears, which only the line can say.
@@ -206,10 +213,12 @@
 				// Checked again here, whatever the operator window did: plain text, one line,
 				// bounded. Absent clears it, as every push carries the whole of it.
 				notice = normalizeNotice(cfg.notice);
-				if (typeof cfg.interactive === 'boolean')
+				const own = second ? cfg.second : cfg;
+				captions.setOnly(LANES.find((lane) => lane === own?.lane));
+				if (typeof own?.interactive === 'boolean')
 					placement.setInteractive(
-						cfg.interactive,
-						typeof cfg.moveExitsSeen === 'number' ? cfg.moveExitsSeen : undefined
+						own.interactive,
+						typeof own.moveExitsSeen === 'number' ? own.moveExitsSeen : undefined
 					);
 			})
 		]);

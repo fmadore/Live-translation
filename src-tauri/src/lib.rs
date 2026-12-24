@@ -230,6 +230,7 @@ pub fn run() {
         .manage(update::Updates::default())
         .manage(hotkeys::Hotkeys::default())
         .manage(clipboard::ClipboardState::default())
+        .manage(placement::second::SecondOverlay::default())
         .manage(tips::Tips::default())
         .invoke_handler(tauri::generate_handler![
             commands::list_microphones,
@@ -260,6 +261,7 @@ pub fn run() {
             placement::set_overlay_placement,
             placement::display_layout,
             placement::recover_overlay_placement,
+            placement::second::set_second_overlay,
             commands::report_overlay_state,
             commands::start_overlay_drag,
             placement::nudge_overlay,

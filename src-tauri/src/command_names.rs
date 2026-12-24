@@ -42,6 +42,7 @@ pub const COMMANDS: &[&str] = &[
     "set_overlay_placement",
     "display_layout",
     "recover_overlay_placement",
+    "set_second_overlay",
     "report_overlay_state",
     "start_overlay_drag",
     "nudge_overlay",
@@ -204,6 +205,15 @@ mod tests {
                 .iter()
                 .any(|g| g == "switch_source_engine")
         );
+    }
+
+    /// A second overlay is a window, a web page and the memory they take: the operator's choice.
+    #[test]
+    fn only_the_operator_may_open_a_second_overlay() {
+        let granted =
+            |capability| granted_commands(capability).contains(&"set_second_overlay".into());
+        assert!(granted(OPERATOR));
+        assert!(!granted(OVERLAY));
     }
 
     /// The overlay talks to the operator window through `report_overlay_state` alone, so the

@@ -132,6 +132,13 @@ describe('the pages the core opens', () => {
 	});
 });
 
+// The two overlays are one page, which knows the second by the address the core opens it at.
+it('opens the second overlay at the address its page looks for', () => {
+	const [, page, second] = /WebviewUrl::App\("(\/\w+)\?(\w+)"/.exec(rust('placement/second.rs'))!;
+	const source = readFileSync(new URL(`../routes${page}/+page.svelte`, import.meta.url), 'utf8');
+	expect(source).toContain(`new URLSearchParams(window.location.search).has('${second}')`);
+});
+
 /** The JSON strings a serde enum accepts. */
 const serdeVariants = (source: string, name: string) => [...serdeNames(source, name).values()];
 

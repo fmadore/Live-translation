@@ -759,6 +759,19 @@ export const de: Messages = {
 		}
 	},
 
+	secondOverlay: {
+		label: 'Untertitel auf einem zweiten Bildschirm',
+		note: 'Ein zweites Overlay mit demselben Aussehen, auf einem anderen Bildschirm als das erste. Einblenden, Ausblenden und Hinweise gelten für beide.',
+		waiting:
+			'Das zweite Overlay ist ausgeblendet: Kein anderer Bildschirm ist frei. Es erscheint, sobald Sie einen anschließen.',
+		name: 'Zweites Overlay.',
+		move: 'Zweites Overlay verschieben',
+		doneLabel: 'Fertig mit dem Verschieben des zweiten Overlays',
+		languages: 'Untertitelsprache auf jedem Bildschirm',
+		both: 'Beide Sprachen auf beiden',
+		each: (first: string, second: string) => `Erstes Overlay: ${first}. Zweites Overlay: ${second}`
+	},
+
 	overlayNotice: {
 		openLabel: 'Einen Hinweis im Overlay zeigen…',
 		heading: 'Hinweis im Overlay',

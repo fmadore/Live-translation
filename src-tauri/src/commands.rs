@@ -16,7 +16,8 @@ use crate::blocking;
 use crate::deepl;
 use crate::errors::{AppError, id};
 use crate::ondevice::{self, OnDeviceReadiness};
-use crate::overlay;
+use crate::overlay::{self, OVERLAY_LABEL};
+use crate::placement::second::SecondOverlay;
 use crate::secrets;
 use crate::session::{SessionManager, capture_lost, deepl_api_base};
 use crate::textscale;
@@ -362,10 +363,15 @@ pub async fn start_overlay_drag(window: tauri::WebviewWindow) -> Result<(), AppE
 
 /// Show or hide the captions, on every overlay there is.
 #[tauri::command]
-pub async fn show_overlay(app: AppHandle, visible: bool) -> Result<(), AppError> {
-    overlay::all(&app)
-        .iter()
-        .try_for_each(|window| overlay::show(window, visible))
+pub async fn show_overlay(
+    app: AppHandle,
+    second: State<'_, SecondOverlay>,
+    visible: bool,
+) -> Result<(), AppError> {
+    if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
+        overlay::show(&win, visible)?;
+    }
+    second.show(&app, visible).await
 }
 
 /// The operator's Windows text-scale factor, asked for once as the window boots.

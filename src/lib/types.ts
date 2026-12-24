@@ -506,6 +506,10 @@ export interface OverlayConfig {
 	 *  plain text, never markup, at most `NOTICE_MAX_CHARS` long, and checked again on
 	 *  arrival. Unconditional like `captionLanguage`: absent or empty clears it. */
 	notice?: string;
+	/** The one caption language this overlay shows, as its lane; absent for all of them. */
+	lane?: Lane;
+	/** What differs for the second overlay, while there is one; the rest above is for both. */
+	second?: Pick<OverlayConfig, 'interactive' | 'moveExitsSeen' | 'lane'>;
 }
 
 /** A finalized transcript line, kept for the on-screen log and disk export. */

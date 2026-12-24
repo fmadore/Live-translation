@@ -766,6 +766,20 @@ export const fr: Messages = {
 		}
 	},
 
+	secondOverlay: {
+		label: 'Sous-titres sur un deuxième écran',
+		note: 'Une deuxième surimpression, de même aspect, sur un autre écran que la première. L’affichage, le masquage et les annonces valent pour les deux.',
+		waiting:
+			'La deuxième surimpression est masquée : aucun autre écran n’est libre. Elle apparaîtra dès que vous en brancherez un.',
+		name: 'Deuxième surimpression.',
+		move: 'Déplacer la deuxième surimpression',
+		doneLabel: 'Terminé : fin du déplacement de la deuxième surimpression',
+		languages: 'Langue des sous-titres sur chaque écran',
+		both: 'Les deux langues sur les deux',
+		each: (first: string, second: string) =>
+			`Première surimpression : ${first}. Deuxième : ${second}`
+	},
+
 	overlayNotice: {
 		openLabel: 'Afficher une annonce sur la surimpression…',
 		heading: 'Annonce sur la surimpression',

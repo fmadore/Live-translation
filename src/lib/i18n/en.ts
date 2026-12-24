@@ -797,6 +797,22 @@ export const en = {
 		}
 	},
 
+	/** The caption overlay on a second display (Settings → Captions, and the live rail). */
+	secondOverlay: {
+		label: 'Captions on a second display',
+		note: 'A second overlay with the same look, on another display than the first. Showing, hiding and notices apply to both.',
+		waiting:
+			'The second overlay is hidden: no other display is free for it. It appears when you connect one.',
+		/** Before what is said of the second overlay alone. */
+		name: 'Second overlay.',
+		move: 'Move second overlay',
+		doneLabel: 'Done moving the second overlay',
+		/** Shown when two caption languages are chosen. */
+		languages: 'Caption language on each display',
+		both: 'Both languages on both',
+		each: (first: string, second: string) => `First overlay: ${first}. Second overlay: ${second}`
+	},
+
 	/** A notice on the overlay in place of the captions, for a break (`overlayNotice.ts`). */
 	overlayNotice: {
 		openLabel: 'Show a notice on the overlay…',

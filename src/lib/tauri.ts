@@ -81,7 +81,9 @@ export const api = {
 	removeWhisperModel: (model: WhisperModelId) => invoke<void>('remove_whisper_model', { model }),
 	discardWhisperPending: () => invoke<void>('discard_whisper_pending'),
 	renameHistory: (id: string, title: string) => invoke<void>('rename_history', { id, title }),
-	getOverlayPlacement: () => invoke<Placement>('get_overlay_placement'),
+	/** Of the first overlay, or of the second one; the overlay window itself gets its own. */
+	getOverlayPlacement: (second = false) =>
+		invoke<Placement>('get_overlay_placement', second ? { second } : {}),
 	setOverlayPlacement: (placement: Placement) =>
 		invoke<void>('set_overlay_placement', { placement }),
 	/** A signature of the connected displays, which the remembered overlay placement is kept
@@ -91,6 +93,11 @@ export const api = {
 	 *  connected display, or larger than the one it is on. True when the core moved it. Leaves
 	 *  a usable placement, visibility and click-through alone. */
 	recoverOverlayPlacement: () => invoke<boolean>('recover_overlay_placement'),
+	/** Switch the second overlay on or off, or have the core find its place again: `leftAt`,
+	 *  where it was left on these displays, or another display the first overlay is not on.
+	 *  Where it is now, or null while it is hidden because there is no such display. */
+	setSecondOverlay: (on: boolean, leftAt: Placement | null = null) =>
+		invoke<Placement | null>('set_second_overlay', { on, leftAt }),
 	writeHistory: (id: string, contents: string) => invoke<void>('write_history', { id, contents }),
 	pauseSession: (paused: boolean) => invoke<void>('pause_session', { paused }),
 	appendHistory: (id: string, contents: string) => invoke<void>('append_history', { id, contents }),
@@ -131,8 +138,8 @@ export const api = {
 	) => invoke<void>('start_audio_test', { source, micDevice, systemDeviceId, systemCapture }),
 	stopAudioTest: () => invoke<void>('stop_audio_test'),
 
-	setOverlayClickThrough: (enabled: boolean) =>
-		invoke<void>('set_overlay_click_through', { enabled }),
+	setOverlayClickThrough: (enabled: boolean, second = false) =>
+		invoke<void>('set_overlay_click_through', second ? { enabled, second } : { enabled }),
 	showOverlay: (visible: boolean) => invoke<void>('show_overlay', { visible }),
 
 	/** Push live overlay appearance (font size) to the overlay window. */

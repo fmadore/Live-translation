@@ -16,7 +16,8 @@ vi.mock('#lib/tauri.js', () => ({
 		reportOverlayState: (state: OverlayStateMsg) => {
 			reported.push(state);
 			return Promise.resolve();
-		}
+		},
+		getOverlayPlacement: () => Promise.resolve({ x: 0, y: 0, width: 1280, height: 160 })
 	},
 	on: {
 		caption: (callback: typeof handlers.caption) => {
@@ -515,6 +516,58 @@ it('names each speaker once over both their languages, and nobody when one is on
 		['Room', 'FR', 'DE']
 	]);
 	view.unmount();
+	restore();
+});
+
+// With a second overlay, each display can have a language to itself. Both are this page: the
+// address says which one it is, and each reads its own part of the same push.
+it.each([
+	{ address: '/overlay', own: [0, 2], moving: false },
+	{ address: '/overlay?second', own: [1, 3], moving: true }
+])('shows the language and the move mode of its own display: $address', async (overlay) => {
+	const restore = fakeStrip();
+	history.replaceState(null, '', overlay.address);
+	const view = render(Page);
+	await tick();
+	const push: OverlayConfig = {
+		fontSize: 38,
+		captionLayout: 'fit',
+		pace: 'immediate',
+		showOriginal: true,
+		captionLanguage: 'fr',
+		secondCaptionLanguage: 'de'
+	};
+	const captions = TRACKS.map((_, i) => `Caption ${i + 1}.`);
+	handlers.config(push);
+	TRACKS.forEach((track, i) =>
+		handlers.caption({
+			turnId: i + 1,
+			text: captions[i],
+			sourceText: 'As it was spoken.',
+			...track,
+			final: true,
+			startMs: 0,
+			endMs: 1000
+		})
+	);
+	await vi.waitFor(() => expect(rowTexts(view.container)).toEqual(captions));
+	handlers.config({ ...push, lane: 0, second: { lane: 1 } });
+	const own = overlay.own.map((i) => captions[i]);
+	await vi.waitFor(() => expect(rowTexts(view.container)).toEqual(own));
+	// Whichever language it is, it is the only one here: no code before it, and what was said
+	// under it.
+	expect(view.getAllByText(/^(FR|DE|Remote|Room)$/).map((label) => label.textContent)).toEqual([
+		'Remote',
+		'Room'
+	]);
+	expect(view.container.querySelectorAll('.original')).toHaveLength(2);
+	handlers.config({ ...push, second: {} });
+	await vi.waitFor(() => expect(rowTexts(view.container)).toEqual(captions));
+	handlers.config({ ...push, interactive: false, second: { interactive: true } });
+	await tick();
+	expect(view.container.querySelector('.stage.interactive') !== null).toBe(overlay.moving);
+	view.unmount();
+	history.replaceState(null, '', '/');
 	restore();
 });
 

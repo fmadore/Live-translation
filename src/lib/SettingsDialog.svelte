@@ -12,6 +12,7 @@
 	import OverlayMoveButton from './OverlayMoveButton.svelte';
 	import OverlayPresets from './OverlayPresets.svelte';
 	import ReadingPreferences from './ReadingPreferences.svelte';
+	import SecondOverlaySetting from './SecondOverlaySetting.svelte';
 	import TranscriptHistory from './TranscriptHistory.svelte';
 	import KeyboardHelp from './KeyboardHelp.svelte';
 	import GlobalShortcutsSetting from './GlobalShortcutsSetting.svelte';
@@ -123,6 +124,7 @@
 					     check, because it is the same thing being done. -->
 					<OverlayMoveButton wide disabled={browserMode} />
 					<OverlayPresets disabled={browserMode} />
+					<SecondOverlaySetting disabled={browserMode} />
 				</div>
 			{:else if tab === 'reading'}
 				<ReadingPreferences />

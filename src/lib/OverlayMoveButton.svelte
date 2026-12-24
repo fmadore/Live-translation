@@ -3,7 +3,7 @@
 	import { t } from './i18n';
 	import { overlayContext } from './operatorContext';
 
-	/** The one button that puts the overlay into move mode and takes it out again, wherever it
+	/** The one button that puts an overlay into move mode and takes it out again, wherever it
 	 *  is offered: the running rail, the pre-flight check and the settings panel.
 	 *
 	 *  Its name changes with the state, so it is not also a pressed toggle (see
@@ -13,7 +13,8 @@
 		size = 'md',
 		wide = false,
 		icon = true,
-		disabled = false
+		disabled = false,
+		second = false
 	}: {
 		/** How the button is drawn while not moving. */
 		idleVariant?: 'default' | 'ghost' | 'warn';
@@ -21,18 +22,22 @@
 		wide?: boolean;
 		icon?: boolean;
 		disabled?: boolean;
+		/** Move the overlay on the second display instead. */
+		second?: boolean;
 	} = $props();
 
 	const overlay = overlayContext();
+	const moving = $derived(second ? overlay.second.moving : overlay.moveOverlay);
+	const labels = $derived(second ? $t.secondOverlay : $t.overlayControls);
 </script>
 
 <ToolButton
 	{wide}
 	{size}
 	{disabled}
-	variant={overlay.moveOverlay ? 'primary' : idleVariant}
-	aria-label={overlay.moveOverlay ? $t.overlayControls.doneLabel : undefined}
-	onclick={overlay.toggleMoveOverlay}
+	variant={moving ? 'primary' : idleVariant}
+	aria-label={moving ? labels.doneLabel : undefined}
+	onclick={second ? overlay.second.toggleMove : overlay.toggleMoveOverlay}
 >
 	{#if icon}
 		<svg
@@ -51,5 +56,5 @@
 			/>
 		</svg>
 	{/if}
-	{overlay.moveOverlay ? $t.overlayControls.done : $t.overlayControls.move}
+	{moving ? $t.overlayControls.done : labels.move}
 </ToolButton>

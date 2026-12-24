@@ -1,4 +1,5 @@
 import { readStored } from './persisted';
+import type { OverlayFit } from './types';
 
 export type CaptionLayout = 'fit' | 'compact' | 'stable';
 export const CAPTION_LAYOUT_KEY = 'overlay.captionLayout';
@@ -293,4 +294,17 @@ export function firstOffsetOnLine(
 		else low = mid + 1;
 	}
 	return low;
+}
+
+/** A fit report as the operator window keeps it: null when no rows are drawn, or when the
+ *  report is not one (the core checks the shape; this checks the numbers). */
+export function readFit(fit: OverlayFit): OverlayFit | null {
+	const valid =
+		Number.isFinite(fit.fontSize) &&
+		fit.fontSize > 0 &&
+		Number.isInteger(fit.rows) &&
+		typeof fit.squeezed === 'boolean' &&
+		typeof fit.originalHidden === 'boolean' &&
+		typeof fit.room === 'boolean';
+	return valid && fit.rows > 0 ? fit : null;
 }

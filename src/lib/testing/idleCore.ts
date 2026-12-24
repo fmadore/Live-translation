@@ -131,6 +131,8 @@ export const IDLE_CORE: Readonly<Record<string, CommandHandler>> = {
 	get_overlay_placement: (): Placement => ({ x: 320, y: 460, width: 1280, height: 160 }),
 	// …which is on that display, so there is nothing to recover.
 	recover_overlay_placement: () => false,
+	// No other display for a second overlay.
+	set_second_overlay: (): Placement | null => null,
 	read_recovery: (): StoredRecovery | null => null,
 	list_history: (): HistoryListing => ({ sessions: [], removed: [] }),
 	// Nothing is shared with Zoom until the operator starts it, as `ZoomStatus::off` says.

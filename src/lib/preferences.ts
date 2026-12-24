@@ -122,6 +122,21 @@ export const noticeUntilCaptions = persisted(
 	() => readStored(NOTICE_UNTIL_CAPTIONS_KEY) !== 'false'
 );
 
+// ---- Second overlay ------------------------------------------------------------
+// Off by default: another window with a web page of its own, for rooms with a second display.
+
+export const secondOverlay = persistedFlag('overlay.second');
+
+/** What the two overlays show when there are two caption languages: both each, or one each, the
+ *  first language on the first overlay (`each`) or on the second (`swapped`). */
+export const SECOND_LANGUAGES = ['both', 'each', 'swapped'] as const;
+export type SecondLanguages = (typeof SECOND_LANGUAGES)[number];
+const SECOND_LANGUAGES_KEY = 'overlay.second.languages';
+export const secondOverlayLanguages = persisted<SecondLanguages>(SECOND_LANGUAGES_KEY, () => {
+	const stored = readStored(SECOND_LANGUAGES_KEY);
+	return SECOND_LANGUAGES.find((choice) => choice === stored) ?? 'both';
+});
+
 // ---- Running stage -------------------------------------------------------------
 // What the stage shows while a session runs: the turns on screen, or the whole transcript
 // as a reader (issue #124). Persisted, so an operator who reads along keeps the reader from

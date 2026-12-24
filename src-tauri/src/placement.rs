@@ -18,6 +18,8 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
 
+pub mod second;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Placement {
     pub x: i32,
@@ -787,7 +789,7 @@ mod tests {
 
     /// The laptop on its own, as the room has it once the projector cable is out: primary,
     /// with an 80-pixel taskbar along the bottom.
-    const LAPTOP_SCREEN: Screen = Screen {
+    pub(super) const LAPTOP_SCREEN: Screen = Screen {
         display: LAPTOP,
         work_area: Placement {
             x: 0,
@@ -797,7 +799,7 @@ mod tests {
         },
         primary: true,
     };
-    const PROJECTOR_SCREEN: Screen = Screen {
+    pub(super) const PROJECTOR_SCREEN: Screen = Screen {
         display: PROJECTOR,
         work_area: Placement {
             x: 2560,
