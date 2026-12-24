@@ -7,7 +7,7 @@ import { historyEnabled, historyError, historyRevision, sessionHistory } from '.
 import { recovery } from './recovery';
 import { runSetup } from './run';
 import { noteActivity } from './sourceActivity';
-import { providerDetectsLanguage } from './providers';
+import { providerDetectsLanguage, spokenLanguageFor } from './providers';
 import { laneCount, laneLanguage, trackLane, trackOf } from './types';
 import type {
 	Caption,
@@ -109,6 +109,12 @@ export function markTranscriptSaved(
 const pending: Partial<Record<Track, Caption>> = {};
 
 let nextLineId = 1;
+
+/** The name of the recording whose transcript this is, for the documents made of it; empty when it
+ *  is of none, or came from a recovery file, which does not say. */
+let recordingName = '';
+export const loggedRecording = () => recordingName;
+
 let transcriptTimeOffset = 0;
 
 /** A caption as the log line it becomes, on the document's timeline. `setup` is the run's, read
@@ -135,8 +141,8 @@ function toLine(c: Caption, id: number, setup: StartOptions): TranscriptLine {
  * The caption language each line was written in, for the operator window's `lang` and `dir`
  * (review U12). `TranscriptLine.language` is recorded only for a run in two languages, where
  * documents name it; a run in one language is noted here instead, so its documents stay as
- * they were. Nothing is noted while a subtitle engine detects the spoken language, nor for a
- * line restored from a recovery file: those are in a language this window does not know.
+ * they were. For subtitles it is the spoken language: the one the engine reported, or the one the
+ * operator chose. Nothing is noted while neither is known, nor for a line restored from a recovery file: those are in a language this window does not know.
  */
 const lineLanguages = new Map<number, string>();
 
@@ -150,7 +156,15 @@ function commit(c: Caption) {
 	if (!c.text.trim()) return;
 	const setup = get(runSetup);
 	const line = toLine(c, nextLineId++, setup);
-	const language = trackLanguage(setup, trackOf(c.origin, c.lane)) ?? c.detectedLanguage;
+	const track = trackOf(c.origin, c.lane);
+	const language =
+		trackLanguage(setup, track) ??
+		c.detectedLanguage ??
+		spokenLanguageFor(
+			get(trackEngines)[track] ?? setup.provider,
+			setup.spokenLanguage,
+			setup.whisperModel
+		);
 	if (language) lineLanguages.set(line.id, language);
 	transcript.update((list) => [line, ...list]);
 	sessionHistory.append({ ...line, startMs: c.startMs, endMs: c.endMs });
@@ -262,6 +276,7 @@ export function beginTranscriptRun(sessionOptions: StartOptions, elapsedMs: numb
 		// The copy kept against a crash is of what was there.
 		void recovery.clear().catch(() => {});
 	}
+	if (sessionOptions.recording) recordingName = sessionOptions.recording.name;
 	trackEngines.set({});
 	detectedLanguages.set({});
 	sessionHistory.begin(sessionOptions);
@@ -280,6 +295,7 @@ export function beginTranscriptRun(sessionOptions: StartOptions, elapsedMs: numb
  *  upward, so a stale marker could otherwise make fresh text look already written. */
 export function clearTranscript() {
 	transcriptTimeOffset = 0;
+	recordingName = '';
 	lineLanguages.clear();
 	detectedLanguages.set({});
 	transcript.set([]);
@@ -294,6 +310,7 @@ export function clearTranscript() {
  *  the file they came from is a crash spool, not the operator's transcript — and ids continue
  *  above the snapshot so a later run cannot collide with them. */
 export function restoreTranscript(lines: TranscriptLine[], restored: TranscriptMarker[] = []) {
+	recordingName = '';
 	lineLanguages.clear();
 	restoredId = newestDocumentId(lines, restored);
 	transcript.set(lines);

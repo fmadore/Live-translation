@@ -73,7 +73,8 @@ engines: it serves the other mode. It runs exactly the pipeline described here a
 task whisper.cpp is given (`translate`). Any caption language but English is refused with the message
 every engine gives for a language it cannot write.
 
-The second of overlap between windows is trimmed by comparing the English. A translation of that second
+A window cut where nobody pauses has its last second heard again by the next one, and that overlap is
+trimmed by comparing the English. A translation of that second
 can be worded differently in each window, so an occasional repeated phrase at a boundary is more likely
 than in transcription.
 
@@ -122,6 +123,10 @@ window are never decoded, and its captions map back to their real session times.
 - **Never at the cost of words.** If detection fails on a window, the whole window is decoded.
   The conservative silence gate in the segmenter still runs first and still drives window
   endings.
+- **It also says where to cut.** A full live window ends at the longest pause after its sixth
+  second, so that a sentence is not cut in two and captioned as two. A speaker who does not stop
+  for about half a second in that time is still cut mid-sentence. Cohere ends whatever it is given
+  with a full stop, so the one it writes at such a cut is left out (`without_invented_stop`).
 - **Cost.** About 80 ms of processor time for 20 s of speech in a release build, under 1% of
   real time.
 

@@ -76,6 +76,7 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
      hold at once, Stop has little left to finish and the spool stays small.
    - Nobody is waiting to read along, so each window holds up to 28 seconds, which Whisper decodes
      in the time of a 10-second one, and ends where nobody speaks (`AtPauses`, `whisper/segment.rs`).
+     A live window ends at 10 seconds, or at the longest pause after its sixth if there is one.
      Where the language is detected, a window also ends at a pause of about a second: Whisper takes
      a whole window for one language, and writes nonsense for what was said in another.
 

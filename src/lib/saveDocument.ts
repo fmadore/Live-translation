@@ -10,6 +10,7 @@ import {
 	exportOriginal,
 	exportTimes,
 	loggedLanguage,
+	loggedRecording,
 	markers,
 	markTranscriptSaved,
 	transcript
@@ -26,11 +27,15 @@ import {
 import type { TranscriptLine, TranscriptMarker } from './types';
 import { wordDocument } from './wordDocument';
 
-/** What a document written now calls itself and its speakers, in the interface language. */
-function exportLabels(): TranscriptLabels {
+/** What a document of `lines` written now calls itself and its speakers, in the interface
+ *  language. Only one that holds nothing but a recording is named after it. */
+function exportLabels(lines: TranscriptLine[], recording: string): TranscriptLabels {
 	const messages = get(t);
 	return {
-		title: messages.export.title,
+		title:
+			lines.length && lines.every((line) => line.played === 'recording')
+				? messages.export.recording(recording)
+				: messages.export.title,
 		origin: messages.export.origin,
 		original: messages.export.original,
 		translation: messages.export.translation,
@@ -42,14 +47,16 @@ function exportLabels(): TranscriptLabels {
 
 /** A transcript as it is saved and copied: in the interface language, with what the operator
  *  chose to have in it (`ExportOptions.svelte`). `languageOf` is for lines this window did not
- *  log itself, those of a saved session. */
+ *  log itself, those of a saved session, and `recording` is the name of the file they are of. */
 export function transcriptDocument(
 	lines: TranscriptLine[],
 	marks: readonly TranscriptMarker[],
 	format: TranscriptFormat,
 	createdAt: Date,
-	languageOf: TranscriptOptions['languageOf'] = loggedLanguage
+	languageOf: TranscriptOptions['languageOf'] = loggedLanguage,
+	recording = loggedRecording()
 ): string {
+	const labels = exportLabels(lines, recording);
 	const options: TranscriptOptions = {
 		original: get(exportOriginal),
 		times: get(exportTimes),
@@ -57,8 +64,8 @@ export function transcriptDocument(
 		languageOf
 	};
 	return format === 'docx'
-		? wordDocument(lines, createdAt, exportLabels(), options)
-		: formatTranscript(lines, format, createdAt, exportLabels(), options);
+		? wordDocument(lines, createdAt, labels, options)
+		: formatTranscript(lines, format, createdAt, labels, options);
 }
 
 /**

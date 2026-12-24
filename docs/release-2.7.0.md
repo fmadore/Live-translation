@@ -40,6 +40,8 @@ them. They are not for installing: Windows refuses them.
 
 - They stay readable over a white slide: the backing is even behind every row.
 - A speaker who does not pause gets a new line every two or three sentences with Mistral and OpenAI.
+- With Whisper or Cohere on the computer, a caption stays until the next one comes, and a sentence is
+  cut in two less often.
 - **Windows:** showing hidden captions again no longer takes the keyboard from the slides, and the last
   words before a call goes quiet are captioned at once.
 - **macOS and Linux:** rows are no longer cut in half, in the first caption or in *Stable reading*.

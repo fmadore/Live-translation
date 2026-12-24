@@ -75,6 +75,45 @@ describe('overlay captions', () => {
 		c.dispose();
 	});
 
+	it('keeps a local model’s caption until the next window of speech, and no longer once it ends', () => {
+		const c = createOverlayCaptions(fit);
+		c.status({ state: 'running', origin: 'system', engine: 'whisper' });
+		c.push(caption('system', 1, 'First window.'));
+		c.push(caption('microphone', 1, 'Cloud.'));
+		vi.advanceTimersByTime(4000);
+		expect(c.lines.map((line) => line.origin)).toEqual(['system']);
+		vi.advanceTimersByTime(7000);
+		c.push(caption('system', 2, 'Second window.'));
+		expect(c.lines[0].lead).toBe('First window.');
+		c.status({ state: 'idle', origin: 'system' });
+		vi.advanceTimersByTime(3999);
+		expect(c.lines).toHaveLength(1);
+		vi.advanceTimersByTime(1);
+		expect(c.lines).toEqual([]);
+		c.dispose();
+	});
+
+	it('goes back to the chosen pause when a cloud engine takes a local source over', () => {
+		const c = createOverlayCaptions(fit);
+		c.status({ state: 'running', origin: 'system', engine: 'whisper' });
+		c.status({ state: 'connecting', origin: 'system' });
+		c.push(caption('system', 1, 'Cloud.'));
+		vi.advanceTimersByTime(4000);
+		expect(c.lines).toEqual([]);
+		c.dispose();
+	});
+
+	it('leaves a longer pause than a local model needs as it is', () => {
+		const c = createOverlayCaptions({ ...fit, hold: 20 });
+		c.status({ state: 'running', origin: 'system', engine: 'whisper-translate' });
+		c.push(caption('system', 1, 'Window.'));
+		vi.advanceTimersByTime(19_999);
+		expect(c.lines).toHaveLength(1);
+		vi.advanceTimersByTime(1);
+		expect(c.lines).toEqual([]);
+		c.dispose();
+	});
+
 	it('rearms every expiry when the hold changes', () => {
 		const c = createOverlayCaptions(fit);
 		c.push(caption('system', 1, 'Final.'));

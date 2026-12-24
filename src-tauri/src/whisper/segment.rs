@@ -20,6 +20,9 @@ const GAP_MS: u64 = 250;
 /// A recording's window is at least this full when it ends at a pause: a shorter one takes nearly
 /// as long to decode.
 const FULL: usize = 18 * RATE;
+/// The same for a live source, whose captions should follow soon: the last words of a sentence that
+/// ended before this wait for the next window.
+const LIVE_FULL: usize = 6 * RATE;
 /// Someone else may begin to speak after a pause this long, in another language. A second, less
 /// what speech detection adds to the speech on either side of it (`vad::MARGIN`).
 const TURN: usize = RATE * 6 / 10;
@@ -33,14 +36,17 @@ pub struct Window {
     pub consumed: usize,
     pub consumed_ms: u64,
     pub speech: bool,
+    /// Cut with no pause to cut at, so perhaps in the middle of a sentence.
+    pub mid_speech: bool,
 }
 
-/// How the windows of a recording are ended: where nobody speaks. Live, that is only looked for
-/// where nothing at all is heard, which is free, but which no recording made in a room has.
+/// Where nobody speaks in some samples, in order (`vad::Speech::pauses`).
+pub type FindPauses<'a> = &'a dyn Fn(&[f32]) -> Vec<Range<usize>>;
+
+/// How the windows of a recording are ended: where nobody speaks.
 #[derive(Clone, Copy)]
 pub struct AtPauses<'a> {
-    /// Where nobody speaks in some samples, in order (`vad::Speech::pauses`).
-    pub find: &'a dyn Fn(&[f32]) -> Vec<Range<usize>>,
+    pub find: FindPauses<'a>,
     /// The language of each window is detected, so two are best not in one: Whisper takes the
     /// whole window for one of them, and writes nonsense for what was said in the other.
     pub detecting: bool,
@@ -52,7 +58,7 @@ impl AtPauses<'_> {
     fn cut(&self, samples: &[f32]) -> Option<usize> {
         let pauses = (self.find)(samples);
         self.turn(&pauses, samples.len())
-            .or_else(|| middle_of_longest(pauses.iter().filter(|pause| pause.start >= FULL)))
+            .or_else(|| late(&pauses, FULL))
     }
 
     /// Where someone else may begin to speak in what the end of the recording leaves.
@@ -70,6 +76,11 @@ impl AtPauses<'_> {
             self.detecting && spoken >= TOLD && pause.len() >= TURN && pause.end < samples
         }))
     }
+}
+
+/// The best place to end a window at least `full`, among its pauses.
+fn late(pauses: &[Range<usize>], full: usize) -> Option<usize> {
+    middle_of_longest(pauses.iter().filter(|pause| pause.start >= full))
 }
 
 fn middle_of_longest<'a>(pauses: impl Iterator<Item = &'a Range<usize>>) -> Option<usize> {
@@ -93,6 +104,8 @@ pub struct Segmenter<'a> {
     speech: bool,
     long: bool,
     pauses: Option<AtPauses<'a>>,
+    /// For a live source, looked for once a window is full.
+    find: Option<FindPauses<'a>>,
 }
 
 fn is_active(sample: f32) -> bool {
@@ -106,6 +119,15 @@ impl<'a> Segmenter<'a> {
     pub fn at_pauses(pauses: AtPauses<'a>) -> Self {
         Self {
             pauses: Some(pauses),
+            ..Self::default()
+        }
+    }
+
+    /// For a live source. A window ends at once where nothing at all is heard, which is free to
+    /// tell but which few rooms have; a full one, where nobody speaks.
+    pub fn live(find: FindPauses<'a>) -> Self {
+        Self {
+            find: Some(find),
             ..Self::default()
         }
     }
@@ -170,17 +192,22 @@ impl<'a> Segmenter<'a> {
         }
         // A pause is the best place to cut, and brings its caption sooner. With long windows it is
         // their number that counts, so there a pause only ends one that is half full.
-        let (window, least) = if self.long {
-            (LONG_WINDOW, LONG_WINDOW / 2)
+        let (window, least, full) = if self.long {
+            (LONG_WINDOW, LONG_WINDOW / 2, FULL)
         } else {
-            (WINDOW, RATE)
+            (WINDOW, RATE, LIVE_FULL)
         };
         if self.silent >= SILENCE && self.samples.len() >= least {
             if let Some(window) = self.finish() {
                 ready.push(window);
             }
         } else if self.samples.len() >= window {
-            ready.push(self.take(self.samples.len(), OVERLAP));
+            // Cut in the middle of a sentence, each half would be captioned as one of its own.
+            let pause = self.find.and_then(|find| late(&find(&self.samples), full));
+            ready.push(match pause {
+                Some(end) => self.take(end, 0),
+                None => self.take(self.samples.len(), OVERLAP),
+            });
         }
         ready
     }
@@ -215,6 +242,7 @@ impl<'a> Segmenter<'a> {
             consumed,
             consumed_ms: next_start,
             speech,
+            mid_speech: again > 0,
         }
     }
 
@@ -359,6 +387,59 @@ mod tests {
             recording(260, &pauses, true),
             [(0, 14_000), (14_000, 26_000)]
         );
+    }
+
+    /// A live source that is never silent, cut with the pauses `find` finds in what is held:
+    /// where each window starts, and its length in tenths of a second.
+    fn live(length: u64, find: FindPauses<'_>) -> Vec<(u64, usize)> {
+        let mut segmenter = Segmenter::live(find);
+        let mut windows = Vec::new();
+        for i in 0..length {
+            windows.extend(segmenter.push(&frame(i * 100, 100)));
+        }
+        windows.extend(segmenter.finish());
+        let read: usize = windows.iter().map(|window| window.consumed).sum();
+        assert_eq!(read as u64, length * 1600, "a sample was lost");
+        windows
+            .iter()
+            .map(|window| (window.start_ms, window.samples.len() / 1600))
+            .collect()
+    }
+
+    #[test]
+    fn a_full_live_window_ends_at_its_longest_late_pause() {
+        // The longest of all is too soon; what follows the cut begins the next window.
+        let find = |samples: &[f32]| {
+            assert_eq!(
+                samples.len(),
+                WINDOW,
+                "looked for before the window was full"
+            );
+            vec![
+                2 * RATE..4 * RATE,
+                7 * RATE..8 * RATE,
+                9 * RATE..9 * RATE + 100,
+            ]
+        };
+        assert_eq!(live(150, &find), [(0, 75), (7_500, 75)]);
+        let mut segmenter = Segmenter::live(&find);
+        let cut = (0..100).find_map(|i| segmenter.push(&frame(i * 100, 100)).pop());
+        assert!(!cut.unwrap().mid_speech);
+    }
+
+    #[test]
+    fn a_live_window_without_a_late_pause_is_cut_with_a_second_heard_twice() {
+        assert_eq!(
+            live(150, &|_| Vec::from([
+                2 * RATE..4 * RATE,
+                5 * RATE..6 * RATE - 1
+            ])),
+            [(0, 100), (9_000, 60)]
+        );
+        let mut segmenter = Segmenter::default();
+        let cut = (0..100).find_map(|i| segmenter.push(&frame(i * 100, 100)).pop());
+        assert!(cut.unwrap().mid_speech);
+        assert!(!segmenter.finish().unwrap().mid_speech);
     }
 
     #[test]

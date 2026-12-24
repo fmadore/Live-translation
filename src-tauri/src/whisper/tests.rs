@@ -117,10 +117,11 @@ fn pipeline() -> (Pipeline<Recorder>, tokio::sync::mpsc::Sender<TimedChunk>) {
     (pipeline, input_tx)
 }
 
-/// Audio as it is spoken, let go after `idle_ms` without any.
+/// Audio as it is spoken, by someone who never pauses, let go after `idle_ms` without any.
 fn live(idle_ms: u64) -> Pace<'static> {
     Pace::Live {
         idle: Duration::from_millis(idle_ms),
+        find: &|_| Vec::new(),
     }
 }
 

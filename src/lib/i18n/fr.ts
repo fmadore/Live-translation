@@ -75,6 +75,8 @@ export const fr: Messages = {
 		hold: 'Durée des sous-titres terminés (secondes)',
 		holdHint:
 			'Adapter à la fenêtre et Compact uniquement. La lecture stable conserve les sous-titres jusqu’à leur défilement ou l’arrêt de la session.',
+		holdLocal: (seconds: number) =>
+			`Au moins ${seconds} secondes avec un modèle sur cet ordinateur, qui écrit ses sous-titres toutes les 10 secondes environ.`,
 		pace: 'Actualisation des sous-titres',
 		immediate: 'Immédiate',
 		steady: 'Plus stable',
@@ -1164,6 +1166,8 @@ export const fr: Messages = {
 	// the part of this app that leaves the machine.
 	export: {
 		title: 'Transcription des sous-titres en direct',
+		recording: (name: string) =>
+			name ? `Transcription de ${name}` : 'Transcription d’un enregistrement',
 		original: 'Original',
 		translation: 'Traduction',
 		origin: {

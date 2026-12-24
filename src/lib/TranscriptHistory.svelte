@@ -275,7 +275,8 @@
 			session.markers ?? [],
 			format,
 			new Date(session.startedAt),
-			(paragraph) => languageIn(session, paragraph)
+			(paragraph) => languageIn(session, paragraph),
+			session.title ?? ''
 		);
 	}
 

@@ -69,6 +69,7 @@ what size the captions are drawn. Click **Move overlay**, then **Snap to bottom*
 - **Keep finished captions**, from 2 to 30 seconds, and 4 at first. This is how long the last words of a
   speaker stay when nothing follows. New speech never waits for it. Words that the engine leaves unfinished go
   after 3 seconds. In Stable reading, it counts only at the end of the session.
+  With a model on your computer it is at least 12 seconds, since captions then come about every 10.
 - **Caption updates**, *Immediate* or *Steadier*. Engines often correct a word or two while a sentence is
   under way. *Steadier* shows such changes together, about twice a second, so that the text flickers less. A
   finished sentence appears at once in both.

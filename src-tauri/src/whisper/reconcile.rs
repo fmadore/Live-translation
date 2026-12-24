@@ -131,6 +131,20 @@ impl Reconciler {
     }
 }
 
+/// How near the end of a window its last word ends when the speaker was cut off in a sentence. With
+/// Cohere Nano such a word ended within 20 ms of it, and one that did end its sentence, 100 ms before.
+const CUT_OFF_MS: u64 = 50;
+
+/// `text` without the full stop at its end, for the last line of a window cut while somebody was
+/// speaking. Cohere closes whatever it is given as a sentence, so one cut in two read "what was.
+/// left out". One that ended well before the cut keeps its own.
+pub fn without_invented_stop(text: &str, end_ms: u64, window_end_ms: u64) -> &str {
+    if end_ms + CUT_OFF_MS < window_end_ms || text.ends_with("..") {
+        return text;
+    }
+    text.strip_suffix(['.', '。']).unwrap_or(text)
+}
+
 /// How many times running a word, or a group of words, is repeated before it counts as a loop:
 /// Whisper's known failure on noise and silence, which people saying "non, non, non" do not reach.
 const LOOP_WORD: usize = 6;
@@ -356,6 +370,17 @@ fn trim_characters<'a>(previous: &str, current: &'a str) -> &'a str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sentence_cut_in_two_loses_the_full_stop_nobody_said() {
+        let at_the_cut = |text| without_invented_stop(text, 9_980, 10_000);
+        assert_eq!(at_the_cut("and what was."), "and what was");
+        assert_eq!(at_the_cut("说的话。"), "说的话");
+        // What says more than that the text ended stays, and so does a sentence that had ended.
+        assert_eq!(at_the_cut("and what was?"), "and what was?");
+        assert_eq!(at_the_cut("and what was..."), "and what was...");
+        assert_eq!(without_invented_stop("It was.", 9_900, 10_000), "It was.");
+    }
 
     fn segment(text: &str, start_cs: i64, end_cs: i64) -> RawSegment {
         RawSegment {

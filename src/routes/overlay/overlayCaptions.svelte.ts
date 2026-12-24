@@ -10,7 +10,13 @@ import {
 	type CaptionLayout
 } from '#lib/captionLayout.js';
 import { createFillerFilter } from '#lib/cleanSpeech.js';
-import { createCaptionPresenter, holdSeconds, type CaptionPace } from '#lib/reading.js';
+import { isLocalWhisper } from '#lib/providers.js';
+import {
+	createCaptionPresenter,
+	holdSeconds,
+	LOCAL_HOLD_SECONDS,
+	type CaptionPace
+} from '#lib/reading.js';
 import { captionBudget, clampOverlayWidth } from '#lib/appearance.js';
 import { TRACK_ORDER, trackLane, trackOf, trackOrigin } from '#lib/types.js';
 import type { Caption, Lane, Origin, StatusUpdate, Track } from '#lib/types.js';
@@ -71,6 +77,8 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 	/** The only caption language shown, as its lane, when the other one has its own display. */
 	let only = $state<Lane | undefined>(undefined);
 	const timers: Partial<Record<Track, ReturnType<typeof setTimeout>>> = {};
+	/** The sources a model on this computer is captioning, a window of speech at a time. */
+	const inWindows = new Set<Origin>();
 	/** Runs once a session is over, in Stable reading: its last lines go when it ends. */
 	let leaving: ReturnType<typeof setTimeout> | undefined;
 
@@ -98,6 +106,7 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 	 *  turn-complete ever arrives, the line has to disappear on its own. */
 	function scheduleExpiry(c: Caption) {
 		const track = trackOf(c.origin, c.lane);
+		const finished = inWindows.has(c.origin) ? Math.max(hold, LOCAL_HOLD_SECONDS) : hold;
 		clearTimeout(timers[track]);
 		timers[track] = setTimeout(
 			() => {
@@ -106,12 +115,28 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 				delete previous[track];
 				delete history[track];
 			},
-			c.final ? hold * 1000 : INTERIM_HOLD_MS
+			c.final ? finished * 1000 : INTERIM_HOLD_MS
 		);
 	}
 
 	function rescheduleAll() {
 		for (const c of Object.values(current)) if (c) scheduleExpiry(c);
+	}
+
+	/** Follow which engine each source runs, from its statuses: only a local one names itself, and
+	 *  a cloud one that takes its place begins by connecting. Once the source has ended, no
+	 *  window is on its way and what is on screen has the operator's pause left. */
+	function followEngine({ engine, state, origin }: StatusUpdate) {
+		if (state === 'idle' || state === 'error') {
+			const ended = origin ? [origin] : [...inWindows];
+			for (const each of ended) {
+				if (!inWindows.delete(each)) continue;
+				for (const c of Object.values(current)) if (c?.origin === each) scheduleExpiry(c);
+			}
+		} else if (origin && engine) {
+			if (isLocalWhisper(engine)) inWindows.add(origin);
+			else inWindows.delete(origin);
+		} else if (origin && state === 'connecting') inWindows.delete(origin);
 	}
 
 	const presenter = createCaptionPresenter(
@@ -233,6 +258,7 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 				if (!status.origin) presenter.flush();
 				presenter.clear(status.origin, status.lane);
 			}
+			followEngine(status);
 			if (layout === 'stable' && status.state === 'idle' && !status.origin) {
 				clearTimeout(leaving);
 				leaving = setTimeout(clearAll, hold * 1000);
