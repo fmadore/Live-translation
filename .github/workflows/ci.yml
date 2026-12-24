@@ -535,7 +535,7 @@ jobs:
         if: matrix.os == 'windows-latest'
         # Mirrors Intel's archive and checks it against the SHA-256 Intel publishes. SDE is under
         # the Intel Simplified Software License, which permits unmodified redistribution.
-        uses: petarpetrovt/setup-sde@6d2773bc0ef3005fd52e0ae0bb91782321793aec # v6.0
+        uses: petarpetrovt/setup-sde@88f87005bd9adf38850e3393f7cd7484f88c1859 # v7.0
         with:
           environmentVariableName: SDE_PATH
           sdeVersion: 10.13.1
