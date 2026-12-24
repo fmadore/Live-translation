@@ -224,6 +224,11 @@ the captions to [Zoom's own caption bar](zoom-captions.md).
 The app draws them smaller rather than leave a line out. Click **Move overlay**, then **Snap to bottom**,
 or pull its edge to make it taller.
 
+### Their rows are cut through
+
+On Linux and on a Mac, up to 2.6.0, *Stable reading* shows half rows once a session has run for some
+minutes. Choose *Fit window* instead.
+
 ### Clicks go through it
 
 They are meant to, so that you can go on working in what is under it. **Move overlay** makes it a
