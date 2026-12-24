@@ -173,7 +173,7 @@ names, institutions, acronyms and jargon to favour for the whole session. Voxtra
 Translate as `setup.systemInstruction` ([Gemini notes](gemini-live-api.md)), to OpenAI's
 transcription as `keywords` ([OpenAI notes](openai-transcribe-api.md#the-engine)), to Qwen
 LiveTranslate as `translation.corpus.phrases` ([Qwen notes](qwen-livetranslate.md)) and to local
-Whisper as its decoder prompt ([Whisper notes](local-whisper.md#names-and-terms)); OpenAI
+Whisper as its decoder prompt ([Whisper notes](local-engines.md#names-and-terms)); OpenAI
 translation and DeepL take none (`Provider::takes_glossary`).
 
 - **Limits:** up to 1,000 entries of up to 200 characters each, as many as Gemini Transcribe

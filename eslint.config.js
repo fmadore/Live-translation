@@ -17,7 +17,7 @@ export default defineConfig(
 			'.svelte-kit/',
 			'node_modules/',
 			'src-tauri/',
-			'docs/',
+			'site/dist/',
 			'coverage/',
 			'test-results/',
 			'playwright-report/',

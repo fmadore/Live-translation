@@ -1419,7 +1419,7 @@ paragraph) is already in the Store and stays.
   processor** (Metal on a Mac; on Windows, Vulkan in the `whisper-vulkan.exe` helper, with
   Snapdragon PCs kept on the processor), **bundled speech detection** (Silero VAD), the **loop
   and credit filters** and **Large v3 Turbo** (547 MiB, transcription only), with *Use the
-  graphics processor* under the model ([local Whisper](../local-whisper.md#graphics-processor)).
+  graphics processor* under the model ([local Whisper](../local-engines.md#graphics-processor)).
 - [#193](https://github.com/fmadore/Live-translation/pull/193): the **names-and-terms list** also
   goes to Gemini Transcribe (`customVocabulary`) and to local Whisper as its decoder prompt, cut
   to the terms that fit.
@@ -1541,7 +1541,7 @@ names the other engines: an editorial change for the maintainer, without a new d
 - [ ] **Maintainer test** of the side-by-side Local Test build of the release merge (ARM64, and
   x64 where a PC is at hand), **before the tag**, from the
   [10 November review's hand checks](../app-review-2026-11-10.md#10-notes-from-doing-it) and the
-  open points of [local Whisper](../local-whisper.md#graphics-processor):
+  open points of [local Whisper](../local-engines.md#graphics-processor):
   - **Graphics processor:** on a PC with a usable card, the setup and the log name it
     (`Whisper model loaded device=vulkan: …`); with *Use the graphics processor* off, `cpu`; on
     a Snapdragon, the processor. Time the same speech with the switch on and off (speed has not

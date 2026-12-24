@@ -1,11 +1,9 @@
-# Qwen LiveTranslate (Alibaba Cloud Model Studio)
+# Setting up Qwen LiveTranslate
 
-Live Translation & Subtitles supports Alibaba Cloud's **Qwen3.8-LiveTranslate**
-(`qwen3.8-livetranslate-flash-realtime`) in **Live translation** mode, through the international
-**Singapore** (`dashscope-intl.aliyuncs.com`) endpoint of Alibaba Cloud Model Studio. It hears and
-writes text captions in 60 languages — including Chinese, Cantonese, Japanese, Korean, Thai,
-Vietnamese, Indonesian, Malay, Filipino, Hindi, Bengali and Urdu — and streams the original
-source-language transcript to the operator's monitor alongside the translation.
+Qwen LiveTranslate, by Alibaba Cloud, translates speech into 60 languages, among them Chinese,
+Cantonese, Japanese, Korean, Thai, Vietnamese, Indonesian, Malay, Filipino, Hindi, Bengali and Urdu. It
+is the least expensive of the [cloud engines](cloud-engines.md) that translate; the account takes a few
+minutes more to set up.
 
 ## What you need
 
@@ -17,9 +15,8 @@ source-language transcript to the operator's monitor alongside the translation.
 ## Setup in the app
 
 1. Switch the mode to **Live translation** and select **Qwen LiveTranslate** in step 03 (**Engine**).
-2. In the pre-flight checklist, paste your **Qwen key** and click **Save**. The key is stored in
-   Windows Credential Manager, the macOS Keychain or, on Linux, the desktop's keyring (Secret
-   Service), and is read only by the native Rust core.
+2. In the checklist, paste your **Qwen key** and click **Save**. It is kept in Windows Credential
+   Manager, the macOS Keychain or your Linux desktop's keyring.
 3. Pick your target caption language (and an optional second caption language) and press **Start**.
 
 ## How the captions behave
@@ -46,19 +43,18 @@ Model Studio keys belong to one region. The app connects only to the Singapore e
 key created in another region (Beijing, for example) is refused there: create one in the
 Singapore console linked above.
 
-## Glossary (names and terms)
+## Names and terms
 
-Any names, acronyms or terms you enter in **Names and terms** are sent to Qwen at session start
-as `translation.corpus.phrases`, helping keep speaker names and domain terms consistent. Qwen
-is sent the list's first 100 entries; see [Names and terms](names-and-terms.md).
+Qwen is given the first 100 entries of your [Names and terms](names-and-terms.md), and uses them to spell
+names and to keep terms the same throughout.
 
-## Privacy and pricing
+## What it costs, and where the sound goes
 
-Audio is streamed directly to Alibaba Cloud Model Studio in Singapore
-(`wss://dashscope-intl.aliyuncs.com`) under your own account, API key and terms. Text-only output
-is requested (no synthesised speech is generated or billed). Server-side speech detection filters
-out silence so quiet periods are not billed as audio input. On a live rehearsal check (3 December
-2026), continuous speech used 7.23 audio input tokens/s ($0.20/hr at $7.50/M) and 4.43 output
-text tokens/s ($0.32/hr at $20/M), about **$0.51/hr** for non-stop speech and **$0.30–0.51/hr**
-with typical pauses. See the [privacy policy](privacy.md) and
-[Alibaba Cloud Model Studio pricing](https://www.alibabacloud.com/help/en/model-studio/model-pricing).
+Speech without a pause costs about **$0.51 an hour**, and an ordinary talk between **$0.30 and $0.51**:
+Qwen does not bill silence. Alibaba Cloud's
+[prices](https://www.alibabacloud.com/help/en/model-studio/model-pricing) for the Singapore region apply,
+as checked on 23 December 2026, on your own account. The app asks for text only, never for a spoken
+translation.
+
+The sound goes straight from your computer to Alibaba Cloud in Singapore. The
+[privacy policy](privacy.md#third-party-processing) has the details.

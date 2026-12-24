@@ -490,7 +490,7 @@ Notes:
   [the ten-minute cap](gemini-live-api.md#the-ten-minute-cap).
 - **History.** At about ten finalized lines a minute the 5 s interval from D3 coalesced about
   one line per write, so a three-hour session still rewrote about half a gigabyte. The log
-  format is in [transcript history](transcript-history.md#file-format). The recovery spool,
+  format is in [the architecture](architecture.md#file-format). The recovery spool,
   which is off by default, still rewrites its snapshot every 8 s.
 - **E3.** Measured in headless Chromium 1500 px wide with two 38 px rows and 12,000 characters
   of context: median fit 4.1 ms → 0.7 ms per caption per source, identical output.

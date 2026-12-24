@@ -1,6 +1,6 @@
 // Builds the Vulkan helper (src-tauri/whisper-vulkan) for one target and puts it where a release
 // build looks for it: src-tauri/binaries/whisper-vulkan-<target>[.exe], the sidecar
-// tauri.vulkan.conf.json declares (see docs/local-whisper.md#graphics-processor).
+// tauri.vulkan.conf.json declares (see docs/local-engines.md#graphics-processor).
 //
 //   node scripts/build-whisper-vulkan.mjs x86_64-pc-windows-msvc|aarch64-pc-windows-msvc
 //   node scripts/build-whisper-vulkan.mjs x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu

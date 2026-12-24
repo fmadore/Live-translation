@@ -13,7 +13,7 @@ publish = false
 # Vulkan loader (`vulkan-1.dll`) directly, so whatever links it cannot start on a PC without
 # one, and it initialises Vulkan even to run on the processor. Here, a PC without the loader,
 # a graphics driver fault or a graphics processor out of memory ends this program and the app
-# carries on, on the processor. See `docs/local-whisper.md#graphics-processor`.
+# carries on, on the processor. See `docs/local-engines.md#graphics-processor`.
 [[bin]]
 name = "whisper-vulkan"
 path = "src/main.rs"

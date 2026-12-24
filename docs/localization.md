@@ -17,7 +17,7 @@ Nothing here touches `options.targetLanguage`, and the language selector is deli
 | `src/lib/i18n/index.ts` | The `locale` store, `t` (the active catalogue), `localeTag`, detection and persistence. |
 | `src-tauri/src/errors.rs` | The ids the core reports failures under. It never writes a sentence. |
 | `src/lib/errors.ts` | Turns an id plus its technical detail into one line the operator can read. |
-| `docs/index.html`, `docs/fr/`, `docs/de/` | The website's home page. `src/lib/homePages.test.ts` holds the three to the same parts, links and figures. The guides are in English. |
+| `site/content/en.ts`, `fr.ts`, `de.ts` | The website's home page. The type of the English one holds the others to its parts, and its numbers come from the app. The guides are in English. |
 
 Components read `$t.some.key`. Anything with a parameter is a function — `lines(n)`,
 `isDefault(name)` — so word order and plural rules stay the translator's decision rather than

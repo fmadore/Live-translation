@@ -108,7 +108,7 @@ jobs:
             exit 1
           fi
 
-      # The Cohere helper (docs/local-whisper.md#cohere-transcribe), a sidecar in
+      # The Cohere helper (docs/local-engines.md#cohere-transcribe), a sidecar in
       # src-tauri/binaries/ that tauri.cohere.conf.json declares.
       - name: Build the Cohere helper
         run: node scripts/build-transcribe-helper.mjs aarch64-apple-darwin

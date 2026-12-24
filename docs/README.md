@@ -1,21 +1,12 @@
 # Documentation
 
-The developers' index. The public home page on GitHub Pages,
-<https://live-translation.frederickmadore.com/>, is [`index.html`](index.html) in this folder
-([#252](https://github.com/fmadore/Live-translation/issues/252)), with the same page in
-[French](fr/index.html) and in [German](de/index.html); it links here as *Developer
-documentation*, through GitHub, because Pages publishes this file only as raw Markdown once an
-`index.html` exists. Pages publishes `docs/` and nothing above it, so a link from these guides to
-a file elsewhere in the repository uses its GitHub URL; `src/lib/docsLinks.test.ts` fails on a
-relative link that leaves `docs/`.
-
-Jekyll renders every other Markdown page here with [`_layouts/default.html`](https://github.com/fmadore/Live-translation/blob/main/docs/_layouts/default.html),
-which gives it the home page's masthead, palette and footer from
-[`assets/site.css`](assets/site.css); [`assets/site.js`](assets/site.js) adds a `#` link to each
-heading, the section being read in the bar under the masthead and an *On this page* list. The
-user guides the home page lists are in [`_data/guides.yml`](https://github.com/fmadore/Live-translation/blob/main/docs/_data/guides.yml), which names them
-*Guide* and lists the others at the foot of each; a new guide goes there and on the home page.
-Search engines are asked to list the guides, the home page and the privacy policy, and no other page.
+The developers' index. The public site, <https://live-translation.frederickmadore.com/>, is built from
+[`site/`](https://github.com/fmadore/Live-translation/tree/main/site) and from this folder, and
+[its README](https://github.com/fmadore/Live-translation/blob/main/site/README.md) says how. Of the
+pages here it has the ones under *Using the app* below and a page made from the
+[releases](release-notes.md); a link from one of them to any other file here leads to GitHub. A link
+from `docs/` to a file outside it uses its GitHub URL: `src/lib/docsLinks.test.ts` fails on a relative
+one, and on a link that leads nowhere.
 
 These guides describe the latest version; what is newer than the last release says from which version
 it holds. [Releases](release-notes.md) says what each version brought and which one each Store has. The
@@ -26,11 +17,13 @@ it holds. [Releases](release-notes.md) says what each version brought and which 
 
 - [Installing and updating](installing.md): the file for each system, what Windows and macOS ask, the
   first start, updates, and what stays behind when the app is removed.
+- [Captioning an event](captioning-an-event.md): from the week before a talk to its transcript.
 - [Troubleshooting](troubleshooting.md): by symptom, with the messages the app shows.
   `src/lib/troubleshooting.test.ts` fails when a message it quotes is worded differently in the app.
-- [Offline captions with Whisper and Cohere](local-whisper.md): models (Large v3 Turbo and
-  Cohere Transcribe included), languages, offline setup, translation into English, speech
-  detection, the graphics processor, pending audio and Stop.
+- [Offline captions with Whisper and Cohere](local-whisper.md): which model to download, translation
+  into English, the graphics processor, and going on with Whisper when a cloud engine stops.
+- [Cloud engines and keys](cloud-engines.md): which service to choose, how to get a key, and what an
+  hour costs. `site/site.test.ts` holds its rates to the app's.
 - [Transcribing a recording](recordings.md): an audio or video file read by a local engine, the kinds
   of file it reads, and how long it takes.
 - [Caption languages](language-coverage.md): translation targets and spoken languages for each engine.
@@ -48,7 +41,9 @@ it holds. [Releases](release-notes.md) says what each version brought and which 
 
 ## Development
 
-- [Architecture](architecture.md), [Kalamu parity checklist](kalamu-parity.md) and [native Whisper build requirements](local-whisper.md#building).
+- [Architecture](architecture.md) and the [Kalamu parity checklist](kalamu-parity.md).
+- [How the local engines run](local-engines.md): the models and their downloads, speech detection and
+  the thresholds, the graphics processor, Cohere, and [what the native build needs](local-engines.md#building).
 - [Checks before a release](release-checks.md): what the tests cover of each feature and what to try by
   hand, with pages of their own for [accessibility](accessibility-checks.md) and
   [audio devices](audio-device-testing.md).

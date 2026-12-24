@@ -127,7 +127,7 @@ window with Cohere Nano, 4.5 s with Whisper Small and over 20 s with Turbo on th
 - **What Cohere lacks against Whisper**, from transcribe.cpp's `cohere_v2` capabilities and
   Cohere's model card:
   - no context prompt or vocabulary, so no names-and-terms prompt
-    ([Whisper notes](../../docs/local-whisper.md#names-and-terms));
+    ([Whisper notes](../../docs/local-engines.md#names-and-terms));
   - no translation, so Whisper's translation into English stays Whisper's;
   - no streaming: it decodes windows, like Whisper, which keeps the app's pipeline but brings no
     interim captions;

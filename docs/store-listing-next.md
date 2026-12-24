@@ -170,7 +170,7 @@ installs on openSUSE.
   recording…**, choose any audio file, click **Download**, then **Transcribe**.
 - **Consent:** before the first session with Gemini or Mistral, the app now says what the company may do
   with the audio beyond the captions. *Generative AI* in Partner Center can point to it.
-- **Privacy policy:** effective **23 December 2026**, for the problem log, what Google and Mistral may do
+- **Privacy policy:** effective **24 December 2026**, for the problem log, what Google and Mistral may do
   with the audio, recordings, and the DeepL glossary's id.
 - **Languages:** the packages now declare English, French and German. Partner Center then asks for a
   listing in each, which all three have; the Mac App Store shows them under *Languages*.

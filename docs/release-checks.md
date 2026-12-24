@@ -3,7 +3,7 @@
 What the automated tests cover of each feature, and what to try by hand in the installed app before a
 version goes to the stores. How a feature works is in its user guide. Other checks have a page of
 their own: [accessibility](accessibility-checks.md), [audio devices](audio-device-testing.md),
-[Whisper](local-whisper.md#validation), the
+[Whisper](local-engines.md#validation), the
 [installed Windows package](packaging-msix.md#verify-under-package-identity),
 [macOS](macos.md#test-checklist-a-day-on-a-scaleway-mac) and [Linux](linux.md#first-run-checklist).
 
@@ -129,7 +129,7 @@ The dated notes record the latest live checks rather than fresh endpoint probes.
   credentials is pending (see [OpenAI API notes](openai-realtime-api.md#target-language-catalog)).
 - 2026-10-04: local ARM64 Whisper fixture inference passed in English with detection and in
   French with an explicit language. That does not establish accuracy in all 99 languages;
-  see the [Whisper acceptance plan](local-whisper.md#validation).
+  see the [Whisper acceptance plan](local-engines.md#validation).
 - 2026-10-21 (updated 2026-12-14): Mistral subtitles moved from Voxtral Realtime 2602 (13 languages) to Realtime 3,
   which Mistral counts at 45 languages and dialects without publishing the list. Realtime 3 now
   receives the operator's optional two-letter ISO 639-1 `language` hint (mapping Whisper's `jw`

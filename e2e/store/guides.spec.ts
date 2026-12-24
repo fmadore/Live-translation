@@ -1,6 +1,8 @@
-// The pictures of the user guides (`docs/assets/guides`): the real interface in English, in the
-// Dark theme of Windows, over the same stand-in for the core as the Stores' screenshots. Each
-// picture is one test, named as its file, and shows only the part its guide speaks of.
+// The pictures of the user guides (`docs/assets/guides`): the real interface in English, on
+// Windows, over the same stand-in for the core as the Stores' screenshots. Each picture is one
+// test, named as its file, and shows only the part its guide speaks of. The guides name the one
+// in the Light theme; the public site shows a visitor in the dark the one with `-dark` after its
+// name.
 
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -16,6 +18,7 @@ import {
 	levels,
 	open,
 	scrollToTop,
+	setTheme,
 	start,
 	SUBTITLES,
 	translation,
@@ -34,14 +37,15 @@ interface Box {
 
 async function save(page: Page, clip?: Box) {
 	const png = await page.screenshot({ clip, animations: 'disabled', caret: 'hide' });
-	writeFileSync(`docs/assets/guides/${test.info().title}.webp`, await webp(page, png));
+	const name = test.info().title + (setTheme() === 'dark' ? '-dark' : '');
+	writeFileSync(`docs/assets/guides/${name}.webp`, await webp(page, png));
 }
 
-async function shoot(app: Operator, clip?: () => Promise<Box>) {
+async function shoot(app: Operator, clip: () => Promise<Box>) {
 	await settle(app);
 	// No focus ring: the window is shown as a mouse leaves it.
 	await app.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-	await save(app.page, await clip?.());
+	await save(app.page, await clip());
 }
 
 const box = async (part: Locator): Promise<Box> => {
@@ -81,10 +85,12 @@ test('whisper-download', async ({ page }) => {
 		{ ...SUBTITLES, whisperModel: 'base' },
 		{ prepare: (core) => core.handle('whisper_models', () => [model('base', 59_707_625, false)]) }
 	);
-	await shoot(app);
+	const heading = page.getByRole('heading', { name: app.t.preflight.headingBlocked });
+	await shoot(app, () => between(page.locator('main.stage'), heading, page.locator('.checklist')));
 });
 
 test('application-capture', async ({ page }) => {
+	await tall(page);
 	const app = await open(
 		page,
 		'en',
@@ -102,7 +108,9 @@ test('application-capture', async ({ page }) => {
 			}
 		}
 	);
-	await shoot(app);
+	await page.getByLabel(app.t.applications.choose).selectOption({ index: 2 });
+	const step = section(page, app.t.rail.step.whereFrom);
+	await shoot(app, () => between(rail(page), step, step));
 });
 
 /** *Transcribe a recording*, with a file chosen. */
@@ -151,9 +159,9 @@ test('recording-progress', async ({ page }) => {
 			reachedMs
 		});
 	}
-	// Down to the end of the text: the rest of the window is empty.
-	const text = await box(page.getByText(say.talk[3]));
-	await shoot(app, async () => ({ x: 0, y: 0, width: 1200, height: text.y + text.height + 32 }));
+	const progress = page.getByRole('region', { name: app.t.source.recording });
+	const text = page.getByText(say.talk[3]);
+	await shoot(app, () => between(page.locator('main.stage'), progress, text));
 });
 
 test('language-picker', async ({ page }) => {
@@ -236,7 +244,12 @@ test('transcript-history', async ({ page }) => {
 	});
 	await openSettings(app, app.t.history.heading);
 	await press(page, 'button', startsWith(say.sessions[0]));
-	await shoot(app, () => box(dialog(page, app.t.settings.heading)));
+	// Down to the end of the captions: the original speech under them does not fit.
+	const original = page.getByText(say.spoken.talk[0]).last();
+	await shoot(app, async () => {
+		const all = await box(dialog(page, app.t.settings.heading));
+		return { ...all, height: (await box(original)).y - all.y };
+	});
 });
 
 test('reading-settings', async ({ page }) => {
@@ -245,7 +258,12 @@ test('reading-settings', async ({ page }) => {
 		stored: { 'overlay.captionLayout': 'stable', 'overlay.cleanSpeech': 'true' }
 	});
 	await openSettings(app, app.t.design.reading);
-	await shoot(app, () => box(dialog(page, app.t.settings.heading)));
+	const words = page.locator('.fillers .chip-list input');
+	await shoot(app, async () => {
+		const all = await box(dialog(page, app.t.settings.heading));
+		const last = await box(words);
+		return { ...all, height: last.y + last.height + 7 - all.y };
+	});
 });
 
 test('spending-guard', async ({ page }) => {
@@ -258,8 +276,15 @@ test('spending-guard', async ({ page }) => {
 		}
 	});
 	await openSettings(app, app.t.design.app);
-	await scrollToTop(page, app.t.window.heading);
-	await shoot(app, () => box(dialog(page, app.t.settings.heading)));
+	await scrollToTop(page, app.t.guard.heading);
+	const guard = page.locator('.rail-section', {
+		has: page.getByRole('heading', { name: app.t.guard.heading })
+	});
+	await shoot(app, async () => {
+		const { x, width } = await box(dialog(page, app.t.settings.heading));
+		const { y, height } = await box(guard);
+		return { x: x + 8, y: y - 8, width: width - 16, height: height + 24 };
+	});
 });
 
 test('zoom-captions-dialog', async ({ page }) => {
@@ -288,7 +313,7 @@ async function overlay(page: Page, height: number, stored: Record<string, string
 	}, stored);
 }
 
-/** The overlay as it is over a light slide. */
+/** The overlay as it is over a light slide, whatever the theme of the other window. */
 async function shootOverSlide(page: Page) {
 	await page.evaluate(() => document.fonts.ready);
 	const { width, height } = page.viewportSize()!;
@@ -302,7 +327,10 @@ async function shootOverSlide(page: Page) {
 	await save(page);
 }
 
+const ONCE = 'the overlay has no theme';
+
 test('stable-reading-overlay', async ({ page }) => {
+	test.skip(setTheme() === 'dark', ONCE);
 	const core = await FakeCore.install(page, 'overlay');
 	await overlay(page, 204, {
 		'overlay.captionLayout': 'stable',
@@ -318,6 +346,7 @@ test('stable-reading-overlay', async ({ page }) => {
 });
 
 test('two-languages-overlay', async ({ page }) => {
+	test.skip(setTheme() === 'dark', ONCE);
 	// Four rows, from the captions the page shows by itself where there is no core.
 	await overlay(page, 270, { 'overlay.fontSize': '34' });
 	await page.goto('/overlay/?language=bilingual-both');

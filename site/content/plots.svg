@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 260">
+	<!-- The plan on the slide of the home page and of the picture for shared links: beds, a path, trees. -->
+	<rect width="220" height="260" fill="#d8d3c2" />
+	<g fill="#6f8f4e">
+		<rect x="14" y="14" width="56" height="30" />
+		<rect x="14" y="52" width="56" height="30" />
+		<rect x="78" y="14" width="24" height="68" />
+		<rect x="128" y="96" width="78" height="22" />
+		<rect x="14" y="196" width="40" height="50" />
+	</g>
+	<g fill="#a3b56b">
+		<rect x="14" y="96" width="88" height="22" />
+		<rect x="128" y="126" width="78" height="22" />
+		<rect x="62" y="196" width="40" height="22" />
+		<rect x="128" y="196" width="36" height="50" />
+	</g>
+	<g fill="#8a6a45">
+		<rect x="14" y="126" width="88" height="22" />
+		<rect x="62" y="224" width="40" height="22" />
+		<rect x="172" y="196" width="34" height="50" />
+	</g>
+	<path d="M0 172H220M115 0V260" stroke="#efeadb" stroke-width="16" />
+	<rect x="132" y="14" width="74" height="68" fill="#c9c2ac" />
+	<g fill="#3f6b3a">
+		<circle cx="150" cy="34" r="13" />
+		<circle cx="184" cy="42" r="16" />
+		<circle cx="160" cy="64" r="10" />
+	</g>
+</svg>

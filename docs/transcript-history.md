@@ -1,82 +1,64 @@
 # Transcript history
 
-Automatically save finalised captions locally as you go so you can name, search, reopen, copy and
-export past meetings later.
+Keep what was captioned on your own computer, to name, search, read, copy and export past sessions
+later. It is off until you turn it on: **Settings → Transcript history → Automatically save sessions
+locally**.
 
-Open **Settings → Transcript history** in the operator window and turn on **Automatically save
-sessions locally** before starting a meeting (off by default). Switching it on mid-session saves
-finalised lines from that point onward without saving earlier lines retroactively.
+## What is kept
 
-Each Start begins a new session file under
-`%LOCALAPPDATA%\io.github.fmadore.live-translation\history\<session-id>.json` on Windows (the
-Microsoft Store copy has [a folder of its own](privacy.md#windows)),
-`~/Library/Application Support/io.github.fmadore.live-translation/history/` on macOS, or
-`~/.local/share/io.github.fmadore.live-translation/history/` on Linux. The first
-line writes immediately; after that, new lines flush at most every 5 seconds. Stop, quit, retry
-and the next Start flush any pending lines immediately. Stop also drains trailing partial text,
-and Whisper keeps writing finalised lines while its backlog finishes — wait for it to complete
-before exporting. Pause keeps the same history session. After a crash, the file holds everything
-up to the last 5-second flush. If only the window is reloaded, as macOS does when its web process
-dies, the session goes on, and what follows is a second entry with the same start. Empty sessions
-create no file.
+Each Start begins a new session, and each finished line is added to it within five seconds. Pause goes
+on in the same session. If you turn the history on in the middle of a session, it keeps what is said
+from then on, not what came before. A session in which nothing was said is not kept.
 
-If every source stops on its own (for example after a provider error), the session ends at that
-moment so its recorded duration does not keep ticking. While the History tab is open during a live
-session, its list refreshes at most every 5 seconds, while Refresh, rename and delete update
-immediately. Each refresh reads only new or grown files; if a file is temporarily locked by backup
-or antivirus software, it is skipped and logged while the rest of the list loads normally.
+After a crash, everything up to the last few seconds is still there. On your computer, Whisper goes on
+writing finished lines after **Stop**; wait until it is done before you export.
 
-Each row shows start date and time, duration and known language details (two-language sessions
-show both, such as `→ FR + DE`). A live session's source speech is always marked
-auto-detected, even when you chose a spoken language; rehearsals and the built-in demo record theirs.
-[A recording](recordings.md) is listed under the name of its file, and its duration is how far into it
-the transcript goes. Unfinished sessions show duration up to the last save. Click any session
-to read its raw captions in paragraphs, each with the time it began, its speaker and the original
-speech under a translation; the list stays beside the text as you scroll. Copy the session, or
-export it as Word, Markdown, plain text, WebVTT or SRT via the normal Save As dialog (sharing the
-toolbar's chosen format, **Include original speech** and
-[**Include times**](transcript-export.md#times)). Timed formats require valid cue timing. Browsing or exporting history never touches your active transcript.
+Sessions are ordinary files, unencrypted, and stay until you delete them. They hold text only: no sound,
+no API key, and no name of a device or an application. They are never sent anywhere. The
+[privacy policy](privacy.md#optional-transcript-history) says what each holds. They are in:
 
-Saved sessions stay on disk after you clear or export the active transcript, quit the app or turn
-history off. Use **Delete**, then **Delete permanently**, to remove a session. Deleting the
-currently running session stops further writes for that session until the next Start. Unreadable
-files are still listed individually so you can delete them.
+- **Windows:** `%LOCALAPPDATA%\io.github.fmadore.live-translation\history`, or
+  [a folder of its own](privacy.md#windows) for the Microsoft Store copy
+- **macOS:** `~/Library/Application Support/io.github.fmadore.live-translation/history`
+- **Linux:** `~/.local/share/io.github.fmadore.live-translation/history`
 
-You can also act on several sessions at once. Tick individual rows or click **Select all shown**
-to select every session matching your current search, date and language filters. **Delete
-selected** removes them in one confirmed step. **Save selected to a folder…** exports every
-selected session in the chosen format using the standard filenames, appending ` (2)`, ` (3)`… to
-avoid overwriting existing files. Unreadable sessions — and untimed sessions when SRT or WebVTT is
-selected — are skipped and counted. If any file fails, the rest still complete, the summary reports
-what failed and why, and failed deletions stay ticked so you can retry.
+The history and the recovery copy, which brings back one transcript after a crash, are two separate
+choices.
 
-With History on, quitting, signing out or shutting down does not ask about a transcript you have
-not saved (it does up to 2.6.0), because it is already here: the app only writes the lines still waiting. It does ask
-when some of the transcript is not in the history: lines from before you turned it on, a transcript
-restored after a crash, a session you deleted here, or a write that failed. The transcript's
-**Unsaved** label is about a file of your own, so it stays until you save one.
+## Reading a session again
 
-Files are local, unencrypted text with no automatic expiry and no upload. No audio, API keys,
-device names or application identities are saved. History and the single crash-recovery copy are
-independent; see the [privacy policy](privacy.md).
+The list gives the date, the duration and the languages of each session, both of them when there were
+two, such as `→ FR + DE`. [A recording](recordings.md) is listed under the name of its file. Click a
+session to read it in paragraphs, each with its time, its speaker and, under a translation, the original
+speech.
 
-## File format
+From there you can copy it or save it as Word, Markdown, plain text, WebVTT or SRT, with the
+[same choices](transcript-export.md) as in the main window. Nothing you do in the history changes the
+transcript on screen.
 
-Each session is a single UUID-named JSON Lines file under the app's `history` folder:
+## Several sessions at once
 
-1. a header (`version: 2`, ID, start time, mode, languages and title);
-2. one `{"line": …}` record per finalised line, oldest first;
-3. a progress record (`savedAt`, `durationMs`, `endedAt`) after each write;
-4. a `{"title": …}` record for each rename;
-5. a `{"marker": {"id", "atMs", "label"}}` record for each transcript marker, timed on the
-   session's own clock.
+Tick the sessions you want, or click **Select all shown** for every one that matches your search and
+filters.
 
-The latest progress and title records win. Older builds skip unknown marker records cleanly, and a
-damaged marker record is skipped rather than failing the whole session. The History reader renders
-markers as headings and searches their text. The first write (and any write after an error)
-replaces the file atomically via a flushed staging file; subsequent writes append only new lines.
-Because the log only grows, the History tab sends its cached byte lengths to `list_history` and
-decodes only new or grown files (plus any renamed older-format files).
+- **Save selected to a folder…** writes each in the format you chose. A file that already exists is kept,
+  and the new one gets ` (2)` after its name.
+- **Delete selected** removes them after asking once.
+
+If something fails, the others still go through, and the app says which failed and why.
+
+## Deleting
+
+**Delete**, then **Delete permanently**, removes a session. Clearing the transcript, quitting or turning
+the history off deletes nothing. If you delete the session that is running, the rest of it is not kept
+either.
+
+## Quitting with a transcript that you have not saved
+
+*From 2.7.0.* With the history on, the app closes without asking, because the transcript is already
+there. It still asks when a part is missing: lines from before you turned the history on, a transcript
+restored after a crash, or a session that you deleted. **Unsaved**, beside the transcript, is about a
+file of your own, and stays until you save one. Up to 2.6.0, the app always asks.
 
 ## Titles and search
 

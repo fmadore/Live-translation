@@ -1,99 +1,85 @@
 # Captions in Zoom
 
-Send live captions straight into a Zoom meeting's built-in caption bar, so attendees turn
-captions on in Zoom with nothing to install. This uses Zoom's third-party closed-captioning
-interface, documented in
-[Zoom's support article](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0060368).
-It works with a free (Basic) Zoom account, tried in a meeting on 27 October 2026.
+Put live captions in the caption bar of a Zoom meeting. Everyone who wants them turns them on in Zoom, and
+nobody but you installs anything.
 
-Sharing sends **caption text only**. Audio capture and engine setup stay unchanged: use a
-microphone for the room, system or application audio for remote participants, and either a
-local engine (Whisper or Cohere) or a cloud engine. Sharing never opens an extra provider session, so it adds no cloud
-cost.
+It works through the
+[third-party captions](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0060368) that
+Zoom offers to the host, with a free (Basic) account too: it was tried in a meeting on 27 October 2026.
+
+Zoom receives **the text of the captions and nothing else**. The sound and the engine are set up as for
+any other session: the microphone for the room, the sound of the computer or of one application for the
+people who are far away, and Whisper, Cohere or a cloud engine. Sharing adds nothing to the cost.
 
 ## Setting it up
 
-The first two steps are done in Zoom by the meeting host, who does not need to be the person
-running this app. The **Step-by-step setup guide** link inside the app's Zoom dialog opens this
-page.
+The host of the meeting does the first two steps, in Zoom. The host does not have to be the person who runs
+this app.
 
-1. **Once, in the Zoom web portal** (sign in at zoom.us), as the host or an account admin:
-   1. Open **Settings**, then the **Meeting** tab.
-   2. Under **In Meeting (Advanced)**, enable **Manual captions** (also labelled *Manual
-      captioning*).
-   3. Tick **Allow use of caption API Token to integrate with 3rd-party Closed Captioning
-      services** underneath, then save.
+1. **Once, on Zoom's website**, as the host or an administrator of the account:
+   1. Sign in at zoom.us, open **Settings**, then the **Meeting** tab.
+   2. Under **In Meeting (Advanced)**, turn on **Manual captions**, also called *Manual captioning*.
+   3. Below it, tick **Allow use of caption API Token to integrate with 3rd-party Closed Captioning
+      services**, and save.
 
-   If the toggle is greyed out, an account or group admin has locked it. Zoom occasionally renames
-   or moves these settings; searching the page for "caption" finds them quickly.
-2. **In each meeting**, the host or co-host clicks the small arrow beside **Show Captions** in the
-   meeting controls, chooses **Set up manual captioner**, and clicks **Copy the API token**. The
-   host can paste it into the meeting chat for the caption operator. Each token belongs to a
-   single meeting; copy a fresh one for the next.
-3. **In the app**, click **Zoom captions** in the toolbar, paste the link into **Caption link (API
-   token)**, pick the caption language (if running two languages) and the sources (if capturing
-   both microphone and system audio), then click **Start sharing**. The app queries Zoom for the
-   meeting's latest sequence number to verify the link without displaying anything to attendees.
-4. Click **Send test caption** to post one test line to the meeting and confirm delivery.
-5. **Attendees** turn captions on with **Show Captions** (or **CC**) in their own Zoom controls.
+   If the switch is greyed out, an administrator has locked it. Zoom moves and renames its settings from
+   time to time: search the page for "caption".
+2. **In each meeting**, the host or a co-host clicks the small arrow beside **Show Captions**, chooses
+   **Set up manual captioner**, and clicks **Copy the API token**. The host can send it to you in the chat
+   of the meeting. A token is for one meeting only: copy a new one for the next.
+3. **In the app**, click **Zoom captions** at the top of the window and paste the token into **Caption link
+   (API token)**. Choose the language, if you caption in two, and the sources, if you listen to both the
+   microphone and the computer. Then click **Start sharing**. The app checks the link with Zoom, and nothing
+   shows in the meeting yet.
+4. Click **Send test caption**, and ask someone in the meeting whether they see it.
+5. **Those who want captions** click **Show Captions**, or **CC**, in their own Zoom.
 
 ![The Captions in Zoom dialog: the three setup steps, the step-by-step guide link, the masked Caption link (API token) field with its Show link button, the caption language, the sources to share, Show captions on this screen too, Not sharing and Start sharing.](assets/guides/zoom-captions-dialog.webp)
 
-You can start sharing before or during a caption session, and it stays active across Stop and
-Start until you click **Stop sharing** or quit the app. To switch languages or sources, stop
-sharing and start again. Rehearsals and the built-in demo are never sent to Zoom, even while
-sharing is active.
+You can start sharing before a session or during it. It goes on when you stop the captions and start them
+again, until you click **Stop sharing** or quit the app. To change the language or the sources, stop sharing
+and start it again. Rehearsals and the built-in demo never go to Zoom.
 
-To caption Zoom without showing the desktop overlay, untick **Show captions on this screen too**
-in the dialog. That hides the overlay just like the overlay's Hide button, the tray menu or
-Ctrl+Shift+O, without affecting Zoom sharing.
+To have captions in Zoom and none on your own screen, untick **Show captions on this screen too**. This is
+the same as hiding the overlay with its button, from the tray or with `Ctrl+Shift+O` (`⇧⌘O`), and Zoom still
+receives them.
 
 ### What the status means
 
 | Status | Meaning |
 | --- | --- |
-| Sharing | Zoom accepted the link or latest caption. The counter shows how many captions Zoom has accepted. |
-| Waiting for the meeting | Zoom reported that the meeting has not started yet (HTTP 400). Captions flow once it begins. |
-| Refused | Zoom returned 401, 403 or 404: the link expired, was revoked or was copied incompletely. Copy a new API token. |
-| Cannot reach Zoom | No connection, a timeout or a Zoom server error. Each new caption tries again. |
+| Sharing | Zoom takes the captions. The number beside it counts them. |
+| Waiting | The meeting has not started. The captions appear once it has. |
+| Refused | The link has expired, was withdrawn or was not copied whole. Copy a new API token. |
+| Unreachable | No connection, no answer in time or an error at Zoom. The app tries again with each new caption. |
 
-A caption that Zoom has not taken after about 5 seconds, or that has waited for 15, is counted as
-skipped, so that attendees see current speech after an outage rather than a delayed backlog. A slow
-or unreachable Zoom never delays the overlay, the transcript or your exports.
+After a break in the connection, a caption that has waited for 15 seconds is skipped, and counted as such:
+people read what is being said, and not a backlog. A slow Zoom never holds up the overlay, the transcript or
+an export.
 
 ## What is sent, and when
 
-The caption link acts as a credential for the meeting's captions. The app holds it in memory only
-until you quit, so you do not have to paste it again after stopping and restarting a session. It
-is never saved to preferences, meeting profiles, history, the recovery copy or logs, and the input
-field stays masked in case your screen is projected. Error messages describe what went wrong
-without printing the link.
+The link is as good as a password for the captions of the meeting. The app keeps it in memory until you
+quit, so that you need not paste it again for a second session. It never writes it in the settings, a
+profile, the history, the recovery copy or a log, and the field hides it in case your screen is projected.
 
-Only finalised text is sent, so attendees never see shifting interim hypotheses:
+A caption goes to Zoom once its words can no longer change:
 
-- **Gemini Live Translate, OpenAI, Mistral and Qwen LiveTranslate** append text without revising
-  earlier words, so each completed sentence goes out as soon as the next begins. A stretch of
-  160 characters without sentence-ending punctuation is sent up to its last whole word.
-- **Gemini Transcribe Live** and **DeepL** revise tentative text before finalising, so only their
-  finalised lines are shared.
-- **On this computer** (Whisper and Cohere Transcribe) emits finalised lines only.
-- With **Leave out the call heard by the room mic** turned on, the room microphone's lines are
-  shared only once finalised, whatever the engine, because the app may still leave a line out as
-  the call's echo after showing it in the overlay. System audio is shared as above.
+- **Gemini and Qwen translation, OpenAI and Mistral:** a sentence goes when the next one begins. A sentence
+  that goes on for more than 160 characters is sent in parts.
+- **Gemini subtitles, DeepL, Whisper and Cohere:** a line goes when the engine has finished it.
+- **With Leave out the call heard by the room mic:** the lines of the microphone wait until they are
+  finished, whatever the engine, because the app may still leave one out as an echo of the call.
 
-Each Zoom caption is capped at 120 characters, split between sentences where possible and between
-words otherwise. Newlines become spaces.
+Each caption has 120 characters at most. A longer one is divided between two sentences, or between two words.
 
-Only one caption language goes to a meeting: the language selected when sharing starts. Zoom
-reportedly shows every language it is sent at once rather than letting attendees pick one.
+A meeting gets one caption language, the one chosen when sharing starts. Zoom is said to show every
+language it receives at the same time, without letting people pick theirs.
 
 ## Limits
 
-- Breakout rooms (`subconfid` links), Zoom Rooms and running Zoom's built-in automatic or
-  translated captions alongside manual captions have not been tested.
-- Zoom documents no line or character limit for its caption bar; the cap of 120 characters follows
-  Microsoft's guidance for Teams.
-- Users on Zoom's developer forum report a delay of 15 seconds or more before a meeting's first
-  caption appears.
-- Whether shared captions appear in Zoom's saved transcript or cloud recording has not been
-  verified.
+- Not tried: breakout rooms, Zoom Rooms, and Zoom's own automatic or translated captions at the same time.
+- Zoom gives no limit for the length of a caption. The 120 characters follow Microsoft's advice for Teams.
+- On Zoom's forum for developers, some report 15 seconds or more before the first caption of a meeting.
+- Whether the captions are in the transcript that Zoom saves, or in its cloud recording, has not been
+  checked.

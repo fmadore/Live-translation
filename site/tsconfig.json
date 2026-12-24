@@ -1,0 +1,8 @@
+{
+	// The generator of the public site runs in Node, and reads the app's tables.
+	"extends": "../tsconfig.json",
+	"compilerOptions": {
+		"types": ["node"]
+	},
+	"include": ["**/*.ts", "*.mjs", "assets/site.js"]
+}

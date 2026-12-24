@@ -154,8 +154,9 @@ Then click **Try again**. The key is still there: the app does not replace one t
 
 ### The session paused by itself, or costs more than you expected
 
-*Paused: nothing was captioned for … minutes* is a guard that you turned on, under **Settings → App →
-Cloud spending** ([more](usability.md#spending-guard-for-cloud-engines)). **Resume** goes on.
+*Paused: nothing was captioned for … minutes* is the
+[spending guard](usability.md#spending-guard-for-cloud-engines) that you turned on, under **Settings → App →
+Cloud spending**. **Resume** goes on.
 
 A provider bills each stream of its own: a second caption language doubles the cost, and so do two
 sources. **Pause** and **Stop** end the bill; hiding the overlay does not.
@@ -249,8 +250,8 @@ need X11 too.
 ## Every line is captioned twice
 
 With **Both**, the room's microphone also hears the call from the loudspeakers. Turn on **Leave out
-the call heard by the room mic**, or use headphones
-([more](usability.md#both-sources-headphones-or-loudspeakers)).
+the call heard by the room mic**, or use
+[headphones in place of loudspeakers](usability.md#both-sources-headphones-or-loudspeakers).
 
 ## Captions do not reach Zoom
 
