@@ -16,7 +16,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
 
 use crate::errors::{AppError, id};
-use crate::overlay::OVERLAY_LABEL;
+use crate::overlay::is_overlay;
 use crate::session::SessionManager;
 use crate::sync::lock;
 
@@ -102,15 +102,15 @@ impl CloseGuard {
 
     /// What a close request on the window labelled `label` should do.
     ///
-    /// The overlay is hidden, always. It is created once, from `tauri.conf.json`, and nothing
-    /// creates it again: closed, it left Show overlay doing nothing and placing it failing
+    /// An overlay is hidden, always. The first is created once, from `tauri.conf.json`, and
+    /// nothing creates it again: closed, it left Show overlay doing nothing and placing it failing
     /// until a restart that ends the session. Yet in move mode it takes focus, and tao keeps
     /// the system menu on an undecorated window, so Alt+F4 and Task View's X reach it. Quitting
     /// never asks it: `app.exit` ends the event loop without a close request to any window,
     /// and the operator window's `Destroyed` is what calls it.
     pub fn on_close_requested(&self, label: &str) -> OnClose {
         match label {
-            OVERLAY_LABEL => OnClose::Hide,
+            _ if is_overlay(label) => OnClose::Hide,
             OPERATOR_LABEL if self.should_intercept() => OnClose::Ask,
             _ => OnClose::Close,
         }
@@ -461,6 +461,7 @@ pub async fn confirm_close(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::overlay::{OVERLAY_LABEL, SECOND_OVERLAY_LABEL};
 
     #[test]
     fn leaves_a_close_alone_when_there_is_nothing_to_lose() {
@@ -595,13 +596,15 @@ mod tests {
     /// The overlay is hidden whatever the guard says, even once the operator has chosen to
     /// quit: the quit itself never asks it to close.
     #[test]
-    fn closing_the_overlay_hides_it_and_never_destroys_it() {
-        let guard = CloseGuard::default();
-        assert_eq!(guard.on_close_requested(OVERLAY_LABEL), OnClose::Hide);
-        guard.set(true);
-        assert_eq!(guard.on_close_requested(OVERLAY_LABEL), OnClose::Hide);
-        guard.confirm();
-        assert_eq!(guard.on_close_requested(OVERLAY_LABEL), OnClose::Hide);
+    fn closing_an_overlay_hides_it_and_never_destroys_it() {
+        for label in [OVERLAY_LABEL, SECOND_OVERLAY_LABEL] {
+            let guard = CloseGuard::default();
+            assert_eq!(guard.on_close_requested(label), OnClose::Hide);
+            guard.set(true);
+            assert_eq!(guard.on_close_requested(label), OnClose::Hide);
+            guard.confirm();
+            assert_eq!(guard.on_close_requested(label), OnClose::Hide);
+        }
     }
 
     #[test]

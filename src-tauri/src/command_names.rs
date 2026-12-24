@@ -87,6 +87,8 @@ pub const COMMANDS: &[&str] = &[
 #[cfg(test)]
 mod tests {
     use super::COMMANDS;
+    use crate::lifecycle::OPERATOR_LABEL;
+    use crate::overlay::{OVERLAY_LABEL, SECOND_OVERLAY_LABEL};
     use serde_json::Value;
 
     const OPERATOR: &str = include_str!("../capabilities/operator.json");
@@ -121,10 +123,11 @@ mod tests {
             .collect()
     }
 
+    /// The second overlay is an overlay like the first and gets what it gets, no more.
     #[test]
-    fn each_capability_covers_exactly_one_window() {
-        assert_eq!(windows(OPERATOR), ["operator"]);
-        assert_eq!(windows(OVERLAY), ["overlay"]);
+    fn each_capability_covers_exactly_its_own_windows() {
+        assert_eq!(windows(OPERATOR), [OPERATOR_LABEL]);
+        assert_eq!(windows(OVERLAY), [OVERLAY_LABEL, SECOND_OVERLAY_LABEL]);
     }
 
     /// Every entry of a capability, core and plugin permissions included.

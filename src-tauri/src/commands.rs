@@ -16,7 +16,7 @@ use crate::blocking;
 use crate::deepl;
 use crate::errors::{AppError, id};
 use crate::ondevice::{self, OnDeviceReadiness};
-use crate::overlay::{self, OVERLAY_LABEL};
+use crate::overlay;
 use crate::secrets;
 use crate::session::{SessionManager, capture_lost, deepl_api_base};
 use crate::textscale;
@@ -312,38 +312,41 @@ pub async fn stop_audio_test(
 /// never steals clicks from the slides; disabled by "Move overlay" in the operator window
 /// so the overlay can be dragged and resized into place. The overlay itself may only restore
 /// click-through (`enabled == true`), enforcing the boundary documented in `capabilities/overlay.json`.
+/// `second`: which overlay the operator window means. An overlay means itself.
 #[tauri::command]
 pub async fn set_overlay_click_through(
-    app: AppHandle,
     window: tauri::WebviewWindow,
     enabled: bool,
+    second: Option<bool>,
 ) -> Result<(), AppError> {
-    if !enabled && window.label() == OVERLAY_LABEL {
+    if !enabled && overlay::is_overlay(window.label()) {
         return Err(AppError::with(
             id::OVERLAY_WINDOW,
             "The caption overlay may only restore click-through",
         ));
     }
-    if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
-        win.set_ignore_cursor_events(enabled)
-            .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))?;
-        // Click-through and no-activate go together: while captioning the overlay must never
-        // take focus, but in move mode it has to in order to be dragged.
-        overlay::set_no_activate(&win, enabled);
-    }
+    let win = overlay::meant(&window, second)?;
+    win.set_ignore_cursor_events(enabled)
+        .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))?;
+    // Click-through and no-activate go together: while captioning the overlay must never
+    // take focus, but in move mode it has to in order to be dragged.
+    overlay::set_no_activate(&win, enabled);
     Ok(())
 }
 
 /// The overlay's side of the conversation with the operator window: sent on as
-/// `events::OVERLAY_STATE`. Overlay-only. It replaces the overlay's own `emit`, which could
-/// send any event under any name; see `overlay::OverlayState`.
+/// `events::OVERLAY_STATE`, with which overlay it is. Overlay-only. It replaces the overlay's own
+/// `emit`, which could send any event under any name; see `overlay::OverlayState`.
 #[tauri::command]
 pub async fn report_overlay_state(
-    app: AppHandle,
+    window: tauri::WebviewWindow,
     state: overlay::OverlayState,
 ) -> Result<(), AppError> {
+    let window = overlay::itself(window)?;
+    let state = state.said_by(window.label());
     // Broadcast, like every other core event; see the comment in `lib.rs`.
-    app.emit(events::OVERLAY_STATE, state)
+    window
+        .emit(events::OVERLAY_STATE, state)
         .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))
 }
 
@@ -351,24 +354,18 @@ pub async fn report_overlay_state(
 /// `start_dragging`, which takes any window's label: the overlay may move itself and nothing
 /// else.
 #[tauri::command]
-pub async fn start_overlay_drag(app: AppHandle) -> Result<(), AppError> {
-    if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
-        win.start_dragging()
-            .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))?;
-    }
-    Ok(())
+pub async fn start_overlay_drag(window: tauri::WebviewWindow) -> Result<(), AppError> {
+    overlay::itself(window)?
+        .start_dragging()
+        .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))
 }
 
+/// Show or hide the captions, on every overlay there is.
 #[tauri::command]
 pub async fn show_overlay(app: AppHandle, visible: bool) -> Result<(), AppError> {
-    if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
-        let r = if visible { win.show() } else { win.hide() };
-        r.map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))?;
-        if visible {
-            overlay::raise(&win);
-        }
-    }
-    Ok(())
+    overlay::all(&app)
+        .iter()
+        .try_for_each(|window| overlay::show(window, visible))
 }
 
 /// The operator's Windows text-scale factor, asked for once as the window boots.

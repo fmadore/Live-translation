@@ -573,6 +573,8 @@ export interface OverlayStateMsg {
 	moveExits?: number;
 	/** How the caption rows fit the window, sent when it changes while captions are drawn. */
 	fit?: OverlayFit;
+	/** True when it is the second overlay that says this. From the core only, like `visible`. */
+	second?: boolean;
 }
 
 /** How the overlay's caption rows fit its window (`fitRows` in `captionLayout.ts`), so the

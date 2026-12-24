@@ -309,13 +309,13 @@ pub fn run() {
                         .on_close_requested(window.label())
                     {
                         OnClose::Close => return,
-                        // As Hide overlay would: the session and its captions carry on, and
-                        // the window keeps its place for Show overlay. The front-end is told,
-                        // so its toggle and the tray offer Show rather than a Hide that would
-                        // take one wasted click (B3).
+                        // As Hide overlay would, with every overlay: the session and its
+                        // captions carry on, and the window keeps its place for Show overlay.
+                        // The front-end is told, so its toggle and the tray offer Show rather
+                        // than a Hide that would take one wasted click (B3).
                         OnClose::Hide => {
                             api.prevent_close();
-                            match window.hide() {
+                            match overlay::hide_all(window.app_handle()) {
                                 Ok(()) => {
                                     let _ = window.emit(
                                         events::OVERLAY_STATE,
@@ -387,9 +387,7 @@ pub fn run() {
                 if let Err(error) = placement::place_new_overlay(app.handle()) {
                     tracing::warn!("could not place the overlay at the bottom: {error}");
                 }
-                let _ = window.set_ignore_cursor_events(true);
-                overlay::set_no_activate(&window, true);
-                overlay::raise(&window);
+                let _ = overlay::prepare(&window);
                 // Linux creates it hidden: no window manager is to have it before all of the above.
                 #[cfg(target_os = "linux")]
                 let _ = window.show();

@@ -28,7 +28,9 @@
 //!
 //! Wayland has no such window and gives an application no say in the matter: nothing here runs.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
 use std::time::Duration;
 
 use gtk::prelude::*;
@@ -140,31 +142,24 @@ impl Stage {
     }
 }
 
+/// One overlay's window.
 struct Overlay {
     stage: Cell<Stage>,
     /// What X11 last said of it.
     on_screen: Cell<bool>,
     /// Counts the stages, so that a timer of an earlier one does nothing.
     turn: Cell<u32>,
-    watched: Cell<bool>,
 }
 
 thread_local! {
-    /// There is one overlay, and GTK is only used from the main thread.
-    static OVERLAY: Overlay = const {
-        Overlay {
-            stage: Cell::new(Stage::Managed),
-            on_screen: Cell::new(false),
-            turn: Cell::new(0),
-            watched: Cell::new(false),
-        }
-    };
+    /// The overlays by label, while their windows exist. GTK is only used from the main thread.
+    static OVERLAYS: RefCell<HashMap<String, Rc<Overlay>>> = RefCell::default();
 }
 
 /// Take the overlay out of the window manager's hands for the captions, or give it back for move
 /// mode. Main thread.
-pub(super) fn set_unmanaged(overlay: &WebviewWindow, unmanaged: bool) {
-    let Ok(window) = overlay.gtk_window() else {
+pub(super) fn set_unmanaged(target: &WebviewWindow, unmanaged: bool) {
+    let Ok(window) = target.gtk_window() else {
         return;
     };
     // A window that was never shown has no surface yet; tao's click-through needs one as well.
@@ -172,9 +167,8 @@ pub(super) fn set_unmanaged(overlay: &WebviewWindow, unmanaged: bool) {
     if !window.display().backend().is_x11() {
         return;
     }
-    if !OVERLAY.with(|overlay| overlay.watched.replace(true)) {
-        watch(&window);
-    }
+    let known = OVERLAYS.with_borrow(|overlays| overlays.get(target.label()).cloned());
+    let overlay = known.unwrap_or_else(|| watch(&window, target.label()));
     let asked = if unmanaged {
         Seen::Captions
     } else {
@@ -183,32 +177,42 @@ pub(super) fn set_unmanaged(overlay: &WebviewWindow, unmanaged: bool) {
     if window.is_visible() {
         // After the moves that still wait in tao's queue: Escape in move mode puts the overlay
         // back and then locks it.
-        glib::idle_add_local_once(move || see(&window, asked));
+        glib::idle_add_local_once(move || see(&overlay, &window, asked));
     } else {
         // Before it is shown.
-        see(&window, asked);
+        see(&overlay, &window, asked);
     }
 }
 
-/// Bring what happens to the window to `see`, for as long as the app runs.
-fn watch(window: &gtk::ApplicationWindow) {
+/// Bring what happens to the window to `see`, for as long as there is one.
+fn watch(window: &gtk::ApplicationWindow, label: &str) -> Rc<Overlay> {
+    let overlay = Rc::new(Overlay {
+        stage: Cell::new(Stage::Managed),
+        on_screen: Cell::new(false),
+        turn: Cell::new(0),
+    });
+    OVERLAYS.with_borrow_mut(|overlays| overlays.insert(label.to_owned(), overlay.clone()));
     // Each time the window manager gets it, it is a new window, and most give that the keyboard.
     window.set_focus_on_map(false);
     window.add_events(gdk::EventMask::PROPERTY_CHANGE_MASK);
-    window.connect_map_event(|_, _| {
-        OVERLAY.with(|overlay| overlay.on_screen.set(true));
+    let mapped = overlay.clone();
+    window.connect_map_event(move |_, _| {
+        mapped.on_screen.set(true);
         glib::Propagation::Proceed
     });
-    window.connect_unmap_event(|window, _| {
-        OVERLAY.with(|overlay| overlay.on_screen.set(false));
-        see(window, Seen::Gone);
+    let unmapped = overlay.clone();
+    window.connect_unmap_event(move |window, _| {
+        unmapped.on_screen.set(false);
+        see(&unmapped, window, Seen::Gone);
         glib::Propagation::Proceed
     });
     let wm_state = gdk::Atom::intern(WM_STATE);
+    let noted = overlay.clone();
     window.connect_property_notify_event(move |window, event| {
         if event.atom() == wm_state {
             let managed = window.window().is_some_and(|surface| is_managed(&surface));
             see(
+                &noted,
                 window,
                 if managed {
                     Seen::Adopted
@@ -219,14 +223,25 @@ fn watch(window: &gtk::ApplicationWindow) {
         }
         glib::Propagation::Proceed
     });
-    if let Some(screen) = GtkWindowExt::screen(window) {
-        let window = window.clone();
-        screen.connect_composited_changed(move |screen| {
+    let compositor = GtkWindowExt::screen(window).map(|screen| {
+        let (overlay, window) = (overlay.clone(), window.clone());
+        let handler = screen.connect_composited_changed(move |screen| {
             if screen.is_composited() {
-                see(&window, Seen::Compositor);
+                see(&overlay, &window, Seen::Compositor);
             }
         });
-    }
+        (screen, handler)
+    });
+    // The second overlay's window goes when it is switched off. The screen stays, and with it all
+    // that its handler holds, the window included.
+    let (label, compositor) = (label.to_owned(), Cell::new(compositor));
+    window.connect_destroy(move |_| {
+        OVERLAYS.with_borrow_mut(|overlays| overlays.remove(&label));
+        if let Some((screen, handler)) = compositor.take() {
+            screen.disconnect(handler);
+        }
+    });
+    overlay
 }
 
 /// The window manager's note on each window it has.
@@ -246,34 +261,32 @@ fn is_managed(surface: &gdk::Window) -> bool {
     .is_some_and(|(_, _, first)| first.iter().any(|byte| *byte != 0))
 }
 
-fn see(window: &gtk::ApplicationWindow, seen: Seen) {
+fn see(overlay: &Rc<Overlay>, window: &gtk::ApplicationWindow, seen: Seen) {
+    // Without one, the window is being destroyed.
     let Some(surface) = window.window() else {
         return;
     };
-    let stage = OVERLAY.with(|overlay| overlay.stage.get());
+    let stage = overlay.stage.get();
     let (next, act) = stage.next(seen, window.is_visible());
     if next == stage {
         return;
     }
-    let turn = OVERLAY.with(|overlay| {
-        overlay.stage.set(next);
-        overlay.turn.set(overlay.turn.get().wrapping_add(1));
-        overlay.turn.get()
-    });
+    let turn = overlay.turn.get().wrapping_add(1);
+    overlay.stage.set(next);
+    overlay.turn.set(turn);
     tracing::debug!("overlay window: {seen:?}, {act:?}, now {next:?}");
     perform(act, window, &surface);
     if act == Act::Withdraw && !is_managed(&surface) {
         // Nothing to wait for: hidden before, or no window manager.
-        see(window, Seen::Released);
+        see(overlay, window, Seen::Released);
         return;
     }
     if let Some(patience) = next.patience() {
-        let window = window.clone();
+        let (overlay, window) = (overlay.clone(), window.clone());
         glib::timeout_add_local_once(patience, move || {
-            if OVERLAY.with(|overlay| overlay.turn.get()) == turn {
-                let on_screen = OVERLAY.with(|overlay| overlay.on_screen.get());
-                let held = on_screen && !is_managed(&surface);
-                see(&window, Seen::TimeUp { held });
+            if overlay.turn.get() == turn {
+                let held = overlay.on_screen.get() && !is_managed(&surface);
+                see(&overlay, &window, Seen::TimeUp { held });
             }
         });
     }
