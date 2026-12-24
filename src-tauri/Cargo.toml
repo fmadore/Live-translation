@@ -70,7 +70,7 @@ symphonia = { version = "0.6.1", default-features = false, features = [
   "vorbis",
   "wav",
 ] }
-ropus = "0.12.18"
+ropus = "0.13.0"
 
 # Encoding / config / errors / logging.
 base64 = "0.23"
