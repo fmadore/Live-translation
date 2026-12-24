@@ -150,9 +150,10 @@ One sentence each, for What's new (1,500 characters, so choose) and for the rele
 **Windows only:** the app says when the chosen output is unplugged. A small log of the app's own
 problems stays on the computer ([privacy](privacy.md#problem-log-windows)). **macOS only:** capturing one
 application no longer ends because another program began to play. **Linux only** (GitHub, not the
-Stores): captions no longer stop after about three minutes; on X11 they stay in front of a
-full-screen presentation; an idle app wakes the processor a third as often; the `.rpm` installs on
-openSUSE.
+Stores): captions no longer stop after about three minutes; a headset plugged in during a session no
+longer takes the place of system audio, which now follows a new default output; on X11 captions stay
+in front of a full-screen presentation; an idle app wakes the processor a third as often; the `.rpm`
+installs on openSUSE.
 
 ### Certification, privacy and packages
 

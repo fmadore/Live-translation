@@ -21,8 +21,8 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
 
 | Area | Linux implementation | State |
 | --- | --- | --- |
-| Microphone | cpal's PulseAudio host (PipeWire through pipewire-pulse); ALSA when no server | lists and opens through the server; capture to test on hardware |
-| System audio | the chosen output's `.monitor` source, through the same host (`audio/loopback/linux_impl.rs`) | tested on PulseAudio 16 with null sinks |
+| Microphone | cpal's PulseAudio host lists them (PipeWire through pipewire-pulse), `audio/pulse.rs` records them; ALSA when no server | tested on PulseAudio 16 and PipeWire 1.0 with virtual microphones; to test on hardware |
+| System audio | the chosen output's `.monitor` source, recorded the same way (`audio/loopback/linux_impl.rs`) | tested on both with null sinks |
 | Application capture | not offered (`applications::list` says unsupported) | to do: a PipeWire node per application |
 | Device changes | a worker lists devices every 2 s and compares (`audio/devices.rs`) | tested in the VM: a new output listed within seconds; an unplugged captured output ends the session with its sentence |
 | Caption overlay | under X11 out of the window manager's hands while it shows captions, an ordinary always-on-top window in move mode (`overlay/linux_impl.rs`); click-through; created unfocusable and no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 and under IceWM in the VM, and with [six window managers](#the-overlay-and-window-managers) on a virtual screen; Wayland without XWayland to do |
@@ -41,24 +41,27 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   and PipeWire's PulseAudio server (pipewire-pulse, the default on current Ubuntu, Fedora and
   Debian) gives the same. cpal 0.18's `pulseaudio` feature is a client written in Rust, so the
   app links no `libpulse`; with it, cpal's default host on Linux is PulseAudio when a server
-  answers and ALSA otherwise. The output list is the server's outputs; capture opens the chosen
-  output's monitor as an input and never follows a later default, as on macOS; Windows has
-  followed one since 2.3.0 ([#386](https://github.com/fmadore/Live-translation/issues/386)). A
-  sound server that restarts is recovered from, on the same output; an output that stays away
+  answers and ALSA otherwise. The output list is the server's outputs; capture records the chosen
+  output's monitor. With none chosen it records the default's, and goes along when the default
+  changes, as on Windows ([#386](https://github.com/fmadore/Live-translation/issues/386); macOS
+  does not yet). A sound server that restarts is recovered from; an output that stays away
   for about six seconds ends the source with the error that names a disconnected output.
   Monitors are left out of the microphone list (`audio::hidden_input`).
-- **30 ms fragments.** Left to its default, a PulseAudio record stream delivers the server's
-  whole buffer at a time, about two seconds, so speech reached the provider late and in bursts.
-  Capture asks for 30 ms fragments on that host (`capture::pulse_fragment`), for the microphone
-  too. The stream can still take up to a second or two to start, while cpal waits for the server
-  to report it started; that was seen with null sinks and is to be measured on hardware.
-- **PulseAudio itself can lose sound until cpal 0.18.3.** cpal 0.18.2 makes the fragment the most
-  the server may hold for the stream, and PulseAudio drops a piece that does not fit. Up to 2.6.0
-  the app asked for 20 ms, and a sound card without timer scheduling, as every one in a virtual
-  machine, hands over 25 ms at a time: nothing arrived. 30 ms has room for those. An output
-  that is not a sound card (a null sink) still loses part of what a player with long blocks
-  plays, 5 to 21 % in a test. PipeWire makes room by itself and loses nothing. cpal's fix is on
-  its `stable-0.18` branch; with it, everything arrived in the same test.
+- **A recording stays on the source it was opened on.** Unless told not to, both servers move it.
+  One on the default input goes along when the default changes, and with no microphone the default
+  input is the default output's monitor: up to 2.6.0, a headset plugged in during a call turned
+  system audio into its microphone. A recording whose output was unplugged could be of the
+  microphone too, until the app noticed, and a chosen microphone gave way to a new default one.
+  cpal has no setting for this, so the app makes its recordings itself (`audio/pulse.rs`), with the
+  client library cpal uses. What to follow is then the app's decision, on every system.
+- **30 ms at a time, and room for more.** Left to its default, a PulseAudio record stream delivers
+  the server's whole buffer at a time, about two seconds, so speech reached the provider late and in
+  bursts. The app asks for 30 ms, and for as much room as the server has, because PulseAudio drops
+  a piece that does not fit, without a word. cpal 0.18.2 makes room for one piece only. Up to 2.6.0
+  that was 20 ms, and a sound card without timer scheduling, as every one in a virtual machine,
+  hands over 25 at a time: nothing arrived. With 30 ms, a null sink still lost 28 to 88 % of what
+  ordinary stereo players played; with the room, it loses nothing. A recording from a null sink can
+  take a second or two to begin; that is to be measured on hardware.
 - **No application capture yet.** PipeWire can record one application's stream node, but cpal
   does not reach it and the PulseAudio protocol has no equivalent of a monitor per client.
   It needs a native PipeWire client
@@ -68,9 +71,10 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   subscription events on, so a worker lists the devices every two seconds and, when an id, a
   name or a default has changed, does what the Windows and macOS watchers do: it bumps the
   presence counter and tells the interface.
-- **One connection to the sound server.** Every device list, every check that a captured device
-  is still there and every capture goes through `audio/host.rs`, which keeps one connection and
-  makes another when the server has gone and come back, or started after the app. Up to 2.6.0
+- **One connection to the sound server, and one for each recording.** Every device list and every
+  check that a captured device is still there goes through `audio/host.rs`, which keeps one
+  connection and makes another when the server has gone and come back, or started after the app.
+  A recording has its own, and closes it when it ends. Up to 2.6.0
   each list and check opened its own and left it open: a PulseAudio or PipeWire server accepts
   64 from all programs together, so system audio stopped by itself after about three minutes, a
   microphone later, and then no program could play or record. The client library closes a
@@ -200,8 +204,10 @@ builds them on Ubuntu 22.04, so the AppImage runs on that release's glibc and la
 the app under a virtual X server, counts its connections to the sound server while an output is
 added and removed, and uploads the packages as a workflow artifact.
 
-The system-audio path has three tests that need a sound server and are ignored by default. With
-something playing to the default output:
+Seven tests of the captures need a sound server, with `pactl` and `pacat`, and are ignored by
+default. They bring their own virtual devices: a new default is followed, a chosen device is kept,
+no microphone takes the place of system audio, nothing that plays is lost, and no connection stays
+open. CI runs them on PulseAudio; on PipeWire 1.0.5 they have passed by hand.
 
 ```sh
 cargo test --manifest-path src-tauri/Cargo.toml --all-features -- --ignored live_sound_server
@@ -217,8 +223,10 @@ one KDE Plasma system:
 2. Microphone: the list shows the desktop's names for the inputs and no `Monitor of …` entry;
    Test audio moves the meter within a fraction of a second of speaking.
 3. System audio: the output list matches the Sound settings; play a video and run Test audio,
-   then a session. Change the default output while it runs: capture stays on the chosen one.
-   Unplug a USB or Bluetooth output being captured: the session reports the output disconnected.
+   then a session. Change the default output while it runs: with no output chosen, the capture goes
+   along within a few seconds; a chosen one is kept. Plug in a headset with a microphone, on a
+   computer that has no other: the captions stay those of the computer's sound. Unplug a USB or
+   Bluetooth output that was chosen: the session reports the output disconnected.
 4. Plug a headset in while the window is open: the lists update within a few seconds.
 5. Save a key, quit, relaunch: the key is still there (Secret Service), and Remove deletes it.
 6. Overlay on X11: stays above a full-screen browser and a presentation, on KDE Plasma too, lets

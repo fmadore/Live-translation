@@ -93,7 +93,7 @@ pub fn park_while_present(
 }
 
 #[cfg(target_os = "linux")]
-pub use linux_impl::{list_outputs, output_present, pick_monitor};
+pub use linux_impl::{list_outputs, output_and_default, pick_monitor};
 
 #[cfg(target_os = "linux")]
 mod linux_impl {
@@ -138,8 +138,7 @@ mod linux_impl {
     }
 
     /// The monitor source of the output with this id, or of the default output as it is now,
-    /// and that output's id for the presence check. The capture stays on that output; it never
-    /// follows a later default.
+    /// and that output's id for the capture's check.
     pub fn pick_monitor(id: Option<&str>) -> Result<(cpal::DeviceId, cpal::Device)> {
         let wanted = id.map(str::to_owned);
         host::ask(move |host| {
@@ -175,15 +174,20 @@ mod linux_impl {
         format!("{output}{}", crate::audio::MONITOR_SUFFIX)
     }
 
-    /// Whether the output with this id is still there, for the capture's presence check.
-    pub fn output_present(id: &cpal::DeviceId) -> Result<bool> {
+    /// Whether the output with this id is still there, and which one is the default now, for the
+    /// capture's check. One question, so that both are of the same moment.
+    pub fn output_and_default(id: &cpal::DeviceId) -> Result<(bool, Option<cpal::DeviceId>)> {
         let id = id.clone();
         host::ask(move |host| {
-            Ok(pulse(host)
-                .context("the PulseAudio or PipeWire server has gone")?
+            let host = pulse(host).context("the PulseAudio or PipeWire server has gone")?;
+            let present = host
                 .output_devices()
                 .context("failed to check output availability")?
-                .any(|device| device.id().is_ok_and(|found| found == id)))
+                .any(|device| device.id().is_ok_and(|found| found == id));
+            let default = host
+                .default_output_device()
+                .and_then(|device| device.id().ok());
+            Ok((present, default))
         })
     }
 

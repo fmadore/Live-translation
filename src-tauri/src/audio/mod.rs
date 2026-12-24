@@ -15,7 +15,11 @@ pub mod capture;
 mod com;
 pub mod fixture;
 mod host;
+#[cfg(all(test, target_os = "linux"))]
+mod live_sound_server;
 pub mod loopback;
+#[cfg(target_os = "linux")]
+mod pulse;
 pub mod recording;
 pub mod resample;
 mod supervisor;

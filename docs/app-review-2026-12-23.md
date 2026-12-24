@@ -146,6 +146,7 @@ The rest is sound: a finished caption costs 4 to 21 ms with 2,000 to 12,000 line
 | F5 | Windows: an unplugged output gives the general error rather than "the output was disconnected", and one unreadable output empties the whole list. Read. | Low | S | `audio/loopback/windows_impl.rs:158`, `audio/devices.rs:290` | Done |
 | F6 | macOS: one failed read of the list of processes ends the capture of an application. Read. | Low | S | `audio/loopback/macos_impl.rs:115` | Done |
 | F7 | A Whisper helper stuck in the graphics driver could hold Stop for ever. Suspected. | Low | S | `whisper/helper.rs:630` | Done |
+| F8 | Linux, found while following a new default output: a headset or webcam plugged in during a session, on a computer that had no microphone, turns system audio into its microphone, and the engine hears the room. PulseAudio and PipeWire move a recording along with the default input unless asked not to, and cpal cannot ask. Part of what plays on a virtual output is lost as well. Reproduced on both servers. | High | S–M | `audio/capture.rs`, `audio/loopback/linux_impl.rs` | Done |
 
 ## G. Desktop shell, keys and storage
 
@@ -157,6 +158,7 @@ The rest is sound: a finished caption costs 4 to 21 ms with 2,000 to 12,000 line
 | G4 | The page's security policy refuses Tauri's main channel, so every command takes a slower way round: 1.2 s instead of 0.4 s for 10 MB. Allowing Tauri's own two local addresses opens nothing to the outside, but `AGENTS.md` fixes this rule, so it is the maintainer's choice. Reproduced. | Low | S | `tauri.conf.json:15`, `security.test.ts` | Open: the maintainer's choice |
 | G5 | Linux: an idle app is woken 20 times a second by the listener for system-wide keys, which are off by default. Measured. | Low | S | `lib.rs:235` | Done |
 | G6 | When the problem log is full and cannot be renamed, it keeps growing and loses the messages. Since #414. Reproduced. | Low | S | `log_file.rs:61` | Done |
+| G7 | Found while working on F8: when the app ends with a session still running, it crashes instead of stopping the session, because a timer is made outside the async runtime. That happens when the window hangs and is closed, and when Windows ends a sign-out by force. In 2.6.0 too. Reproduced. | Low | S | `lifecycle.rs:380` | Done |
 
 ## H. Delivery
 
@@ -231,7 +233,7 @@ Nine are open, with no pull request. All were read with their comments and check
 | [#250](https://github.com/fmadore/Live-translation/issues/250) Soniox | The research is done in [the notes](soniox-realtime-api.md); the issue's boxes are unticked. | The test with a key, two-way translation first: it decides #390. |
 | [#390](https://github.com/fmadore/Live-translation/issues/390) Dialogue mode | Still valid. | Wait for #250. A display-only version is possible now, at the price of two streams. |
 | [#391](https://github.com/fmadore/Live-translation/issues/391) Words as they are spoken, offline | Still valid, and the largest gap between the offline and cloud engines. | A streaming model in the helper, or a preview line. |
-| [#386](https://github.com/fmadore/Live-translation/issues/386) Following a new default output | Half done in [#394](https://github.com/fmadore/Live-translation/pull/394). macOS and Linux remain. | Needs a Mac and a Linux desktop. F1 first. |
+| [#386](https://github.com/fmadore/Live-translation/issues/386) Following a new default output | Windows done in [#394](https://github.com/fmadore/Live-translation/pull/394), Linux on this branch, once F1 was. macOS remains. | Needs a Mac. |
 | [#314](https://github.com/fmadore/Live-translation/issues/314) Wayland overlay and shortcuts | Still valid. | With B2: both are about who decides what is in front. |
 | [#392](https://github.com/fmadore/Live-translation/issues/392) One application's audio on Linux | Still valid. | After #314. |
 | [#247](https://github.com/fmadore/Live-translation/issues/247) Two languages on one DeepL stream | Still valid: one target is written into `deepl/protocol.rs:24`. | Needs a paid DeepL key. |

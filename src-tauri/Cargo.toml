@@ -112,12 +112,14 @@ arboard = { version = "3.7.0", default-features = false }
 rfd = { version = "0.18.0", default-features = false }
 
 # Linux: cpal's PulseAudio host, a protocol client in Rust that also speaks to PipeWire through
-# pipewire-pulse. It lists devices by the names the desktop shows, and records an output's
-# `.monitor` source, which is the system-audio source there. rfd's default backend asks the
+# pipewire-pulse. It lists devices by the names the desktop shows. rfd's default backend asks the
 # XDG desktop portal for its dialogs over D-Bus, from any thread and without touching the GTK
 # main loop Tauri runs.
 [target.'cfg(target_os = "linux")'.dependencies]
 cpal = { version = "0.18", features = ["pulseaudio"] }
+# The client library of cpal's PulseAudio host, for the recordings themselves
+# (`src/audio/pulse.rs`). It must stay at the version cpal uses.
+pulseaudio = "0.3"
 rfd = "0.18.0"
 arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
 # For `src/overlay/linux_impl.rs`. It must stay at the version Tauri itself uses.

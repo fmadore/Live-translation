@@ -46,8 +46,9 @@ package or a native speaker, kept distinct from unit and fixture tests. The
     language and in two.
   - *On a Mac:* the same, with the sandboxed build for the file dialog; one application captured while
     others start and stop playing; two sources with Whisper on Metal, and their memory.
-  - *On Linux:* a session longer than ten minutes on a real sound card and over Bluetooth; the overlay
-    over full-screen slides on KDE Plasma, GNOME and MATE; the `.rpm` on openSUSE.
+  - *On Linux:* a session longer than ten minutes on a real sound card and over Bluetooth, with a headset
+    plugged in and the default output changed during it; the overlay over full-screen slides on KDE
+    Plasma, GNOME and MATE; the `.rpm` on openSUSE.
   - *With a key:* DeepL's glossary, spoken terms and six new languages; what Google and Alibaba bill
     against the running cost; how soon each engine finishes a line when Windows' system audio goes
     quiet.

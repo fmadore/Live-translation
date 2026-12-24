@@ -144,10 +144,11 @@ fn current_default_input_id(host: &cpal::Host) -> Option<cpal::DeviceId> {
         .filter(|id| !super::hidden_input(id))
 }
 
-/// A running cpal stream, and how it says that it has failed: the microphone's, and on Linux an
+/// A running stream, and how it says that it has failed: the microphone's, and on Linux an
 /// output's monitor.
 pub(super) struct RunningStream {
-    stream: cpal::Stream,
+    /// Only kept, and dropped to end it: cpal's, or on Linux a recording of the sound server's.
+    stream: Box<dyn std::any::Any>,
     /// Fires with the session's token, or when this stream fails: a child of the session's, so
     /// that a failed stream ends its own wait and can be opened again, not the whole source.
     pub(super) cancel: CancellationToken,
@@ -172,10 +173,19 @@ impl RunningStream {
             // emit UI events from a device callback, and never block the callback on reporting.
             handle_stream_error(e, describe, &error_tx, &callback_cancel);
         };
+        #[cfg(target_os = "linux")]
+        if let Some(source) = super::pulse::source_of(device) {
+            return Ok(Self {
+                stream: Box::new(record(&source, config.sample_rate(), state, err_fn)?),
+                cancel,
+                errors,
+            });
+        }
         let stream = open_stream(device, config, state, err_fn)?;
         stream
             .play()
             .with_context(|| format!("failed to start {origin} capture"))?;
+        let stream = Box::new(stream);
         Ok(Self {
             stream,
             cancel,
@@ -300,6 +310,21 @@ fn recovery_failure(
     )))
 }
 
+/// Linux: record one of the sound server's sources at `rate`, feeding all it delivers to `state`.
+#[cfg(target_os = "linux")]
+fn record(
+    source: &str,
+    rate: u32,
+    mut state: CaptureState,
+    err_fn: impl FnOnce(cpal::Error) + Send + 'static,
+) -> Result<super::pulse::Recording> {
+    let origin = state.origin_name();
+    tracing::info!(rate, "starting {origin} capture");
+    let deliver = move |samples: &[u8], channels| state.push_bytes(samples, channels);
+    super::pulse::Recording::start(source, rate, deliver, err_fn)
+        .with_context(|| format!("failed to start {origin} capture"))
+}
+
 /// Open `device` in its default format, feeding every buffer it delivers to `state`.
 fn open_stream(
     device: &cpal::Device,
@@ -316,7 +341,7 @@ fn open_stream(
         "starting {} capture",
         state.origin_name()
     );
-    let config = buffered(device, config.into());
+    let config = config.into();
 
     match sample_format {
         // Already the pipeline's format: no conversion, so no copy through the scratch buffer.
@@ -345,44 +370,10 @@ fn open_stream(
     .context("failed to build input stream")
 }
 
-/// The configuration to open `device` with: its default, except on Linux's PulseAudio host,
-/// which is asked for 30 ms fragments (`pulse_fragment`).
-fn buffered(device: &cpal::Device, config: cpal::StreamConfig) -> cpal::StreamConfig {
-    #[cfg(target_os = "linux")]
-    if device
-        .id()
-        .is_ok_and(|id| id.host() == cpal::HostId::PulseAudio)
-    {
-        return cpal::StreamConfig {
-            buffer_size: cpal::BufferSize::Fixed(pulse_fragment(config.sample_rate)),
-            ..config
-        };
-    }
-    #[cfg(not(target_os = "linux"))]
-    let _ = device;
-    config
-}
-
-/// Linux: the frames PulseAudio is asked to deliver at a time, 30 ms of them. Left to its
-/// default, a record stream's fragment is the server's whole buffer, about two seconds, so
-/// speech reached the provider seconds late and in bursts.
-///
-/// cpal 0.18.2 makes the fragment the most the server may hold for the stream as well, and
-/// PulseAudio drops, without a word, a piece of sound that does not fit. A sound card without
-/// timer scheduling, which is every one in a virtual machine, hands over 25 ms at a time: asked
-/// for 20 ms, it gave nothing at all. A longer fragment is no cure for the rest, because the
-/// server lengthens its pieces with it: a virtual output still loses part of what a player with
-/// long blocks plays. cpal 0.18.3 leaves the limit to the server, which ends both. PipeWire
-/// makes room by itself.
-#[cfg(target_os = "linux")]
-fn pulse_fragment(rate: u32) -> u32 {
-    (rate * 3 / 100).max(1)
-}
-
 /// Whether the system now names another default than the one a stream was opened with. Compared
 /// with that, not with the device opened: where the two differ (see [`pick_device`]), the
 /// microphone was reopened every few seconds, for ever. No default named is no change.
-fn default_changed<Id: PartialEq>(opened_with: Option<&Id>, now: Option<&Id>) -> bool {
+pub(super) fn default_changed<Id: PartialEq>(opened_with: Option<&Id>, now: Option<&Id>) -> bool {
     now.is_some() && now != opened_with
 }
 
@@ -518,6 +509,23 @@ impl CaptureState {
         let mut conv = std::mem::take(&mut self.conv_buf);
         conv.clear();
         conv.extend(samples.iter().map(|&s| f32::from_sample(s)));
+        self.push_samples(&conv, channels);
+        self.conv_buf = conv;
+    }
+
+    /// Feed interleaved samples as a sound server sends them: f32, the lowest byte first.
+    #[cfg(target_os = "linux")]
+    fn push_bytes(&mut self, samples: &[u8], channels: usize) {
+        let mut conv = std::mem::take(&mut self.conv_buf);
+        conv.clear();
+        conv.extend(
+            samples
+                .as_chunks()
+                .0
+                .iter()
+                .copied()
+                .map(f32::from_le_bytes),
+        );
         self.push_samples(&conv, channels);
         self.conv_buf = conv;
     }
@@ -785,6 +793,15 @@ mod tests {
         assert_eq!(state.mono_buf, [-1.0, 1.0, 0.0, 0.0]);
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn samples_from_a_sound_server_are_read_as_they_were_sent() {
+        let mut state = detached_state();
+        let sent = extremes(-1.0f32, 1.0);
+        state.push_bytes(&sent.map(f32::to_le_bytes).concat(), 2);
+        assert_eq!(state.mono_buf, [-1.0, 1.0, 0.0, 0.0]);
+    }
+
     #[test]
     fn every_other_accepted_format_spans_full_scale() {
         fn spans<T>(min: T, max: T)
@@ -806,18 +823,6 @@ mod tests {
         spans(u64::MIN, u64::MAX);
         spans(-1.0_f64, 1.0_f64);
     }
-
-    /// The 25 ms a sound card without timer scheduling hands over at once are PulseAudio's
-    /// `default-fragment-size-msec`, rounded to a length the card can do.
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn a_pulseaudio_fragment_has_room_for_one_piece_from_a_sound_card() {
-        for rate in [16_000, 44_100, 48_000] {
-            assert!(pulse_fragment(rate) > rate * 27 / 1000, "{rate} Hz");
-        }
-        assert_eq!(pulse_fragment(1), 1);
-    }
-
     #[test]
     fn downmix_averages_every_channel_of_a_frame() {
         let quad = [i16::MIN, 0, 0, 0, i16::MAX, i16::MAX, i16::MAX, i16::MAX];

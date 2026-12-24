@@ -8,9 +8,9 @@ use tokio::sync::mpsc::Sender;
 use tokio_util::sync::CancellationToken;
 
 use crate::audio::applications::SystemCapture;
-use crate::audio::capture::{CaptureState, RunningStream};
-use crate::audio::devices::{output_present, park_while_present, pick_monitor};
-use crate::audio::supervisor::Supervisor;
+use crate::audio::capture::{CaptureState, RunningStream, default_changed};
+use crate::audio::devices::{output_and_default, park_while_present, pick_monitor};
+use crate::audio::supervisor::{Rebind, Supervisor};
 use crate::types::{AudioLevel, Origin};
 
 /// How often the recorded output's presence is checked, unless the device watcher reports
@@ -34,13 +34,10 @@ pub fn run(
     if let SystemCapture::Application { .. } = capture {
         anyhow::bail!("application capture is not available on Linux");
     }
-    // The output this capture stays on once it has opened, the default included: a stream lost to
-    // a server that restarted is opened again on that output, not on a later default.
-    // Following the default (#386) would leave this out and raise a `Rebind` in the check below.
-    let mut pinned: Option<String> = None;
+    // With no output chosen, each stream is opened on what is the default then.
     Supervisor::new("system audio capture", cancel, true).run(
         || {
-            let (output, monitor) = pick_monitor(pinned.as_deref().or(device_id))?;
+            let (output, monitor) = pick_monitor(device_id)?;
             let config = monitor
                 .default_input_config()
                 .context("failed to read the monitor's format")?;
@@ -55,15 +52,15 @@ pub fn run(
                 anyhow::anyhow!("system audio stream error: {error}")
             })?;
             tracing::info!(output = %output, "capturing an output's monitor");
-            pinned = Some(output.to_string());
             Ok((output, running))
         },
         |(output, running)| {
             let waited = park_while_present(&running.cancel, CHECK_INTERVAL, || {
-                anyhow::ensure!(
-                    output_present(&output)?,
-                    crate::audio::CaptureLost::OutputDisconnected
-                );
+                let (present, default) = output_and_default(&output)?;
+                if device_id.is_none() && default_changed(Some(&output), default.as_ref()) {
+                    return Err(Rebind("the default output changed").into());
+                }
+                anyhow::ensure!(present, crate::audio::CaptureLost::OutputDisconnected);
                 Ok(())
             });
             running.close(waited)

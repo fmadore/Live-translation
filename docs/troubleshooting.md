@@ -93,7 +93,9 @@ macOS, **Open system settings** opens the page where that failure is put right.
 
 **On Linux, up to version 2.6.0,** system audio stops by itself after about three minutes, and other
 programs can lose their sound until you close the app. Restarting the app gives another three
-minutes. The next version has the correction.
+minutes. And on a computer without a microphone, a headset or a webcam plugged in during a session
+can take the place of system audio, so that its microphone is captioned: plug it in before you start.
+The next version corrects both.
 
 ## A cloud engine does not work
 

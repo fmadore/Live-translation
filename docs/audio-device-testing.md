@@ -26,8 +26,8 @@ only when it identifies one device. While idle, a saved selection that is missin
 Windows default with a visible explanation. If a refresh fails, the last successful list and
 choices are kept.
 
-A chosen endpoint stays pinned. On the system default, microphones and Windows system audio follow
-a new default in place; system audio on macOS and Linux stays on the output it started on
+A chosen endpoint stays pinned. On the system default, microphones and system audio follow a new
+default in place, except that system audio on macOS stays on the output it started on
 ([#386](https://github.com/fmadore/Live-translation/issues/386)). A lost stream is reopened for
 about six seconds, except one application's capture, whose end is final. If that fails, the affected
 source ends with a microphone- or system-specific error, and the other source can continue. A

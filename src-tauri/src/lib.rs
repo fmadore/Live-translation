@@ -105,8 +105,8 @@ fn assert_webview_runtime() {
 }
 
 /// What is logged when `RUST_LOG` is not set: the app's own information, and warnings from the
-/// rest.
-const DEFAULT_LOG_FILTER: &str = "live_translation_lib=info,warn";
+/// rest. Not from the client of Linux's sound server, which calls every recording's end an error.
+const DEFAULT_LOG_FILTER: &str = "live_translation_lib=info,pulseaudio=off,warn";
 
 /// Crates that, at debug and trace, log the WebSocket handshake whole — OpenAI's and Mistral's
 /// `Authorization: Bearer` key included.
