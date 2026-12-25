@@ -1103,9 +1103,9 @@ export const de: Messages = {
 		plainText: 'Reiner Text',
 		includeOriginal: 'Originalwortlaut einschließen',
 		includeTimes: 'Zeitangaben einschließen',
-		markersNeedFormat: 'Wählen Sie Text, Markdown oder WebVTT, um die Marken zu speichern.',
+		markersNeedFormat: 'Wählen Sie Text, Markdown, Word oder WebVTT, um die Marken zu speichern.',
 		noTiming:
-			'Dieses wiederhergestellte Transkript hat keine Zeitangaben. Speichern Sie es als Text oder Markdown.',
+			'Dieses wiederhergestellte Transkript hat keine Zeitangaben. Speichern Sie es als Text, Markdown oder Word.',
 		clear: 'Leeren',
 		confirmClear: 'Nicht gespeicherte Zeilen verwerfen?',
 		savedTo: 'Gespeichert unter',

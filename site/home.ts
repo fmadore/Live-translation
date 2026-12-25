@@ -64,16 +64,15 @@ function picture({ lang }: Context, name: string, alt: string, lazy = true): Htm
 }
 
 function features({ words, release, text }: Context, list: Feature[]): Html {
+	/** What stands beside something that the version to download does not have yet. */
+	const coming = (since?: string) =>
+		since && !isOut(since, release) && html` <small>${words.comingWith(since)}</small>`;
 	return html`<ul class="features">
 		${list.map(
-			({ name, text: body, since }) =>
+			({ name, text: body, since, later }) =>
 				html`<li>
-					<h3>
-						${name}${
-							since && !isOut(since, release) && html` <small>${words.comingWith(since)}</small>`
-						}
-					</h3>
-					<p>${text(body)}</p>
+					<h3>${name}${coming(since)}</h3>
+					<p>${text(body)}${later && html` ${text(later.text)}${coming(later.since)}`}</p>
 				</li>`
 		)}
 	</ul>`;

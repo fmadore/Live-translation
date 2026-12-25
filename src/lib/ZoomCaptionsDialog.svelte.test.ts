@@ -152,8 +152,10 @@ describe('starting to share', () => {
 		expect(link).toHaveAttribute('spellcheck', 'false');
 		expect(link).toHaveAccessibleDescription(/Treated like a password/);
 
+		// Each is named by its own words alone, and the button's say the state.
+		expect(link).toHaveAccessibleName('Caption link (API token)');
 		const toggle = getByRole('button', { name: 'Show link' });
-		expect(toggle).toHaveAttribute('aria-pressed', 'false');
+		expect(toggle).not.toHaveAttribute('aria-pressed');
 		await fireEvent.click(toggle);
 		expect(link).toHaveAttribute('type', 'text');
 		await fireEvent.click(getByRole('button', { name: 'Hide link' }));

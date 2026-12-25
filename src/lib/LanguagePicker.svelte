@@ -252,7 +252,6 @@
 						<button
 							type="button"
 							tabindex={row.code === active ? 0 : -1}
-							aria-pressed={row.favourite}
 							aria-label={row.favourite ? $t.language.unpin(row.name) : $t.language.pin(row.name)}
 							onclick={() => {
 								onpin(row.code);

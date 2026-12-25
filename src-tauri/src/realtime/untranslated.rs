@@ -196,8 +196,8 @@ mod tests {
         let mut shown = Vec::new();
         for (at, message) in messages {
             acc.clock = SessionClock::at(*at);
-            let outcome = client.handle_message(message, &mut acc);
-            apply_caption::<P>(outcome.caption, &mut acc, |acc, _| {
+            let mut outcome = client.handle_message(message, &mut acc);
+            apply_caption::<P>(&mut outcome, &mut acc, |acc, _| {
                 shown.push(Shown {
                     turn: acc.id,
                     // As `emit_caption` does. The clock runs on, so to the nearest second.

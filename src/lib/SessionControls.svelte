@@ -134,8 +134,8 @@
 
      While a start or stop is under way, Start, Rehearse, Stop and Cancel are `aria-disabled` rather
      than `disabled`: a disabled button drops the focus it holds, and the keyboard would be gone
-     before the swap above could hand it on. A press is ignored instead, and the style below
-     draws them as disabled. -->
+     before the swap above could hand it on. A press is ignored instead, and `app.css` draws them
+     as disabled. -->
 <div class="session-controls">
 	{#if $isRunning && dictating}
 		<ToolButton
@@ -323,12 +323,6 @@
 		line-height: var(--leading-snug);
 		color: var(--warn-soft);
 	}
-	/* A busy session action, kept focusable (see the markup), looks as `app.css` draws a
-	   disabled button and takes no pointer: no hover, and a click lands on the bar. */
-	.session-controls :global(.ui-tool[aria-disabled='true']) {
-		opacity: 0.5;
-		pointer-events: none;
-	}
 	/* The key as secondary text: the button's own colour and face, set off by a hairline of
 	   that colour so it reads as a note on the action rather than part of its name. The bar
 	   drops it when it runs out of room (`OperatorToolbar.svelte`). */
@@ -340,13 +334,5 @@
 		font-size: var(--type-caption);
 		font-weight: 500;
 		white-space: nowrap;
-	}
-	/* A contrast theme greys a `disabled` button by itself, but not an `aria-disabled` one. */
-	@media (forced-colors: active) {
-		.session-controls :global(.ui-tool[aria-disabled='true']) {
-			opacity: 1;
-			border-color: GrayText;
-			color: GrayText;
-		}
 	}
 </style>

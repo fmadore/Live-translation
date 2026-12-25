@@ -698,23 +698,34 @@ fn only_ends_a_sentence(text: &str) -> bool {
 /// Emit what a handler asked for, then advance past a final turn. A line that has grown long is
 /// closed where its last sentence ended, and the new words begin the next one; the original
 /// speech, which runs ahead of its translation, stays with the line it was shown under. A full stop
-/// that comes after a pause has closed its line is left out. Split out from the socket path so
-/// tests can drive handlers through exactly the sequence the runner uses.
+/// that comes after a pause has closed its line is left out, of the caption and of `outcome`. Split
+/// out from the socket path so tests can drive handlers through exactly the sequence the runner
+/// uses.
 fn apply_caption<P: RealtimeProtocol>(
-    update: CaptionUpdate,
+    outcome: &mut MessageOutcome,
     acc: &mut TurnAccumulator,
     mut emit: impl FnMut(&mut TurnAccumulator, bool),
 ) {
-    if P::APPENDS && update != CaptionUpdate::None {
+    if P::APPENDS && outcome.caption != CaptionUpdate::None {
         if only_ends_a_sentence(&acc.text) {
             acc.text.clear();
-            if acc.is_empty() {
-                return;
+            // Nor does it end the open line, or begin its translation. The original speech of the
+            // next sentence may be there by now, or come within the idle boundary, seconds ahead of
+            // its translation: closing the line on this would lose it.
+            outcome.caption = if acc.is_empty() {
+                CaptionUpdate::None
+            } else {
+                CaptionUpdate::Interim
+            };
+            if outcome.signal == Signal::TranscriptActivity {
+                outcome.signal = Signal::None;
             }
         }
-        acc.let_go_of_untranslated();
+        if !acc.is_empty() {
+            acc.let_go_of_untranslated();
+        }
     }
-    match update {
+    match outcome.caption {
         CaptionUpdate::None => {}
         CaptionUpdate::Interim => {
             if P::APPENDS
@@ -868,7 +879,7 @@ mod unit_tests {
         acc.text = format!("{}and on. Then", "and so we went on ".repeat(9));
         let (events, mut reports) = test_support::recorder();
         apply_caption::<crate::openai::OpenAiConfig>(
-            CaptionUpdate::Interim,
+            &mut MessageOutcome::activity(CaptionUpdate::Interim),
             &mut acc,
             |acc, final_| emit_caption(&events, Origin::Microphone, acc, final_),
         );

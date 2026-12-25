@@ -110,7 +110,8 @@ export const de = ({ count, checked, languages }: Facts): Content => ({
 				},
 				{
 					name: 'Namen richtig geschrieben',
-					text: 'Geben Sie der Engine Ihre Vortragenden, Institutionen und Fachbegriffe, einzeln oder als Liste mit bis zu 1.000. DeepL folgt einem Glossar aus Ihrem DeepL-Konto.'
+					text: 'Geben Sie der Engine Ihre Vortragenden, Institutionen und Fachbegriffe, einzeln oder als Liste mit bis zu 1.000.',
+					later: { text: 'DeepL folgt einem Glossar aus Ihrem DeepL-Konto.', since: '2.7.0' }
 				},
 				{
 					name: 'Von rechts nach links',
@@ -177,7 +178,8 @@ export const de = ({ count, checked, languages }: Facts): Content => ({
 			features: [
 				{
 					name: 'Word, Markdown, Text, SRT, WebVTT',
-					text: 'Mit oder ohne Zeiten, Originaltext und Ihre Marken. Word stellt zwei Sprachen nebeneinander.'
+					text: 'Mit oder ohne Zeiten, Originaltext und Ihre Marken.',
+					later: { text: 'Word stellt zwei Sprachen nebeneinander.', since: '2.7.0' }
 				},
 				{
 					name: 'Marken und Suche',

@@ -1,0 +1,168 @@
+name: Signed Mac disk image
+description: >-
+  Signs the Mac app that another job of this run built, has Apple notarise it, and uploads its disk
+  image. release.yml and macos.yml build the app in a job without the signing secrets, which leaves
+  it as the artifact `mac-app-unsigned`, and call this in a job of its own: npm and Cargo packages
+  run their own code while they build, and whatever runs in a job can reach every secret the job
+  names, whichever step they are given to. Of all those packages only the Tauri CLI runs here, and
+  at the end the app itself. Needs the repository checked out.
+
+inputs:
+  artifact:
+    description: The name to upload the disk image under.
+    required: true
+  retention-days:
+    description: How long to keep it.
+    default: "7"
+  # The six repository secrets of docs/macos.md#developer-id-secrets.
+  certificate:
+    description: APPLE_CERTIFICATE, the Developer ID Application certificate and its key (.p12, base64).
+    required: true
+  certificate-password:
+    description: APPLE_CERTIFICATE_PASSWORD.
+    required: true
+  signing-identity:
+    description: APPLE_SIGNING_IDENTITY, the certificate's name.
+    required: true
+  apple-id:
+    description: APPLE_ID, whose account notarises the app.
+    required: true
+  apple-password:
+    description: APPLE_PASSWORD, an app-specific password of that account.
+    required: true
+  team-id:
+    description: APPLE_TEAM_ID.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Without them the bundler would fall back to ad-hoc signing and skip notarisation with
+    # only a warning: a release must not ship that way unnoticed.
+    - name: Check the signing secrets
+      shell: bash
+      env:
+        APPLE_CERTIFICATE: ${{ inputs.certificate }}
+        APPLE_CERTIFICATE_PASSWORD: ${{ inputs.certificate-password }}
+        APPLE_SIGNING_IDENTITY: ${{ inputs.signing-identity }}
+        APPLE_ID: ${{ inputs.apple-id }}
+        APPLE_PASSWORD: ${{ inputs.apple-password }}
+        APPLE_TEAM_ID: ${{ inputs.team-id }}
+      run: |
+        missing=()
+        for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY \
+          APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+          [ -n "${!name}" ] || missing+=("$name")
+        done
+        if [ ${#missing[@]} -gt 0 ]; then
+          echo "::error::Missing repository secrets for signing and notarising the Mac app: ${missing[*]}. See docs/macos.md."
+          exit 1
+        fi
+
+    - name: Download the app and its helper
+      uses: actions/download-artifact@v8
+      with:
+        name: mac-app-unsigned
+        path: ${{ runner.temp }}/mac-app-unsigned
+
+    # Where the build left them, and where the bundler looks for them.
+    - name: Unpack them
+      shell: bash
+      run: |
+        tar -xf "$RUNNER_TEMP/mac-app-unsigned/mac-app-unsigned.tar" -C src-tauri
+        for program in target/release/live-translation binaries/transcribe-helper-aarch64-apple-darwin; do
+          test -x "src-tauri/$program" || { echo "::error::The build left no $program."; exit 1; }
+        done
+
+    # The bundler asks Cargo where its folders are. Nothing is compiled here.
+    - name: Install Rust (rust-toolchain.toml)
+      shell: bash
+      run: rustup toolchain install
+
+    # No cache: another job could have written to it.
+    - name: Setup Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+
+    # Every package, by the hashes of the lock file, and none of their install scripts.
+    - name: Install the Tauri CLI
+      shell: bash
+      run: npm ci --ignore-scripts
+
+    # The bundler alone, on what was built, called by its own path. It imports APPLE_CERTIFICATE
+    # into a temporary keychain, signs the app and the helper beside it with
+    # APPLE_SIGNING_IDENTITY, which overrides the ad-hoc "-" of src-tauri/tauri.macos.conf.json that
+    # other builds keep, sends the app to Apple's notary service with APPLE_ID, APPLE_PASSWORD and
+    # APPLE_TEAM_ID, staples the ticket, and makes and signs the disk image.
+    - name: Sign, notarise and make the disk image
+      shell: bash
+      env:
+        APPLE_CERTIFICATE: ${{ inputs.certificate }}
+        APPLE_CERTIFICATE_PASSWORD: ${{ inputs.certificate-password }}
+        APPLE_SIGNING_IDENTITY: ${{ inputs.signing-identity }}
+        APPLE_ID: ${{ inputs.apple-id }}
+        APPLE_PASSWORD: ${{ inputs.apple-password }}
+        APPLE_TEAM_ID: ${{ inputs.team-id }}
+      run: >-
+        node node_modules/@tauri-apps/cli/tauri.js bundle --bundles dmg
+        --config src-tauri/tauri.cohere.conf.json
+
+    # What the image holds, as a user gets it: the app signed with the Developer ID and the
+    # hardened runtime, with the microphone entitlement, its ticket stapled and accepted by
+    # Gatekeeper. Tauri removes the bare .app once the image is made, so the image is opened.
+    # Each answer is kept before it is searched: `grep -q` stops reading at a match, which in a
+    # pipe would fail the program before it.
+    - name: Check the app
+      id: image
+      shell: bash
+      run: |
+        dmg=$(ls src-tauri/target/release/bundle/dmg/*_aarch64.dmg)
+        mnt=$(mktemp -d)
+        hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$dmg"
+        trap 'hdiutil detach "$mnt" -quiet || true' EXIT
+        app="$mnt/Live Translation.app"
+        codesign --verify --deep --strict --verbose=2 "$app"
+        details=$(codesign -dv --verbose=4 "$app" 2>&1)
+        grep -E 'Authority|TeamIdentifier|Identifier|flags' <<< "$details"
+        grep -q '^Authority=Developer ID Application:' <<< "$details" \
+          || { echo "::error::The app is not signed with the Developer ID."; exit 1; }
+        grep -q 'flags=.*runtime' <<< "$details" \
+          || { echo "::error::The app lacks the hardened runtime notarisation needs."; exit 1; }
+        entitlements=$(codesign -d --entitlements - --xml "$app" 2>/dev/null)
+        grep -q 'com.apple.security.device.audio-input' <<< "$entitlements" \
+          || { echo "::error::The microphone entitlement is missing."; exit 1; }
+        helper="$app/Contents/MacOS/transcribe-helper"
+        test -x "$helper" || { echo "::error::The app lacks the Cohere helper."; exit 1; }
+        helper_details=$(codesign -dv --verbose=4 "$helper" 2>&1)
+        grep -q '^Authority=Developer ID Application:' <<< "$helper_details" \
+          || { echo "::error::The Cohere helper is not signed with the Developer ID."; exit 1; }
+        grep -q 'flags=.*runtime' <<< "$helper_details" \
+          || { echo "::error::The Cohere helper lacks the hardened runtime."; exit 1; }
+        xcrun stapler validate "$app"
+        spctl --assess --type execute --verbose=4 "$app"
+        ls -l "$dmg"
+        echo "path=$dmg" >> "$GITHUB_OUTPUT"
+
+    - name: Upload the disk image
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.artifact }}
+        path: ${{ steps.image.outputs.path }}
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: error
+
+    # The signed app itself, from the image, with the check macos.yml makes of its test builds.
+    # Last, when nothing it does can change what was uploaded; the job still fails if it does not
+    # come up, and then nobody takes the image. In this job, although it was built from all those
+    # packages: another would need a third Mac machine for a release, and about half the time
+    # GitHub has none to give (rerun.yml).
+    - name: Start the app
+      shell: bash
+      env:
+        IMAGE: ${{ steps.image.outputs.path }}
+      run: |
+        mnt=$(mktemp -d)
+        hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$IMAGE"
+        trap 'hdiutil detach "$mnt" -quiet || true' EXIT
+        bash scripts/check-mac-start.sh "$mnt/Live Translation.app"

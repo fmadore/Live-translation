@@ -469,6 +469,20 @@ input {
 	background: var(--warn-chip);
 	color: var(--warn-soft);
 }
+/* A busy action that keeps its focus: `aria-disabled`, since `disabled` drops it. It looks
+   disabled and takes no pointer: no hover, and a click lands on what is behind it. */
+.ui-tool[aria-disabled='true'] {
+	opacity: 0.5;
+	pointer-events: none;
+}
+@media (forced-colors: active) {
+	/* A contrast theme greys a `disabled` button by itself, but not an `aria-disabled` one. */
+	.ui-tool[aria-disabled='true'] {
+		opacity: 1;
+		border-color: GrayText;
+		color: GrayText;
+	}
+}
 /* A toggle that is on: a chosen preset, the selected history session. Move mode is not one:
    its label flips to Done, so it takes the primary variant instead of a pressed state. */
 .ui-tool[aria-pressed='true'] {

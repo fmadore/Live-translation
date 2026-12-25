@@ -53,9 +53,13 @@ fn remembered_directory(preference: &Path) -> Option<std::path::PathBuf> {
         .filter(|dir| dir.is_dir())
 }
 
-/// The preference file in the app's data folder, if it has one.
+/// The preference file in the app's data folder, if it has one. The Mac App Store build keeps
+/// none: see [`initial_directory`].
 fn directory_preference(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     use tauri::Manager;
+    if crate::support::app_store_build() {
+        return None;
+    }
     app.path()
         .app_local_data_dir()
         .ok()
@@ -63,11 +67,18 @@ fn directory_preference(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
 }
 
 /// Where a Save or folder dialog opens: the remembered folder while it exists, else Documents.
+///
+/// In the App Sandbox the app can see neither: the folder of an earlier export is refused to it,
+/// and its own Documents is one inside its container, which nobody would look in. The panel runs
+/// outside the sandbox and remembers the last folder by itself, so there it is told of none.
 fn initial_directory(
     app: &tauri::AppHandle,
     preference: Option<&Path>,
 ) -> Option<std::path::PathBuf> {
     use tauri::Manager;
+    if crate::support::app_store_build() {
+        return None;
+    }
     preference
         .and_then(remembered_directory)
         .or_else(|| app.path().document_dir().ok())

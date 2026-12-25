@@ -40,7 +40,8 @@ const asked = () =>
 const second = (on: boolean, leftAt: Placement | null = null) => ({
 	cmd: 'set_second_overlay',
 	on,
-	leftAt
+	leftAt,
+	moving: false
 });
 const last = () => pushes.at(-1);
 
@@ -147,9 +148,12 @@ it('moves on its own and is remembered on its own, for each set of displays', as
 	expect(core.callsTo('set_overlay_click_through')).toEqual([{ enabled: false, second: true }]);
 	await expect.poll(last).toMatchObject({ interactive: false, second: { interactive: true } });
 	place = chosen;
-	// Dragged, and the displays change: it stays under the operator's hand.
+	// Dragged, and the displays change: the core is told that it is in the operator's hand, and not
+	// where. If its display has gone, it is only where the system has moved it.
 	await overlay.handleDisplaysChanged(ROOM);
-	await expect.poll(() => core.callsTo('set_second_overlay').at(-1)?.leftAt).toEqual(chosen);
+	await expect
+		.poll(() => core.callsTo('set_second_overlay').at(-1))
+		.toEqual({ on: true, leftAt: null, moving: true });
 	await overlay.second.toggleMove();
 	expect(core.callsTo('set_overlay_click_through').at(-1)).toEqual({ enabled: true, second: true });
 	await expect.poll(last).toMatchObject({ second: { interactive: false } });
@@ -160,7 +164,11 @@ it('moves on its own and is remembered on its own, for each set of displays', as
 	expect(localStorage.getItem(OVERLAY_GEOMETRY_KEY)).toBe(before);
 	expect(get(overlayPlaced)).toBe(false);
 	// The core is told, for the day a display goes, and asked again with it on these displays only.
-	expect(core.callsTo('set_second_overlay').at(-1)).toEqual({ on: true, leftAt: chosen });
+	expect(core.callsTo('set_second_overlay').at(-1)).toEqual({
+		on: true,
+		leftAt: chosen,
+		moving: false
+	});
 	layout = LAPTOP;
 	await overlay.handleDisplaysChanged(LAPTOP);
 	await expect.poll(() => core.callsTo('set_second_overlay').at(-1)?.leftAt).toBeNull();

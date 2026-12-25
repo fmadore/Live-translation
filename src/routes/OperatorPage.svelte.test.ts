@@ -1339,6 +1339,37 @@ it('stops a session whose sources ended while the window was reloaded, and says 
 	);
 });
 
+// It ended the session instead, as soon as the window was back.
+it('offers offline Whisper again in a window reloaded with the offer up', async () => {
+	const stoppedAt = {
+		state: 'error',
+		message: { id: 'error.providerStopped', detail: 'Mistral — quota' }
+	} as const;
+	aiConsent.set(['Mistral']);
+	core.handle('has_api_key', () => true);
+	// The core is still looking at the models as it says how the run stands.
+	core.handle('whisper_models', async () => {
+		await waitFor(() => expect(core.callsTo('read_recovery')).toHaveLength(1));
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		return [BASE_INSTALLED];
+	});
+	core.handle('current_run', () =>
+		goingOn(90, {
+			options: { ...DEFAULT_START_OPTIONS, provider: 'mistral', source: 'both' },
+			statuses: [
+				{ ...stoppedAt, origin: 'system' },
+				{ ...stoppedAt, origin: 'microphone' }
+			]
+		})
+	);
+	render(Page);
+	const banner = await screen.findByRole('region', { name: en.fallback.region });
+	expect(screen.getByText(/^0?1:3\d$/)).toBeInTheDocument();
+	expect(core.callsTo('stop_session')).toEqual([]);
+	await fireEvent.click(within(banner).getByRole('button', { name: en.fallback.notNow }));
+	await waitFor(() => expect(core.callsTo('stop_session')).toHaveLength(1));
+});
+
 it('puts back what the recovery copy has of the session, and asks when none goes on', async () => {
 	core.handle('read_recovery', spooled);
 	onWhisper();

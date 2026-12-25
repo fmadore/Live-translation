@@ -52,8 +52,9 @@ What is ready in the repository:
   system ([decision](decisions/2026-11-05-mac-app-store.md));
 - Store-safe quick dictation to clipboard (`write_clipboard` via AppKit `NSPasteboard`, App Sandbox
   safe, no Accessibility or Input Monitoring permission);
-- the *Mac App Store* workflow, which signs the helper, the app and its installer package and
-  uploads them to App Store Connect;
+- the *Mac App Store* workflow's `upload` job, which signs the helper, the app that `sandbox` built
+  and its installer package and uploads them to App Store Connect, without running anything that
+  npm or Cargo installed beside the store's certificates;
 - no external support link in the store build (App Review Guideline 3.1.1; see
   `src-tauri/src/support.rs`), replaced by an optional StoreKit 2 tip jar of three consumable
   in-app purchases (`src-tauri/src/tips.rs`, `src-tauri/macos/StoreKitBridge.swift`) shown only
@@ -442,7 +443,7 @@ Public AppKit overlay only (borderless transparent non-activating panel across e
    `src-tauri/tauri.conf.json`.
 2. **Upload**: Actions → *Mac App Store* → *Run workflow*, on the tag (e.g. `v2.6.0`), with
    *upload* ticked. It builds the sandboxed app and `transcribe-helper` and checks that the app
-   starts in its container, then signs the helper, app and package, validates and uploads. The
+   starts in its container, then signs that same build and its package, validates and uploads. The
    build number is the workflow's run number and attempt (`40.1`, then `40.2` if that run is started
    again), which always rises, as App Store Connect requires.
 3. **Wait for processing**: the build appears under TestFlight within about an hour, or App Store

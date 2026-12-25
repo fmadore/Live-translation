@@ -73,9 +73,7 @@
 	let fitted = $state('');
 	const normalizedText = $derived(text.replace(/\s+/g, ' ').trim());
 	const live = $derived(fitted.length <= normalizedText.length ? fitted : normalizedText);
-	const prefix = $derived(
-		fitted.length > normalizedText.length ? fitted.slice(0, -normalizedText.length).trimEnd() : ''
-	);
+	const prefix = $derived(fitted.slice(0, fitted.length - live.length).trimEnd());
 	// Measured, as WebKit gives a line whole pixels and the style says more: scrolled by what the
 	// style says, a long session drifted until the edges of the window cut through its rows. Once
 	// per font rather than once per caption, since each measurement is a layout.

@@ -13,6 +13,7 @@ use std::ffi::CString;
 use std::future::Future;
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -33,6 +34,9 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(1);
 /// How many milliseconds of sound the server delivers at a time. Left to its default that is its
 /// whole buffer, about two seconds, so speech reached the provider seconds late and in bursts.
 const FRAGMENT_MS: u32 = 30;
+
+/// Numbers the recordings this process makes, so no two share a name.
+static NEXT_RECORDING: AtomicU32 = AtomicU32::new(0);
 
 /// The name of the source `device` stands for, when it is one of the server's.
 pub(super) fn source_of(device: &cpal::Device) -> Option<String> {
@@ -73,7 +77,8 @@ impl Recording {
         socket.set_write_timeout(Some(ANSWER_WITHIN))?;
         let connection = Connection(socket.try_clone()?);
         // Numbered, so that no volume or device set for one recording is restored to the next.
-        let name = CString::new(format!("live-translation-{}", std::process::id()))?;
+        let number = NEXT_RECORDING.fetch_add(1, Ordering::Relaxed);
+        let name = CString::new(format!("live-translation-{}-{number}", std::process::id()))?;
         let cookie = pulseaudio::cookie_path_from_env().and_then(|path| std::fs::read(path).ok());
         let client =
             Client::new_unix(name, socket, cookie).context("the sound server refused the app")?;

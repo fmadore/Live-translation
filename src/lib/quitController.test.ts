@@ -136,6 +136,24 @@ it('choosing Quit on the tray explanation quits without marking the explanation 
 	expect(get(trayHideExplained)).toBe(false);
 });
 
+it('Quit from the tray takes the tray explanation down before it asks its own question', async () => {
+	closeToTray.set(true);
+	trayHideExplained.set(false);
+	mocks.endsLiveSession.mockReturnValue(true);
+	const controller = createQuitController({
+		stop: vi.fn(),
+		toggleOverlayVisible: vi.fn(),
+		togglePause: vi.fn(),
+		openSettings: vi.fn()
+	});
+	await controller.onCloseRequested();
+	expect(controller.hidePrompt).toBe(true);
+	await controller.onTrayCommand('quit');
+	expect(controller.hidePrompt).toBe(false);
+	expect(controller.sessionPrompt).toBe(true);
+	expect(get(trayHideExplained)).toBe(false);
+});
+
 it('Escape on the tray explanation neither hides nor quits, and still owes the explanation', async () => {
 	closeToTray.set(true);
 	trayHideExplained.set(false);

@@ -93,11 +93,12 @@ export const api = {
 	 *  connected display, or larger than the one it is on. True when the core moved it. Leaves
 	 *  a usable placement, visibility and click-through alone. */
 	recoverOverlayPlacement: () => invoke<boolean>('recover_overlay_placement'),
-	/** Switch the second overlay on or off, or have the core find its place again: `leftAt`,
-	 *  where it was left on these displays, or another display the first overlay is not on.
-	 *  Where it is now, or null while it is hidden because there is no such display. */
-	setSecondOverlay: (on: boolean, leftAt: Placement | null = null) =>
-		invoke<Placement | null>('set_second_overlay', { on, leftAt }),
+	/** Switch the second overlay on or off, or have the core find its place again: where it is
+	 *  while the operator is `moving` it, `leftAt`, where it was left on these displays, or
+	 *  another display the first overlay is not on. Where it is now, or null while it is hidden
+	 *  because there is no such display. */
+	setSecondOverlay: (on: boolean, leftAt: Placement | null = null, moving = false) =>
+		invoke<Placement | null>('set_second_overlay', { on, leftAt, moving }),
 	writeHistory: (id: string, contents: string) => invoke<void>('write_history', { id, contents }),
 	pauseSession: (paused: boolean) => invoke<void>('pause_session', { paused }),
 	appendHistory: (id: string, contents: string) => invoke<void>('append_history', { id, contents }),

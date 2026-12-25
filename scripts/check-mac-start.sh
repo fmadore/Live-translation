@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts a built Mac app and fails unless it comes up: it still runs 25 seconds later, and its
-# caption overlay has become a panel. macos.yml runs this on both variants of a test build, and
-# release.yml on the signed app before it attaches the disk image.
+# caption overlay has become a panel. macos.yml runs this on both variants of a test build, and the
+# mac-disk-image action on the signed app, a release's before its disk image is attached.
 #
 #   bash scripts/check-mac-start.sh "<folder>/Live Translation.app"
 #

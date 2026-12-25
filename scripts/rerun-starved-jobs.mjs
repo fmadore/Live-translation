@@ -20,8 +20,10 @@ import { pathToFileURL } from 'node:url';
 
 /** Minutes to wait before each new try; a run is given up on when they are used up. A shortage
  *  lasts from minutes to hours, so the tries spread out: played against the 33 jobs left without a
- *  machine from 7 to 23 December 2026, five tries at once would have failed about twice as often. */
-export const PAUSES = [0, 5, 10, 20, 30];
+ *  machine from 7 to 23 December 2026, five tries at once would have failed about twice as often.
+ *  Eight, since a release's disk image and the store's upload each need two machines one after the
+ *  other, and the run's tries serve both: it is what five are to a single job. */
+export const PAUSES = [0, 5, 10, 20, 30, 30, 30, 30];
 
 /** Whether a job ended without starting: cancelled, on no machine, before its first step.
  *  @param {Job} job */

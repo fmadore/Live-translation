@@ -166,6 +166,46 @@ describe('a transcript in two languages', () => {
 		expect(page({}).getAttribute('w:orient')).toBeNull();
 	});
 
+	// Beside the last paragraph before the marker, the opening of a talk stood in the one before.
+	it('leaves a line in the talk it was said in', () => {
+		const markers = [{ id: 3, atMs: 5000, label: 'Part 2' }];
+		const lines = [
+			fr(1, 'Fin.', 0, { endMs: 4500 }),
+			// Said with it, though the engine only ended the turn once the marker was there.
+			de(4, 'Ende.', 100, { endMs: 5200 }),
+			// Spoken in French, so there was nothing to translate into it.
+			de(5, 'Willkommen.', 6000)
+		];
+		expect(body(lines, { markers })).toEqual([
+			[
+				['', 'French', 'German'],
+				['Room', 'Fin.', 'Ende.']
+			],
+			'Part 2 · 0:00:05',
+			'Room',
+			'Willkommen.'
+		]);
+	});
+
+	// A session's time goes on from the one before it, without a gap.
+	it('keeps a session apart from the one before it', () => {
+		const next = [
+			de(2, 'Willkommen.', 2500),
+			fr(3, 'Merci beaucoup.', 20_000),
+			de(4, 'Vielen Dank.', 20_100)
+		];
+		const table = [
+			['', 'French', 'German'],
+			['Room', '', 'Willkommen.'],
+			['Room', 'Merci beaucoup.', 'Vielen Dank.']
+		];
+		// In one language, which its lines do not name.
+		expect(body([line(1, 'Goodbye.'), ...next])).toEqual(['Room', 'Goodbye.', table]);
+		// In the same two, the other way round.
+		const before = line(1, 'Auf Wiedersehen.', { language: 'de' });
+		expect(body([before, ...next])).toEqual(['Room', 'Auf Wiedersehen.', table]);
+	});
+
 	it('has a table for each talk, under its marker, and for each pair of languages', () => {
 		const lines = [
 			fr(1, 'Un.', 0),

@@ -1112,9 +1112,10 @@ export const fr: Messages = {
 		plainText: 'Texte brut',
 		includeOriginal: 'Inclure la parole originale',
 		includeTimes: 'Inclure le minutage',
-		markersNeedFormat: 'Choisissez le texte, Markdown ou WebVTT pour enregistrer les repères.',
+		markersNeedFormat:
+			'Choisissez le texte, Markdown, Word ou WebVTT pour enregistrer les repères.',
 		noTiming:
-			'Cette transcription récupérée ne contient pas d’horodatage. Enregistrez-la en texte ou en Markdown.',
+			'Cette transcription récupérée ne contient pas d’horodatage. Enregistrez-la en texte, en Markdown ou en Word.',
 		clear: 'Effacer',
 		confirmClear: 'Supprimer les lignes non enregistrées ?',
 		savedTo: 'Enregistrée dans',

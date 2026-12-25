@@ -50,20 +50,28 @@ fn holds(area: &Placement, place: &Placement) -> bool {
 }
 
 /// Where the second overlay goes while the first is at `first`; `None` while no display is free
-/// for it. `chosen`: where the operator left it on these displays.
+/// for it. `held`: where it is while the operator moves it. `left_at`: where the operator left it
+/// on these displays.
 fn free_place(
     first: &Placement,
-    chosen: Option<Placement>,
+    held: Option<Placement>,
+    left_at: Option<Placement>,
     before: &Standing,
     screens: &[Screen],
     strip_height: f64,
 ) -> Option<Placement> {
+    let unplugged = screens.len() < before.displays;
     let on = |screen: &Screen, place: &Placement| holds(&screen.display.bounds(), place);
     // By hand, the two may well share a display, one above the other. Not one on the other.
-    let chosen = chosen.filter(|place| {
+    let fits = |place: &Placement| {
         let connected = screens.iter().any(|screen| on(screen, place));
         connected && !holds(first, place) && !holds(place, first)
-    });
+    };
+    // Once a display has gone, where it is may be where the system moved it, not the operator.
+    let chosen = [held.filter(|_| !unplugged), left_at]
+        .into_iter()
+        .flatten()
+        .find(fits);
     let away = |screen: &Screen| distance_squared(centre(first), &screen.display.bounds());
     let nearest = screens.iter().map(away).min()?;
     let free: Vec<&Screen> = screens.iter().filter(|s| away(s) > nearest).collect();
@@ -73,7 +81,6 @@ fn free_place(
     if let Some(place) = chosen.or(last) {
         return restored(&place, screens);
     }
-    let unplugged = screens.len() < before.displays;
     free.into_iter()
         .filter(|screen| !(unplugged && screen.primary))
         .min_by_key(|screen| screen.primary)
@@ -81,8 +88,9 @@ fn free_place(
 }
 
 /// Switch the second overlay on or off, or find its place again: the displays have changed, or the
-/// first overlay has moved. `left_at`: where the operator last left it on these displays. The
-/// answer is where it is now, or `None` when there is none: off, or no display is free for it.
+/// first overlay has moved. `left_at`: where the operator last left it on these displays.
+/// `moving`: the operator is moving it, and has it where it should be. The answer is where it is
+/// now, or `None` when there is none: off, or no display is free for it.
 ///
 /// `async` for a reason: Tauri runs any other command on the main thread, and there making a
 /// window with a web view waits for that same thread on Windows, for ever.
@@ -92,6 +100,7 @@ pub async fn set_second_overlay(
     second: State<'_, SecondOverlay>,
     on: bool,
     left_at: Option<Placement>,
+    moving: bool,
 ) -> Result<Option<Placement>, AppError> {
     let mut standing = second.0.lock().await;
     let open = app.get_webview_window(SECOND_OVERLAY_LABEL);
@@ -105,8 +114,10 @@ pub async fn set_second_overlay(
     let first = overlay_window(&app)?;
     let config = config(&app)?;
     let screens = screens(&app)?;
+    let held = open.as_ref().filter(|_| moving);
     let place = free_place(
         &current_placement(&first)?,
+        held.map(current_placement).transpose()?,
         left_at,
         &standing,
         &screens,
@@ -119,8 +130,6 @@ pub async fn set_second_overlay(
         }
         return Ok(None);
     };
-    (standing.last, standing.displays) = (Some(place), screens.len());
-    let shown = first.is_visible().unwrap_or(true);
     let window = if let Some(window) = open {
         // Where the operator has just put it, mostly.
         if current_placement(&window)? != place {
@@ -128,12 +137,10 @@ pub async fn set_second_overlay(
         }
         window
     } else {
-        let window = create(&app, config, shown)?;
-        apply(&window, &place)?;
-        overlay::prepare(&window)?;
-        window
+        open_at(&app, &place, &second_config(config)).await?
     };
-    if shown {
+    (standing.last, standing.displays) = (Some(place), screens.len());
+    if first.is_visible().unwrap_or(true) {
         overlay::show(&window, true)?;
     }
     Ok(Some(place))
@@ -149,20 +156,34 @@ fn config(app: &AppHandle) -> Result<WindowConfig, AppError> {
         .ok_or_else(|| AppError::with(id::OVERLAY_WINDOW, "Overlay not configured"))
 }
 
-/// The same window under the second one's names, visible where the first one is.
-fn create(
-    app: &AppHandle,
-    mut config: WindowConfig,
-    shown: bool,
-) -> Result<WebviewWindow, AppError> {
+/// The same window under the second one's names.
+fn second_config(mut config: WindowConfig) -> WindowConfig {
     config.label = SECOND_OVERLAY_LABEL.to_owned();
     config.title += " 2";
     // Which of the two its page is: it shows its own language, and answers for itself.
     config.url = WebviewUrl::App("/overlay?second".into());
-    config.visible &= shown;
-    WebviewWindowBuilder::from_config(app, &config)
+    // Until it is ready: the system puts a new window on the main display, and this one would
+    // take the clicks there.
+    config.visible = false;
+    config
+}
+
+/// Make the window, at `place` and ready for the captions, but not shown yet.
+async fn open_at(
+    app: &AppHandle,
+    place: &Placement,
+    config: &WindowConfig,
+) -> Result<WebviewWindow, AppError> {
+    let window = WebviewWindowBuilder::from_config(app, config)
         .and_then(WebviewWindowBuilder::build)
-        .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))
+        .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))?;
+    let ready = apply(&window, place).and_then(|()| overlay::prepare(&window));
+    if let Err(error) = ready {
+        // Left there, it would be shown as it is the next time.
+        let _ = destroy(&window).await;
+        return Err(error);
+    }
+    Ok(window)
 }
 
 /// How long the window may take to go. It takes milliseconds.
@@ -186,6 +207,8 @@ async fn destroy(window: &WebviewWindow) -> Result<(), AppError> {
 
 #[cfg(test)]
 mod tests {
+    use tauri::utils::config::Config;
+
     use super::super::tests::{LAPTOP_SCREEN, PROJECTOR_SCREEN};
     use super::*;
 
@@ -209,7 +232,7 @@ mod tests {
         before: &Standing,
         screens: &[Screen],
     ) -> Option<Placement> {
-        free_place(&strip(first), chosen, before, screens, 160.0)
+        free_place(&strip(first), None, chosen, before, screens, 160.0)
     }
 
     /// Put at `last`, with `displays` displays.
@@ -291,6 +314,39 @@ mod tests {
             place(&LAPTOP_SCREEN, None, &before, &unplugged),
             Some(strip(&PROJECTOR_SCREEN))
         );
+    }
+
+    /// It stays in the operator's hand while displays come. When its own goes, Windows and macOS
+    /// take it to the main one, where nobody put it.
+    #[test]
+    fn a_display_unplugged_while_it_is_moved_takes_it_along() {
+        let held = |place, screens: &[Screen]| {
+            let before = standing(strip(&PROJECTOR_SCREEN), 2);
+            let first = strip(&LAPTOP_SCREEN);
+            free_place(&first, Some(place), None, &before, screens, 160.0)
+        };
+        let two = [LAPTOP_SCREEN, PROJECTOR_SCREEN];
+        for screen in &two {
+            let above = Placement {
+                y: 100,
+                ..strip(screen)
+            };
+            assert_eq!(held(above, &two), Some(above));
+            assert_eq!(held(above, &ROOM), Some(above));
+            assert_eq!(held(above, &[LAPTOP_SCREEN]), None);
+        }
+    }
+
+    /// Shown while it is made, it stood in the middle of the main display and took the clicks.
+    #[test]
+    fn it_is_made_hidden() {
+        let config: Config = serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        let mut windows = config.app.windows.into_iter();
+        let first = windows.find(|w| w.label == OVERLAY_LABEL).unwrap();
+        assert!(first.visible);
+        let second = second_config(first);
+        assert_eq!(second.label, SECOND_OVERLAY_LABEL);
+        assert!(!second.visible);
     }
 
     /// Its display is still there, only smaller.

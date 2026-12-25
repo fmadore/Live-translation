@@ -6,7 +6,7 @@
 
 import { derived, get, writable } from 'svelte/store';
 import { api } from './tauri';
-import { asStatus } from './errors';
+import { asStatus, type AppError } from './errors';
 import { statusMessage, whisperModels } from './stores';
 import type { WhisperModelId } from './types';
 
@@ -45,26 +45,37 @@ export function refreshWhisperModels(): Promise<void> {
 	return refreshing;
 }
 
+/** The operator ended the download, which then fails in the core like any other. */
+let cancelled = false;
+
 /** One change to the installed models at a time, never during a download, and the list
  *  re-read afterwards whether it worked or not. */
-async function change(work: () => Promise<void>) {
+async function change(
+	work: () => Promise<void>,
+	report: (error: string | AppError) => void = statusMessage.set
+) {
 	if (get(whisperModelBusy) || get(whisperDownloading)) return;
 	whisperModelBusy.set(true);
+	cancelled = false;
 	try {
 		await work();
 	} catch (error) {
-		statusMessage.set(asStatus(error));
+		if (!cancelled) report(asStatus(error));
 	} finally {
 		whisperModelBusy.set(false);
 		await refreshWhisperModels();
 	}
 }
 
-export function downloadWhisperModel(id: WhisperModelId) {
+/** `report` is told why it failed, by a dialog that stands in front of the page's status line. */
+export function downloadWhisperModel(
+	id: WhisperModelId,
+	report?: (error: string | AppError) => void
+) {
 	return change(async () => {
 		statusMessage.set('');
 		await api.downloadWhisperModel(id);
-	});
+	}, report);
 }
 
 export function removeWhisperModel(id: WhisperModelId) {
@@ -72,6 +83,7 @@ export function removeWhisperModel(id: WhisperModelId) {
 }
 
 export async function cancelWhisperDownload() {
+	cancelled = true;
 	try {
 		await api.cancelWhisperDownload();
 	} catch (error) {

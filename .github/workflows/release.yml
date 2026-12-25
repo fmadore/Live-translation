@@ -22,9 +22,9 @@ name: Release installers
 # the version files, waits for CI to pass on the tagged commit and creates the release as a
 # draft; `vulkan-helper` builds the Whisper Vulkan helper once per architecture for the Windows
 # jobs, `windows-attach` attaches the installers that `build` makes and the x64 and ARM64
-# packages that `msix` makes, `macos` the disk image, `linux-attach` the Linux packages that
-# `linux` (linux.yml) builds, and `bundle` the Store bundle. Only then, and only with all nine
-# attached, does
+# packages that `msix` makes, `macos-attach` the disk image that `macos` signs from what
+# `macos-build` made, `linux-attach` the Linux packages that `linux` (linux.yml) builds, and
+# `bundle` the Store bundle. Only then, and only with all nine attached, does
 # `bundle` publish the release, with docs/release-<version>.md from the tagged commit as its body,
 # and `homebrew` then points the cask in fmadore/homebrew-tap at the new disk image. Until `bundle`
 # publishes nothing is public, so a failed job leaves a draft to re-run rather than a spent version.
@@ -74,8 +74,9 @@ jobs:
     timeout-minutes: 255
     # Job permissions replace the workflow's: `contents: write` creates the release, and
     # `actions: read` reads CI's runs. Jobs that only build artifacts (`vulkan-helper`, `build`,
-    # `msix`, `linux`) stay on the workflow's `contents: read`: npm and Cargo packages run their
-    # own code there, and none of it should have a token that can change a release.
+    # `msix`, `macos-build`, `linux`) stay on the workflow's `contents: read`: npm and Cargo
+    # packages run their own code there, and none of it should have a token that can change a
+    # release.
     permissions:
       contents: write
       actions: read
@@ -410,22 +411,15 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # The macOS disk image, for Apple silicon, built natively, signed with the Developer ID
-  # Application certificate and notarised by Apple, so Gatekeeper opens it after its usual
-  # question (docs/macos.md). The bundler imports APPLE_CERTIFICATE (the .p12, base64) into a
-  # temporary keychain, signs the app with APPLE_SIGNING_IDENTITY, which overrides the ad-hoc
-  # "-" of src-tauri/tauri.macos.conf.json that local and CI builds keep, sends it to Apple's
-  # notary service with APPLE_ID, an app-specific APPLE_PASSWORD and APPLE_TEAM_ID, and staples
-  # the ticket. These are the six secrets Kalamu's release uses, for the same team.
-  macos:
-    name: Disk image (Apple silicon)
+  # The Mac app, for Apple silicon, built natively and left unsigned for `macos`, which signs it. A
+  # job of its own, without the signing secrets or a token that can write: npm and Cargo packages
+  # run their own code here, and whatever runs in a job can reach every secret the job names, not
+  # only those of its own step.
+  macos-build:
+    name: Mac app, unsigned (Apple silicon)
     needs: prepare
-    permissions:
-      contents: write
     runs-on: macos-26
-    # Notarisation usually answers in minutes, but Apple's queue can hold a submission for
-    # hours, a new app's first ones especially.
-    timeout-minutes: 240
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -455,95 +449,88 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      # Without them the bundler would fall back to ad-hoc signing and skip notarisation with
-      # only a warning: a release must not ship that way unnoticed.
-      - name: Check the signing secrets
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          missing=()
-          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY \
-            APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-            [ -n "${!name}" ] || missing+=("$name")
-          done
-          if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Missing repository secrets for signing and notarising the Mac app: ${missing[*]}. See docs/macos.md."
-            exit 1
-          fi
-
       # The Cohere helper, declared as a sidecar by tauri.cohere.conf.json: the bundler signs it
       # with the app's identity and hardened runtime, and notarisation covers it with the app.
       - name: Build the Cohere helper
         run: node scripts/build-transcribe-helper.mjs aarch64-apple-darwin
 
-      # Without the signing secrets: every dependency's build script and the front end's tooling
-      # run here, and any of them could read the environment.
       - name: Build the app
         run: npx tauri build --no-bundle --config src-tauri/tauri.cohere.conf.json
 
-      # The bundler alone, on what was just built.
-      - name: Sign, notarise and make the disk image
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: npx tauri bundle --bundles dmg --config src-tauri/tauri.cohere.conf.json
+      # In a tar: an artifact does not keep a file executable.
+      - name: Pack the app and its helper
+        run: >-
+          tar -cf "$RUNNER_TEMP/mac-app-unsigned.tar" -C src-tauri
+          target/release/live-translation binaries/transcribe-helper-aarch64-apple-darwin
 
-      # What the image holds, as a user gets it: the app signed with the Developer ID and the
-      # hardened runtime, with the microphone entitlement, its ticket stapled and accepted by
-      # Gatekeeper. Tauri removes the bare .app once the image is made, so the image is opened.
-      - name: Check the app
-        run: |
-          dmg=$(ls src-tauri/target/release/bundle/dmg/*_aarch64.dmg)
-          mnt=$(mktemp -d)
-          hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$dmg"
-          trap 'hdiutil detach "$mnt" -quiet || true' EXIT
-          app="$mnt/Live Translation.app"
-          codesign --verify --deep --strict --verbose=2 "$app"
-          details=$(codesign -dv --verbose=4 "$app" 2>&1)
-          grep -E 'Authority|TeamIdentifier|Identifier|flags' <<< "$details"
-          grep -q '^Authority=Developer ID Application:' <<< "$details" \
-            || { echo "::error::The app is not signed with the Developer ID."; exit 1; }
-          grep -q 'flags=.*runtime' <<< "$details" \
-            || { echo "::error::The app lacks the hardened runtime notarisation needs."; exit 1; }
-          codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q 'com.apple.security.device.audio-input' \
-            || { echo "::error::The microphone entitlement is missing."; exit 1; }
-          helper="$app/Contents/MacOS/transcribe-helper"
-          test -x "$helper" || { echo "::error::The app lacks the Cohere helper."; exit 1; }
-          helper_details=$(codesign -dv --verbose=4 "$helper" 2>&1)
-          grep -q '^Authority=Developer ID Application:' <<< "$helper_details" \
-            || { echo "::error::The Cohere helper is not signed with the Developer ID."; exit 1; }
-          grep -q 'flags=.*runtime' <<< "$helper_details" \
-            || { echo "::error::The Cohere helper lacks the hardened runtime."; exit 1; }
-          xcrun stapler validate "$app"
-          spctl --assess --type execute --verbose=4 "$app"
-          ls -l src-tauri/target/release/bundle/dmg/
+      - name: Upload them for the job that signs
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-app-unsigned
+          path: ${{ runner.temp }}/mac-app-unsigned.tar
+          retention-days: 7
+          if-no-files-found: error
 
-      # The signed app itself, from the image, with the check macos.yml makes of its test builds.
-      - name: Start the app
-        run: |
-          mnt=$(mktemp -d)
-          hdiutil attach -readonly -nobrowse -mountpoint "$mnt" src-tauri/target/release/bundle/dmg/*_aarch64.dmg
-          trap 'hdiutil detach "$mnt" -quiet || true' EXIT
-          bash scripts/check-mac-start.sh "$mnt/Live Translation.app"
+  # The macOS disk image: the app from `macos-build`, signed with the Developer ID Application
+  # certificate and notarised by Apple, so Gatekeeper opens it after its usual question
+  # (docs/macos.md), then checked and started. How is in the action, which macos.yml calls too, so
+  # a test build with *sign* ticked tries it without a release. These are the six secrets Kalamu's
+  # release uses, for the same team.
+  macos:
+    name: Disk image (Apple silicon)
+    needs: macos-build
+    runs-on: macos-26
+    # Notarisation usually answers in minutes, but Apple's queue can hold a submission for
+    # hours, a new app's first ones especially.
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
 
-      # Only once checked, and under a fixed name, as the Linux packages below.
-      - name: Attach the disk image to the release
+      - name: Sign, notarise, check and start the app
+        uses: ./.github/actions/mac-disk-image
+        with:
+          artifact: mac-disk-image
+          certificate: ${{ secrets.APPLE_CERTIFICATE }}
+          certificate-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          signing-identity: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          apple-id: ${{ secrets.APPLE_ID }}
+          apple-password: ${{ secrets.APPLE_PASSWORD }}
+          team-id: ${{ secrets.APPLE_TEAM_ID }}
+
+  # As for Windows and Linux: only once checked, under a fixed name, from a job that runs nothing of
+  # the app's dependencies.
+  macos-attach:
+    name: Attach the disk image
+    needs: macos
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+
+      - name: Download the disk image
+        uses: actions/download-artifact@v8
+        with:
+          name: mac-disk-image
+          path: macos
+
+      - name: Attach it to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           version=$(node -p "require('./package.json').version")
           image="$RUNNER_TEMP/Live.Translation_${version}_aarch64.dmg"
-          cp "src-tauri/target/release/bundle/dmg/Live Translation_${version}_aarch64.dmg" "$image"
+          cp "macos/Live Translation_${version}_aarch64.dmg" "$image"
           gh release upload "$TAG" "$image" --clobber
 
   # Linux: linux.yml builds, checks and starts the three packages for the tag, and
@@ -758,7 +745,7 @@ jobs:
   bundle:
     name: Store bundle (x64 + ARM64)
     # Waits for every other asset to be on the release, so it is published only with all of them.
-    needs: [windows-attach, macos, linux-attach]
+    needs: [windows-attach, macos-attach, linux-attach]
     permissions:
       contents: write
     runs-on: windows-latest
@@ -840,7 +827,7 @@ jobs:
           $expected = [ordered]@{
             "Live.Translation_${version}_x64-setup.exe" = 'windows-attach'
             "Live.Translation_${version}_x64_en-US.msi" = 'windows-attach'
-            "Live.Translation_${version}_aarch64.dmg"   = 'macos'
+            "Live.Translation_${version}_aarch64.dmg"   = 'macos-attach'
             "Live.Translation_${version}_amd64.deb"     = 'linux-attach'
             "Live.Translation_${version}_x86_64.rpm"    = 'linux-attach'
             "Live.Translation_${version}_amd64.AppImage" = 'linux-attach'

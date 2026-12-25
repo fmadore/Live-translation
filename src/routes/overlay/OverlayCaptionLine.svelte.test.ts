@@ -83,6 +83,42 @@ it('holds earlier rows until a full line overflows and refits whole rows after r
 	view.unmount();
 });
 
+it('keeps the text before a turn that was nothing but hidden words', async () => {
+	vi.stubGlobal(
+		'ResizeObserver',
+		class {
+			constructor(private callback: ResizeObserverCallback) {}
+			observe(target: Element) {
+				const entry = { target, contentRect: { width: 400, height: 40 } } as ResizeObserverEntry;
+				queueMicrotask(() => this.callback([entry], this as unknown as ResizeObserver));
+			}
+			unobserve() {}
+			disconnect() {}
+		}
+	);
+	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+		height: 40
+	} as DOMRect);
+	const props = {
+		lead: 'We begin.',
+		text: 'With the budget.',
+		interim: false,
+		height: 125,
+		fontKey: '40',
+		language: 'en'
+	};
+	const view = render(OverlayCaptionLine, props);
+	const line = view.container.querySelector('.line:not(.probe)') as HTMLElement;
+	await waitFor(() => expect(line).toHaveTextContent(/^We begin\. With the budget\.$/));
+	expect(line.querySelector('.lead')).toHaveTextContent(/^We begin\.$/);
+	// "Um.", once the filler words are taken out.
+	await view.rerender({ ...props, text: '' });
+	await waitFor(() => expect(line).toHaveTextContent(/^We begin\.$/));
+	expect(line.querySelector('.lead')).toHaveTextContent(/^We begin\.$/);
+	view.unmount();
+});
+
 // Stable reading keeps one paragraph for the whole session. Past the trim threshold it hands
 // back everything above a rendered line start, so the overlay can drop it without moving any
 // line that is still laid out. Synthetic layout: ten characters to a 40 px line.

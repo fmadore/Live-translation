@@ -47,7 +47,7 @@ export function createSecondOverlay(
 		const settled = Promise.all([settling, placed]).then(async () => {
 			const on = get(secondOverlay);
 			try {
-				const place = await port.setSecondOverlay(on, on ? await leftAt() : null);
+				const place = await port.setSecondOverlay(on, on ? await leftAt() : null, moving);
 				waiting = on && place === null;
 			} catch (e) {
 				waiting = on;
@@ -66,9 +66,9 @@ export function createSecondOverlay(
 		return settled;
 	}
 
-	/** Where the operator has it, or left it on the displays that are connected now. */
+	/** Where the operator left it on the displays that are connected now. While it is being moved
+	 *  the core looks where it is, and knows whether a display went and the system moved it. */
 	async function leftAt(): Promise<Placement | null> {
-		if (moving) return port.getOverlayPlacement(true);
 		const layout = await port.displayLayout();
 		const here = loadGeometry(SECOND_GEOMETRY_KEY).find((entry) => entry.layout === layout);
 		return here?.placement ?? null;

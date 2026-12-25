@@ -122,7 +122,8 @@ const words = ({ count, checked, languages }: Facts): Content => ({
 				},
 				{
 					name: 'Des noms bien écrits',
-					text: 'Donnez au moteur vos intervenants, vos institutions et vos termes techniques, un par un ou par liste de 1 000 au plus. DeepL suit un glossaire de votre compte DeepL.'
+					text: 'Donnez au moteur vos intervenants, vos institutions et vos termes techniques, un par un ou par liste de 1 000 au plus.',
+					later: { text: 'DeepL suit un glossaire de votre compte DeepL.', since: '2.7.0' }
 				},
 				{
 					name: 'De droite à gauche',
@@ -189,7 +190,8 @@ const words = ({ count, checked, languages }: Facts): Content => ({
 			features: [
 				{
 					name: 'Word, Markdown, texte, SRT, WebVTT',
-					text: 'Avec ou sans les temps, les paroles originales et vos repères. Word met deux langues côte à côte.'
+					text: 'Avec ou sans les temps, les paroles originales et vos repères.',
+					later: { text: 'Word met deux langues côte à côte.', since: '2.7.0' }
 				},
 				{
 					name: 'Repères et recherche',

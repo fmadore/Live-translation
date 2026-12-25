@@ -53,11 +53,18 @@ function markdownTargets(source: string): string[] {
 	return [...inline, ...references, ...html];
 }
 
+/** What `headingIds` found, by page. Hundreds of links name a heading, of a few dozen pages, and on
+ *  Windows opening each page again for each of them took longer than a test has. */
+const idsOf = new Map<string, Set<string>>();
+
 /** The places a link can name in a Markdown page: the ids that GitHub and the site both make from its
  *  headings, a second heading of the same words numbered. */
-function headingIds(source: string): Set<string> {
+function headingIds(page: string): Set<string> {
+	const known = idsOf.get(page);
+	if (known) return known;
 	const ids = new Set<string>();
-	const prose = source.replace(/^(```|~~~)[\s\S]*?^\1/gm, '');
+	idsOf.set(page, ids);
+	const prose = readFileSync(page, 'utf8').replace(/^(```|~~~)[\s\S]*?^\1/gm, '');
 	for (const [, heading] of prose.matchAll(/^#{1,6} +(.+?)\s*$/gm)) {
 		const id = heading
 			.replace(/\]\([^)]*\)/g, ']')
@@ -81,7 +88,7 @@ function leadsSomewhere(file: string, target: string): boolean {
 	const id = target.split('#')[1];
 	if (!id || !page.endsWith('.md')) return true;
 	if (file.startsWith(join(DOCS, 'archive')) && dirname(page) !== dirname(file)) return true;
-	return headingIds(readFileSync(page, 'utf8')).has(decodeURIComponent(id));
+	return headingIds(page).has(decodeURIComponent(id));
 }
 
 describe('Markdown links in docs/', () => {

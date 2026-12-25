@@ -2,8 +2,8 @@ name: Jobs without a machine
 
 # GitHub sometimes never gives a macOS job a machine: after about a quarter of an hour the job ends
 # as cancelled, with no log, and its run as failed. A release then waited until someone pressed
-# *Re-run failed jobs*, for three hours with 2.6.0. This presses it, up to five times over about
-# three hours, and only for such jobs: one that failed by itself, or a run that someone cancelled,
+# *Re-run failed jobs*, for three hours with 2.6.0. This presses it, up to eight times over about
+# five hours, and only for such jobs: one that failed by itself, or a run that someone cancelled,
 # is left alone. scripts/rerun-starved-jobs.mjs decides, and src/lib/starvedJobs.test.ts holds its
 # decision against runs from December 2026.
 #

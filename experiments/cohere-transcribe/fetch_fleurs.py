@@ -28,10 +28,12 @@ LANGUAGES = {
     "ar_eg": "ar",
 }
 BASE = "https://huggingface.co/datasets/google/fleurs/resolve/main/data"
+# How long a connection may say nothing before the script gives up, rather than hang.
+TIMEOUT_S = 30
 
 
 def fetch(config, code, out, clips):
-    with urllib.request.urlopen(f"{BASE}/{config}/dev.tsv") as response:
+    with urllib.request.urlopen(f"{BASE}/{config}/dev.tsv", timeout=TIMEOUT_S) as response:
         rows = csv.reader(io.TextIOWrapper(response, "utf-8"), delimiter="\t",
                           quoting=csv.QUOTE_NONE)
         # Columns: id, file name, raw transcription, normalized transcription, ...
@@ -40,7 +42,7 @@ def fetch(config, code, out, clips):
     os.makedirs(folder, exist_ok=True)
     taken = []
     seen_ids = set()
-    with urllib.request.urlopen(f"{BASE}/{config}/audio/dev.tar.gz") as response:
+    with urllib.request.urlopen(f"{BASE}/{config}/audio/dev.tar.gz", timeout=TIMEOUT_S) as response:
         with tarfile.open(fileobj=response, mode="r|gz") as archive:
             for member in archive:
                 name = os.path.basename(member.name)

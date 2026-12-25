@@ -216,7 +216,7 @@
 	const fallback = createSourceFallback({
 		switchEngine: (request) => session.switchSource(request),
 		context: () => ({
-			setup: $options,
+			setup,
 			models: $whisperModels,
 			cpuSupported: preflight.whisperCpu?.supported === true,
 			rehearsal: rehearsalRunning || !captioning
@@ -271,8 +271,7 @@
 
 		void preflight.refresh();
 		void preflight.refreshLocalReadiness();
-		void preflight.refreshWhisperCpu();
-		void refreshWhisperModels();
+		const whisperKnown = Promise.all([preflight.refreshWhisperCpu(), refreshWhisperModels()]);
 		// A few seconds after launch, and not while a session runs.
 		void updates.load().then(() => updates.schedule(() => $isRunning));
 		overlay.initialize();
@@ -351,6 +350,8 @@
 			}
 			// The recovery copy is of this run, so its lines come back without asking.
 			await recoveryOffer.load(true);
+			// Whether offline Whisper can continue it is asked as its sources are found ended.
+			await whisperKnown;
 			resumeRun(current);
 			if (current.options.dictate) dictation.begin();
 			if (current.options.recording) recording.follow(current.options.recording);

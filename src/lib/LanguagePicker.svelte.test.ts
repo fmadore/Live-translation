@@ -54,6 +54,8 @@ it('supports arrows, Home/End, a keyboard pin button, and blur without a focus t
 	expect(input.getAttribute('aria-activedescendant')).toBe(options[0].id);
 	const pin = view.getByRole('button', { name: 'Unpin English' });
 	expect(pin).toHaveAttribute('tabindex', '0');
+	// Its name says the state; a pressed "Unpin" would say the opposite.
+	expect(pin).not.toHaveAttribute('aria-pressed');
 	pin.focus();
 	await fireEvent.keyDown(pin, { key: 'Escape' });
 	expect(input).toHaveAttribute('aria-expanded', 'false');

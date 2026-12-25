@@ -83,12 +83,18 @@ pub fn bearer_request(provider: &str, url: &str, api_key: &str) -> Result<Reques
 
 /// One provider frame, parsed — or logged and skipped. A frame that does not parse is not worth
 /// ending a live session over: the providers add and reshape events without notice, and every
-/// field a client reads is optional for the same reason.
+/// field a client reads is optional for the same reason. The log says where it failed and no more:
+/// the frame can hold what was said, and so can the parser's sentence, which quotes what it met.
 pub fn parse_or_log<T: DeserializeOwned>(provider: &str, text: &str) -> Option<T> {
     match serde_json::from_str(text) {
         Ok(message) => Some(message),
         Err(error) => {
-            tracing::debug!("unparsed {provider} message: {error} :: {text}");
+            tracing::debug!(
+                bytes = text.len(),
+                column = error.column(),
+                "unparsed {provider} message: {:?} error",
+                error.classify()
+            );
             None
         }
     }

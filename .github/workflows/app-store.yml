@@ -9,8 +9,11 @@ name: Mac App Store
 #   with the sandbox's entitlements (a runner has no provisioning profile), starts it, and checks
 #   that it runs in its container and that the disk image's data folder was moved into it.
 # - `upload` runs only on demand, with `upload` ticked, on the tag or branch chosen, after
-#   `sandbox` passed: it signs the app and the installer package with the Apple Distribution and
-#   Mac Installer Distribution certificates, embeds the provisioning profile, and uploads.
+#   `sandbox` passed: it takes the app that job built, as it was before that job signed it, gives it
+#   its build number and the provisioning profile, signs it and the installer package with the
+#   Apple Distribution and Mac Installer Distribution certificates, and uploads. It builds and
+#   installs nothing: npm and Cargo packages run their own code while they build, and whatever runs
+#   in a job can reach every secret the job names, whichever step they are given to.
 #
 # Both on macos-26, whose Xcode 26 is what App Store Connect requires of uploads since
 # 28 April 2026 (the first upload, from macos-15's Xcode 16.4, was accepted all the same).
@@ -95,6 +98,23 @@ jobs:
           --config src-tauri/tauri.appstore.conf.json
           --config src-tauri/tauri.cohere.conf.json
 
+      # As it was built, for `upload` to sign. `ditto` keeps what a plain zip would drop: which
+      # files are programs, and their attributes.
+      - name: Pack the unsigned app
+        if: inputs.upload
+        run: >-
+          ditto -c -k --keepParent "src-tauri/target/release/bundle/macos/Live Translation.app"
+          "$RUNNER_TEMP/app-store-unsigned.zip"
+
+      - name: Upload it for the job that signs
+        if: inputs.upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-store-unsigned
+          path: ${{ runner.temp }}/app-store-unsigned.zip
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Sign it ad hoc with the sandbox's entitlements
         run: |
           app="src-tauri/target/release/bundle/macos/Live Translation.app"
@@ -175,45 +195,28 @@ jobs:
             exit 1
           fi
 
-      - name: Install Rust (rust-toolchain.toml)
-        run: rustup toolchain install
-
-      # Restore only, as in `sandbox`.
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Download the app
+        uses: actions/download-artifact@v8
         with:
-          workspaces: src-tauri
-          prefix-key: whisper-cpu-${{ runner.arch }}-v2
-          shared-key: mac-release
-          save-if: false
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-
-      - name: Write the provisioning profile
-        env:
-          APPLE_PROVISIONING_PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE }}
-        run: echo "$APPLE_PROVISIONING_PROFILE" | base64 --decode > src-tauri/macos/embedded.provisionprofile
+          name: app-store-unsigned
+          path: ${{ runner.temp }}/app-store-unsigned
 
       # CFBundleVersion must rise with every upload, rejected ones included: this workflow's run
-      # number does, and the attempt after it does when a run is started again. Built unsigned; the
-      # next step signs it with the store's identity.
-      - name: Build the Cohere helper
-        run: node scripts/build-transcribe-helper.mjs aarch64-apple-darwin
+      # number does, and the attempt after it does when a run is started again.
+      - name: Give it its build number and the provisioning profile
+        env:
+          APPLE_PROVISIONING_PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE }}
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          ditto -x -k "$RUNNER_TEMP/app-store-unsigned/app-store-unsigned.zip" "$RUNNER_TEMP"
+          app="$RUNNER_TEMP/Live Translation.app"
+          test -f "$app/Contents/Resources/container-migration.plist" \
+            || { echo "::error::The container migration manifest is missing."; exit 1; }
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$app/Contents/Info.plist"
+          echo "$APPLE_PROVISIONING_PROFILE" | base64 --decode > "$app/Contents/embedded.provisionprofile"
+          plutil -p "$app/Contents/Info.plist"
+          echo "APP=$app" >> "$GITHUB_ENV"
 
-      - name: Build the app with the store's configuration and profile
-        run: >-
-          npx tauri build --bundles app --no-sign
-          --config src-tauri/tauri.appstore.conf.json
-          --config src-tauri/tauri.cohere.conf.json
-          --config '{"bundle":{"macOS":{"bundleVersion":"${{ github.run_number }}.${{ github.run_attempt }}","files":{"embedded.provisionprofile":"./macos/embedded.provisionprofile"}}}}'
-
-      # After the builds, not before: npm and Cargo packages run their own code while they build,
-      # and none of it should run beside an unlocked keychain that holds the store's identities.
       - name: Import the certificates into a temporary keychain
         env:
           APPLE_DISTRIBUTION_CERTIFICATE: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE }}
@@ -242,19 +245,16 @@ jobs:
           APPLE_DISTRIBUTION_IDENTITY: ${{ secrets.APPLE_DISTRIBUTION_IDENTITY }}
           APPLE_INSTALLER_IDENTITY: ${{ secrets.APPLE_INSTALLER_IDENTITY }}
         run: |
-          app="src-tauri/target/release/bundle/macos/Live Translation.app"
-          test -f "$app/Contents/Resources/container-migration.plist" \
-            || { echo "::error::The container migration manifest is missing."; exit 1; }
           # The helper first, into the sandbox it inherits (src-tauri/macos/Helper.plist): the
           # store refuses a program in the bundle that is not sandboxed.
           codesign --force --sign "$APPLE_DISTRIBUTION_IDENTITY" --options runtime --timestamp=none \
-            --entitlements src-tauri/macos/Helper.plist "$app/Contents/MacOS/transcribe-helper"
+            --entitlements src-tauri/macos/Helper.plist "$APP/Contents/MacOS/transcribe-helper"
           codesign --force --sign "$APPLE_DISTRIBUTION_IDENTITY" --options runtime --timestamp=none \
-            --entitlements src-tauri/macos/AppStore.plist "$app"
-          codesign --verify --deep --strict --verbose=2 "$app"
-          codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -p -
+            --entitlements src-tauri/macos/AppStore.plist "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p -
           xcrun productbuild --sign "$APPLE_INSTALLER_IDENTITY" \
-            --component "$app" /Applications "$RUNNER_TEMP/Live-Translation.pkg"
+            --component "$APP" /Applications "$RUNNER_TEMP/Live-Translation.pkg"
 
       # `--upload-app` is deprecated; `--upload-package` names the app and the build. altool from
       # Xcode 26 can exit 0 on a failed upload, so its output is read for errors as well.
@@ -269,7 +269,7 @@ jobs:
           set -o pipefail
           mkdir -p "$HOME/.appstoreconnect/private_keys"
           printf '%s\n' "$APPLE_API_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_$APPLE_API_KEY_ID.p8"
-          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")
           # Its success lines read "No errors validating" and "No errors uploading".
           failed() {
             if grep -Ei 'error|failed' "$1" | grep -viq 'no errors'; then
@@ -286,8 +286,8 @@ jobs:
             --apiKey "$APPLE_API_KEY_ID" --apiIssuer "$APPLE_API_ISSUER" 2>&1 | tee "$RUNNER_TEMP/upload.log"
           failed "$RUNNER_TEMP/upload.log"
 
-      - name: Remove the keychain, the key and the profile
+      - name: Remove the keychain and the key
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/store.keychain-db" || true
-          rm -rf "$HOME/.appstoreconnect" src-tauri/macos/embedded.provisionprofile
+          rm -rf "$HOME/.appstoreconnect"

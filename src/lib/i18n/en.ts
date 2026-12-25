@@ -1175,8 +1175,8 @@ export const en = {
 		includeOriginal: 'Include original speech',
 		/** Beside each paragraph's speaker, counted from the start. */
 		includeTimes: 'Include times',
-		markersNeedFormat: 'Choose text, Markdown or WebVTT to save markers.',
-		noTiming: 'This recovered transcript has no timing. Save it as text or Markdown.',
+		markersNeedFormat: 'Choose text, Markdown, Word or WebVTT to save markers.',
+		noTiming: 'This recovered transcript has no timing. Save it as text, Markdown or Word.',
 		clear: 'Clear',
 		confirmClear: 'Discard unsaved lines?',
 		savedTo: 'Saved to',
