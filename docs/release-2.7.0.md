@@ -12,7 +12,7 @@ on 23 December 2026. Saved setups, profiles and transcripts carry over unchanged
 | **Windows 11**, Intel or AMD | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) | [Installer](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_x64-setup.exe), or the [MSI](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_x64_en-US.msi) for a PC you manage |
 | **Windows 11**, ARM (Snapdragon) | [Microsoft Store](https://apps.microsoft.com/detail/9PFB8LR3RR9X) | None: both installers are made for Intel and AMD |
 | **macOS 15 or later**, Apple silicon | [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754), or `brew install --cask fmadore/tap/live-translation` | [Disk image](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_aarch64.dmg), signed and notarised |
-| **Linux**, x64 | | [.deb](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_amd64.deb) for Debian and Ubuntu, [.rpm](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_x86_64.rpm) for Fedora, or for any other distribution, openSUSE included, the [AppImage](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_amd64.AppImage) |
+| **Linux**, x64 | | [.deb](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_amd64.deb) for Debian and Ubuntu, [.rpm](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_x86_64.rpm) for Fedora and openSUSE, or the [AppImage](https://github.com/fmadore/Live-translation/releases/download/v2.7.0/Live.Translation_2.7.0_amd64.AppImage) |
 
 The two stores offer a new version once they have approved it, some days after this page. The Windows
 installers and the Linux packages are not signed, so Windows shows a warning first:
@@ -42,6 +42,9 @@ them. They are not for installing: Windows refuses them.
 - A speaker who does not pause gets a new line every two or three sentences with Mistral and OpenAI.
 - With Whisper or Cohere on the computer, a caption stays until the next one comes, and a sentence is
   cut in two less often.
+- With filler words hidden, an *um* on its own no longer takes the caption before it off the screen.
+- A full stop that a cloud service sends late is no longer a caption of its own, and the next sentence
+  keeps its original.
 - **Windows:** showing hidden captions again no longer takes the keyboard from the slides, and the last
   words before a call goes quiet are captioned at once.
 - **macOS and Linux:** rows are no longer cut in half, in the first caption or in *Stable reading*.
