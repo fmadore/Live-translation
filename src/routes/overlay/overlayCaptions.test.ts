@@ -195,6 +195,18 @@ describe('overlay captions', () => {
 		c.dispose();
 	});
 
+	it('bounds the Stable context of a language that only another display shows', () => {
+		const c = createOverlayCaptions({ ...fit, layout: 'stable' });
+		c.setOnly(0);
+		const sentence = 'Dies ist ein Satz, der auf dem anderen Bildschirm steht.';
+		for (let turn = 1; turn <= 1000; turn++)
+			c.push({ ...caption('system', turn, `${sentence} ${turn}`), lane: 1 });
+		c.setOnly(undefined);
+		expect(c.lines[0].lead.length).toBeLessThanOrEqual(CAPTION_TAIL_CHARS);
+		expect(c.lines[0].lead.endsWith(`${sentence} 999`)).toBe(true);
+		c.dispose();
+	});
+
 	it('cleans Stable context once as turns join it, so a later toggle only affects new turns', () => {
 		const c = createOverlayCaptions({ ...fit, layout: 'stable', hideFillers: true });
 		c.push(caption('system', 1, 'Um, first.'));
@@ -260,6 +272,16 @@ describe('overlay captions', () => {
 		expect(c.lines[0].text).toBe('On verra demain');
 		c.push(caption('system', 1, 'On verra, bah.'));
 		expect(c.lines[0].text).toBe('On verra.');
+		c.dispose();
+	});
+
+	it('shows no row for a turn of nothing but hidden words, unless there is text before it', () => {
+		const c = createOverlayCaptions({ ...fit, hideFillers: true });
+		c.push(caption('system', 1, 'Um.'));
+		expect(c.lines).toEqual([]);
+		c.push(caption('system', 2, 'We begin.'));
+		c.push(caption('system', 3, 'Um.'));
+		expect(c.lines[0]).toMatchObject({ lead: 'We begin.', text: '' });
 		c.dispose();
 	});
 

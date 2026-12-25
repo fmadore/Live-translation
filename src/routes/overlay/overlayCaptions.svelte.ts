@@ -98,6 +98,9 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 	 *  applies to new turns rather than re-wrapping every line already read. */
 	function joinHistory(track: Track, turn: string): string {
 		if (layout !== 'stable') return appendCaptionHistory(history[track] ?? '', turn);
+		// Shown on another display, it has no line here to trim it, and no line here to move.
+		if (only !== undefined && trackLane(track) !== only)
+			return appendCaptionHistory(history[track] ?? '', clean(turn));
 		return `${history[track] ?? ''} ${clean(turn)}`;
 	}
 
@@ -224,6 +227,9 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 		trackLines
 			.flatMap((line) => line() ?? [])
 			.filter((line) => only === undefined || line.lane === only)
+			// A turn with nothing to read yet, or only words that are hidden, takes no room: the
+			// window paints its scrim behind any row.
+			.filter((line) => line.lead || line.text || line.original)
 	);
 
 	function clearAll() {
