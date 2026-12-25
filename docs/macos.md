@@ -90,7 +90,9 @@ those runs, not a real meeting.
 - **Export keeps its atomic write.** The Save panel replaces Windows' Save As through the same
   crate (rfd). Inside the App Sandbox the panel grants the chosen file and nothing beside it, so
   the staging file cannot be made in that folder; only then is the file written in place
-  (`export::write_export`). Outside the sandbox nothing changes.
+  (`export::write_export`). The sandboxed app cannot see the folder of the last export or the
+  user's Documents either, so there the panel opens where macOS remembers it (**not tried on a Mac
+  yet**). Outside the sandbox nothing changes.
 - **⌘Q is the app's own Quit.** The application menu (`app_menu.rs`) is Tauri's default one,
   kept for its Edit shortcuts (⌘V to paste a key), with Quit replaced by one that runs the
   tray's Quit: the system's would end the process at once, without stopping the session cleanly
@@ -308,7 +310,8 @@ start `Live Translation (sandbox).app` from Terminal the same way, logging to
 - [ ] Cohere: the helper starts inside the sandbox it inherits and captions the same recording.
 - [ ] Cloud provider over the network; the key saved and read back from the Keychain.
 - [ ] Export to `~/Documents` and to a new folder; replacing an existing file works. Note
-      whether the log says the write fell back to writing in place.
+      whether the log says the write fell back to writing in place. The next export, and the one
+      after a restart, opens in the folder of the last one, never in the app's container.
 - [ ] Links open in Safari; the support link (Buy Me a Coffee) is absent from Settings and the
       start screen, as in the store build.
 - [ ] One application, as in Part A: does the tap work for a single app inside the sandbox?

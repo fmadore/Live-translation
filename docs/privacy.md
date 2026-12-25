@@ -1,6 +1,9 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 24 December 2026 (a visit to [the website](#the-website) now reaches nobody but
+**Effective date:** 25 December 2026 (from 2.7.0, the Mac App Store version no longer keeps the folder
+of your last export: the save dialog of macOS remembers it instead. Nothing else has changed)
+
+Previous version: 24 December 2026 (a visit to [the website](#the-website) now reaches nobody but
 GitHub, which hosts it: its home page no longer loads badges from Microsoft and Apple, nor asks
 GitHub for the latest release. The app is unchanged)
 
@@ -271,8 +274,9 @@ The app stores ordinary interface preferences locally on your device:
   whether history or crash recovery is enabled, the state of
   [the new-version check](#new-version-check-copies-installed-from-github) on GitHub installs, whether a
   running session opens on Live or Transcript, whether closing the window keeps the app in the notification
-  area (or macOS menu bar), whether system-wide shortcuts are enabled, the last export folder and format, and
-  whether system capture listens to an output device or a single application.
+  area (or macOS menu bar), whether system-wide shortcuts are enabled, the format of the last export and its
+  folder (in the Mac App Store version, macOS remembers the folder instead), and whether system capture
+  listens to an output device or a single application.
 
 Selected application process identities are never saved (choose the application again after
 relaunch), and Zoom caption links are never stored. Named meeting profiles save your setup
