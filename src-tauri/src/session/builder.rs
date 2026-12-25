@@ -5,9 +5,10 @@
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
+use futures_util::future::join_all;
 use tauri::AppHandle;
 use tauri::async_runtime::JoinHandle as AsyncJoinHandle;
-use tokio::sync::mpsc::{Receiver, Sender, channel, error::TrySendError};
+use tokio::sync::mpsc::{Receiver, Sender, channel};
 use tokio_util::sync::CancellationToken;
 
 use super::capture::{report_source_failure, source_failure, unless_stopped};
@@ -37,26 +38,20 @@ async fn relay_audio(
     source: CancellationToken,
 ) {
     let _stop_capture = source.clone().drop_guard();
+    // Watched, not learnt from the next chunk: system audio brings none while nothing plays.
+    let every_client_gone = join_all(outputs.iter().map(Sender::closed));
+    tokio::pin!(every_client_gone);
     while let Some(chunk) = tokio::select! {
         _ = source.cancelled() => None,
+        _ = &mut every_client_gone => None,
         chunk = input.recv() => chunk,
     } {
-        let Some((last, rest)) = outputs.split_last() else {
-            break;
-        };
-        let accepts = |output: &Sender<AudioChunk>, chunk| {
-            !matches!(output.try_send(chunk), Err(TrySendError::Closed(_)))
-        };
         // The last output takes the chunk itself; only the ones before it need a copy.
-        let mut open = rest
-            .iter()
-            .filter(|output| accepts(output, chunk.clone()))
-            .count();
-        if accepts(last, chunk) {
-            open += 1;
-        }
-        if open == 0 {
-            break;
+        if let Some((last, rest)) = outputs.split_last() {
+            for output in rest {
+                let _ = output.try_send(chunk.clone());
+            }
+            let _ = last.try_send(chunk);
         }
     }
 }
@@ -523,9 +518,8 @@ mod tests {
         assert_eq!(first.recv().await.unwrap().pcm_le, [2]);
         assert!(!source.is_cancelled(), "one language is still captioning");
 
-        // The last client gone: the relay ends and stops the capture.
+        // The last client gone, and nothing playing: the relay ends and stops the capture.
         drop(first);
-        input_tx.send(chunk(3)).await.unwrap();
         tokio::time::timeout(Duration::from_secs(1), relay)
             .await
             .unwrap()
