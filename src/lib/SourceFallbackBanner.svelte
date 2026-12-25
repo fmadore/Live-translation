@@ -69,7 +69,7 @@
 	);
 </script>
 
-<section class="source-fallback" class:ended={anyEnded} aria-label={$t.fallback.region}>
+<section class={['source-fallback', anyEnded && 'ended']} aria-label={$t.fallback.region}>
 	{#each messages as message (message)}
 		<p class="message">{message}</p>
 	{/each}

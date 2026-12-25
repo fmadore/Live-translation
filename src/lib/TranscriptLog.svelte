@@ -276,11 +276,10 @@
 {#if items.length || pending.length}
 	<!-- Jump to latest floats over the log's foot rather than taking a row under it, so
 	     scrolling up never pushes the rest of the panel down. -->
-	<div class="log-frame" class:reader>
+	<div class={['log-frame', reader && 'reader']}>
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (Scrollable transcript needs keyboard scrolling, a focus target after Jump to latest, and Ctrl+A that selects only the log.) -->
 		<div
-			class="log-scroll"
-			class:reader
+			class={['log-scroll', reader && 'reader']}
 			id={logId}
 			role="region"
 			aria-label={$t.transcript.heading}

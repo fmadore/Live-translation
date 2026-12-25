@@ -153,7 +153,7 @@
 			<Preference label={$t.recording.translate} bind:checked={choice.translate} />
 		{/if}
 		{#if onScreen}
-			<p class="note" class:warn={$transcriptDirty} role="status">
+			<p class={['note', $transcriptDirty && 'warn']} role="status">
 				{$transcriptDirty ? $t.recording.unsaved : $t.recording.replaces}
 			</p>
 		{/if}

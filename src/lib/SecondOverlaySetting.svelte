@@ -29,7 +29,7 @@
 />
 {#if $secondOverlay}
 	{#if languages}
-		{@const [one, two] = languages}
+		{const [one, two] = $derived(languages)}
 		<Field label={$t.secondOverlay.languages}>
 			<Select
 				value={$secondOverlayLanguages}

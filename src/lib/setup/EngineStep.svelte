@@ -30,17 +30,17 @@
 	</div>
 	<div class="engines">
 		{#each modeProviders as id (id)}
-			{@const p = PROVIDER_META[id]}
-			{@const rate = rateParts(p, $t)}
+			{const p = $derived(PROVIDER_META[id])}
+			{const rate = $derived(rateParts(p, $t))}
 			<!-- Whisper on a processor it was not built for stays listed, so the operator learns
 			     why it is missing, but cannot be chosen. -->
-			{@const refused = isLocalWhisper(id) && preflight.whisperRefused}
+			{const refused = $derived(isLocalWhisper(id) && preflight.whisperRefused)}
 			<!-- The model id breaks only between its words (`modelIdParts`). -->
-			{@const model = modelIdParts(modelLabel(p, $t))}
-			{@const chosen = $options.provider === id}
+			{const model = $derived(modelIdParts(modelLabel(p, $t)))}
+			{const chosen = $derived($options.provider === id)}
 			<!-- One line each until chosen, so five engines leave the next step in view. What limits
 			     an engine — a paid plan, English only — stays: it decides the choice. -->
-			{@const detailed = chosen || id === 'whisper-translate'}
+			{const detailed = $derived(chosen || id === 'whisper-translate')}
 			<button
 				class="engine ui-card"
 				disabled={locked || refused}
@@ -50,7 +50,7 @@
 			>
 				<span class="engine-body">
 					<span class="engine-name">{$t.provider.vendor[id]}</span>
-					{#if detailed}<span class="engine-model" class:id={model.length > 1}>
+					{#if detailed}<span class={['engine-model', model.length > 1 && 'id']}>
 							{#if model.length > 1}{#each model as part, i (i)}{#if i}<wbr />{/if}<span
 										class="model-part"
 									>

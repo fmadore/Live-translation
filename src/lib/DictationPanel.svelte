@@ -77,14 +77,12 @@
 {:else if result}
 	<section
 		bind:this={resultEl}
-		class="panel result"
-		class:copied={result.copied}
-		class:warn={!result.copied}
+		class={['panel result', result.copied ? 'copied' : 'warn']}
 		aria-label={$t.dictation.kicker}
 	>
 		<div class="head">
 			<span class="kicker">{$t.dictation.kicker}</span>
-			<span class="outcome" class:ok={result.copied} class:bad={!result.copied} aria-hidden="true">
+			<span class={['outcome', result.copied ? 'ok' : 'bad']} aria-hidden="true">
 				{#if result.copied}
 					{$t.dictation.copied}
 				{:else if result.error}

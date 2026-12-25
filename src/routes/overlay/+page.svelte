@@ -314,10 +314,12 @@
 
 <div
 	bind:this={stage}
-	class="stage"
-	class:interactive={placement.interactive}
-	class:stable={layout === 'stable'}
-	class:fit={layout !== 'compact'}
+	class={[
+		'stage',
+		placement.interactive && 'interactive',
+		layout === 'stable' && 'stable',
+		layout !== 'compact' && 'fit'
+	]}
 	style="--row-gap: {rowFit.gap}px; --speaker-gap: {rowFit.speakerGap}px; --side-pad: {sidePadding}px; --top-pad: {topPadding}px; --bottom-pad: {bottomPadding}px; --fs: {rowFont}px; --original-scale: {ORIGINAL_SCALE}; --measure: {captions.width}ch; --caption-face: {captionFaceStack(
 		captionFace
 	)}; {paletteVars}"
@@ -350,9 +352,7 @@
 			     width of the labels beside them. The labels are interface-language text and inherit
 			     `<html lang>`, which is the interface language. Correct as it is. -->
 			<div
-				class="speakers"
-				class:named={showSpeakers}
-				class:coded={showCodes}
+				class={['speakers', showSpeakers && 'named', showCodes && 'coded']}
 				style:--labels={Number(showSpeakers) + Number(showCodes)}
 			>
 				{#each speakers as speaker (speaker.origin)}

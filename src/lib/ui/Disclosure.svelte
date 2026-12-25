@@ -21,7 +21,7 @@
 	const panelId = $props.id();
 </script>
 
-<div class="ui-disclosure" class:open>
+<div class={['ui-disclosure', open && 'open']}>
 	<button
 		type="button"
 		class="ui-disclosure-toggle"

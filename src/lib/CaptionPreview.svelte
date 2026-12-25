@@ -38,7 +38,7 @@
 		{#each ['bright', 'dark'] as background (background)}
 			<div class="slide">
 				<p class="hint">{background === 'bright' ? $t.usability.bright : $t.usability.dark}</p>
-				<div class="preview" class:bright={background === 'bright'} style={vars}>
+				<div class={['preview', background === 'bright' && 'bright']} style={vars}>
 					<div
 						class="sample"
 						style:font-family={captionFaceStack($overlayCaptionFace)}

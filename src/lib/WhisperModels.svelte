@@ -77,7 +77,7 @@
 	<!-- A live region, so it says the model's state and nothing that ticks: the percentage is
 	     the progress bar's, in the checklist. That a model is missing is on screen there too, in
 	     amber beside its download, so here it is only announced. -->
-	<p class="hint" class:sr-only={!model?.installed && !model?.downloading} role="status">
+	<p class={['hint', !model?.installed && !model?.downloading && 'sr-only']} role="status">
 		{model?.downloading
 			? $t.whisper.downloading
 			: model?.installed

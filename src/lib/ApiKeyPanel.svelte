@@ -184,7 +184,7 @@
 </script>
 
 {#if unreadable && !editing}
-	{@const reason = unreadable}
+	{const reason = $derived(unreadable)}
 	<ChecklistRow status="wait" warn tag={$t.preflight.required} title={$t.key.title(keyName)}>
 		{#snippet description()}<span role="alert">{describeError(reason, $t)}</span>{/snippet}
 		{#snippet action()}
@@ -229,7 +229,7 @@
 		{/snippet}
 	</ChecklistRow>
 	{#if removing}
-		{@const target = removing}
+		{const target = $derived(removing)}
 		<ModalPrompt
 			title={$t.key.removePrompt.title(providerKeyName(target))}
 			onDismiss={() => (removing = null)}

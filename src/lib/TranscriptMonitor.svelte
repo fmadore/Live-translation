@@ -74,7 +74,7 @@
 	const showOriginal = $derived(reader && bilingual && $exportOriginal);
 </script>
 
-<section class="monitor" class:reader>
+<section class={['monitor', reader && 'reader']}>
 	<TranscriptActions
 		{transcript}
 		markers={$markers}

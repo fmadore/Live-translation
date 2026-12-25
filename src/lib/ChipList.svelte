@@ -137,7 +137,7 @@
 	{#if items.length && !shown.length}
 		<p class="note">{search?.noMatch}</p>
 	{:else if items.length}
-		<ul bind:this={chips} class:long aria-labelledby="{id}-heading">
+		<ul bind:this={chips} class={{ long }} aria-labelledby="{id}-heading">
 			{#each shown as item, index (item.toLowerCase())}
 				<li>
 					<ToolButton

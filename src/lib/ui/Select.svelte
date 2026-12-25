@@ -11,7 +11,7 @@
 	} = $props();
 </script>
 
-<span class="ui-select" class:compact>
+<span class={['ui-select', compact && 'compact']}>
 	<select bind:value {...props}>{@render children?.()}</select>
 	<svg
 		width="0.75rem"

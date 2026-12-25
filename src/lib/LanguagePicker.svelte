@@ -181,7 +181,7 @@
 	</span>
 	<!-- Kept in the DOM so `aria-describedby` always resolves for screen readers, and shown
 	     visually only while the list is open so two pickers do not repeat the same help text. -->
-	<p class="hint" class:sr-only={!open} id={`${id}-help`}>{$t.language.searchHint}</p>
+	<p class={['hint', !open && 'sr-only']} id={`${id}-help`}>{$t.language.searchHint}</p>
 	<!-- Both statuses stay in the DOM and only their text changes: a live region inserted
 	     together with its text is often missed. Empty, they take no room (`.live-slot`). -->
 	<p class="error live-slot" id={`${id}-error`} role="status">
@@ -193,8 +193,7 @@
 			<div role="listbox" id={`${id}-list`} aria-label={label ?? $t.usability.language}>
 				{#if noneRow}
 					<div
-						class="option"
-						class:active={active === NONE}
+						class={['option', active === NONE && 'active']}
 						style:grid-row={1}
 						id={optionId(NONE)}
 						role="option"
@@ -216,9 +215,7 @@
 						</div>
 					{/if}
 					<div
-						class="option"
-						class:active={active === row.code}
-						class:unsupported={!row.supported}
+						class={['option', active === row.code && 'active', !row.supported && 'unsupported']}
 						style:grid-row={gridRow(i)}
 						id={optionId(row.code)}
 						role="option"

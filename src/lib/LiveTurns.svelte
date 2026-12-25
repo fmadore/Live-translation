@@ -94,8 +94,7 @@
 							<span class="turn-language">{displayLanguageName(line.language, $locale)}</span>
 						{/if}
 						<p
-							class="turn-caption"
-							class:live={!line.caption.final}
+							class={['turn-caption', !line.caption.final && 'live']}
 							lang={line.language ?? ''}
 							dir={captionDirection(line.language)}
 						>
