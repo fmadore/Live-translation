@@ -726,7 +726,7 @@ fn handle_socket_message<P: RealtimeProtocol, E: Events>(
     message: Message,
     acc: &mut TurnAccumulator,
 ) -> MessageOutcome {
-    let outcome = match message {
+    let mut outcome = match message {
         Message::Text(text) => proto.handle_message(&text, acc),
         // Parsed in place: Gemini sends its JSON as binary frames, and Live Translate's carry
         // the (discarded) output audio, so copying each frame first was the larger cost.
@@ -760,7 +760,7 @@ fn handle_socket_message<P: RealtimeProtocol, E: Events>(
             audio_seconds: usage.audio_seconds,
         });
     }
-    apply_caption::<P>(outcome.caption, acc, |acc, final_| {
+    apply_caption::<P>(&mut outcome, acc, |acc, final_| {
         emit_caption(events, proto.origin(), acc, final_);
     });
     outcome

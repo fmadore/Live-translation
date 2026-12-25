@@ -387,6 +387,73 @@ async fn a_full_stop_that_comes_late_is_not_a_line() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
+/// What `provider`'s server sends as it hears `words`, before it translates them.
+fn original(provider: Provider, words: &str) -> String {
+    match provider {
+        Provider::Gemini => {
+            format!(r#"{{"serverContent":{{"inputTranscription":{{"text":"{words}"}}}}}}"#)
+        }
+        Provider::OpenAi => {
+            format!(r#"{{"type":"session.input_transcript.delta","delta":"{words}"}}"#)
+        }
+        Provider::Qwen => format!(
+            r#"{{"type":"conversation.item.input_audio_transcription.delta","delta":"{words}"}}"#
+        ),
+        _ => panic!("{provider:?} sends no original speech"),
+    }
+}
+
+/// Nor does it end the next line, whose original speech comes seconds before its translation: heard
+/// before the full stop or just after it, the next sentence was captioned without its original.
+#[tokio::test(start_paused = true)]
+async fn a_full_stop_that_comes_late_leaves_the_next_sentence_its_original() {
+    tick_clock();
+    let mut wrong = Vec::new();
+    for provider in [Provider::Gemini, Provider::OpenAi, Provider::Qwen] {
+        for heard_first in [true, false] {
+            let mut engine = connect(provider).await;
+            engine
+                .reply(&original(provider, "Merci d'être venus"))
+                .await;
+            engine
+                .reply(&hears(provider, "", "Thank you for coming"))
+                .await;
+            sleep(Duration::from_secs(4)).await;
+            let mut next = [
+                hears(provider, "", "."),
+                original(provider, "Passons à la suite"),
+            ];
+            if heard_first {
+                next.reverse();
+            }
+            for message in &next {
+                engine.reply(message).await;
+                sleep(Duration::from_millis(200)).await;
+            }
+            sleep(Duration::from_secs(2)).await;
+            engine.reply(&hears(provider, "", "Let us move on")).await;
+            sleep(Duration::from_secs(4)).await;
+            let reports = unread(&mut engine.client.reports);
+            let lines: Vec<_> = reports
+                .iter()
+                .filter_map(|report| Some((report.turn_id, report.line()?, &*report.source_text)))
+                .collect();
+            if lines
+                != [
+                    (0, "Thank you for coming", "Merci d'être venus"),
+                    (1, "Let us move on", "Passons à la suite"),
+                ]
+            {
+                wrong.push(format!(
+                    "{provider:?}, heard first: {heard_first}: {lines:?}"
+                ));
+            }
+            engine.client.cancel.cancel();
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 /// A speaker who does not pause gets a line for every few sentences, whatever the engine closes
 /// its lines on: a minute of it used to be one line. Only from an engine that is done with the
 /// text, though. One that may still revise it closes its own.

@@ -72,9 +72,9 @@ impl<P: RealtimeProtocol> Harness<P> {
 
     /// One server frame, through the same caption path as `handle_socket_message`.
     pub fn send(&mut self, frame: &str) -> MessageOutcome {
-        let outcome = self.proto.handle_message(frame, &mut self.acc);
+        let mut outcome = self.proto.handle_message(frame, &mut self.acc);
         let captions = &mut self.captions;
-        apply_caption::<P>(outcome.caption, &mut self.acc, |acc, final_| {
+        apply_caption::<P>(&mut outcome, &mut self.acc, |acc, final_| {
             captions.push(Emitted::of(acc, final_));
         });
         outcome
