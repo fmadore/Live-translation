@@ -300,6 +300,11 @@ own, so one can be moved while the other captions. With Mutter as a Wayland comp
 monitors, both were in place under XWayland; without XWayland, the desktop puts both where it likes,
 as it does the first alone.
 
+On 25 December 2026, under Openbox with virtual displays, the second overlay's display was unplugged
+while that overlay was being moved, and the window was put on the display that was left, as Windows and
+macOS do. The overlay went, and came back in its place with the display. A third display, plugged in
+while it was being moved, left it where it was.
+
 ## Still to do
 
 - The checklist items not run above: the keys, Wayland, the AppImage, History export, and a
