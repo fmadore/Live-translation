@@ -233,20 +233,7 @@ export function applyStatus(u: StatusUpdate & Partial<Pick<RunStatus, 'elapsedMs
 		});
 		// The first active source starts the run, and one continued by another engine resumes a
 		// held run.
-		if (isActive(u.state)) {
-			const { startedAt } = get(run);
-			const start =
-				u.elapsedMs === undefined ? (startedAt ?? Date.now()) : Date.now() - u.elapsedMs;
-			// The record was opened as Start was pressed.
-			if (startedAt === null) sessionHistory.started(new Date(start));
-			run.update((current) => ({
-				...current,
-				phase: 'running',
-				startedAt: start,
-				endedAt: null,
-				failed: false
-			}));
-		}
+		if (isActive(u.state)) runs(u.elapsedMs);
 		for (const track of tracks) noteConnection(track, known[track], u.state);
 		noteBilling(tracks, u.state);
 		// Per source, as the activity row reads it: a second caption language back from a
@@ -274,6 +261,21 @@ export function applyStatus(u: StatusUpdate & Partial<Pick<RunStatus, 'elapsedMs
 	) {
 		statusMessage.set('');
 	}
+}
+
+/** The run has a source at work, `elapsedMs` into it when the core said. */
+function runs(elapsedMs: number | undefined) {
+	const { startedAt } = get(run);
+	const start = elapsedMs === undefined ? (startedAt ?? Date.now()) : Date.now() - elapsedMs;
+	// The record was opened as Start was pressed.
+	if (startedAt === null) sessionHistory.started(new Date(start));
+	run.update((current) => ({
+		...current,
+		phase: 'running',
+		startedAt: start,
+		endedAt: null,
+		failed: false
+	}));
 }
 
 /** Whether every source of the run has ended. One that has yet to report has not: the other can
@@ -348,8 +350,11 @@ export function beginSession(sessionOptions = get(options), elapsedMs = 0) {
 /** Take up the run the core went on with while this window was reloaded. The caller applies its
  *  statuses, which bring each source's state and the clock. Its captions so far, and what its
  *  engine reported of the cost, are gone from here. */
-export function resumeRun({ run: number, elapsedMs, options: started, paused }: CurrentRun) {
-	beginSession(started, elapsedMs);
-	noteNumber(number);
-	pauseRequested.set(paused);
+export function resumeRun(current: CurrentRun) {
+	beginSession(current.options, current.elapsedMs);
+	noteNumber(current.run);
+	pauseRequested.set(current.paused);
+	// Its sources have been at work, even if they have all ended since: another engine can still
+	// continue it then, as it could in the window that saw them end.
+	if (current.statuses.length) runs(current.elapsedMs);
 }

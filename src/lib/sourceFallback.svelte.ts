@@ -238,6 +238,9 @@ export function createSourceFallback({ switchEngine, context }: SourceFallbackDe
 		let continued = false;
 		try {
 			for (const origin of waiting) {
+				// It may have come back while the one before it was switched, which a model's load
+				// draws out.
+				if (!ended.includes(origin) && !reconnecting.includes(origin)) continue;
 				const from = get(trackEngines)[origin] ?? setup.provider;
 				const request: SourceSwitch = {
 					origin,

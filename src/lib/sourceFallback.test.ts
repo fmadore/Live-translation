@@ -229,6 +229,28 @@ describe('the fallback controller', () => {
 		);
 	});
 
+	it('leaves alone a source that came back while the other was switched', async () => {
+		vi.useFakeTimers();
+		const { fallback, switchEngine, report } = controller();
+		report({ state: 'running', origin: 'system' });
+		report({ state: 'reconnecting', origin: 'system' });
+		vi.advanceTimersByTime(RECONNECT_OFFER_MS);
+		report(stopped('microphone'));
+		expect(fallback.origins).toEqual(['microphone', 'system']);
+		// The model takes seconds to load, and the network returns meanwhile.
+		switchEngine.mockImplementationOnce(async () => {
+			report({ state: 'running', origin: 'system' });
+		});
+		await fallback.proceed();
+		expect(switchEngine.mock.calls.map(([{ origin }]) => origin)).toEqual(['microphone']);
+		expect(describeStatus(get(statusMessage), en, 'en')).toBe(
+			'Room mic continues with offline Whisper.'
+		);
+		// It was not tried, so it is offered the day it does end.
+		report(stopped('system'));
+		expect(fallback.origins).toEqual(['system']);
+	});
+
 	it('removes the offer a refused call leaves, says why, and ends a held run', async () => {
 		const switchEngine = vi.fn(async (_request: SourceSwitch): Promise<unknown> => {
 			throw { id: 'error.sessionFallback', detail: 'the source is still running' };

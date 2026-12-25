@@ -351,7 +351,8 @@ takes the run up as its own (`resumeRun`), with a new history record as old as t
 keeps no captions, so the lines so far come back only from the recovery copy, which is put back
 without asking; a dictation's words so far, the pauses and the cost reported are gone, and the
 estimate counts from the run's start. How far a recording has come is known again from its next
-report.
+report. A run whose sources had all ended is held again while Whisper could continue it (below), and
+stopped otherwise.
 
 ## Concurrency and shutdown
 
