@@ -12,6 +12,7 @@
 use std::collections::VecDeque;
 use std::fs::File;
 use std::io::ErrorKind;
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -43,6 +44,13 @@ const SAMPLES_PER_MS: u64 = RATE as u64 / 1000;
 /// A packet that starts this much later than the sound before it ends follows a hole in the
 /// recording. Less is rounding, or a packet that could not be decoded.
 const GAP_MS: u64 = 250;
+/// The sample rates a recording can have: from the lowest that still carries speech to the highest
+/// recorders have. Another is damage, or made to bring the reader down: at 0 Hz, one sample of the
+/// recording would fill the memory.
+const RATES: RangeInclusive<u32> = 4_000..=384_000;
+/// A thousand hours, longer than any recording: a time beyond it is damage, also in a file that
+/// does not say how long it is.
+const LONGEST_MS: u64 = 1000 * 60 * 60 * 1000;
 /// The longest packet Opus has.
 const OPUS_PACKET_MS: usize = 120;
 /// How long to spend counting a recording whose length its file does not give.
@@ -198,14 +206,19 @@ impl Decoder {
         // Nothing is trimmed: the padding at either end is a few hundredths of a second, while
         // an MP3 without a header is trimmed to a guess at its length, which can cut speech.
         let options = AudioDecoderOptions::default().gapless(false);
-        codecs
+        let decoder = codecs
             .make_audio_decoder(params, &options)
             .or_else(|error| match plain_aac(params) {
                 Some(plain) => codecs.make_audio_decoder(&plain, &options),
                 None => Err(error),
             })
-            .map(Self::Symphonia)
-            .map_err(|error| RecordingError::Unsupported(error.to_string()))
+            .map_err(|error| RecordingError::Unsupported(error.to_string()))?;
+        // The decoder's word for it, not the file's: an MP4 has no room for a rate above 65,535 Hz,
+        // and says 0.
+        if let Some(rate) = decoder.codec_params().sample_rate {
+            possible(rate).map_err(RecordingError::Unsupported)?;
+        }
+        Ok(Self::Symphonia(decoder))
     }
 
     /// Add `packet`'s sound to `mono`, mixed down to one channel. Its rate.
@@ -218,10 +231,11 @@ impl Decoder {
         match self {
             Self::Symphonia(decoder) => {
                 let sound = decoder.decode(packet).map_err(|error| error.to_string())?;
+                let rate = possible(sound.spec().rate())?;
                 scratch.clear();
                 sound.copy_to_vec_interleaved(scratch);
                 downmix_to_mono(scratch, sound.spec().channels().count(), mono);
-                Ok(sound.spec().rate())
+                Ok(rate)
             }
             Self::Opus(decoder) => {
                 let before = mono.len();
@@ -235,6 +249,15 @@ impl Decoder {
                 decoded.map(|_| RATE).map_err(|error| error.to_string())
             }
         }
+    }
+}
+
+/// `rate`, if a recording can have it.
+fn possible(rate: u32) -> Result<u32, String> {
+    if RATES.contains(&rate) {
+        Ok(rate)
+    } else {
+        Err(format!("a sample rate of {rate} Hz"))
     }
 }
 
@@ -304,9 +327,12 @@ impl Sound {
     }
 }
 
-/// `None` for a time before the start: the silence some encoders put ahead of the sound.
+/// `None` for a time before the start, the silence some encoders put ahead of the sound, and for
+/// one no recording reaches.
 fn to_ms(time: Option<Time>) -> Option<u64> {
-    u64::try_from(time?.as_millis()).ok()
+    u64::try_from(time?.as_millis())
+        .ok()
+        .filter(|&ms| ms <= LONGEST_MS)
 }
 
 /// Takes the sound out of a file, from its start to its end.
@@ -441,16 +467,14 @@ impl Reader {
         if let Some((_, resampler)) = &mut self.resampler {
             resampler.process(&self.mono, &mut self.pending);
         }
-        while self.pending.len() >= chunk_samples(RATE) {
-            self.cut(chunk_samples(RATE));
-        }
+        self.cut(self.pending.len() / chunk_samples(RATE) * chunk_samples(RATE));
         Ok(true)
     }
 
     /// Leave a hole where the recording has one, so that what follows keeps its place: sound that
     /// begins after the picture, a call that dropped. A time beyond the end of the file is damage.
     fn move_to(&mut self, start_ms: u64) {
-        let start = start_ms.saturating_mul(SAMPLES_PER_MS);
+        let start = start_ms * SAMPLES_PER_MS;
         let next = self.position + self.pending.len() as u64;
         if start > next + GAP_MS * SAMPLES_PER_MS
             && self.duration_ms.is_none_or(|end| start_ms <= end)
@@ -460,19 +484,19 @@ impl Reader {
         }
     }
 
-    /// Make a piece of the first `samples` of `pending`.
+    /// Make pieces of the first `samples` of `pending`: of 100 ms each, but for the last of them.
     fn cut(&mut self, samples: usize) {
-        if samples == 0 {
-            return;
+        for sound in self.pending[..samples].chunks(chunk_samples(RATE)) {
+            let mut pcm = Vec::with_capacity(sound.len() * 2);
+            f32_to_pcm16_le(sound, &mut pcm);
+            self.ready.push_back(TimedChunk {
+                start_ms: self.position / SAMPLES_PER_MS,
+                pcm,
+            });
+            self.position += sound.len() as u64;
         }
-        let mut pcm = Vec::with_capacity(samples * 2);
-        f32_to_pcm16_le(&self.pending[..samples], &mut pcm);
+        // Once for them all: a packet can hold minutes, and what is left moves each time.
         self.pending.drain(..samples);
-        self.ready.push_back(TimedChunk {
-            start_ms: self.position / SAMPLES_PER_MS,
-            pcm,
-        });
-        self.position += samples as u64;
     }
 
     /// The recording's length, from its last packet: what is left to say when its file does not,
@@ -507,8 +531,26 @@ mod tests {
             .join(file)
     }
 
+    /// `file` with some of its bytes changed, by damage or on purpose.
+    fn altered(file: &str, change: impl FnOnce(&mut Vec<u8>)) -> tempfile::NamedTempFile {
+        let path = sample(file);
+        let mut bytes = std::fs::read(&path).unwrap();
+        change(&mut bytes);
+        let extension = path.extension().unwrap().to_string_lossy();
+        let altered = tempfile::Builder::new()
+            .suffix(&format!(".{extension}"))
+            .tempfile()
+            .unwrap();
+        std::fs::write(altered.path(), bytes).unwrap();
+        altered
+    }
+
     fn read(file: &str) -> Vec<TimedChunk> {
-        let mut reader = Reader::open(&sample(file)).unwrap();
+        read_from(&sample(file))
+    }
+
+    fn read_from(path: &Path) -> Vec<TimedChunk> {
+        let mut reader = Reader::open(path).unwrap();
         let mut pieces = Vec::new();
         while let Some(piece) = reader.next().unwrap() {
             pieces.push(piece);
@@ -612,6 +654,87 @@ mod tests {
                 [id::RECORDING_FORMAT, id::RECORDING_SILENT].contains(&id),
                 "{name}: {id}"
             );
+        }
+    }
+
+    /// At 0 Hz the resampler never came to the end of a sample, and took all the memory there was.
+    #[test]
+    fn a_sample_rate_no_recorder_has_is_refused() {
+        let open = |rate: u32| {
+            let file = altered("telephone.wav", |bytes| {
+                bytes[24..28].copy_from_slice(&rate.to_le_bytes());
+            });
+            RecordingFile::open(file.path().to_path_buf()).map_err(|error| AppError::from(&error))
+        };
+        for rate in [0, 1, 3_999, 384_001, u32::MAX] {
+            assert_eq!(
+                open(rate).unwrap_err().id,
+                id::RECORDING_FORMAT,
+                "{rate} Hz"
+            );
+        }
+        for rate in [4_000, 384_000] {
+            assert!(open(rate).is_ok(), "{rate} Hz");
+        }
+    }
+
+    #[test]
+    fn a_rate_an_mp4_has_no_room_for_is_taken_from_its_sound() {
+        let file = altered("voice-memo.m4a", |bytes| {
+            let entry = bytes.windows(4).position(|name| name == b"mp4a").unwrap();
+            assert_eq!(
+                bytes[entry + 28..entry + 32],
+                (16_000_u32 << 16).to_be_bytes()
+            );
+            bytes[entry + 28..entry + 32].fill(0);
+        });
+        assert_eq!(read_from(file.path()).len(), read("voice-memo.m4a").len());
+    }
+
+    /// Nothing in a file that does not say how long it is contradicts a damaged time.
+    #[test]
+    fn a_time_no_recording_reaches_moves_nothing() {
+        for time in [LONGEST_MS + 1, u64::MAX / 8] {
+            let file = altered("hole.mka", |bytes| {
+                let at = |bytes: &[u8], element: &[u8]| {
+                    bytes
+                        .windows(element.len())
+                        .position(|w| w == element)
+                        .unwrap()
+                };
+                // The length becomes an empty stretch, and the time of the one cluster is written
+                // out in eight bytes, which makes the cluster and the segment seven bytes longer.
+                let length = at(bytes, &[0x44, 0x89, 0x88]);
+                bytes[length..length + 2].copy_from_slice(&[0xEC, 0x89]);
+                let cluster = at(bytes, &[0x1F, 0x43, 0xB6, 0x75]);
+                bytes[cluster + 5] += 7;
+                let begins = cluster + at(&bytes[cluster..], &[0xE7, 0x81, 0x00]);
+                bytes.splice(
+                    begins + 1..begins + 3,
+                    [0x88].into_iter().chain(time.to_be_bytes()),
+                );
+                let segment = at(bytes, &[0x18, 0x53, 0x80, 0x67]);
+                bytes[segment + 11] += 7;
+            });
+            let starts: Vec<u64> = read_from(file.path()).iter().map(|p| p.start_ms).collect();
+            assert_eq!(
+                starts,
+                [0, 100, 200, 300, 400, 500, 600, 700, 800, 900],
+                "{time}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_packet_of_any_length_becomes_pieces_of_a_tenth_of_a_second() {
+        let mut reader = Reader::open(&sample("tone.mp3")).unwrap();
+        reader.pending = vec![0.25; 90 * RATE as usize + 7];
+        reader.cut(90 * RATE as usize);
+        assert_eq!(reader.pending.len(), 7);
+        assert_eq!(reader.position, 90 * u64::from(RATE));
+        assert_eq!(reader.ready.len(), 900);
+        for (piece, place) in reader.ready.iter().zip(0..) {
+            assert_eq!((piece.start_ms, ms(piece)), (place * 100, 100));
         }
     }
 

@@ -41,7 +41,10 @@ pub struct Resampler {
 }
 
 impl Resampler {
+    /// Neither rate can be zero: from 0 Hz, one sample would never be behind it. A panic ends the
+    /// source alone, where a loop without an end takes the app's memory and the app with it.
     pub fn new(in_rate: u32, out_rate: u32) -> Self {
+        assert!(in_rate > 0 && out_rate > 0, "{in_rate} Hz to {out_rate} Hz");
         let taps = if out_rate < in_rate {
             lowpass(in_rate, out_rate)
         } else {
@@ -319,6 +322,12 @@ mod tests {
         let mut output = Vec::new();
         resampler.process(&[0.0, 1.0, 0.0], &mut output);
         assert_eq!(output, vec![0.0, 0.5, 1.0, 0.5]);
+    }
+
+    #[test]
+    #[should_panic(expected = "0 Hz to 16000 Hz")]
+    fn a_rate_of_zero_is_refused() {
+        Resampler::new(0, 16_000);
     }
 
     #[test]
