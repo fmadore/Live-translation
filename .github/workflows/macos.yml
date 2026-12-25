@@ -5,14 +5,15 @@ name: macOS test build
 #
 # - `Live Translation.app` in a disk image: signed ad hoc with the hardened runtime and the
 #   direct build's entitlements (src-tauri/macos/Entitlements.plist), as a Developer ID build
-#   would be. Run on demand with the Developer ID secrets present (the same six Kalamu uses,
-#   listed in docs/macos.md), it is signed with the Developer ID and notarised instead.
+#   would be.
 # - `Live Translation (sandbox).app` in a zip: the same app signed again ad hoc inside the App
 #   Sandbox (src-tauri/macos/Sandbox.plist), the spike for a Mac App Store build. Never
 #   notarised; a runner has no provisioning profile, so it carries no App ID either.
 #
-# Pushes never see signing secrets: they are read only on `workflow_dispatch`, which only people
-# with write access can start, on the branch they choose.
+# Run on demand with *sign* ticked, a second job signs the same build with the Developer ID and has
+# it notarised, as release.yml does for a release: a way to try that without one. It needs the
+# Developer ID secrets (the same six Kalamu uses, listed in docs/macos.md), which the building
+# job never has: only people with write access can start that run, on the branch they choose.
 
 on:
   workflow_dispatch:
@@ -57,8 +58,7 @@ jobs:
   build:
     name: Build, start and upload (Apple silicon)
     runs-on: macos-26
-    # Notarisation can sit in Apple's queue for a long time on a first submission.
-    timeout-minutes: 150
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,8 +72,8 @@ jobs:
         with:
           workspaces: src-tauri
           # As in ci.yml; the shared key keeps this release-profile cache apart from its tests'.
-          # The Mac release builds (release.yml's disk image, app-store.yml's two jobs) make the
-          # same build and restore this cache, saved only here, on main, by that key.
+          # The Mac release builds (release.yml's disk image, app-store.yml's store build) make
+          # the same build and restore this cache, saved only here, on main, by that key.
           prefix-key: whisper-cpu-${{ runner.arch }}-v2
           shared-key: mac-release
           cache-on-failure: true
@@ -86,56 +86,36 @@ jobs:
 
       - run: npm ci
 
-      - name: Check the Developer ID secrets
-        id: signing
-        if: github.event_name == 'workflow_dispatch' && inputs.sign
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          missing=()
-          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY \
-            APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-            [ -n "${!name}" ] || missing+=("$name")
-          done
-          # Without them Tauri would sign ad hoc and skip notarisation with only a warning.
-          if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Missing repository secrets for Developer ID signing: ${missing[*]}."
-            exit 1
-          fi
-
       # The Cohere helper (docs/local-engines.md#cohere-transcribe), a sidecar in
       # src-tauri/binaries/ that tauri.cohere.conf.json declares.
       - name: Build the Cohere helper
         run: node scripts/build-transcribe-helper.mjs aarch64-apple-darwin
 
-      # Without the signing secrets, as in release.yml: build scripts could read them.
       - name: Build the app
         run: npx tauri build --no-bundle --config src-tauri/tauri.cohere.conf.json
 
+      # For `sign`, as release.yml's `macos-build` leaves them. In a tar: an artifact does not keep
+      # a file executable.
+      - name: Pack the app and its helper
+        if: inputs.sign
+        run: >-
+          tar -cf "$RUNNER_TEMP/mac-app-unsigned.tar" -C src-tauri
+          target/release/live-translation binaries/transcribe-helper-aarch64-apple-darwin
+
+      - name: Upload them for the job that signs
+        if: inputs.sign
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-app-unsigned
+          path: ${{ runner.temp }}/mac-app-unsigned.tar
+          retention-days: 7
+          if-no-files-found: error
+
       # `tauri.macos.conf.json` is merged on macOS: app and dmg bundles, the .icns icon, macOS
-      # 15 and later, ad-hoc signing with the hardened runtime. The APPLE_* variables, set only
-      # when signing was asked for and checked above, override the identity and notarise. The
-      # bundler signs the helper the same way.
-      - name: Sign the app and make the disk image
-        env:
-          APPLE_CERTIFICATE: ${{ steps.signing.outcome == 'success' && secrets.APPLE_CERTIFICATE || '' }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ steps.signing.outcome == 'success' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
-          APPLE_SIGNING_IDENTITY: ${{ steps.signing.outcome == 'success' && secrets.APPLE_SIGNING_IDENTITY || '' }}
-          APPLE_ID: ${{ steps.signing.outcome == 'success' && secrets.APPLE_ID || '' }}
-          APPLE_PASSWORD: ${{ steps.signing.outcome == 'success' && secrets.APPLE_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ steps.signing.outcome == 'success' && secrets.APPLE_TEAM_ID || '' }}
-        run: |
-          # Empty variables would still count as set for the bundler.
-          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY \
-            APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-            [ -n "${!name}" ] || unset "$name"
-          done
-          npx tauri bundle --bundles app,dmg --config src-tauri/tauri.cohere.conf.json
+      # 15 and later, ad-hoc signing with the hardened runtime. The bundler signs the helper the
+      # same way.
+      - name: Sign the app ad hoc and make the disk image
+        run: npx tauri bundle --bundles app,dmg --config src-tauri/tauri.cohere.conf.json
 
       - name: Inspect the bundle
         id: bundle
@@ -179,12 +159,6 @@ jobs:
           done
           # The helper starts, finds its input closed and ends cleanly: it runs here.
           "$helper" < /dev/null || { echo "::error::The Cohere helper does not start."; exit 1; }
-
-      - name: Check notarisation and Gatekeeper
-        if: steps.signing.outcome == 'success'
-        run: |
-          xcrun stapler validate "${{ steps.bundle.outputs.app }}"
-          spctl --assess --type execute --verbose=2 "${{ steps.bundle.outputs.app }}"
 
       # The sandbox spike: the same binary, signed again inside the App Sandbox.
       - name: Make the sandboxed variant
@@ -235,3 +209,27 @@ jobs:
           path: ${{ runner.temp }}/artifact/
           retention-days: 14
           if-no-files-found: error
+
+  sign:
+    name: Sign and notarise (Apple silicon)
+    if: github.event_name == 'workflow_dispatch' && inputs.sign
+    needs: build
+    runs-on: macos-26
+    # Notarisation can sit in Apple's queue for a long time on a first submission.
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Sign, notarise, check and start the app
+        uses: ./.github/actions/mac-disk-image
+        with:
+          artifact: live-translation-macos-signed-${{ github.sha }}
+          retention-days: 14
+          certificate: ${{ secrets.APPLE_CERTIFICATE }}
+          certificate-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          signing-identity: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          apple-id: ${{ secrets.APPLE_ID }}
+          apple-password: ${{ secrets.APPLE_PASSWORD }}
+          team-id: ${{ secrets.APPLE_TEAM_ID }}

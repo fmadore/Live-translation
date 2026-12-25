@@ -123,8 +123,8 @@ those runs, not a real meeting.
   beside the shared logic of its feature (`loopback.rs`, `overlay.rs`, `export.rs`,
   `support.rs`); macOS follows the same pattern rather than a new `platform/` layer.
 - **Distribution.** Each GitHub release attaches an Apple silicon disk image signed with the
-  Developer ID, notarised and started once (`release.yml`, job `macos`), and is published only once it is
-  there; its `homebrew` job then points the `live-translation` cask in
+  Developer ID, notarised and started once (`release.yml`, job `macos`, on what `macos-build` made),
+  and is published only once it is there; its `homebrew` job then points the `live-translation` cask in
   [`fmadore/homebrew-tap`](https://github.com/fmadore/homebrew-tap) at that image
   ([Homebrew](#homebrew)). The Mac App Store version is free, like Windows; the trial and unlock proposed in #195
   were dropped on 4 November 2026. It is the only sandboxed build, which the core recognises by
@@ -155,12 +155,16 @@ from it: `Contents/MacOS` should hold both `live-translation` and `transcribe-he
 ## Getting a test build
 
 1. GitHub → **Actions → macOS test build**. Every change to the app on `main` builds one, and
-   **Run workflow** any other branch. For a signed and notarised build, **Run workflow** on the branch
-   with *sign* ticked (needs the secrets below).
+   **Run workflow** any other branch. For a signed and notarised build as well, **Run workflow** on
+   the branch with *sign* ticked (needs the secrets below).
 2. Download the artifact `live-translation-macos-<commit>` (kept 14 days). It holds:
    - `Live Translation_<version>_aarch64.dmg`, the direct app;
    - `Live-Translation-sandbox.zip`, the sandboxed app;
    - `commit.txt`, the commit it was built from.
+
+   With *sign* ticked, `live-translation-macos-signed-<commit>` holds the disk image of the same
+   build signed with the Developer ID and notarised, made the way a release makes its own: the way
+   to try a change to the signing without a release.
 3. Copy it to the Mac. From Windows: `scp live-translation-macos-*.zip user@<address>:~/`.
    A file copied this way is not quarantined, so Gatekeeper does not ask; downloaded in Safari,
    an ad-hoc build is refused as "damaged" until it is cleared:
@@ -176,7 +180,9 @@ repository secrets work here (Settings → Secrets and variables → Actions):
 `APPLE_SIGNING_IDENTITY` (`Developer ID Application: Frédérick Madore (3HMSG8WB7K)`),
 `APPLE_ID`, `APPLE_PASSWORD` (an app-specific password) and `APPLE_TEAM_ID`. The test-build workflow
 reads them only when run by hand with *sign* ticked, never on a push, and both it and the
-release stop if one is missing rather than silently sign ad hoc. A signed build keeps its microphone and System Audio
+release stop if one is missing rather than silently sign ad hoc. Each signs in a job of its own
+([`mac-disk-image`](https://github.com/fmadore/Live-translation/blob/main/.github/actions/mac-disk-image/action.yml)), on what another built: npm and Cargo
+packages run their own code while they build, and could read the secrets of their job. A signed build keeps its microphone and System Audio
 Recording permissions and its Keychain access across rebuilds; an ad-hoc build may be asked
 again after each one.
 

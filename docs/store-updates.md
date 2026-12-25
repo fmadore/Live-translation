@@ -62,7 +62,7 @@ X.Y.Z*, that one's number. At the next version, `npm test` lists the pages where
    assets are attached to the release under their exact names. A job that GitHub gave no machine
    (cancelled, with no log; the macOS ones, mostly) needs nothing: *Jobs without a machine*
    ([`rerun.yml`](https://github.com/fmadore/Live-translation/blob/main/.github/workflows/rerun.yml))
-   starts it again, up to five times over about three hours. After that, re-run it by hand. If
+   starts it again, up to eight times over about five hours. After that, re-run it by hand. If
    the version or CI check fails, nothing was built and no
    release exists for the tag, so it can be deleted (`git push origin --delete
    vX.Y.Z` and `git tag -d vX.Y.Z`) and the fixed commit tagged again.

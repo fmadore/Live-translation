@@ -63,5 +63,7 @@ them, verify the download came from the official releases page linked above. See
 The macOS disk image on GitHub Releases is signed with the developer's Apple Developer ID and
 notarised by Apple, with the hardened runtime, so Gatekeeper only asks the usual question about
 an app downloaded from the internet. The release workflow refuses to attach an ad-hoc-signed
-image. Test builds from the *macOS test build* workflow are signed ad hoc and are not for
-general use. The Mac App Store version is signed by Apple. See [`docs/macos.md`](docs/macos.md).
+image. The app is built in one job and signed in another, so that no package's build code runs
+where the signing certificates are. Test builds from the *macOS test build* workflow are signed
+ad hoc and are not for general use. The Mac App Store version is signed by Apple. See
+[`docs/macos.md`](docs/macos.md).
