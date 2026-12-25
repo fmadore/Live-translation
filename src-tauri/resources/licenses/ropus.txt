@@ -1,4 +1,4 @@
-ropus 0.12.18 (https://github.com/0x4D44/ropus), a Rust port of the Opus codec, which decodes the
+ropus 0.13.0 (https://github.com/0x4D44/ropus), a Rust port of the Opus codec, which decodes the
 Opus sound in the audio and video files the app transcribes.
 
 Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic,
