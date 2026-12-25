@@ -9,11 +9,12 @@ import type { Facts } from '../facts';
 import type { GroupId, GuideId } from '../guides';
 
 /** Something the app does. `since` names the version that brings it: until that version is out,
- *  the page says so beside it. */
+ *  the page says so beside it. `later` is a sentence about what a version adds to it. */
 export interface Feature {
 	name: string;
 	text: string;
 	since?: string;
+	later?: { text: string; since: string };
 }
 
 const feature = (name: string, text: string, since?: string): Feature => ({ name, text, since });
@@ -123,10 +124,11 @@ export const en = ({ count, checked, languages }: Facts) => ({
 					'Two languages at once',
 					'One above the other in the same strip. The original can stay underneath in small type, for those who follow the speaker.'
 				),
-				feature(
-					'Names spelled right',
-					'Give the engine your speakers, institutions and technical terms, one by one or as a list of up to 1,000. DeepL follows a glossary from your DeepL account.'
-				),
+				{
+					name: 'Names spelled right',
+					text: 'Give the engine your speakers, institutions and technical terms, one by one or as a list of up to 1,000.',
+					later: { text: 'DeepL follows a glossary from your DeepL account.', since: '2.7.0' }
+				},
 				feature(
 					'Right-to-left scripts',
 					'Arabic, Hebrew, Persian and Urdu are set as they are read, beside a language that runs the other way.'
@@ -190,10 +192,11 @@ export const en = ({ count, checked, languages }: Facts) => ({
 				alt: 'The transcript during a session, with times, a marker named Q&A, the speakers from the room and from the call, and the export options set to a Word document.'
 			},
 			features: [
-				feature(
-					'Word, Markdown, text, SRT, WebVTT',
-					'With or without the times, the original speech and your markers. Word puts two languages side by side.'
-				),
+				{
+					name: 'Word, Markdown, text, SRT, WebVTT',
+					text: 'With or without the times, the original speech and your markers.',
+					later: { text: 'Word puts two languages side by side.', since: '2.7.0' }
+				},
 				feature(
 					'Markers and search',
 					'Mark where a talk or a question begins, and find any word while the session goes on.'

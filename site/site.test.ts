@@ -8,8 +8,10 @@ import { supportsLanguage, TARGET_LANGUAGES } from '../src/lib/languages';
 import { PROVIDER_META, spokenLanguagesOf } from '../src/lib/providers';
 import type { Provider, WhisperModelId } from '../src/lib/types';
 import { homeOf, LANGS, ORIGIN, type Lang } from './config';
-import { TRANSLATORS } from './facts';
+import { en } from './content/en';
+import { facts, TRANSLATORS } from './facts';
 import { GUIDES } from './guides';
+import { home } from './home';
 import { headingId } from './markdown';
 import { changelog } from './pages';
 import { isOut, latestRelease, readRelease } from './release';
@@ -364,12 +366,21 @@ describe('the home pages', () => {
 	});
 
 	it('say from which version a feature is there, until that version is out', () => {
-		const since = (version: string) =>
-			String(render({ version, date: '2026-12-24', files: {} }).get('index.html')).match(
-				/from version 2\.7\.0/g
-			)?.length ?? 0;
-		expect(since('2.6.0')).toBeGreaterThan(0);
-		expect(since('2.7.0')).toBe(0);
+		// The page alone: making the whole site twice opens so many files that it timed out on Windows.
+		const known = facts('en');
+		const page = (version: string) =>
+			home('en', en(known), known, { version, date: '2026-12-24', files: {} });
+		// A feature of its own, and a sentence about one that was there before.
+		expect(page('2.6.0')).toMatch(/<h3>[^<]+ <small>from version 2\.7\.0</);
+		expect(page('2.6.0')).toMatch(/<p>[^<]+ <small>from version 2\.7\.0</);
+		expect(page('2.7.0')).not.toContain('from version 2.7.0');
+	});
+
+	it('say so of the same features in every language', () => {
+		const marked = LANGS.map(
+			(lang) => all.get(homeOf(lang))!.html.match(/<small>[^<]* 2\.7\.0</g)?.length
+		);
+		expect(marked).toEqual(LANGS.map(() => marked[0]));
 	});
 });
 
@@ -459,6 +470,14 @@ describe('the parts of the generator', () => {
 		expect(headingId('What macOS asks: the “first” time')).toBe('what-macos-asks-the-first-time');
 	});
 
+	it('list every version of the table that has a day, those without notes of their own as well', () => {
+		const table = root('docs/release-notes.md');
+		const out = [...table.matchAll(/^\| \[?([\d.]+)\]?[^|]*\| \[/gm)].map(([, version]) => version);
+		expect(out).toContain('1.4.2');
+		const listed = [...changelog(table, null).matchAll(/^## Version ([\d.]+)$/gm)];
+		expect(listed.map(([, version]) => version)).toEqual(out);
+	});
+
 	it('list a version once it is out, with the day GitHub gives until the table has one', () => {
 		const notes = [
 			'| [2.7.0](release-2.7.0.md) | Not yet | Not yet | Not yet | Recordings |',
@@ -470,14 +489,6 @@ describe('the parts of the generator', () => {
 		expect(out).toContain(
 			'## Version 2.6.0\n\n22 December 2026. [Full notes and files](https://example.com/2.6.0)\n\nZoom'
 		);
-	it('list every version of the table that has a day, those without notes of their own as well', () => {
-		const table = root('docs/release-notes.md');
-		const out = [...table.matchAll(/^\| \[?([\d.]+)\]?[^|]*\| \[/gm)].map(([, version]) => version);
-		expect(out).toContain('1.4.2');
-		const listed = [...changelog(table, null).matchAll(/^## Version ([\d.]+)$/gm)];
-		expect(listed.map(([, version]) => version)).toEqual(out);
-	});
-
 	});
 });
 
