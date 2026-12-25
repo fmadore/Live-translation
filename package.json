@@ -17,7 +17,6 @@
 	},
 	"scripts": {
 		"dev": "vite dev",
-		"prepare": "svelte-kit sync || echo ''",
 		"build": "vite build",
 		"preview": "vite preview",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc -p e2e && tsc -p site",
@@ -31,8 +30,8 @@
 		"screenshots:store": "playwright test -c e2e/store.config.ts screenshots.spec",
 		"screenshots:guides": "playwright test -c e2e/store.config.ts guides.spec",
 		"screenshots:website": "playwright test -c e2e/store.config.ts --project website",
-		"site": "node site/build.mjs",
-		"site:dev": "node site/dev.mjs",
+		"site": "svelte-kit sync && node site/build.mjs",
+		"site:dev": "svelte-kit sync && node site/dev.mjs",
 		"test:e2e": "playwright test -c e2e/native.config.ts",
 		"bundle:msix:x64": "node scripts/bundle-msix.mjs x64",
 		"bundle:msix:arm64": "node scripts/bundle-msix.mjs arm64",
