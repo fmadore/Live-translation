@@ -470,6 +470,14 @@ describe('the parts of the generator', () => {
 		expect(out).toContain(
 			'## Version 2.6.0\n\n22 December 2026. [Full notes and files](https://example.com/2.6.0)\n\nZoom'
 		);
+	it('list every version of the table that has a day, those without notes of their own as well', () => {
+		const table = root('docs/release-notes.md');
+		const out = [...table.matchAll(/^\| \[?([\d.]+)\]?[^|]*\| \[/gm)].map(([, version]) => version);
+		expect(out).toContain('1.4.2');
+		const listed = [...changelog(table, null).matchAll(/^## Version ([\d.]+)$/gm)];
+		expect(listed.map(([, version]) => version)).toEqual(out);
+	});
+
 	});
 });
 

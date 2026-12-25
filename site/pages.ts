@@ -221,10 +221,11 @@ function guideList(words: Content): string {
 	});
 }
 
-/** The versions that are out, from the table of docs/release-notes.md, as a page of Markdown. */
+/** The versions that are out, from the table of docs/release-notes.md, as a page of Markdown. The
+ *  oldest have no notes of their own to link to there. */
 export function changelog(notes: string, release: Release | null): string {
 	const rows = notes.matchAll(
-		/^\| \[([\d.]+)\]\([^)]+\) \| (?:\[([^\]]+)\]\(([^)]+)\)|[^|]*) \|[^|]*\|[^|]*\| (.+?) \|$/gm
+		/^\| \[?([\d.]+)(?:\]\([^)]+\))? \| (?:\[([^\]]+)\]\(([^)]+)\)|[^|]*) \|[^|]*\|[^|]*\| (.+?) \|$/gm
 	);
 	const versions = [...rows].flatMap(([, version, date, page, brought]) => {
 		// Between a release and the day the table hears of it, GitHub knows more.
