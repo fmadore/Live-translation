@@ -844,7 +844,10 @@ operator left it (`overlay.second.geometry`, kept like the first one's), else wh
 the bottom of a display the first overlay is not on. With no such display there is no second window,
 and none appears on the main display in place of one unplugged. The window is destroyed then and when
 the setting goes off, not hidden: that gives back its page's memory. The core remembers its last place
-itself, because Windows and macOS move the windows of a display that has gone.
+itself, because Windows and macOS move the windows of a display that has gone. For the same reason an
+overlay that is being moved stays where it is when a display is added, but not when one has gone. A
+new window is hidden until it has its place and lets the mouse through: the system makes it on the main
+display.
 
 **The overlay never takes the keyboard while it is click-through**: slides in full screen would stop
 answering their keys and the clicker. `set_no_activate` is tao's `focusable` flag on every system; on
