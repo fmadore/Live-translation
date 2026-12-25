@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import RecordingDialog from './RecordingDialog.svelte';
+import { exportFormat } from './exportFormat';
 import { setLocale } from './i18n';
 import { createRecordingController } from './recordingController.svelte';
 import { DEFAULT_START_OPTIONS } from './startOptions';
@@ -28,6 +29,7 @@ vi.mock('./tauri', () => ({
 		downloadWhisperModel: vi.fn(async (id: WhisperModelId) => {
 			models = models.map((m) => (m.id === id ? { ...m, installed: true } : m));
 		}),
+		cancelWhisperDownload: vi.fn(async () => {}),
 		saveTranscript: vi.fn(async () => '/home/operator/captions.md')
 	}
 }));
@@ -61,6 +63,8 @@ beforeEach(() => {
 	launch.mockClear();
 	vi.mocked(api.downloadWhisperModel).mockClear();
 	vi.mocked(api.chooseRecording).mockClear();
+	vi.mocked(api.saveTranscript).mockClear();
+	exportFormat.set('markdown');
 	options.set({ ...DEFAULT_START_OPTIONS, provider: 'gemini', mode: 'translate' });
 	models = [model('tiny', false), model('base', true), model('small', false)];
 });
@@ -98,11 +102,13 @@ describe('the recording dialog', () => {
 		const { recording } = await open();
 		const main = button('Transcribe');
 		expect(main).toHaveFocus();
+		expect(main).toHaveAttribute('aria-busy', 'true');
 		await fireEvent.click(main);
 		expect(recording.asked).not.toBeNull();
 
 		whisperModels.set(known);
 		await waitFor(() => expect(main).not.toHaveAttribute('aria-disabled'));
+		expect(main).toHaveAttribute('aria-busy', 'false');
 		expect(main).toHaveFocus();
 		await fireEvent.click(main);
 		expect(launch).toHaveBeenCalledOnce();
@@ -118,6 +124,43 @@ describe('the recording dialog', () => {
 		expect(api.downloadWhisperModel).toHaveBeenCalledExactlyOnceWith('small');
 		await waitFor(() => expect(button('Transcribe')).not.toHaveAttribute('aria-disabled'));
 		expect(button('Transcribe')).toBe(main);
+	});
+
+	it('says why a download failed, where the operator is looking', async () => {
+		await open();
+		const picker = screen.getByRole('combobox', { name: 'Model' });
+		await fireEvent.change(picker, { target: { value: 'small' } });
+		vi.mocked(api.downloadWhisperModel).mockRejectedValueOnce({ id: 'error.whisperNoSpace' });
+		await fireEvent.click(button(/^Download Small/));
+		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('free disk space'));
+		// It was about that model.
+		await fireEvent.change(picker, { target: { value: 'tiny' } });
+		expect(screen.queryByRole('alert')).toBeNull();
+
+		// Not when the operator ended it.
+		let fail = (_: unknown) => {};
+		const ending = new Promise<void>((_, reject) => (fail = reject));
+		vi.mocked(api.downloadWhisperModel).mockReturnValueOnce(ending);
+		models = models.map((m) => ({ ...m, downloading: m.id === 'tiny' }));
+		await fireEvent.click(button(/^Download Tiny/));
+		await fireEvent.click(await screen.findByRole('button', { name: 'Cancel download' }));
+		models = models.map((m) => ({ ...m, downloading: false }));
+		fail({ id: 'error.whisperModel', detail: 'Model download cancelled' });
+		await waitFor(() => expect(button(/^Download Tiny/)).not.toHaveAttribute('aria-disabled'));
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
+
+	it('saves a transcript without times as something other than subtitles', async () => {
+		exportFormat.set('srt');
+		restoreTranscript([{ id: 1, text: 'No times.', sourceText: '', origin: 'microphone' }]);
+		await open();
+		await fireEvent.click(button('Save it first…'));
+		await waitFor(() => expect(get(transcriptDirty)).toBe(false));
+		expect(api.saveTranscript).toHaveBeenCalledExactlyOnceWith(
+			expect.stringContaining('No times.'),
+			expect.stringMatching(/\.md$/)
+		);
+		expect(screen.queryByRole('alert')).toBeNull();
 	});
 
 	it('warns of a transcript that was never saved, and saves it', async () => {

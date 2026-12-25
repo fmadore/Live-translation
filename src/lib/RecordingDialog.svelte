@@ -7,7 +7,7 @@
 	import Select from './ui/Select.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
 	import { asStatus, describeError, type AppError } from './errors';
-	import { exportFormat } from './exportFormat';
+	import { exportFormat, savableFormat } from './exportFormat';
 	import { t } from './i18n';
 	import { proposedChoice, type RecordingChoice } from './recording';
 	import type { RecordingController } from './recordingController.svelte';
@@ -51,18 +51,23 @@
 			: $t.whisper[id];
 	}
 
+	/** Why the save or the download that was asked for here failed. */
+	let failure = $state<string | AppError>('');
 	let saving = $state(false);
-	let saveProblem = $state<string | AppError>('');
 	async function save() {
 		saving = true;
-		saveProblem = '';
+		failure = '';
 		try {
-			await saveTranscriptDocument($exportFormat);
+			await saveTranscriptDocument(savableFormat($exportFormat, $transcript, $markers.length));
 		} catch (error) {
-			saveProblem = asStatus(error);
+			failure = asStatus(error);
 		} finally {
 			saving = false;
 		}
+	}
+	async function download(id: WhisperModelId) {
+		failure = '';
+		await downloadWhisperModel(id, (error) => (failure = error));
 	}
 
 	// One button for whichever step is next, so that focus stays on it from one to the other: as
@@ -82,10 +87,11 @@
 	function proceed() {
 		if (waiting) return;
 		if (problem) void chooseAnother();
-		else if (missing) void downloadWhisperModel(missing.id);
+		else if (missing) void download(missing.id);
 		else void recording.start($state.snapshot(choice));
 	}
 	async function chooseAnother() {
+		failure = '';
 		await recording.choose();
 		await tick();
 		// The button in the file's box goes with it when the next one cannot be read.
@@ -124,7 +130,10 @@
 			<Select
 				value={choice.model}
 				disabled={downloading}
-				onchange={(e) => (choice.model = e.currentTarget.value as WhisperModelId)}
+				onchange={(e) => {
+					choice.model = e.currentTarget.value as WhisperModelId;
+					failure = '';
+				}}
 			>
 				{#each WHISPER_MODELS as id (id)}
 					<option value={id}>{modelText(id)}</option>
@@ -148,8 +157,8 @@
 				{$transcriptDirty ? $t.recording.unsaved : $t.recording.replaces}
 			</p>
 		{/if}
-		{#if saveProblem}
-			<p class="error" role="alert">{describeError(saveProblem, $t)}</p>
+		{#if failure}
+			<p class="error" role="alert">{describeError(failure, $t)}</p>
 		{/if}
 		{#if model?.downloading}
 			<progress
@@ -168,7 +177,7 @@
 				variant="primary"
 				size="lg"
 				aria-disabled={waiting || undefined}
-				aria-busy={problem ? recording.choosing : undefined}
+				aria-busy={problem ? recording.choosing : waiting}
 				onclick={proceed}
 			>
 				{next}
