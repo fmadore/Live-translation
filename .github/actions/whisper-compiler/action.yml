@@ -4,6 +4,13 @@ description: >-
   Ninja on a Windows runner, for the steps after it: CI's Rust and end-to-end jobs and the
   release's Windows builds. Windows only; the other runners keep their own compilers.
 
+outputs:
+  id:
+    description: >-
+      Changes with the compiler the runner has, its folder and version: for a cache key of what it
+      built.
+    value: ${{ steps.compiler.outputs.id }}
+
 runs:
   using: composite
   steps:
@@ -13,6 +20,7 @@ runs:
     # the newer of the two clang-cl wins: the standalone LLVM, or the one inside Visual Studio,
     # which always matches its own library. Its folder goes first on PATH and serves bindgen.
     - name: Configure native Whisper compiler
+      id: compiler
       shell: pwsh
       run: |
         function Get-ClangMajor([string]$dir) {
@@ -51,3 +59,8 @@ runs:
         # that cache, forgets the options whisper-rs-sys passed and fails on its tests folder.
         $version = & (Join-Path $bin 'clang-cl.exe') --version | Select-Object -First 1
         "CMAKE_WHISPER_COMPILER=$bin; $version" >> $env:GITHUB_ENV
+
+        # The same for a key of our own, as a hash: a key takes no comma and few characters.
+        $bytes = [Text.Encoding]::UTF8.GetBytes("$bin; $version")
+        $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+        "id=$($hash.Substring(0, 16).ToLowerInvariant())" >> $env:GITHUB_OUTPUT

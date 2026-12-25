@@ -215,6 +215,7 @@ jobs:
             mesa-vulkan-drivers pulseaudio
 
       - name: Configure native Whisper compiler
+        id: compiler
         if: runner.os == 'Windows'
         uses: ./.github/actions/whisper-compiler
 
@@ -269,10 +270,12 @@ jobs:
       # sources, which a fresh checkout makes newer, so it alone recompiles, in seconds; that is
       # also why rust-cache drops workspace crates' artefacts rather than trusting them.
       # The key's first hash is what whisper-rs-sys does not watch, because its build script does
-      # not rerun when they change: the GGML_* variables (.cargo/config.toml), the compiler
-      # (whisper-compiler), the Vulkan SDK version (vulkan-sdk) and the toolchain. The restore
-      # prefix keeps it, so a change there starts cold rather than from a stale ggml. The second
-      # hash, the lock file and the helper's sources, may fall back to the newest older entry.
+      # not rerun when they change: the GGML_* variables (.cargo/config.toml), how the compiler
+      # is chosen (whisper-compiler), the Vulkan SDK version (vulkan-sdk) and the toolchain. After
+      # it comes the compiler itself, which a new runner image can replace under the same action.
+      # The restore prefix keeps both, so a change there starts cold rather than from a stale
+      # ggml. The last hash, the lock file and the helper's sources, may fall back to the newest
+      # older entry.
       # Only main saves, as for the Rust cache: the 10 GB the repository gets.
       - name: Restore the Whisper Vulkan helper build
         id: wv-cache
@@ -280,9 +283,9 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/wv
-          key: whisper-vulkan-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'rust-toolchain.toml', '.github/actions/vulkan-sdk/action.yml', '.github/actions/whisper-compiler/action.yml') }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/helper-common/**', 'src-tauri/whisper-vulkan/**') }}
+          key: whisper-vulkan-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'rust-toolchain.toml', '.github/actions/vulkan-sdk/action.yml', '.github/actions/whisper-compiler/action.yml') }}-${{ steps.compiler.outputs.id }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/helper-common/**', 'src-tauri/whisper-vulkan/**') }}
           restore-keys: |
-            whisper-vulkan-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'rust-toolchain.toml', '.github/actions/vulkan-sdk/action.yml', '.github/actions/whisper-compiler/action.yml') }}-
+            whisper-vulkan-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'rust-toolchain.toml', '.github/actions/vulkan-sdk/action.yml', '.github/actions/whisper-compiler/action.yml') }}-${{ steps.compiler.outputs.id }}-
 
       # On Windows the helper builds in a short target folder: ggml configures its Vulkan shader
       # generator as a nested CMake project deep inside Cargo's build folder, and under
