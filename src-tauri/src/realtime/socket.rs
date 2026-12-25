@@ -197,6 +197,11 @@ impl Backlog {
         self.chunks.len() == BACKLOG
     }
 
+    /// Whether no audio waits to be sent, here or with the producer.
+    fn is_empty(&self) -> bool {
+        self.chunks.is_empty() && self.audio_rx.is_empty()
+    }
+
     /// Whether the producer has no room left either, so that what is said now is lost. The network
     /// has then carried less than was said for a while, and the captions are as late as they may get.
     fn overflows(&self) -> bool {
@@ -682,7 +687,9 @@ async fn pump<P: RealtimeProtocol, E: Events>(
                 }
             }
 
-            () = &mut quiet => {
+            // Not while speech waits: a send held up for longer than the deadline is a slow
+            // network, not a speaker who stopped.
+            () = &mut quiet, if backlog.is_empty() => {
                 match (sends.due(Instant::now()), &keepalive) {
                     (Due::AudioIdle, _) => {
                         let frames = match proto.on_audio_idle() {
@@ -1172,6 +1179,7 @@ mod tests {
     struct IdleFlush {
         after: Duration,
         flushes: usize,
+        pace: Option<Duration>,
     }
 
     impl RealtimeProtocol for IdleFlush {
@@ -1201,6 +1209,10 @@ mod tests {
             Ok(vec![format!("flush-{}", self.flushes)])
         }
 
+        fn backlog_pace(&self) -> Option<Duration> {
+            self.pace
+        }
+
         fn handle_message(&mut self, _text: &str, _acc: &mut TurnAccumulator) -> MessageOutcome {
             MessageOutcome::default()
         }
@@ -1216,6 +1228,7 @@ mod tests {
         let mut proto = IdleFlush {
             after: Duration::from_millis(60),
             flushes: 0,
+            pace: None,
         };
         let mut acc = TurnAccumulator::new(
             SessionClock::start(),
@@ -1270,6 +1283,48 @@ mod tests {
         let (end, flushes) = runner.await.unwrap();
         assert!(matches!(end, RunEnd::Stopped), "{end:?}");
         assert_eq!(flushes, 2);
+    }
+
+    /// Speech that waits longer than the idle delay, as it does while the network holds up a ping,
+    /// has not stopped: the provider is told so only once all of it is out. The pace stands in for
+    /// the network here, and the last chunk still waits with the producer.
+    #[tokio::test]
+    async fn audio_that_waits_is_sent_before_the_provider_is_told_that_it_stopped() {
+        let (mut conn, mut server) = connected().await;
+        let (events, _reports) = recorder();
+        let (audio, mut backlog) = holding(3);
+        audio.try_send(chunk(4)).unwrap();
+        let cancel = CancellationToken::new();
+        let (_pause_tx, mut pause) = watch::channel(false);
+        let mut proto = IdleFlush {
+            after: Duration::from_millis(20),
+            flushes: 0,
+            pace: Some(Duration::from_millis(60)),
+        };
+        let mut acc = TurnAccumulator::new(
+            SessionClock::start(),
+            0,
+            crate::realtime::TurnCounter::default(),
+        );
+        let io = SocketIo {
+            events: &events,
+            cancel: &cancel,
+            pause: &mut pause,
+            backlog: &mut backlog,
+            handover: false,
+            catch_up: true,
+        };
+        let hearing = async {
+            let mut heard = Vec::new();
+            for _ in 0..5 {
+                heard.push(server.next().await.unwrap().unwrap().into_text().unwrap());
+            }
+            cancel.cancel();
+            heard
+        };
+        let (end, heard) = tokio::join!(stream(io, &mut proto, &mut acc, &mut conn), hearing);
+        assert!(matches!(end, RunEnd::Stopped), "{end:?}");
+        assert_eq!(heard, ["AQ==", "Ag==", "Aw==", "BA==", "flush-1"]);
     }
 
     /// A protocol with `backlog_pace` paces backlog chunks and preserves live chunks arriving
