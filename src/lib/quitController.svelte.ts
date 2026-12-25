@@ -90,6 +90,8 @@ class QuitController {
 	async #beginQuit(fromTray: boolean) {
 		if (this.closePrompt || this.sessionPrompt || this.#answeringClose) return;
 		this.#answeringClose = true;
+		// Quit from the tray, while the explanation of hiding there is up, answers it as well.
+		this.hidePrompt = false;
 		try {
 			// Ending an event's captions is the operator's decision, never a consequence of a
 			// mis-aimed click — so this is asked before anything is stopped.

@@ -162,15 +162,9 @@
 		scrolledTo = '';
 	}
 
-	/** Close find: no highlights, following as before, and focus back where it came from. */
+	/** Close find: following as before, and focus back where it came from. */
 	function closeFind(returnTo: HTMLElement | null) {
 		findOpen = false;
-		query = '';
-		searched = '';
-		matches = [];
-		current = -1;
-		searchedOnce = false;
-		clearHighlights();
 		noteScroll();
 		if (returnTo?.isConnected) returnTo.focus();
 		else logEl?.focus({ preventScroll: true });
@@ -186,6 +180,18 @@
 		highlights()?.delete('transcript-find-current');
 	}
 	$effect(() => clearHighlights);
+
+	// Closed, by its own bar or because the reader it belongs to was left: nothing stays marked in
+	// the log, and find opens empty the next time.
+	$effect(() => {
+		if (findOpen) return;
+		query = '';
+		searched = '';
+		matches = [];
+		current = -1;
+		searchedOnce = false;
+		clearHighlights();
+	});
 
 	/** Where each piece of searchable text is drawn: the text node inside its element. */
 	function textNodes(): Map<string, Text> {

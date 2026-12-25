@@ -32,6 +32,7 @@
 	} = $props();
 
 	const uid = $props.id();
+	const linkId = `${uid}-link`;
 	const hintId = `${uid}-hint`;
 
 	let linkEl = $state<HTMLInputElement | null>(null);
@@ -133,9 +134,11 @@
 		<div class="link">
 			<!-- Masked by default: the link lets anyone post captions to the meeting, and this
 			     screen may be on a projector. An optional toggle lets the operator verify a paste. -->
-			<Field label={$t.zoom.link}>
+			<div class="ui-field">
+				<label for={linkId}>{$t.zoom.link}</label>
 				<div class="link-row">
 					<input
+						id={linkId}
 						bind:this={linkEl}
 						bind:value={zoom.link}
 						type={showLink ? 'text' : 'password'}
@@ -150,14 +153,13 @@
 					<ToolButton
 						variant="ghost"
 						size="sm"
-						aria-pressed={showLink}
 						disabled={active}
 						onclick={() => (showLink = !showLink)}
 					>
 						{showLink ? $t.zoom.hideLink : $t.zoom.showLink}
 					</ToolButton>
 				</div>
-			</Field>
+			</div>
 			<p class="hint" id={hintId}>{$t.zoom.linkHint}</p>
 		</div>
 

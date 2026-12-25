@@ -137,9 +137,16 @@ describe('find in the transcript reader', () => {
 		const log = screen.getByRole('region', { name: 'Transcript' });
 		expect(log.querySelector('mark')).toBeNull();
 		expect(log.textContent).toContain('Budget first, then the Café plan.');
-		// Leaving the reader closes it.
+		// Leaving the reader closes it, with nothing left marked, and it opens empty again.
 		await view.rerender({ reader: false });
 		expect(screen.queryByRole('search')).toBeNull();
+		expect(registry.size).toBe(0);
+		await view.rerender({ reader: true });
+		await view.rerender({ findRequest: 3 });
+		expect(await screen.findByRole('searchbox', { name: 'Find in the transcript' })).toHaveValue(
+			''
+		);
+		expect(registry.has('transcript-find-current')).toBe(false);
 	});
 });
 
