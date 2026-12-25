@@ -51,7 +51,7 @@
 {#each notices as notice (notice.kind)}
 	<!-- The status region above says these; this is their copy for the eye, with what can be
 	     done about them. -->
-	<section class="guard-notice" class:paused={notice.kind === 'idle'}>
+	<section class={['guard-notice', notice.kind === 'idle' && 'paused']}>
 		<p aria-hidden="true">{notice.text}</p>
 		<div class="actions">
 			{#if notice.kind === 'idle'}

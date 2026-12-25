@@ -216,7 +216,7 @@
 		<!-- The whole point of the badge: on screen, a transcript that exists only in memory
 	     looks exactly like one that is on disk. -->
 		{#if hasContent}
-			<span class="state" class:unsaved={$transcriptDirty} data-testid="save-state">
+			<span class={['state', $transcriptDirty && 'unsaved']} data-testid="save-state">
 				{$transcriptDirty ? $t.transcript.unsaved : $t.transcript.saved}
 			</span>
 		{/if}
@@ -284,8 +284,7 @@
 			>
 				{$t.transcript.exportMenu}
 				<svg
-					class="chevron"
-					class:open={exportOpen}
+					class={['chevron', exportOpen && 'open']}
 					width="0.75rem"
 					height="0.75rem"
 					viewBox="0 0 24 24"

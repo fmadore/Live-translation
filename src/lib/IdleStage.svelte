@@ -33,7 +33,7 @@
 <!-- The visible copy of the page's status region, surfaced at the top of the stage so a
      failed audio test or start error is immediately visible without scrolling. -->
 {#if $statusMessage && statusText}
-	{@const settings = captureSettings($statusMessage)}
+	{const settings = $derived(captureSettings($statusMessage))}
 	<div class="status-msg">
 		<p aria-hidden="true">{statusText}</p>
 		{#if settings}<SystemSettingsButton page={settings} size="sm" />{/if}

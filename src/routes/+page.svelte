@@ -460,9 +460,11 @@
 />
 
 <div
-	class="app"
-	class:device-error={device.failed !== null}
-	class:fallback={fallback.offer !== null && $isRunning}
+	class={[
+		'app',
+		device.failed !== null && 'device-error',
+		fallback.offer !== null && $isRunning && 'fallback'
+	]}
 >
 	<OperatorToolbar
 		elapsed={clock.elapsed}
@@ -524,7 +526,7 @@
 		/>
 	{/if}
 
-	<div class="body" class:running={$isRunning}>
+	<div class={['body', $isRunning && 'running']}>
 		<aside class="rail">
 			{#if !$isRunning}
 				<MeetingProfiles
@@ -592,9 +594,7 @@
 			     Start and Stop (review S5): its copy window, whether it is following, and a save
 			     under way all carry over. While a session runs it is the view tabs' panel. -->
 			<div
-				class="stage-panel"
-				class:running={captioning}
-				class:reading
+				class={['stage-panel', captioning && 'running', reading && 'reading']}
 				id="stage-panel"
 				role={captioning ? 'tabpanel' : undefined}
 				aria-labelledby={captioning ? `stage-view-${$stageView}` : undefined}

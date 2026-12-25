@@ -24,7 +24,7 @@
 	const coarse = $derived(Math.round(fill * 10) * 10);
 </script>
 
-<div class="meter" class:bare={labelledby}>
+<div class={['meter', labelledby && 'bare']}>
 	{#if !labelledby}<span class="label" id={labelId}>{label}</span>{/if}
 	<!-- A meter, not a live region: assistive technology reads the level when asked instead of
 	     being told 20 times a second. `aria-valuenow` is rounded to a tenth for the same

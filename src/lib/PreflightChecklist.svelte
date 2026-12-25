@@ -319,7 +319,7 @@
 			<!-- The providers change their rates without notice, and the app's own only changes with
 			     an update: say how old it is, and where to look. -->
 			{#if meta.rateChecked}
-				{@const day = formatDay(meta.rateChecked, $localeTag)}
+				{const day = $derived(formatDay(meta.rateChecked, $localeTag))}
 				<span class="check-rate-date">
 					{meta.priceUrl ? $t.preflight.cost.checked(day) : $t.preflight.cost.unpublished(day)}
 					{#if meta.priceUrl}

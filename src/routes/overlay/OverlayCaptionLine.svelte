@@ -110,8 +110,7 @@
 <div
 	dir={captionDirection(language)}
 	lang={language}
-	class="text-region"
-	class:stable
+	class={['text-region', stable && 'stable']}
 	bind:clientWidth={width}
 	style:max-height="{height}px"
 >
@@ -130,7 +129,7 @@
 		</div>
 	{:else}
 		<!-- prettier-ignore -->
-		<p class="line" lang={language} class:final={!interim} class:muted>{#if prefix}<span class="lead">{prefix}</span>{' '}{/if}{live}{#if interim && fitted}<span class="caret"></span>{/if}</p>
+		<p class={['line', !interim && 'final', muted && 'muted']} lang={language}>{#if prefix}<span class="lead">{prefix}</span>{' '}{/if}{live}{#if interim && fitted}<span class="caret"></span>{/if}</p>
 	{/if}
 </div>
 

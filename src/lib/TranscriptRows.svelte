@@ -58,8 +58,8 @@
 	speech: RowSpeech & { text: string; sourceText: string; startMs?: number },
 	interim: boolean
 )}
-	{@const language = languageOf(speech, interim)}
-	{@const original = showOriginal && (speech.lane ?? 0) === 0 ? speech.sourceText : ''}
+	{const language = $derived(languageOf(speech, interim))}
+	{const original = $derived(showOriginal && (speech.lane ?? 0) === 0 ? speech.sourceText : '')}
 	{#if reader}
 		<span class="time">{speech.startMs === undefined ? '' : markerTime(speech.startMs)}</span>
 	{/if}
@@ -87,7 +87,7 @@
 	</span>
 {/snippet}
 
-<ul class="log" class:reader class:named>
+<ul class={['log', reader && 'reader', named && 'named']}>
 	{#each items as item (item.kind === 'marker' ? `m${item.marker.id}` : item.paragraph.id)}
 		{#if item.kind === 'marker'}
 			<!-- A heading, so a screen reader can move from one talk to the next by heading. -->

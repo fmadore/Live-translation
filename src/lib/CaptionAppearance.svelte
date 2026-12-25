@@ -80,7 +80,7 @@
 	     preferences. -->
 <h2 class="kicker">{heading}</h2>
 {#if !compact}<CaptionPreview part="presets" />{/if}
-<div class="appearance-layout" class:compact>
+<div class={['appearance-layout', compact && 'compact']}>
 	<div class="appearance-controls">
 		<Stepper
 			label={$t.overlayControls.captionSize}
@@ -173,7 +173,7 @@
 		     `docs/accessibility-checks.md` keeps announcements for things worth interrupting a
 		     reader for. It is the description of the controls instead, so it is read on
 		     arrival at the one moment it is worth hearing. -->
-			<p class="contrast" class:warn={!$overlayContrast.passes} id={contrastId}>
+			<p class={['contrast', !$overlayContrast.passes && 'warn']} id={contrastId}>
 				<span class="contrast-ratio">{$t.overlayControls.contrast(contrastReading)}</span>
 				<span class="contrast-note">
 					{$overlayContrast.passes

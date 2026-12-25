@@ -39,7 +39,7 @@
 	} = $props();
 </script>
 
-<div class="check-row" class:pending>
+<div class={['check-row', pending && 'pending']}>
 	{#if status === 'ok'}
 		<span class="mark ok" aria-hidden="true">
 			<svg
@@ -58,7 +58,7 @@
 	{:else if status === 'wait'}
 		<span class="mark wait" aria-hidden="true"><span class="dot"></span></span>
 	{:else}
-		<span class="mark neutral" class:empty={!glyph} aria-hidden="true">{glyph}</span>
+		<span class={['mark neutral', !glyph && 'empty']} aria-hidden="true">{glyph}</span>
 	{/if}
 	<div class="check-body">
 		<span class="check-head">
@@ -69,7 +69,7 @@
 			{/if}
 			{#if tag}<span class="check-required">{tag}</span>{/if}
 		</span>
-		<span class="check-desc" class:warn id={descId}>
+		<span class={['check-desc', warn && 'warn']} id={descId}>
 			{#if description}{@render description()}{:else}{desc}{/if}
 		</span>
 	</div>

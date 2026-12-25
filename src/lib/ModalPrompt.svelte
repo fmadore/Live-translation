@@ -123,9 +123,7 @@
 
 <div class="scrim">
 	<div
-		class="prompt"
-		class:wide
-		class:stableHeight
+		class={['prompt', wide && 'wide', stableHeight && 'stableHeight']}
 		bind:this={prompt}
 		role="dialog"
 		aria-modal="true"
