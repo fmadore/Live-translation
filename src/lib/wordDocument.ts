@@ -186,7 +186,7 @@ function pairLanguages(newestFirst: TranscriptLine[], markers: readonly Transcri
 	for (const line of inLane(1).reverse()) {
 		const text = line.text.trim();
 		if (!text) continue;
-		const row = beside(rows, line);
+		const row = beside(rows, line, markers);
 		if (!row) alone.unshift(line);
 		else if (row.second) row.second.text += ` ${text}`;
 		else
@@ -204,17 +204,29 @@ function pairLanguages(newestFirst: TranscriptLine[], markers: readonly Transcri
 	return rows.sort((a, b) => a.id - b.id);
 }
 
-function beside(rows: Row[], line: TranscriptLine): Row | undefined {
+function beside(
+	rows: Row[],
+	line: TranscriptLine,
+	markers: readonly TranscriptMarker[]
+): Row | undefined {
 	if (line.startMs === undefined || line.endMs === undefined) return undefined;
+	const section = (id: number) => markers.filter((marker) => marker.id < id).length;
 	let best: Row | undefined;
 	let most = -NEAR_MS;
 	for (const row of rows) {
-		const { startMs, endMs } = row.first!;
+		const { startMs, endMs, language } = row.first!;
 		if (row.origin !== line.origin || startMs === undefined || endMs === undefined) continue;
 		if (row.second && row.second.language !== line.language) continue;
+		// Another session's, just before this one: in one language, which it does not name, or with
+		// the two the other way round.
+		if (line.language && (!language || language === line.language)) continue;
 		// Negative for a line before or after the paragraph: how far off it is.
 		const shared = Math.min(endMs, line.endMs) - Math.max(startMs, line.startMs);
-		if (shared > most) [best, most] = [row, shared];
+		if (shared <= most) continue;
+		// Near it, but in the next talk. What was said during the paragraph belongs to it, even when
+		// its engine ended the turn after the marker.
+		if (shared <= 0 && section(row.id) !== section(line.id)) continue;
+		[best, most] = [row, shared];
 	}
 	return best;
 }
@@ -231,21 +243,21 @@ function partsOf(rows: Row[], markers: readonly TranscriptMarker[]) {
 			languages = {};
 			continue;
 		}
-		const row = item.paragraph;
+		const { first, second } = item.paragraph;
 		const own = {
-			...(row.first && { first: row.first.language ?? '' }),
-			...(row.second && { second: row.second.language ?? '' })
+			...(first && { first: first.language ?? '' }),
+			// A session in one language does not name it, and has no second one.
+			...((second || !first?.language) && { second: second?.language ?? '' })
 		};
-		const changed = (['first', 'second'] as const).some(
-			(side) =>
-				own[side] !== undefined && languages[side] !== undefined && own[side] !== languages[side]
-		);
-		if (changed) {
-			parts.push({ number: 0, rows: [] });
-			languages = {};
-		}
-		languages = { ...languages, ...own };
-		parts.at(-1)!.rows.push(row);
+		const both = { ...languages, ...own };
+		const changed =
+			(languages.first ?? both.first) !== both.first ||
+			(languages.second ?? both.second) !== both.second ||
+			// The same two languages, the other way round.
+			(!!both.first && both.first === both.second);
+		if (changed) parts.push({ number: 0, rows: [] });
+		languages = changed ? own : both;
+		parts.at(-1)!.rows.push(item.paragraph);
 	}
 	return parts;
 }
