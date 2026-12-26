@@ -1,10 +1,10 @@
 # Live-translation: statistics
 
-Updated 2026-12-25 by the daily *Repository statistics* workflow (`.github/workflows/stats.yml` on the default branch). The figures are kept in [`data/`](data/) as CSV files, one row per day, for a spreadsheet or a dashboard.
+Updated 2026-12-26 by the daily *Repository statistics* workflow (`.github/workflows/stats.yml` on the default branch). The figures are kept in [`data/`](data/) as CSV files, one row per day, for a spreadsheet or a dashboard.
 
 | Downloads, versions | Downloads, all releases | Views, last 14 days |
 | ---: | ---: | ---: |
-| 2,496 | 2,496 | 827 |
+| 2,552 | 2,552 | 818 |
 
 ## Downloads per version
 
@@ -12,11 +12,11 @@ Every file of a release counts once each time it is downloaded from GitHub. "…
 
 | Release | Published | Downloads | Last 7 days | Last 30 days |
 | --- | --- | ---: | ---: | ---: |
-| [v2.6.0](https://github.com/fmadore/Live-translation/releases/tag/v2.6.0) | 2026-12-22 | 85 | 85 | 85 |
-| [v2.5.0](https://github.com/fmadore/Live-translation/releases/tag/v2.5.0) | 2026-12-21 | 25 | 25 | 25 |
-| [v2.4.0](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0) | 2026-12-21 | 20 | 20 | 20 |
-| [v2.3.2](https://github.com/fmadore/Live-translation/releases/tag/v2.3.2) | 2026-12-18 | 81 | 81 | 81 |
-| [v2.3.1](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1) | 2026-12-15 | 101 | 7 | 101 |
+| [v2.6.0](https://github.com/fmadore/Live-translation/releases/tag/v2.6.0) | 2026-12-22 | 115 | 115 | 115 |
+| [v2.5.0](https://github.com/fmadore/Live-translation/releases/tag/v2.5.0) | 2026-12-21 | 32 | 32 | 32 |
+| [v2.4.0](https://github.com/fmadore/Live-translation/releases/tag/v2.4.0) | 2026-12-21 | 27 | 27 | 27 |
+| [v2.3.2](https://github.com/fmadore/Live-translation/releases/tag/v2.3.2) | 2026-12-18 | 87 | 54 | 87 |
+| [v2.3.1](https://github.com/fmadore/Live-translation/releases/tag/v2.3.1) | 2026-12-15 | 107 | 7 | 107 |
 | [v2.3.0](https://github.com/fmadore/Live-translation/releases/tag/v2.3.0) | 2026-12-14 | 45 | 0 | 45 |
 | [v2.2.0](https://github.com/fmadore/Live-translation/releases/tag/v2.2.0) | 2026-12-11 | 81 | 0 | 81 |
 | [v2.1.1](https://github.com/fmadore/Live-translation/releases/tag/v2.1.1) | 2026-12-11 | 16 | 0 | 16 |
@@ -27,12 +27,12 @@ Every file of a release counts once each time it is downloaded from GitHub. "…
 | [v1.18.0](https://github.com/fmadore/Live-translation/releases/tag/v1.18.0) | 2026-12-04 | 75 | 0 | 75 |
 | [v1.17.1](https://github.com/fmadore/Live-translation/releases/tag/v1.17.1) | 2026-12-03 | 63 | 0 | 63 |
 | [v1.17.0](https://github.com/fmadore/Live-translation/releases/tag/v1.17.0) | 2026-11-30 | 102 | 0 | 102 |
-| [v1.16.1](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1) | 2026-11-24 | 268 | 0 | 218 |
+| [v1.16.1](https://github.com/fmadore/Live-translation/releases/tag/v1.16.1) | 2026-11-24 | 268 | 0 | 163 |
 | [v1.16.0](https://github.com/fmadore/Live-translation/releases/tag/v1.16.0) | 2026-11-23 | 46 | 0 | 13 |
 | [v1.15.0](https://github.com/fmadore/Live-translation/releases/tag/v1.15.0) | 2026-11-17 | 135 | 0 | 8 |
 | [v1.14.0](https://github.com/fmadore/Live-translation/releases/tag/v1.14.0) | 2026-11-13 | 116 | 0 | 7 |
 | [v1.13.1](https://github.com/fmadore/Live-translation/releases/tag/v1.13.1) | 2026-11-11 | 76 | 0 | 8 |
-| [v1.13.0](https://github.com/fmadore/Live-translation/releases/tag/v1.13.0) | 2026-11-10 | 28 | 2 | 11 |
+| [v1.13.0](https://github.com/fmadore/Live-translation/releases/tag/v1.13.0) | 2026-11-10 | 28 | 0 | 10 |
 | [v1.12.0](https://github.com/fmadore/Live-translation/releases/tag/v1.12.0) | 2026-10-27 | 190 | 0 | 1 |
 | [v1.11.0](https://github.com/fmadore/Live-translation/releases/tag/v1.11.0) | 2026-10-26 | 42 | 0 | 0 |
 | [v1.10.0](https://github.com/fmadore/Live-translation/releases/tag/v1.10.0) | 2026-10-26 | 12 | 0 | 0 |
@@ -40,8 +40,8 @@ Every file of a release counts once each time it is downloaded from GitHub. "…
 | [v1.8.0](https://github.com/fmadore/Live-translation/releases/tag/v1.8.0) | 2026-10-21 | 36 | 0 | 0 |
 | [v1.7.1](https://github.com/fmadore/Live-translation/releases/tag/v1.7.1) | 2026-10-20 | 39 | 0 | 0 |
 | [v1.7.0](https://github.com/fmadore/Live-translation/releases/tag/v1.7.0) | 2026-10-20 | 11 | 0 | 0 |
-| [v1.6.1](https://github.com/fmadore/Live-translation/releases/tag/v1.6.1) | 2026-10-06 | 248 | 2 | 13 |
-| [v1.6.0](https://github.com/fmadore/Live-translation/releases/tag/v1.6.0) | 2026-10-04 | 24 | 1 | 3 |
+| [v1.6.1](https://github.com/fmadore/Live-translation/releases/tag/v1.6.1) | 2026-10-06 | 248 | 1 | 13 |
+| [v1.6.0](https://github.com/fmadore/Live-translation/releases/tag/v1.6.0) | 2026-10-04 | 24 | 0 | 3 |
 | [v1.5.1](https://github.com/fmadore/Live-translation/releases/tag/v1.5.1) | 2026-09-23 | 25 | 0 | 2 |
 | [v1.5.0](https://github.com/fmadore/Live-translation/releases/tag/v1.5.0) | 2026-09-22 | 13 | 0 | 2 |
 | [v1.4.2](https://github.com/fmadore/Live-translation/releases/tag/v1.4.2) | 2026-09-21 | 13 | 0 | 2 |
@@ -73,23 +73,23 @@ Every file of a release counts once each time it is downloaded from GitHub. "…
 ```mermaid
 xychart-beta
     title "Downloads per day (all releases)"
-    x-axis ["11-09", "11-10", "11-11", "11-12", "11-13", "11-14", "11-15", "11-16", "11-17", "11-18", "11-19", "11-20", "11-21", "11-22", "11-23", "11-24", "11-25", "11-26", "11-27", "11-28", "11-29", "11-30", "12-01", "12-03", "12-04", "12-05", "12-06", "12-07", "12-08", "12-09", "12-10", "12-11", "12-12", "12-13", "12-14", "12-16", "12-17", "12-18", "12-19", "12-20", "12-21", "12-22", "12-23", "12-24", "12-25"]
-    bar [4, 19, 191, 24, 36, 42, 27, 22, 26, 40, 14, 25, 17, 17, 25, 37, 67, 56, 45, 35, 53, 41, 40, 50, 53, 46, 73, 37, 88, 46, 39, 62, 43, 21, 46, 63, 34, 29, 43, 34, 30, 28, 50, 27, 12]
+    x-axis ["11-09", "11-10", "11-11", "11-12", "11-13", "11-14", "11-15", "11-16", "11-17", "11-18", "11-19", "11-20", "11-21", "11-22", "11-23", "11-24", "11-25", "11-26", "11-27", "11-28", "11-29", "11-30", "12-01", "12-03", "12-04", "12-05", "12-06", "12-07", "12-08", "12-09", "12-10", "12-11", "12-12", "12-13", "12-14", "12-16", "12-17", "12-18", "12-19", "12-20", "12-21", "12-22", "12-23", "12-24", "12-25", "12-26"]
+    bar [4, 19, 191, 24, 36, 42, 27, 22, 26, 40, 14, 25, 17, 17, 25, 37, 67, 56, 45, 35, 53, 41, 40, 50, 53, 46, 73, 37, 88, 46, 39, 62, 43, 21, 46, 63, 34, 29, 43, 34, 30, 28, 50, 27, 12, 56]
 ```
 
 ## Files of v2.6.0
 
 | File | Downloads |
 | --- | ---: |
-| Live.Translation_2.6.0_x64-setup.exe | 22 |
-| Live.Translation_2.6.0_aarch64.dmg | 15 |
-| Live.Translation_2.6.0.msixbundle | 15 |
-| Live.Translation_2.6.0_amd64.AppImage | 13 |
-| Live.Translation_2.6.0_amd64.deb | 4 |
-| Live.Translation_2.6.0_arm64.msix | 4 |
-| Live.Translation_2.6.0_x64_en-US.msi | 4 |
-| Live.Translation_2.6.0_x64.msix | 4 |
-| Live.Translation_2.6.0_x86_64.rpm | 4 |
+| Live.Translation_2.6.0_x64-setup.exe | 33 |
+| Live.Translation_2.6.0_aarch64.dmg | 19 |
+| Live.Translation_2.6.0.msixbundle | 18 |
+| Live.Translation_2.6.0_amd64.AppImage | 17 |
+| Live.Translation_2.6.0_amd64.deb | 6 |
+| Live.Translation_2.6.0_x64_en-US.msi | 6 |
+| Live.Translation_2.6.0_x86_64.rpm | 6 |
+| Live.Translation_2.6.0_arm64.msix | 5 |
+| Live.Translation_2.6.0_x64.msix | 5 |
 
 ## Visits to the repository, last 60 days
 
@@ -98,7 +98,7 @@ Bars are views, the line unique visitors (GitHub's daily figures, UTC; today is 
 ```mermaid
 xychart-beta
     title "Views and unique visitors"
-    x-axis ["10-27", "10-28", "10-29", "10-30", "10-31", "11-01", "11-02", "11-03", "11-04", "11-05", "11-06", "11-07", "11-08", "11-09", "11-10", "11-11", "11-12", "11-13", "11-14", "11-15", "11-16", "11-17", "11-18", "11-19", "11-20", "11-21", "11-22", "11-23", "11-24", "11-25", "11-26", "11-27", "11-28", "11-29", "11-30", "12-01", "12-02", "12-03", "12-04", "12-05", "12-06", "12-07", "12-08", "12-09", "12-10", "12-11", "12-12", "12-13", "12-14", "12-15", "12-16", "12-17", "12-18", "12-19", "12-20", "12-21", "12-22", "12-23", "12-24"]
-    bar [69, 73, 92, 84, 34, 42, 92, 63, 61, 54, 63, 33, 39, 53, 87, 81, 94, 74, 53, 44, 84, 78, 67, 65, 51, 39, 60, 78, 56, 103, 94, 90, 70, 71, 64, 81, 78, 81, 68, 57, 58, 63, 79, 55, 43, 49, 39, 65, 79, 49, 65, 77, 71, 90, 57, 67, 75, 45, 48]
-    line [36, 53, 60, 56, 23, 30, 64, 36, 28, 38, 42, 17, 18, 33, 48, 54, 62, 52, 35, 34, 48, 49, 53, 39, 38, 23, 43, 51, 35, 60, 67, 62, 43, 31, 42, 49, 52, 59, 32, 34, 35, 41, 40, 39, 33, 39, 21, 37, 54, 35, 47, 50, 50, 48, 35, 41, 46, 34, 38]
+    x-axis ["10-28", "10-29", "10-30", "10-31", "11-01", "11-02", "11-03", "11-04", "11-05", "11-06", "11-07", "11-08", "11-09", "11-10", "11-11", "11-12", "11-13", "11-14", "11-15", "11-16", "11-17", "11-18", "11-19", "11-20", "11-21", "11-22", "11-23", "11-24", "11-25", "11-26", "11-27", "11-28", "11-29", "11-30", "12-01", "12-02", "12-03", "12-04", "12-05", "12-06", "12-07", "12-08", "12-09", "12-10", "12-11", "12-12", "12-13", "12-14", "12-15", "12-16", "12-17", "12-18", "12-19", "12-20", "12-21", "12-22", "12-23", "12-24", "12-25"]
+    bar [73, 92, 84, 34, 42, 92, 63, 61, 54, 63, 33, 39, 53, 87, 81, 94, 74, 53, 44, 84, 78, 67, 65, 51, 39, 60, 78, 56, 103, 94, 90, 70, 71, 64, 81, 78, 81, 68, 57, 58, 63, 79, 55, 43, 49, 39, 65, 79, 49, 65, 77, 71, 90, 57, 67, 75, 45, 48, 30]
+    line [53, 60, 56, 23, 30, 64, 36, 28, 38, 42, 17, 18, 33, 48, 54, 62, 52, 35, 34, 48, 49, 53, 39, 38, 23, 43, 51, 35, 60, 67, 62, 43, 31, 42, 49, 52, 59, 32, 34, 35, 41, 40, 39, 33, 39, 21, 37, 54, 35, 47, 50, 50, 48, 35, 41, 46, 34, 38, 22]
 ```
