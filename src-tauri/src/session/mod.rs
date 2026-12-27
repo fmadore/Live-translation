@@ -509,6 +509,9 @@ impl SessionManager {
             &request,
             move |model, graphics, abort| load_model(model_app, model, graphics, abort),
             |session, slot| {
+                // Before its first caption.
+                app.state::<crate::zoom::ZoomCaptions>()
+                    .continue_source(request.origin, request.to);
                 SessionBuilder {
                     app,
                     api_key: String::new(),

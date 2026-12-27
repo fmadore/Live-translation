@@ -40,7 +40,11 @@ describe('overlay captions', () => {
 		c.push(caption('microphone', 2, 'The remote speaker again', false));
 		c.push(caption('system', 1, 'The remote speaker again.', false));
 		c.push(caption('microphone', 2, ''));
-		expect(c.lines.map((line) => line.origin)).toEqual(['system']);
+		// The one that it took the place of is back.
+		expect(c.lines.map((line) => [line.origin, line.lead, line.text])).toEqual([
+			['system', '', 'The remote speaker again.'],
+			['microphone', '', 'Room.']
+		]);
 		c.push(caption('microphone', 3, 'Next', false));
 		expect(c.lines.find((line) => line.origin === 'microphone')?.lead).toBe('Room.');
 		c.dispose();
@@ -93,7 +97,7 @@ describe('overlay captions', () => {
 		c.dispose();
 	});
 
-	it('keeps what a local model has heard so far until its caption comes, or nothing does', () => {
+	it('keeps what a local model has heard so far until its caption comes, or it was nothing', () => {
 		const c = createOverlayCaptions(fit);
 		c.status({ state: 'running', origin: 'system', engine: 'whisper' });
 		c.push(caption('system', 1, 'First', false));
@@ -103,7 +107,57 @@ describe('overlay captions', () => {
 		expect(c.lines[0]).toMatchObject({ text: 'First words.', interim: false });
 		c.push(caption('system', 2, 'Thank', false));
 		c.push(caption('system', 2, ''));
+		expect(c.lines[0]).toMatchObject({ text: 'First words.', interim: false });
+		c.dispose();
+	});
+
+	it('gives a finished caption the rest of its time once the turn after it is taken back', () => {
+		const c = createOverlayCaptions(fit);
+		c.status({ state: 'running', origin: 'system', engine: 'whisper' });
+		c.push(caption('system', 1, 'What was said.'));
+		vi.advanceTimersByTime(3000);
+		c.push(caption('system', 2, 'A cough', false));
+		vi.advanceTimersByTime(4000);
+		c.push(caption('system', 2, ''));
+		vi.advanceTimersByTime(1000);
+		// Taken for words again, and taken back again.
+		c.push(caption('system', 3, 'A cough', false));
+		c.push(caption('system', 3, ''));
+		vi.advanceTimersByTime(3999);
+		expect(c.lines).toMatchObject([{ lead: '', text: 'What was said.' }]);
+		vi.advanceTimersByTime(1);
 		expect(c.lines).toEqual([]);
+
+		// One whose time is over by then does not come back.
+		c.push(caption('system', 4, 'What was said.'));
+		vi.advanceTimersByTime(3000);
+		c.push(caption('system', 5, 'A cough', false));
+		vi.advanceTimersByTime(9000);
+		c.push(caption('system', 5, ''));
+		expect(c.lines).toEqual([]);
+		c.push(caption('system', 6, 'Next', false));
+		expect(c.lines).toMatchObject([{ lead: '', text: 'Next' }]);
+		c.dispose();
+	});
+
+	it('leaves Stable reading as it was when a turn is taken back', () => {
+		const c = createOverlayCaptions({ ...fit, layout: 'stable', hideFillers: true });
+		c.push(caption('system', 1, 'One.'));
+		c.push(caption('system', 2, 'Um, two.'));
+		const read = c.lines;
+		c.push(caption('system', 3, 'A cough', false));
+		vi.advanceTimersByTime(60_000);
+		c.push(caption('system', 3, ''));
+		expect(c.lines).toEqual(read);
+		expect(read).toMatchObject([{ lead: ' One.', text: 'Two.' }]);
+
+		// Read on in another layout meanwhile, whose context is cleaned as it is drawn.
+		c.setLayout('fit');
+		c.push(caption('system', 4, 'Um, three.'));
+		c.push(caption('system', 5, 'A cough', false));
+		c.setLayout('stable');
+		c.push(caption('system', 5, ''));
+		expect(c.lines[0].lead).not.toContain('Um');
 		c.dispose();
 	});
 

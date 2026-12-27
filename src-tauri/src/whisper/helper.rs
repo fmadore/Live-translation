@@ -133,10 +133,12 @@ pub struct Worker {
     serial: u64,
     /// What the helper answers, read on a thread of its own so every wait can time out.
     answers: Receiver<io::Result<Response>>,
-    /// Its last lines on standard error since the last request was sent, and the thread
+    /// Its last lines on standard error since the last request that it answered, and the thread
     /// reading them.
     recent: Arc<Mutex<VecDeque<String>>>,
     log: Option<JoinHandle<()>>,
+    /// Whether it answered the last request.
+    answered: bool,
     helper: Helper,
     timeouts: Timeouts,
     /// The graphics processor, as its driver names it.
@@ -301,6 +303,7 @@ impl Worker {
             answers,
             recent,
             log: None,
+            answered: false,
             helper,
             timeouts,
             device: String::new(),
@@ -396,9 +399,10 @@ impl Worker {
         engine::send(&mut framed, request)?;
         self.serial += 1;
         let serial = self.serial;
-        // What it wrote about an earlier request explains nothing about this one. What it wrote
-        // as it started may explain the first.
-        if serial > 1 {
+        // What it wrote about a request that it answered explains nothing about this one. What it
+        // wrote as it started may explain the first, and what ended it during a preview, whose
+        // failure nobody is told of, explains why it takes no window.
+        if std::mem::take(&mut self.answered) {
             lock(&self.recent).clear();
         }
         let queued = self.outgoing.as_ref().is_some_and(|outgoing| {
@@ -430,7 +434,10 @@ impl Worker {
                 }
             }
             match self.answers.recv_timeout(POLL) {
-                Ok(Ok(answer)) => return Ok(answer),
+                Ok(Ok(answer)) => {
+                    self.answered = true;
+                    return Ok(answer);
+                }
                 Ok(Err(error)) => {
                     // The stream is out of step: nothing it says after this can be trusted.
                     self.end();
@@ -1010,6 +1017,8 @@ mod tests {
         Silence,
         /// End, as a helper that crashed while working on the request.
         Die,
+        /// The same, after writing a line on standard error.
+        DieSaying(&'static str),
     }
 
     /// A worker whose helper is a thread over in-memory pipes, following `script`, and a count
@@ -1052,6 +1061,10 @@ mod tests {
                         return;
                     }
                     Reply::Die => return,
+                    Reply::DieSaying(line) => {
+                        writeln!(log, "{line}").unwrap();
+                        return;
+                    }
                 }
             }
         });
@@ -1187,6 +1200,25 @@ mod tests {
         let error = format!("{:#}", window(&mut worker).unwrap_err());
         assert!(error.contains("failed twice"), "{error}");
         assert!(!error.contains("earlier"), "{error}");
+    }
+
+    /// It may end during a preview, whose failure is only logged: the window that comes next is
+    /// the one that says why, and moves to the processor.
+    #[test]
+    fn what_a_helper_said_as_it_ended_explains_the_next_failure_too() {
+        const LOST: &str = "ggml_vulkan: vk::Queue::submit: ErrorDeviceLost";
+        let (mut worker, _) = scripted(
+            vec![
+                Reply::Log("ggml_vulkan: an earlier error", decoded("first")),
+                Reply::DieSaying(LOST),
+            ],
+            QUICK,
+        );
+        window(&mut worker).unwrap();
+        for _ in ["a preview", "the window after it"] {
+            let error = format!("{:#}", window(&mut worker).unwrap_err());
+            assert!(error.contains("ErrorDeviceLost"), "{error}");
+        }
     }
 
     /// The helper itself failing is never retried: the caller moves to the processor at once.

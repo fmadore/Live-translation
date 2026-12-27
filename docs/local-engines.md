@@ -280,8 +280,9 @@ A caption that waits for the end of its window comes ten seconds or more after i
 decoded every second or two and shown, as the unfinished words of a cloud engine are
 ([#391](https://github.com/fmadore/Live-translation/issues/391), `whisper/preview.rs`). A preview has
 the turn that the window's first caption will have, so that caption takes its place; when the window
-turns out to hold nothing, a final caption without text takes it back. The transcript and Zoom go by
-the final captions, which are decoded as they were without previews.
+turns out to hold nothing, a final caption without text takes it back, and the caption before it is
+shown again for what is left of its time. The transcript and Zoom go by the final captions, which are
+decoded as they were without previews.
 
 - **What it costs.** Whisper encodes a frame of 30 seconds however little it is given. A preview is read
   in about ten of them, as one segment, with a limit on its length and no second try at a doubtful text:

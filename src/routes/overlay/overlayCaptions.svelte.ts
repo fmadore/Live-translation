@@ -79,6 +79,12 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 	/** The only caption language shown, as its lane, when the other one has its own display. */
 	let only = $state<Lane | undefined>(undefined);
 	const timers: Partial<Record<Track, ReturnType<typeof setTimeout>>> = {};
+	/** When each track's current caption came. */
+	const came: Partial<Record<Track, number>> = {};
+	/** What each track showed before its current turn, for when that one is taken back. */
+	let before: Partial<
+		Record<Track, { turn: Caption; came: number; previous?: string; history?: string }>
+	> = {};
 	/** The sources a model on this computer is captioning, a window of speech at a time. */
 	const inWindows = new Set<Origin>();
 	/** Runs once a session is over, in Stable reading: its last lines go when it ends. */
@@ -108,21 +114,25 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 
 	/** Auto-hide an origin's caption so the overlay never sits on a stale line over the
 	 *  slides. Always re-armed: even when a turn ends on an interim update and no
-	 *  turn-complete ever arrives, the line has to disappear on its own. */
-	function scheduleExpiry(c: Caption) {
+	 *  turn-complete ever arrives, the line has to disappear on its own. `since` is when it
+	 *  came, for one that has been up for a while. */
+	function scheduleExpiry(c: Caption, since = performance.now()) {
 		const track = trackOf(c.origin, c.lane);
 		const local = inWindows.has(c.origin);
 		const finished = local ? Math.max(hold, LOCAL_HOLD_SECONDS) : hold;
+		const stays = c.final || local ? finished * 1000 : INTERIM_HOLD_MS;
+		const expire = () => {
+			if (layout === 'stable') return;
+			delete current[track];
+			delete previous[track];
+			delete history[track];
+			delete before[track];
+		};
+		came[track] = since;
 		clearTimeout(timers[track]);
-		timers[track] = setTimeout(
-			() => {
-				if (layout === 'stable') return;
-				delete current[track];
-				delete previous[track];
-				delete history[track];
-			},
-			c.final || local ? finished * 1000 : INTERIM_HOLD_MS
-		);
+		const left = since + stays - performance.now();
+		if (left > 0) timers[track] = setTimeout(expire, left);
+		else expire();
 	}
 
 	function rescheduleAll() {
@@ -149,16 +159,31 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 		(c) => {
 			const track = trackOf(c.origin, c.lane);
 			const cur = current[track];
-			// A withdrawn turn (a room-microphone line repeating the system audio, `echo.rs`)
-			// leaves the screen and joins nothing.
+			// A withdrawn turn (a room-microphone line repeating the system audio, `echo.rs`, or
+			// what a local model took a noise for, `whisper/pipeline.rs`) leaves the screen and
+			// joins nothing. The one it took the place of has the rest of its time.
 			if (c.final && !c.text.trim()) {
-				if (cur?.turnId === c.turnId) delete current[track];
+				if (cur?.turnId !== c.turnId) return;
+				const last = before[track];
+				delete before[track];
+				delete current[track];
+				if (!last) return;
+				current[track] = last.turn;
+				previous[track] = last.previous;
+				history[track] = last.history;
+				scheduleExpiry(last.turn, last.came);
 				return;
 			}
 			// A caption for a new turn of this track: keep the finished text as the dimmed
 			// lead-in to the fresh one. A turn can end without ever being flagged final, so this
 			// keys off the turn id changing rather than on `cur.final`.
 			if (cur && cur.turnId !== c.turnId && cur.text.trim()) {
+				before[track] = {
+					turn: { ...cur, final: true },
+					came: came[track] ?? 0,
+					previous: previous[track],
+					history: history[track]
+				};
 				previous[track] = cur.text;
 				history[track] = joinHistory(track, cur.text);
 			}
@@ -239,6 +264,7 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 		current = {};
 		previous = {};
 		history = {};
+		before = {};
 		for (const timer of Object.values(timers)) clearTimeout(timer);
 		clearTimeout(leaving);
 		leaving = undefined;
@@ -301,14 +327,15 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 		setLayout(next: CaptionLayout) {
 			if (next === layout) return;
 			layout = next;
-			if (layout !== 'stable') {
-				rescheduleAll();
-				for (const track of TRACK_ORDER)
-					if (history[track]) history[track] = appendCaptionHistory('', history[track]);
-			} else {
-				// Stable reading keeps its history cleaned; context carried over from another
-				// layout is cleaned once, on the way in.
-				for (const track of TRACK_ORDER) if (history[track]) history[track] = clean(history[track]);
+			if (layout !== 'stable') rescheduleAll();
+			// Stable reading keeps its history cleaned; context carried over from another layout is
+			// cleaned once, on the way in.
+			const adapt = (text: string) =>
+				layout === 'stable' ? clean(text) : appendCaptionHistory('', text);
+			for (const track of TRACK_ORDER) {
+				if (history[track]) history[track] = adapt(history[track]);
+				const last = before[track];
+				if (last?.history) last.history = adapt(last.history);
 			}
 		},
 		setWidth(ch: number) {

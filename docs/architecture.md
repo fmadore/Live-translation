@@ -698,7 +698,8 @@ interim, and the microphone turn after the queue is kept back until it empties, 
 windows commit what they show of a turn when the next one begins. A line is committed when its
 time is up or when the session ends (before its Idle). A withdrawal is the turn's final caption
 with no text: the transcript commits nothing for it, and the operator stage and the overlay
-take the turn away. A committed line is never taken back.
+take the turn away and show the one before it again, the overlay for what is left of its time.
+A committed line is never taken back.
 The guard emits under its lock, so a withdrawal cannot overtake the caption it withdraws. It is
 off unless the operator turns on *Leave out the call heard by the room mic*, offered under Both
 (`StartOptions.drop_mic_echo`), and then on only for a live session capturing both sources
@@ -727,8 +728,9 @@ Teams and may be adjusted after live testing.
 Only text that cannot change is published. `SessionManager::start` tells the module whether the
 session's provider only ever appends to an interim line (Gemini Live Translate, OpenAI,
 Mistral and Qwen do; Gemini Transcribe, DeepL and the local models revise); for those, a completed
-sentence goes as soon as the next begins, and the rest of the line when it is final. Every other engine publishes final lines
-only. Each stream `(origin, lane)` remembers how far into its current turn it has published,
+sentence goes as soon as the next begins, and the rest of the line when it is final. Every other engine
+publishes final lines only, and so does a source from the moment that it is continued with a local model.
+Each stream `(origin, lane)` remembers how far into its current turn it has published,
 and forgets it at the turn's final, an empty one included. While the echo guard is on for the
 session (the same value starts both), the microphone publishes final lines only, whatever the
 engine: the guard shows a microphone turn as an interim while it may still be an echo and

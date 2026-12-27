@@ -10,7 +10,7 @@
 //! Nor may Zoom be sent what the echo guard (`echo.rs`) may yet take back. While it drops the
 //! room microphone's copy of the system audio, it lets a microphone turn's interims through and
 //! withdraws the turn later if it proves an echo; Zoom cannot take a caption back, so the
-//! microphone's lines then wait for their final (see `Publisher::mic_finals_only`).
+//! microphone's lines then wait for their final (see `Publisher::finals_only`).
 
 use crate::realtime::sentence_ends;
 use crate::types::{Caption, Origin};
@@ -57,11 +57,12 @@ pub(super) struct Publisher {
     /// Whether this session's engine only ever appends to an interim caption, so the start of
     /// one can be trusted before its turn ends. False by default: finals only is always safe.
     interims_grow: bool,
-    /// Whether the echo guard is dropping microphone lines that repeat the system audio this
-    /// session. It shows a microphone turn as an interim while it may still be an echo, and
-    /// withdraws it with an empty final if it is; what survives arrives as a final carrying the
-    /// whole line. So the microphone shares finals only then, whatever the engine.
-    mic_finals_only: bool,
+    /// The sources that share finals only, whatever the session's engine does. The microphone is
+    /// one while the echo guard drops its lines that repeat the system audio: it shows a turn as
+    /// an interim while it may still be an echo, and withdraws it with an empty final if it is;
+    /// what survives arrives as a final carrying the whole line. So is a source continued with an
+    /// engine that goes back on its interims.
+    finals_only: Vec<Origin>,
     streams: Vec<Stream>,
 }
 
@@ -69,8 +70,19 @@ impl Publisher {
     pub(super) fn new(interims_grow: bool, mic_finals_only: bool) -> Self {
         Self {
             interims_grow,
-            mic_finals_only,
+            finals_only: mic_finals_only
+                .then_some(Origin::Microphone)
+                .into_iter()
+                .collect(),
             streams: Vec::new(),
+        }
+    }
+
+    /// Share only the finals of `origin` from now on. What has gone of its current turn stays
+    /// counted, so that turn's final brings the rest.
+    pub(super) fn hold_to_finals(&mut self, origin: Origin) {
+        if !self.finals_only.contains(&origin) {
+            self.finals_only.push(origin);
         }
     }
 
@@ -127,7 +139,7 @@ impl Publisher {
 
     /// Whether settled interim text from `origin` may go before its turn ends.
     fn shares_interims(&self, origin: Origin) -> bool {
-        self.interims_grow && !(self.mic_finals_only && origin == Origin::Microphone)
+        self.interims_grow && !self.finals_only.contains(&origin)
     }
 
     /// The index of `caption`'s stream, started over at the beginning of its turn when the turn

@@ -209,6 +209,15 @@ impl ZoomCaptions {
         }
     }
 
+    /// `origin` goes on with `provider` in the middle of its session. One that goes back on its
+    /// interim captions, as a local model does, shares finals only from now on; the other source
+    /// goes on as before.
+    pub fn continue_source(&self, origin: Origin, provider: Provider) {
+        if !interims_only_grow(provider) {
+            lock(&self.inner).publisher.hold_to_finals(origin);
+        }
+    }
+
     /// A caption on its way to the windows. Queues whatever it settles for Zoom, if a share
     /// wants it and the session is live, and returns: no I/O, no waiting, one short lock.
     pub fn offer(&self, caption: &Caption<'_>) {
@@ -835,6 +844,43 @@ mod tests {
                 .take(&caption(Origin::Microphone, 0, 1, "Short again.", true)),
             Some("Short again.")
         );
+    }
+
+    /// A local model shows what is being said as it reads it again and again, in other words each
+    /// time: sent as settled, a sentence would reach the meeting twice.
+    #[test]
+    fn a_source_continued_with_a_local_model_shares_finals_only_from_then_on() {
+        let zoom = ZoomCaptions::default();
+        zoom.begin_session(Provider::Gemini, true, false);
+        let take = |origin, turn_id, text: &str, final_| {
+            let caption = caption(origin, 0, turn_id, text, final_);
+            let mut inner = lock(&zoom.inner);
+            inner.publisher.take(&caption).map(str::to_owned)
+        };
+        let sent = |text: &str| Some(text.to_owned());
+        let (room, computer) = (Origin::Microphone, Origin::System);
+        let cloud = "The cloud engine shares this sentence.";
+        assert_eq!(take(room, 1, &format!("{cloud} And"), false), sent(cloud));
+
+        zoom.continue_source(room, Provider::Whisper);
+        // What the engine that ended had left to say.
+        assert_eq!(
+            take(room, 1, &format!("{cloud} And this."), true),
+            sent("And this.")
+        );
+        let preview = "To day we look at the budget. And";
+        assert_eq!(take(room, 2, preview, false), None);
+        let caption = "Today we look at the budget.";
+        assert_eq!(take(room, 2, caption, true), sent(caption));
+        // The other source is still on the session's engine.
+        assert_eq!(
+            take(computer, 1, &format!("{cloud} And"), false),
+            sent(cloud)
+        );
+
+        // So are both in the next session.
+        zoom.begin_session(Provider::Gemini, true, false);
+        assert_eq!(take(room, 1, &format!("{cloud} And"), false), sent(cloud));
     }
 
     #[test]
