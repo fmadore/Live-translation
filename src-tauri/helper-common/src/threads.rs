@@ -217,27 +217,61 @@ mod system {
 
     #[cfg(target_os = "macos")]
     pub fn idle() -> Option<Duration> {
+        ticks(states()?[libc::CPU_STATE_IDLE as usize])
+    }
+
+    /// How many ticks the cores have spent in each state, all of them together, since the computer
+    /// started: working for programs, for the system, idle, and for programs that give way.
+    ///
+    /// Asked core by core. macOS also adds them up itself (`HOST_CPU_LOAD_INFO`), but counts them
+    /// anew only a few times a second, whichever programs ask, and says the same again in between.
+    #[cfg(target_os = "macos")]
+    pub fn states() -> Option<[u64; libc::CPU_STATE_MAX as usize]> {
+        use std::ptr::null_mut;
         use std::sync::LazyLock;
 
-        // Asked for once: every call adds a reference to the port. libc would rather have it called
-        // through a crate that this program does not otherwise need.
+        // Asked for once: each call for the host adds a reference to its port. libc would rather
+        // have both called through a crate that this program does not otherwise need.
         #[allow(deprecated)]
-        // SAFETY: takes nothing and cannot fail.
-        static HOST: LazyLock<libc::mach_port_t> =
-            LazyLock::new(|| unsafe { libc::mach_host_self() });
-        let mut load = libc::host_cpu_load_info { cpu_ticks: [0; 4] };
-        let mut count = libc::HOST_CPU_LOAD_INFO_COUNT;
-        // SAFETY: `load` is what this kind of request fills in, and `count` its length.
+        // SAFETY: they take nothing and cannot fail.
+        static PORTS: LazyLock<[libc::mach_port_t; 2]> =
+            LazyLock::new(|| unsafe { [libc::mach_host_self(), libc::mach_task_self()] });
+        let [host, this_program] = *PORTS;
+
+        let (mut cores, mut loads, mut length) = (0, null_mut(), 0);
+        // SAFETY: the three live through the call.
         let read = unsafe {
-            libc::host_statistics64(
-                *HOST,
-                libc::HOST_CPU_LOAD_INFO,
-                (&raw mut load).cast(),
-                &raw mut count,
+            libc::host_processor_info(
+                host,
+                libc::PROCESSOR_CPU_LOAD_INFO,
+                &raw mut cores,
+                &raw mut loads,
+                &raw mut length,
             )
         };
-        let [_, _, idle, _] = load.cpu_ticks;
-        (read == libc::KERN_SUCCESS).then(|| ticks(u64::from(idle)))?
+        if read != libc::KERN_SUCCESS || loads.is_null() {
+            return None;
+        }
+        let length = length as usize;
+        let mut states = [0; libc::CPU_STATE_MAX as usize];
+        // SAFETY: macOS has set aside `length` integers there for this call alone, so many for
+        // each core as there are states.
+        let counts = unsafe { std::slice::from_raw_parts(loads, length) };
+        for core in counts.chunks_exact(states.len()) {
+            for (all, &one) in states.iter_mut().zip(core) {
+                *all += u64::from(one.cast_unsigned());
+            }
+        }
+        // SAFETY: the same memory, which nothing reads after this. It could only be refused for an
+        // address that was never set aside.
+        unsafe {
+            libc::vm_deallocate(
+                this_program,
+                loads as libc::vm_address_t,
+                length * size_of::<libc::integer_t>(),
+            )
+        };
+        Some(states)
     }
 
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
@@ -376,5 +410,20 @@ mod tests {
         );
         // Asked again at once, it has nothing new to say.
         assert_eq!(threads.left(), None);
+    }
+
+    /// macOS has a count that goes on only a few times a second, and is the same in between.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_cores_are_counted_anew_however_often_they_are_asked_about() {
+        let counted = || system::states().unwrap().iter().sum::<u64>();
+        let mut last = counted();
+        for _ in 0..30 {
+            std::thread::sleep(Duration::from_millis(50));
+            // Whatever the cores did meanwhile, they spent the time in one state or another.
+            let now = counted();
+            assert!(now > last, "{now} ticks after {last}");
+            last = now;
+        }
     }
 }
