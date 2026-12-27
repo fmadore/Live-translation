@@ -48,7 +48,8 @@ package or a native speaker, kept distinct from unit and fixture tests. The
     plugged in again ([what to check](docs/release-checks.md)).
   - *On Windows, a Snapdragon and an Intel or AMD PC:* **Test this computer** with each model, plugged in
     and on battery, and whether what it says is so in a session; offline words as they are spoken, with
-    one source and with two; offline captions during a Teams or Zoom call.
+    one source and with two; offline captions during a Teams or Zoom call; what
+    [`experiments/whisper-speed`](experiments/whisper-speed/README.md) measures there.
   - *On a Mac:* the same, with the sandboxed build for the file dialog; one application captured while
     others start and stop playing; two sources with Whisper on Metal, and their memory; the window
     loaded again during a session; the rows of the first caption after launch, and those of *Stable
