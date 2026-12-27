@@ -8,27 +8,26 @@ Small for the app: how fast, with what text, and what the app would have to ship
 built into the app.
 
 Qualcomm publishes the three models ready for the NPU of the Snapdragon X Elite. `trial.py` runs
-them on the app's two rehearsal recordings, in English and in French, and prints a report.
-
-**It has not run on a Snapdragon laptop yet.** What was checked without one is
-[below](#what-was-checked-without-the-laptop).
+them on the app's two rehearsal recordings, in English and in French, and prints a report. What was
+checked earlier without a Snapdragon is [below](#what-was-checked-without-the-laptop).
 
 ## Results
 
-To be filled in from the report.
-
-Laptop, Windows build, NPU driver, power source:
+Snapdragon X Elite (`X1E80100`, 12 logical processors), Windows 11 build 26300, Qualcomm Hexagon NPU
+driver `30.0.225.10000`, on mains power (80 %), 27 December 2026 (`numpy 2.5.5`, `onnxruntime 1.30.0`,
+`onnxruntime-qnn 2.7.0`, Python 3.13.17 arm64). Times in ms (10 s English window; French is 10–15 %
+longer due to more tokens):
 
 | | encoder | a step | 10 s window | the same, computer busy | wrong words, en and fr | loading, first and again |
 |---|---|---|---|---|---|---|
-| Tiny | | | | | | |
-| Base | | | | | | |
-| Small | | | | | | |
+| Tiny | 26.5 | 2.85 | 183 | 439 | 0/57, 16/59 | 1.18 s, 0.80 s (294 MB) |
+| Base | 49.0 | 4.95 | 301 | 723 | 0/57, 5/59 | 0.85 s, 1.05 s (420 MB) |
+| Small | 123.6 | 13.18 | 680 | 1531 | 0/57, 0/59 | 1.20 s, 1.93 s (1038 MB) |
 
 What to compare the times with:
 
-- **whisper.cpp's in the app, on the same laptop**: the time to beat, which this trial does not
-  measure.
+- **whisper.cpp's in the app, on the same laptop** (6 CPU threads, plugged in): Tiny 0.37–0.42 s idle
+  (1.35–1.40 s busy), Base 0.77–1.66 s idle (3.13–3.27 s busy), Small 2.62 s idle.
 - **Cohere Nano's**: about 0.5 s for a 10-second window on four x64 cores, and far fewer errors
   than Whisper Small ([its trial](../cohere-transcribe/README.md)).
 - **Qualcomm's own for the X Elite**, from the model cards: 24.8 ms for the encoder and 2.1 ms a
@@ -39,7 +38,11 @@ What to compare the times with:
 
 ### What the results say
 
-To be written.
+All three models loaded and passed Windows' signature check on the first try without `QnnHtpPrepare.dll`
+(93 MB). Small on the NPU is **3.9× faster than 6-thread CPU idle** (0.68 s vs 2.62 s), stays at
+**1.53 s even beside 12 busy CPU processes**, and matches FP32 CPU accuracy word-for-word (0/57 en,
+0/59 fr). On-battery performance, MSIX Store-sandbox DLL loading, and Qualcomm's AI Stack License terms
+remain to be checked before building an NPU helper.
 
 ## Run it
 

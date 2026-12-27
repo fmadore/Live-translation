@@ -307,19 +307,29 @@ decoded as they were without previews.
 
 ## Threads and other programs
 
-A window is decoded with at most half the logical processors on x64 (one thread per core, assuming
-simultaneous multithreading) or all but one core on ARM64, and never more than eight threads. With Both
-sources, the two take turns rather than decode at the same time.
+A window is decoded with at most half the logical processors on Windows and x64 (one thread per core
+on SMT processors, and within the unparked cores on Windows-on-ARM Snapdragon laptops, where Windows
+11's Balanced power plan keeps half the cores parked even under multi-thread load) or all but one core
+on Linux and macOS ARM64, and never more than eight threads. With Both sources, the two take turns
+rather than decode at the same time.
 
-It takes no more than other programs leave free. ggml's threads meet after every operation, hundreds of
-times for each word, and spin while they wait for one another; when a program takes the core of one,
-all the others wait until that one runs again. On a computer with four cores, beside two programs that
-were each using one, Whisper Tiny needed more than 15 seconds for a ten-second window with four threads
-and two seconds with two ([`experiments/whisper-speed`](https://github.com/fmadore/Live-translation/tree/main/experiments/whisper-speed)). So the
-app counts the free cores before each window, from the processor time that the system keeps, and again
-while it decodes: a window that other programs crowd is begun again with fewer threads
-(`helper-common/src/threads.rs`). Once they are done, the next window has them all again. The Cohere
-helper does the same. On Metal and Vulkan the graphics processor does the work, and the number is fixed.
+It takes no more than other programs and Windows core parking leave available. ggml's threads meet
+after every operation, hundreds of times for each word, and spin while they wait for one another; when
+a program takes the core of one — or Windows keeps cores parked — all the others spin until that one
+runs again. On a computer with four cores, beside two programs that were each using one, Whisper Tiny
+needed more than 15 seconds for a ten-second window with four threads and two seconds with two; on a
+12-core Snapdragon X Elite under Windows 11 Balanced mode (where 6 of 12 cores stay parked), Tiny
+needed 0.37 seconds with 6 threads and more than 15 seconds with 7 or 8 even when idle
+([`experiments/whisper-speed`](https://github.com/fmadore/Live-translation/tree/main/experiments/whisper-speed)).
+So the app counts non-idle system time and its own process time separately (parked cores appear as
+idle in `GetSystemTimes`, never in non-idle busy time) and, on Windows, reads how many cores are
+actually unparked (`GetSystemCpuSetInformation`), remembering that ceiling across idle pauses. A
+window crowded by other programs or parked cores is begun again with fewer threads
+(`helper-common/src/threads.rs`). While decoding on Windows, the process also opts out of background
+EcoQoS throttling (`ProcessPowerThrottling`) so a session behind Zoom or Teams is not contained to the
+smallest efficiency cluster. Once other programs finish, the next window gets the cores back. The
+Cohere helper does the same. On Metal and Vulkan the graphics processor does the work, and the number
+is fixed.
 
 ## Testing the computer
 
@@ -332,12 +342,14 @@ still been timed. Whisper reads a window in one go that nothing can interrupt, w
 most of a minute on a slow computer. A Whisper model therefore reads a preview first: one that needs more
 than a third of the 25 seconds for that would not be done with a window in time, and is not given one.
 
-- **Threads.** The first model that is quick enough decodes eight seconds of the recording with the usual
-  number of threads, with three quarters and half of it, and with one for each logical processor but one,
-  twelve at most: an x64 processor may have a single thread per core after all. It does so twice with each,
-  and for six seconds at most. The lowest number within 10 % of the quickest is kept in the interface's
-  storage and sent with every session, as the most threads a window may use. Beside busy programs it is not
-  tried, and the results say that the computer was busy.
+- **Threads.** The first model that is quick enough decodes eight seconds of the recording from fewest
+  to most threads: half and three quarters of the usual count, the usual count, and one for each
+  logical processor but one, twelve at most — capped on Windows at the cores the OS actually unparks
+  under a brief 150 ms probe (`unparkable_cores`), so the test does not stall on parked cores. It
+  measures each count up to twice within six seconds, and keeps lower-count timings if a higher count
+  times out. The lowest number within 10 % of the quickest is kept in the interface's storage and sent
+  with every session, as the most threads a window may use. Beside busy programs it is not tried, and
+  the results say that the computer was busy.
 - **What keeps up.** Live, the time for a second of audio has to be at most half a second, over all sources
   together: the rest is for a faster speaker, for the words shown before a window is over and for the
   programs of the meeting. A recording may take as long as it lasts.

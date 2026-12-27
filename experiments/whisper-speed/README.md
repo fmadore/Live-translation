@@ -49,7 +49,42 @@ The app uses the second line to say whether a model that is not downloaded would
 
 ### On a Snapdragon
 
-To be filled in with what the program prints there, plugged in and on battery.
+On a Snapdragon X Elite (`X1E80100`, 12 logical processors, Windows 11 build 26300, Balanced power plan,
+plugged in), 27 December 2026.
+
+First run, before accounting for Windows core parking (app defaulted to 8 threads and counted parked
+cores as idle in `GetSystemTimes`):
+
+| model | busy programs | 1 | 2 | 3 | 4 | 6 | 8 | 10 | 12 | the app, from when they start | the app, after that | a preview |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| tiny | 0 | 1.44 | 0.78 | 0.59 | 0.51 | 0.37 | over 15 | over 15 | over 15 | over 15 | over 15 | over 15 |
+| tiny | 6 | 1.35 | 1.08 | 1.05 | 1.05 | 1.79 | over 15 | over 15 | over 15 | over 15 | over 15 | over 15 |
+| tiny | 12 | 1.37 | 1.73 | 2.01 | 9.18 | over 15 | over 15 | over 15 | over 15 | over 15 | over 15 | over 15 |
+| base | 0 | 3.20 | 1.73 | 1.20 | 0.97 | 0.77 | over 15 | over 15 | over 15 | over 15 | over 15 | over 15 |
+| base | 6 | 3.04 | 2.40 | 1.77 | 1.79 | 3.13 | over 15 | over 15 | over 15 | over 15 | over 15 | over 15 |
+| base | 12 | 3.12 | 3.02 | 3.05 | over 15 | over 15 | over 15 | over 15 | over 15 | over 15 | over 15 | over 15 |
+
+Pinpoint idle checks also showed the cliff starts right at 7 threads: Tiny took 0.44 s (5 threads),
+0.38 s (6), over 5 s (7); Small took 3.19 s (4), 2.62 s (6), over 15 s (7). Under stock Windows 11
+Balanced mode (`HETEROCONTAINMENTPOLICY = 1`, `CPMINCORES1 = 0%`), Windows unparks at most 6 cores
+(4 without HighQoS when running as a background process) and keeps cores 6–11 parked; because
+`GetSystemTimes` reports parked cores as idle, `idle + own` looked like 12 free cores and `ggml_barrier`
+stalled whenever given 7+ threads.
+
+After fixing `helper-common/src/threads.rs` (separate non-idle `busy` / `own` accounting,
+`GetSystemCpuSetInformation` unparked-core ceiling, HighQoS during decoding) and defaulting Windows
+ARM64 to `logical / 2` (6 threads on 12 cores):
+
+| model | busy programs | 1 | 2 | 3 | 4 | 6 | the app, from when they start | the app, after that | a preview |
+|---|---|---|---|---|---|---|---|---|---|
+| tiny | 0 | 1.34 | 0.76 | 0.58 | 0.45 | 0.41 | 1.55 | 0.42 | 0.12 |
+| tiny | 6 | 1.34 | 1.07 | 1.09 | 1.11 | 2.26 | 7.37 | 1.40 | 0.35 |
+| tiny | 12 | 1.37 | 1.72 | 2.01 | over 15 | over 15 | 10.82 | 1.35 | 0.35 |
+| base | 0 | 3.44 | 1.64 | 2.05 | 1.78 | 2.75 | 3.50 | 1.66 | 0.25 |
+| base | 6 | 3.00 | 1.95 | 1.88 | 1.71 | 4.52 | 12.76 | 3.13 | 0.84 |
+| base | 12 | 3.17 | 3.11 | 3.17 | over 15 | over 15 | 8.80 | 3.27 | 0.83 |
+
+On-battery measurements remain to be filled in.
 
 ## Run it on a Snapdragon
 

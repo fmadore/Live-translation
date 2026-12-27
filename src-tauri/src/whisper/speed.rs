@@ -285,26 +285,75 @@ fn other_programs_are_busy() -> bool {
 }
 
 /// How many threads this processor is best given, or `None` when that took too long to tell. More
-/// are not always quicker: they wait for one another, share the memory, and some processors have
-/// slow cores beside the fast ones.
+/// are not always quicker: they wait for one another, share the memory, some processors have slow
+/// cores beside the fast ones, and Windows 11 on Snapdragon/hybrid laptops may keep part of the
+/// processor parked. Capping the probe at the cores the OS actually unparks (`unparkable_cores`)
+/// avoids stalling whisper.cpp's uninterruptible encoder on a parked-core cliff.
 pub(super) fn quickest_threads(
     model: &LoadedModel,
     samples: &[f32],
     abort: &CancellationToken,
 ) -> Option<i32> {
     let logical = std::thread::available_parallelism().map_or(2, usize::from);
-    let counts = pipeline::threads_to_try(logical);
+    let mut counts = pipeline::threads_to_try(logical);
+    if let Some(&most) = counts.last() {
+        let cap = helper_common::threads::unparkable_cores(most);
+        counts.retain(|&count| count <= cap);
+        if counts.last().is_none_or(|&last| last < cap) {
+            counts.push(cap);
+        }
+    }
+    quickest_among(model, samples, &counts, abort)
+}
+
+/// Measure `counts` in ascending order, then re-measure those that succeeded while half the budget
+/// remains. If a higher count times out (without `abort`), keep what the lower counts already
+/// measured instead of discarding the search.
+fn quickest_among(
+    model: &LoadedModel,
+    samples: &[f32],
+    counts: &[i32],
+    abort: &CancellationToken,
+) -> Option<i32> {
     let began = Instant::now();
     let mut times = Vec::new();
-    // Each twice, in turn, so that whatever else goes on for a moment does not decide it.
-    for (i, &count) in counts.iter().chain(&counts).enumerate() {
-        if i >= counts.len() && began.elapsed() > SEARCH / 2 {
+    let mut tried = Vec::new();
+    for &count in counts {
+        let Some(left) = SEARCH.checked_sub(began.elapsed()) else {
             break;
-        }
-        let left = SEARCH.checked_sub(began.elapsed())?;
+        };
         let started = Instant::now();
         let decode = spoken_english(count, true);
-        model.preview(&decode, &samples[..OPENING], left, abort)?;
+        if model
+            .preview(&decode, &samples[..OPENING], left, abort)
+            .is_none()
+        {
+            if abort.is_cancelled() {
+                return None;
+            }
+            break;
+        }
+        times.push((count, started.elapsed()));
+        tried.push(count);
+    }
+    for &count in &tried {
+        if began.elapsed() > SEARCH / 2 {
+            break;
+        }
+        let Some(left) = SEARCH.checked_sub(began.elapsed()) else {
+            break;
+        };
+        let started = Instant::now();
+        let decode = spoken_english(count, true);
+        if model
+            .preview(&decode, &samples[..OPENING], left, abort)
+            .is_none()
+        {
+            if abort.is_cancelled() {
+                return None;
+            }
+            break;
+        }
         times.push((count, started.elapsed()));
     }
     fewest_as_good(&times)
@@ -478,12 +527,35 @@ mod tests {
             std::thread::sleep(Duration::from_millis(400 / threads));
             Some(a_line(800))
         }));
+        assert_eq!(
+            quickest_among(&quick, &recording(), &[2, 4, 6, 8], &abort),
+            Some(8)
+        );
         let logical = std::thread::available_parallelism().map_or(2, usize::from);
-        let most = pipeline::threads_to_try(logical).into_iter().max();
-        assert_eq!(quickest_threads(&quick, &recording(), &abort), most);
-        // One that gave up says nothing about threads.
+        let most = pipeline::threads_to_try(logical).into_iter().max().unwrap();
+        let chosen = quickest_threads(&quick, &recording(), &abort).unwrap();
+        assert!((1..=most).contains(&chosen), "{chosen} not in 1..={most}");
+        // One that gave up on even the smallest count says nothing about threads.
         let slow = LoadedModel::scripted(Box::new(|_, _| None));
         assert_eq!(quickest_threads(&slow, &recording(), &abort), None);
+    }
+
+    #[test]
+    fn a_high_thread_count_that_times_out_keeps_the_lower_ones() {
+        let abort = CancellationToken::new();
+        // Simulates a 12-core Snapdragon where 3, 4, 6 scale cleanly and 8+ stall and time out.
+        let cliff = LoadedModel::scripted(Box::new(|decode, _| {
+            if decode.threads > 6 {
+                return None;
+            }
+            let threads = u64::try_from(decode.threads).unwrap();
+            std::thread::sleep(Duration::from_millis(300 / threads));
+            Some(a_line(800))
+        }));
+        assert_eq!(
+            quickest_among(&cliff, &recording(), &[3, 4, 6, 8, 11], &abort),
+            Some(6)
+        );
     }
 
     #[test]

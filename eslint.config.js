@@ -23,7 +23,9 @@ export default defineConfig(
 			'playwright-report/',
 			// Agent worktrees: whole checkouts of this repo, linted in their own right. ESLint does
 			// not read git's excludes, so without this it would lint them against this tsconfig.
-			'.claude/'
+			'.claude/',
+			// Standalone Rust/Python experiments (may hold `.venv/` or `target/` locally).
+			'experiments/'
 		]
 	},
 
