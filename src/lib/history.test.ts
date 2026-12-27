@@ -220,6 +220,71 @@ describe('session history', () => {
 			lines: [{ id: 3 }, { id: 2 }, { id: 1 }]
 		});
 	});
+	// The lines and markers of the recording session that arrive while the core is still working on
+	// its deletion: the file stays if that fails, so it has to have them, and nothing of them is
+	// kept if it succeeds.
+	describe('what arrives while the recording session is being deleted', () => {
+		const marker = { id: 3, atMs: 2000, label: 'Second speaker' };
+		/** Ask for the deletion, and have a line and a marker arrive before the core answers. */
+		async function deleting(alone: boolean) {
+			const s = setup();
+			s.history.begin(options, start, id);
+			s.history.append(line);
+			await s.history.flush();
+			let answer!: (outcome: Promise<unknown>) => void;
+			const answered = new Promise((resolve) => (answer = resolve));
+			const command = alone ? s.port.deleteHistory : s.port.deleteHistories;
+			command.mockImplementationOnce(() => answered as Promise<never>);
+			const deletion = alone ? s.history.delete(id) : s.history.deleteMany([id]);
+			await vi.waitFor(() => expect(command).toHaveBeenCalled());
+			s.history.append({ ...line, id: 2, text: 'Meanwhile' });
+			s.history.mark(marker);
+			return { ...s, deletion, answer };
+		}
+
+		it.each([true, false])('is written once it fails (deleted alone: %s)', async (alone) => {
+			const s = await deleting(alone);
+			s.answer(Promise.reject(new Error('access denied')));
+			await expect(s.deletion).rejects.toThrow('access denied');
+			await s.history.flush();
+			expect(decodeSession(s.disk.get(id)!, id)).toMatchObject({
+				lines: [{ id: 2, text: 'Meanwhile' }, { id: 1 }],
+				markers: [marker]
+			});
+			expect([1, 2, 3].every((each) => s.history.holds(each))).toBe(true);
+			s.history.append({ ...line, id: 4 });
+			await s.history.finish();
+			expect(decodeSession(s.disk.get(id)!, id)).toMatchObject({
+				lines: [{ id: 4 }, { id: 2 }, { id: 1 }],
+				markers: [marker]
+			});
+		});
+
+		it('is written when it is the one of several that could not be deleted', async () => {
+			const s = await deleting(false);
+			const failed = [{ item: id, error: { id: 'error.historyStorage' } }];
+			s.answer(Promise.resolve({ deleted: [], failed }));
+			await s.deletion;
+			await s.history.flush();
+			expect(decodeSession(s.disk.get(id)!, id)).toMatchObject({
+				lines: [{ id: 2 }, { id: 1 }],
+				markers: [marker]
+			});
+		});
+
+		it.each([true, false])('goes with it otherwise (deleted alone: %s)', async (alone) => {
+			const s = await deleting(alone);
+			s.disk.delete(id);
+			s.answer(Promise.resolve({ deleted: [id], failed: [] }));
+			await s.deletion;
+			s.history.append({ ...line, id: 4 });
+			s.history.mark({ ...marker, id: 5 });
+			await s.history.finish();
+			expect(s.disk.size).toBe(0);
+			expect([1, 2, 3, 4, 5].some((each) => s.history.holds(each))).toBe(false);
+			expect(s.error).not.toHaveBeenCalled();
+		});
+	});
 	// Review B18: renaming a session deleted a moment before showed the English text "Session
 	// deleted" and marked history as not saving. It is refused in the catalogue's words, and
 	// nothing failed to save.
@@ -277,6 +342,36 @@ describe('session history', () => {
 		expect(decodeSession(s.disk.get(id)!, id)).toMatchObject({
 			durationMs: 60000,
 			endedAt: '2026-09-19T10:01:00.000Z'
+		});
+	});
+	// It was always `auto`, so the language filter never found subtitles whose language had been
+	// chosen, and their Word export did not name it for the spelling check.
+	it.each<[string, Partial<StartOptions>, SavedSession['sourceLanguage']]>([
+		['the one chosen', { provider: 'whisper', spokenLanguage: 'fr' }, 'fr'],
+		['the one chosen for a cloud engine', { provider: 'mistral', spokenLanguage: 'de' }, 'de'],
+		['none when it is to be detected', { provider: 'whisper', spokenLanguage: null }, 'auto'],
+		['none for an engine that takes none', { provider: 'qwen', spokenLanguage: 'fr' }, 'auto'],
+		[
+			'none that the model does not know',
+			{ provider: 'whisper', whisperModel: 'cohere', spokenLanguage: 'fi' },
+			'auto'
+		],
+		// Whisper knows it, and it is no caption language: the record could not be read again.
+		['none a record cannot name', { provider: 'whisper', spokenLanguage: 'yo' }, 'auto'],
+		[
+			'the rehearsal’s, whatever is chosen',
+			{ provider: 'whisper', rehearsal: 'en', spokenLanguage: 'fr' },
+			'en'
+		]
+	])('records the spoken language: %s', async (_, choice, expected) => {
+		const s = setup();
+		s.history.begin({ ...options, mode: 'transcribe', ...choice }, start, id);
+		s.history.append(line);
+		await s.history.finish();
+		expect(decodeSession(s.disk.get(id)!, id)).toMatchObject({
+			sourceLanguage: expected,
+			targetLanguage: null,
+			lines: [line]
 		});
 	});
 	it('names a recording’s record after the file, and measures it by its lines', async () => {

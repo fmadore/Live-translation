@@ -68,9 +68,10 @@ even while a session is still live. Renaming never modifies caption text.
 ![Settings, Transcript history tab: three saved sessions with search, date and language filters, Community gardens — Annual seminar selected with its title field, Copy transcript, export format, Save as, Delete, and its text with the time each paragraph began.](assets/guides/transcript-history.webp)
 
 Search matches session titles, caption text, markers and available source text. The language
-filter checks the translation target (either target in a two-language session) or known subtitle
-language; auto-detected languages stay marked unknown rather than guessed. Filters never delete
-sessions or alter exports.
+filter checks the translation target (either target in a two-language session) or, for subtitles,
+the spoken language you chose, if it is one of those in the list; a language left to be detected
+stays marked unknown rather than guessed. Up to 2.6.0 the choice was not kept, so subtitles from
+before are all under **Auto-detected / unknown**. Filters never delete sessions or alter exports.
 
 Enter date bounds in year-month-day order or use the calendar button (**YYYY-MM-DD** in English,
 **AAAA-MM-JJ** in French, **JJJJ-MM-TT** in German; e.g. `2026-09-20`). Invalid dates display a

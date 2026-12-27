@@ -80,15 +80,30 @@ export const transcriptDirty = derived(
  *  not about these. */
 let restoredId = NOTHING_SAVED;
 
-/** True while closing would lose text: something in the log is neither in a file the operator
- *  saved nor, with History on and none of its writes failing, in the history. The save badge and
+/** Whether a line or marker is in a file the operator `saved` or, with History `keeping` it and
+ *  none of its writes failing, in the history. */
+const keptIn =
+	(saved: number, keeping: boolean, failure: unknown) =>
+	({ id }: { id: number }): boolean =>
+		id <= saved || (keeping && !failure && id > restoredId && sessionHistory.holds(id));
+
+/** True while closing would lose text: something in the log is kept nowhere. The save badge and
  *  Clear go by `transcriptDirty` all the same, as the operator may want a file elsewhere. */
 export const transcriptAtRisk = derived(
 	[transcript, markers, savedLineId, historyEnabled, historyError, historyRevision],
 	([lines, marks, saved, keeping, failure]) => {
-		const kept = ({ id }: { id: number }) =>
-			id <= saved || (keeping && !failure && id > restoredId && sessionHistory.holds(id));
+		const kept = keptIn(saved, keeping, failure);
 		return !(lines.every(kept) && marks.every(kept));
+	}
+);
+
+/** How many lines closing would lose, for the question that says so. Unlike the above it goes
+ *  through the whole log each time, so it is for a reader that is there only with the question. */
+export const linesAtRisk = derived(
+	[transcript, savedLineId, historyEnabled, historyError, historyRevision],
+	([lines, saved, keeping, failure]) => {
+		const kept = keptIn(saved, keeping, failure);
+		return lines.filter((line) => !kept(line)).length;
 	}
 );
 

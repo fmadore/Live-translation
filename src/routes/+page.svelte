@@ -10,6 +10,7 @@
 	import { isLocalWhisper } from '#lib/providers.js';
 	import { ledgerCost, runStreams } from '#lib/billing.js';
 	import { onDestroy, onMount, untrack } from 'svelte';
+	import { fromStore } from 'svelte/store';
 	import MeetingProfiles from '#lib/MeetingProfiles.svelte';
 	import OperatorToolbar from '#lib/OperatorToolbar.svelte';
 	import SessionControls from '#lib/SessionControls.svelte';
@@ -59,6 +60,7 @@
 	import { api, on, isTauri } from '#lib/tauri.js';
 	import { listenAll } from '#lib/coreEvents.js';
 	import { describeError } from '#lib/errors.js';
+	import { exportFormat, leavesMarkersOut, savableFormat } from '#lib/exportFormat.js';
 	import {
 		sessionState,
 		stateWord,
@@ -75,6 +77,7 @@
 		options,
 		transcript,
 		markers,
+		linesAtRisk,
 		overlayFontSize,
 		noteActivity,
 		describeStatus,
@@ -412,6 +415,8 @@
 	);
 	// The quit prompt's failed save, likewise.
 	const closeErrorText = $derived(quit.closeError ? describeError(quit.closeError, $t) : '');
+	// Counted only while the prompt is there to read it, and not with every line of a session.
+	const unsavedLines = fromStore(linesAtRisk);
 
 	// ---- Display labels ---------------------------------------------------------
 	//
@@ -716,8 +721,13 @@
 
 {#if quit.closePrompt}
 	<UnsavedPrompt
-		lines={$transcript.length}
+		lines={unsavedLines.current}
 		endedSession={quit.closeEndedSession}
+		pendingSeconds={$isRunning && whisperRuns ? $whisperPendingSeconds : 0}
+		dropsMarkers={leavesMarkersOut(
+			savableFormat($exportFormat, $transcript, $markers.length),
+			$markers.length
+		)}
 		answering={quit.closeAnswering}
 		error={closeErrorText}
 		onChoice={(choice) => void quit.onCloseChoice(choice)}

@@ -104,6 +104,44 @@ describe('saved / unsaved state', () => {
 		await waitFor(() => expect(mocks.saveTranscript).toHaveBeenCalled());
 		expect(mocks.saveTranscript.mock.lastCall![1]).toMatch(/\.srt$/);
 	});
+	// SRT has no place for markers, and a save in it used to say nothing of the ones it left out.
+	describe('says that SRT leaves the markers out', () => {
+		const NOTE = 'SRT leaves your markers out.';
+		const format = async (view: ReturnType<typeof mount>, value: string) =>
+			fireEvent.change(view.getByRole('combobox', { name: 'Export format' }), {
+				target: { value }
+			});
+		/** A log that can be saved in every format, with or without a marker in it. */
+		function timed(marked: boolean) {
+			const lines = seed(2).map((line) => ({ ...line, startMs: 0, endMs: 1000 }));
+			restoreTranscript(lines, marked ? [{ id: 9, atMs: 500, label: 'Second speaker' }] : []);
+			return lines;
+		}
+		const note = (view: ReturnType<typeof mount>) =>
+			view.container.querySelector('.hint.live-slot')?.textContent;
+
+		it('beside the format, while it is SRT', async () => {
+			const view = mount(timed(true));
+			expect(note(view)).toBe('');
+			await format(view, 'srt');
+			expect(note(view)).toContain(NOTE);
+			expect(view.getByRole('button', { name: 'Save as…' })).toBeEnabled();
+			await format(view, 'vtt');
+			expect(note(view)).toBe('');
+		});
+		it('not of a transcript without any', async () => {
+			const view = mount(timed(false));
+			await format(view, 'srt');
+			expect(note(view)).toBe('');
+		});
+		it('during a session, only with Export open', async () => {
+			exportFormat.set('srt');
+			const view = mount(timed(true), { live: true });
+			expect(note(view)).toBe('');
+			await fireEvent.click(view.getByRole('button', { name: 'Export' }));
+			expect(note(view)).toContain(NOTE);
+		});
+	});
 	it('withdraws the clear confirmation when new lines arrive', async () => {
 		const { getByRole, rerender } = mount(seed(2));
 		await fireEvent.click(getByRole('button', { name: 'Clear' }));

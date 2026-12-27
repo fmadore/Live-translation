@@ -22,7 +22,8 @@ connection. Whisper's models know 99 languages and can translate any of them int
 ![The checklist before Start: Local transcription is required and offers Download Base (57 MB), System audio and Overlay placement can be tried, and the running cost reads Free.](assets/guides/whisper-download.webp)
 
 Closing the app is not the same as Stop: it waits a few seconds for what is left and then drops the
-rest. Click Stop first when you need the whole transcript.
+rest. Click Stop first when you need the whole transcript. *From 2.7.0*, if the app asks whether to save
+the transcript, it also says how much sound is left, and **Cancel** lets it finish.
 
 ## Which model
 

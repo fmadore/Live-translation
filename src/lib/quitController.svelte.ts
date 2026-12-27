@@ -186,7 +186,7 @@ class QuitController {
 		this.closeAnswering = choice;
 		this.closeError = '';
 		try {
-			if (await resolveClose(choice)) this.closePrompt = false;
+			if (await resolveClose(choice, this.#actions.stop)) this.closePrompt = false;
 		} catch (e) {
 			// Stay open on a failed write: quitting here would lose exactly what the operator
 			// just asked to keep.

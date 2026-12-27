@@ -7,7 +7,7 @@
 	import Select from './ui/Select.svelte';
 	import ToolButton from './ui/ToolButton.svelte';
 	import { asStatus, describeError, type AppError } from './errors';
-	import { exportFormat, savableFormat } from './exportFormat';
+	import { exportFormat, leavesMarkersOut, savableFormat } from './exportFormat';
 	import { t } from './i18n';
 	import { proposedChoice, type RecordingChoice } from './recording';
 	import type { RecordingController } from './recordingController.svelte';
@@ -43,6 +43,8 @@
 	const canTranslate = $derived(whisperModelTranslates(choice.model));
 	const downloading = $derived($whisperDownloading || $whisperModelBusy);
 	const onScreen = $derived($transcript.length > 0 || $markers.length > 0);
+	/** What Save it first writes the transcript on screen in. */
+	const saveFormat = $derived(savableFormat($exportFormat, $transcript, $markers.length));
 
 	function modelText(id: WhisperModelId) {
 		const known = $whisperModels.find((m) => m.id === id);
@@ -58,7 +60,7 @@
 		saving = true;
 		failure = '';
 		try {
-			await saveTranscriptDocument(savableFormat($exportFormat, $transcript, $markers.length));
+			await saveTranscriptDocument(saveFormat);
 		} catch (error) {
 			failure = asStatus(error);
 		} finally {
@@ -156,6 +158,9 @@
 			<p class={['note', $transcriptDirty && 'warn']} role="status">
 				{$transcriptDirty ? $t.recording.unsaved : $t.recording.replaces}
 			</p>
+			{#if $transcriptDirty && leavesMarkersOut(saveFormat, $markers.length)}
+				<p class="note">{$t.prompt.markersLeftOut}</p>
+			{/if}
 		{/if}
 		{#if failure}
 			<p class="error" role="alert">{describeError(failure, $t)}</p>

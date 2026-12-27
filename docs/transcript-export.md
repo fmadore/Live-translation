@@ -96,5 +96,8 @@ not in Zoom, not in the subtitles. The paragraph before it ends there.
 | **WebVTT** | A comment, `NOTE 0:42:10 Talk 2 starts`, which players do not show |
 | **SRT** | Nothing: the format has no comments, and the marker would show as a subtitle |
 
+*From 2.7.0*, the app says so when you choose SRT for a transcript with markers, and again if you save it
+as you quit. To keep them, choose another format.
+
 A marker without a label gets a number, such as **Section 2**. Copy takes the markers of the minutes you
 chose, and the history writes them in the same way.

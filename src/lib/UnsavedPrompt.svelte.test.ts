@@ -42,6 +42,22 @@ describe('UnsavedPrompt', () => {
 		expect(getByRole('dialog')).toHaveTextContent('The session has been stopped');
 	});
 
+	// The stop does not wait for all of a long local backlog, so it cannot say that yet.
+	it('says what local transcription has left, and how to wait for it', () => {
+		const { getByRole } = mount({ endedSession: true, pendingSeconds: 34 });
+		const dialog = getByRole('dialog');
+		expect(dialog).toHaveTextContent('Local transcription still has 34 s of audio to process.');
+		expect(dialog).toHaveTextContent('To wait for it, choose Cancel.');
+		expect(dialog).not.toHaveTextContent('the last captions collected');
+	});
+
+	it('says when the file would be without the markers, and only then', () => {
+		const without = mount({ dropsMarkers: true });
+		expect(without.getByRole('dialog')).toHaveTextContent('as SRT, without your markers');
+		without.unmount();
+		expect(mount().getByRole('dialog')).not.toHaveTextContent('markers');
+	});
+
 	it('reports each answer', async () => {
 		const { getByRole, onChoice } = mount();
 

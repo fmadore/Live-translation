@@ -18,7 +18,8 @@ import type {
 	CurrentRun,
 	StartOptions,
 	StatusUpdate,
-	WhisperModelInfo
+	WhisperModelInfo,
+	WhisperProgress
 } from '#lib/types.js';
 
 // The stores read their preferences as they load, and in this pool storage outlives a test
@@ -578,6 +579,66 @@ it('keeps the chosen export format through Start and Stop, and saves it on quit'
 	expect(saved.filename).toMatch(/\.srt$/);
 	expect(saved.content).toMatch(/^1\n00:00:00,000 --> 00:00:02,400\n/);
 	expect(saved.content).toContain(DEMO_LINES[1][1]);
+});
+
+// Closing waits eight seconds for local transcription, which can be minutes behind and goes on while
+// the questions are up. What it had finished by the time the Save dialog opened was in the file, and
+// what it finished while that was open was in none.
+it('saves on quit all that local transcription finished, and drops the rest before it asks where', async () => {
+	core.handle('whisper_models', () => [BASE_INSTALLED]);
+	options.set({ ...DEFAULT_START_OPTIONS, provider: 'whisper', whisperModel: 'base' });
+	const behind = (pendingMs: number) =>
+		core.emit('whisper-progress', {
+			origin: 'microphone',
+			pendingMs,
+			finalizing: true,
+			reachedMs: 9000
+		} satisfies WhisperProgress);
+	// It stops once the backlog is done, or dropped. The drop is answered at once; a last line and
+	// the Idle come after.
+	let drained = () => {};
+	const over = new Promise<void>((resolve) => (drained = resolve));
+	core.handle('stop_session', () => over);
+	core.handle('discard_whisper_pending', () => {
+		setTimeout(() => {
+			void core
+				.emit('caption', said(3, 'Finished as it was dropped.'))
+				.then(() => core.emit('status', { state: 'idle' } satisfies StatusUpdate))
+				.then(drained);
+		}, 50);
+		return null;
+	});
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+	try {
+		render(Page);
+		await pressButton('Start subtitles');
+		await waitFor(() => expect(core.callsTo('start_session')).toHaveLength(1));
+		await core.emit('status', { state: 'running', origin: 'microphone' } satisfies StatusUpdate);
+		await core.emit('caption', said(1, 'Before the stop.'));
+		await core.emit('close-requested');
+		await pressButton('Stop and close');
+		await waitFor(() => expect(core.callsTo('stop_session')).toHaveLength(1));
+		await vi.advanceTimersByTimeAsync(8000);
+
+		const question = await screen.findByRole('dialog', {
+			name: 'Save this transcript before closing?'
+		});
+		expect(question).toHaveTextContent('1 line has not been saved');
+		await behind(52_000);
+		await waitFor(() => expect(question).toHaveTextContent('still has 52 s of audio to process'));
+		expect(question).not.toHaveTextContent('the last captions collected');
+		await core.emit('caption', said(2, 'While the question was up.'));
+		await waitFor(() => expect(question).toHaveTextContent('2 lines have not been saved'));
+
+		await pressButton('Save and close');
+		await waitFor(() => expect(core.callsTo('confirm_close')).toHaveLength(1));
+		const [saved] = core.callsTo('save_transcript');
+		for (const text of ['Before the stop.', 'While the question was up.', 'as it was dropped.'])
+			expect(saved.content).toContain(text);
+		expect(core.callsTo('discard_whisper_pending')).toHaveLength(1);
+	} finally {
+		vi.useRealTimers();
+	}
 });
 
 // The theme is the operator's window only: picking one repaints the page, tells the native
