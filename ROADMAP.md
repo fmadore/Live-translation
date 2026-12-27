@@ -300,6 +300,11 @@ glossaries, live corrections and offline text translation are not planned.
   whenever both sources are on screen; captions on attendees' phones over the LAN (F4) and local
   text translation (F8) were set aside in the
   [#187](https://github.com/fmadore/Live-translation/issues/187) triage.
+- Whisper on a Snapdragon's neural processor (NPU), which would leave the processor to the video call.
+  whisper.cpp has no support for it that could ship here, so it would take ONNX Runtime with Qualcomm's
+  QNN execution provider, and the models that Qualcomm publishes for it, in a helper of its own. The trial
+  in [`experiments/whisper-npu`](experiments/whisper-npu/README.md) measures its speed and its words
+  against the processor's. Whether to build the helper is for its results on a real Snapdragon to say.
 - Streaming local recognition ([#391](https://github.com/fmadore/Live-translation/issues/391)): from
   2.7.0 a model on the computer reads what is being said every second or two, and shows it before its
   window is over ([how](docs/local-engines.md#words-before-a-window-is-over)). A model made for it would

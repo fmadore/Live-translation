@@ -1,0 +1,4 @@
+# For Python 3.12, 3.13 or 3.14. README.md says why these versions of the last two.
+numpy==2.5.5
+onnxruntime==1.30.0
+onnxruntime-qnn==2.7.0
