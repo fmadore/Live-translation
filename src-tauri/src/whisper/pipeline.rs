@@ -32,11 +32,12 @@ const IDLE: Duration = Duration::from_secs(1);
 /// A backlog beyond this switches to long windows; see `segment::LONG_WINDOW`.
 const LONG_WINDOW_BACKLOG_MS: u64 = 30_000;
 
-/// ggml's workers busy-wait between operations, so a thread per hardware thread starves
-/// capture and the interface, and beyond about eight these small models stop getting faster.
-/// x64 processors are assumed to have SMT: half the logical processors is one thread per core,
-/// and the sibling hardware threads absorb capture and the interface. Windows-on-ARM has no
-/// SMT, so one core is left free instead.
+/// The most threads a window is decoded with; other programs may leave cores for fewer
+/// (`helper_common::threads`). ggml's workers busy-wait between operations, so a thread per
+/// hardware thread starves capture and the interface, and beyond about eight these small models
+/// stop getting faster. x64 processors are assumed to have SMT: half the logical processors is one
+/// thread per core, and the sibling hardware threads absorb capture and the interface.
+/// Windows-on-ARM has no SMT, so one core is left free instead.
 pub(super) fn inference_threads(logical: usize) -> i32 {
     let threads = if cfg!(target_arch = "x86_64") {
         logical / 2

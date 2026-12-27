@@ -40,8 +40,9 @@ them. They are not for installing: Windows refuses them.
 
 - They stay readable over a white slide: the backing is even behind every row.
 - A speaker who does not pause gets a new line every two or three sentences with Mistral and OpenAI.
-- With Whisper or Cohere on the computer, a caption stays until the next one comes, and a sentence is
-  cut in two less often.
+- With Whisper or Cohere on the computer, a caption stays until the next one comes, a sentence is cut in
+  two less often, and captions no longer fall far behind when a video call or another program keeps the
+  processor busy.
 - With filler words hidden, an *um* on its own no longer takes the caption before it off the screen.
 - A full stop that a cloud service sends late is no longer a caption of its own, and the next sentence
   keeps its original.

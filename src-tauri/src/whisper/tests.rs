@@ -409,7 +409,12 @@ fn inference_threads_leave_room_for_capture_and_stop_at_eight() {
 fn the_task_reaches_whisper_with_the_spoken_language_still_set() {
     // whisper-rs exposes no getters; its Debug output shows the native parameters.
     for translate in [false, true] {
-        let params = format!("{:?}", engine::decode_params(Some("fr"), translate, 4, &[]));
+        let decode = engine::Decode {
+            language: Some("fr".into()),
+            translate,
+            ..Default::default()
+        };
+        let params = format!("{:?}", engine::params(&decode, 4));
         assert!(
             params.contains(&format!("translate: {translate},")),
             "{params}"
@@ -422,7 +427,11 @@ fn the_task_reaches_whisper_with_the_spoken_language_still_set() {
 
 #[test]
 fn the_glossary_prompt_reaches_every_window() {
-    let params = format!("{:?}", engine::decode_params(None, false, 4, &[50, 51, 52]));
+    let decode = engine::Decode {
+        prompt: vec![50, 51, 52],
+        ..Default::default()
+    };
+    let params = format!("{:?}", engine::params(&decode, 4));
     assert!(params.contains("prompt_n_tokens: 3,"), "{params}");
     // The text of earlier windows still stays out.
     assert!(params.contains("no_context: true,"), "{params}");

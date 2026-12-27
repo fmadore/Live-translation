@@ -3,38 +3,26 @@
 //! app includes it by path), so a window decoded on the graphics processor is asked for exactly
 //! as one decoded on the processor. The messages themselves live in `helper_common::protocol`.
 
-use whisper_rs::{FullParams, SamplingStrategy, WhisperSegment, WhisperState};
+use std::ffi::c_void;
+
+use whisper_rs::{FullParams, SamplingStrategy, WhisperError, WhisperSegment, WhisperState};
 
 pub use helper_common::protocol::*;
 
-/// whisper.cpp's parameters for `decode`.
-pub fn params(decode: &Decode) -> FullParams<'_, '_> {
-    decode_params(
-        decode.language.as_deref(),
-        decode.translate,
-        decode.threads,
-        &decode.prompt,
-    )
-}
-
-/// How one window is decoded. Translating still starts from the spoken language — it is what
-/// Whisper translates from — so detection and the operator's choice mean the same either way.
-pub fn decode_params<'a, 'b>(
-    spoken: Option<&'a str>,
-    translate: bool,
-    threads: i32,
-    prompt: &'b [i32],
-) -> FullParams<'a, 'b> {
+/// whisper.cpp's parameters for `decode`, with `threads` threads. Translating still starts from
+/// the spoken language (it is what Whisper translates from), so detection and the operator's
+/// choice mean the same either way.
+pub fn params(decode: &Decode, threads: i32) -> FullParams<'_, '_> {
     let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-    params.set_language(spoken);
+    params.set_language(decode.language.as_deref());
     // `no_context` below drops the text of earlier windows, not this: whisper.cpp clears its
     // history first, then puts the prompt in front of every decoding pass of the window.
-    if !prompt.is_empty() {
-        params.set_tokens(prompt);
+    if !decode.prompt.is_empty() {
+        params.set_tokens(&decode.prompt);
     }
     // `detect_language=true` asks whisper.cpp to return after detection. Leaving it false with
     // language=None performs detection followed by the task.
-    params.set_translate(translate);
+    params.set_translate(decode.translate);
     params.set_no_context(true);
     params.set_n_threads(threads);
     params.set_print_progress(false);
@@ -46,9 +34,37 @@ pub fn decode_params<'a, 'b>(
     params
 }
 
+/// Decode a window of 16 kHz `samples` in `state`: its segments, and the language it was decoded
+/// in. `stop` is asked once the window has been encoded and then after each of its tokens, on this
+/// thread; when it says yes, decoding ends with an error, and `state` is as good as before.
+pub fn run<F: FnMut() -> bool>(
+    state: &mut WhisperState,
+    decode: &Decode,
+    threads: i32,
+    samples: &[f32],
+    mut stop: F,
+) -> Result<(Vec<RawSegment>, i32), WhisperError> {
+    let mut params = params(decode, threads);
+    // whisper-rs 0.16's closure helper has an incorrect user-data cast and leaks its allocation.
+    // Use the C callback with a borrowed closure instead.
+    // SAFETY: full() is synchronous and asks on the thread that called it; `stop` outlives the
+    // call, nothing else uses it meanwhile, and no pointer to it escapes this function.
+    unsafe {
+        params.set_abort_callback(Some(asked::<F>));
+        params.set_abort_callback_user_data((&raw mut stop).cast());
+    }
+    state.full(params, samples)?;
+    Ok((segments(state), state.full_lang_id_from_state()))
+}
+
+unsafe extern "C" fn asked<F: FnMut() -> bool>(stop: *mut c_void) -> bool {
+    // SAFETY: installed only above, with a live `F` for the whole of full().
+    unsafe { (*stop.cast::<F>())() }
+}
+
 /// Every segment of the window `state` last decoded. A segment whisper.cpp cannot describe is
 /// skipped, never fatal to the source.
-pub fn segments(state: &WhisperState) -> Vec<RawSegment> {
+fn segments(state: &WhisperState) -> Vec<RawSegment> {
     state.as_iter().filter_map(|s| raw_segment(&s)).collect()
 }
 

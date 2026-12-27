@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
 use helper_common::protocol::NO_USABLE_DEVICE;
+use helper_common::threads::Threads;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use tokio_util::sync::CancellationToken;
@@ -84,6 +85,9 @@ enum Backend {
         /// said on one source reaches another. Made for the first window, given back between
         /// sessions.
         state: Option<WhisperState>,
+        /// How many threads a window is decoded with. `None` with Metal: the graphics processor
+        /// does the work that they would share.
+        threads: Option<Threads>,
         device: &'static str,
     },
     /// The Vulkan helper, on the graphics processor it chose.
@@ -398,6 +402,7 @@ fn in_process(lease: &ModelLease, metal: bool) -> Result<Backend> {
     Ok(Backend::InProcess {
         context,
         state: None,
+        threads: (!metal).then(Threads::default),
         device: if metal { "metal" } else { "cpu" },
     })
 }
@@ -566,34 +571,52 @@ impl LoadedModel {
             }
         }
         // After a move, the same window, decoded on the processor.
-        let Backend::InProcess { context, state, .. } = &mut *backend else {
+        let Backend::InProcess {
+            context,
+            state,
+            threads,
+            ..
+        } = &mut *backend
+        else {
             anyhow::bail!("Whisper has no model to decode with");
         };
-        // Put back once the window is decoded: another source is not to go on with what a failed
-        // or discarded one left.
-        let mut working = state.take().map_or_else(|| context.create_state(), Ok)?;
-        let mut params = engine::params(decode);
-        // whisper-rs 0.16's closure helper has an incorrect user-data cast and leaks its
-        // allocation. Use the C callback with a borrowed, thread-safe token instead.
-        // SAFETY: full() is synchronous; abort outlives the entire call, and the callback
-        // only reads CancellationToken. No pointer escapes this invocation.
-        unsafe {
-            params.set_abort_callback(Some(abort_requested));
-            params.set_abort_callback_user_data(std::ptr::from_ref(abort).cast_mut().cast());
-        }
-        match working.full(params, samples) {
-            Ok(()) => {
-                let decoded = Decoded {
-                    segments: engine::segments(&working),
-                    language: working.full_lang_id_from_state(),
-                };
-                *state = Some(working);
-                Ok(Some(decoded))
-            }
-            Err(_) if abort.is_cancelled() => Ok(None),
-            Err(error) => Err(error.into()),
-        }
+        decode_here(context, state, threads, decode, samples, || {
+            abort.is_cancelled()
+        })
     }
+}
+
+/// Decode with the model in this process, until `stop` says to: `None` then.
+fn decode_here(
+    context: &WhisperContext,
+    state: &mut Option<WhisperState>,
+    threads: &mut Option<Threads>,
+    decode: &engine::Decode,
+    samples: &[f32],
+    stop: impl Fn() -> bool,
+) -> Result<Option<Decoded>> {
+    // Put back unless decoding failed: another source is not to go on with what that left.
+    let mut working = state.take().map_or_else(|| context.create_state(), Ok)?;
+    let mut stopped = false;
+    let mut asked = || {
+        stopped = stop();
+        stopped
+    };
+    let ran = match threads {
+        Some(threads) => threads.fit(decode.threads, |count, crowded| {
+            engine::run(&mut working, decode, count, samples, || {
+                asked() || crowded()
+            })
+        }),
+        None => engine::run(&mut working, decode, decode.threads, samples, asked),
+    };
+    let decoded = match ran {
+        Ok((segments, language)) => Some(Decoded { segments, language }),
+        Err(_) if stopped => None,
+        Err(error) => return Err(error.into()),
+    };
+    *state = Some(working);
+    Ok(decoded)
 }
 
 impl LoadedModel {
@@ -691,11 +714,6 @@ fn move_to_processor<B>(
     }
     engine_changed.store(true, Ordering::Relaxed);
     Ok(())
-}
-
-unsafe extern "C" fn abort_requested(data: *mut std::ffi::c_void) -> bool {
-    // SAFETY: installed only above, with a live CancellationToken for the full() duration.
-    unsafe { &*data.cast::<CancellationToken>() }.is_cancelled()
 }
 
 #[cfg(test)]
@@ -836,6 +854,7 @@ mod tests {
             inference: Mutex::new(Backend::InProcess {
                 context: tiny_model(),
                 state: None,
+                threads: Some(Threads::default()),
                 device: "cpu",
             }),
             ..Arc::into_inner(LoadedModel::dummy(ModelId::Tiny, None)).unwrap()
@@ -885,6 +904,32 @@ mod tests {
             }
             let (decode, samples) = &windows[0];
             assert_eq!(shared.decode(decode, samples, &discarded).unwrap(), None);
+        }
+    }
+
+    /// Asked to stop at any point, whisper.cpp leaves the state as good as new.
+    #[test]
+    fn a_window_decodes_the_same_after_one_that_was_stopped() {
+        let window = tone(440.0);
+        let decode = engine::Decode::default();
+        let context = tiny_model();
+        let mut state = context.create_state().unwrap();
+        let mut asked = 0;
+        let mut count = || {
+            asked += 1;
+            false
+        };
+        let whole = engine::run(&mut state, &decode, 2, &window, &mut count).unwrap();
+        assert!(asked > 2, "asked {asked} times");
+        for last in [1, 2, asked] {
+            let mut left = last;
+            let stop = || {
+                left -= 1;
+                left == 0
+            };
+            assert!(engine::run(&mut state, &decode, 2, &window, stop).is_err());
+            let again = engine::run(&mut state, &decode, 2, &window, || false).unwrap();
+            assert_eq!(again, whole, "stopped when asked for the {last}th time");
         }
     }
 
