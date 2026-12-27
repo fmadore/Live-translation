@@ -63,6 +63,16 @@ const SOURCES: [file: string, where: string, version: () => string | undefined][
 				?.values.get('version')
 	],
 	['src-tauri/Cargo.lock', 'the whisper-vulkan package', () => lockedVersion('whisper-vulkan')],
+	// So is the Hexagon NPU helper.
+	[
+		'src-tauri/whisper-npu/Cargo.toml',
+		'[package] version',
+		() =>
+			tomlTables(read('src-tauri/whisper-npu/Cargo.toml'))
+				.find((t) => t.header === '[package]')
+				?.values.get('version')
+	],
+	['src-tauri/Cargo.lock', 'the whisper-npu package', () => lockedVersion('whisper-npu')],
 	// So is the Cohere helper.
 	[
 		'src-tauri/transcribe-helper/Cargo.toml',

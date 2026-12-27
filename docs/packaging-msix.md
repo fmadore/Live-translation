@@ -7,7 +7,8 @@ the overlay and the export path, all running under package identity.
 [`microsoft-store.md`](microsoft-store.md) has the certification approach, the assigned identity
 values and the acceptance checklist; [the release route](store-updates.md)
 has the steps of a submission. The package carries `whisper-vulkan.exe` and `models/` since
-1.13.0 and `transcribe-helper.exe` since 2.0.0.
+1.13.0, `transcribe-helper.exe` since 2.0.0, and on ARM64 `whisper-npu.exe` plus its `npu-runtime/`
+files since 2.7.0.
 
 ## What is committed
 
@@ -63,15 +64,19 @@ network access. The package carries no speech model, Windows AI runtime, WinRT r
 desktop process. Whisper CPU inference is statically linked; `whisper-vulkan.exe`, the
 graphics-processor helper, and `transcribe-helper.exe`, the
 [Cohere helper](local-engines.md#cohere-transcribe), sit beside the executable, with the
-speech-detection model under `models/`; Whisper's and Cohere's model weights download only at
-the user's request.
+speech-detection model under `models/`. On ARM64, `whisper-npu.exe`, the
+[Hexagon NPU helper](local-engines.md#hexagon-npu), sits beside them with its pinned ONNX Runtime
+and Qualcomm QNN runtime libraries under `npu-runtime/` (not included in x64 packages). Whisper's
+and Cohere's model weights download only at the user's request.
 
 `npm run bundle:msix:<arch>` runs `scripts/bundle-msix.mjs`, which lays
-`tauri.vulkan.conf.json` in as `tauri.windows.conf.json` for the length of the build, so the
-bundler stages the two helpers declared there as sidecars, then removes it: an ordinary build
-or `tauri dev` does not need them. Build them first with
-`node scripts/build-whisper-vulkan.mjs <target>`, which needs LunarG's Vulkan SDK, and
-`node scripts/build-transcribe-helper.mjs <target>` ([local Whisper notes](local-engines.md#building)). Kalamu's packaging uses the same pattern.
+`tauri.vulkan.conf.json` (on x64) or `tauri.arm64.conf.json` (on ARM64) in as
+`tauri.windows.conf.json` for the length of the build, so the bundler stages the helpers declared
+there as sidecars (and `npu-runtime/` on ARM64), then removes it: an ordinary build or `tauri dev`
+does not need them. Build them first with `node scripts/build-whisper-vulkan.mjs <target>`, which
+needs LunarG's Vulkan SDK, `node scripts/build-transcribe-helper.mjs <target>`, and on ARM64
+`node scripts/build-whisper-npu.mjs aarch64-pc-windows-msvc` ([local Whisper notes](local-engines.md#building)).
+Kalamu's packaging uses the same pattern.
 
 `Version` is the field that moves: the bundler stamps it from `tauri.conf.json`, with a fourth
 component appended.
@@ -179,10 +184,12 @@ Check the staged payload:
 Get-ChildItem src-tauri/target/appx/arm64 -Recurse -Name
 ```
 
-`live-translation.exe`, `whisper-vulkan.exe`, `transcribe-helper.exe`, `AppxManifest.xml`, `Assets\*.png`,
-`models\ggml-silero-v5.1.2.bin` and the two neutral rehearsal fixtures should be there. The
-release workflow refuses a package without the helpers or the model. There should be no
-`windows-ai` directory or self-contained ML DLL.
+`live-translation.exe`, `whisper-vulkan.exe`, `transcribe-helper.exe`, `whisper-npu.exe` (ARM64),
+`npu-runtime\*` (ARM64), `AppxManifest.xml`, `Assets\*.png`, `models\ggml-silero-v5.1.2.bin` and
+the two neutral rehearsal fixtures should be there. The release workflow refuses a package without
+the helpers, the speech-detection model, or (on ARM64) the eight NPU runtime binaries and five
+upstream licence/notice files (`Qualcomm_LICENSE.pdf` included). There should be
+no `windows-ai` directory or WinRT ML DLL.
 
 Do **not** pass `--regenerate-assets`. It rebuilds `gen/windows/Assets/` from
 `src-tauri/icons/`, and its wide-tile generator writes an all-black 310×150 image; the
@@ -363,11 +370,14 @@ packaging above: single-architecture, and not what the release workflow uses.
 ## What CI does
 
 Once the `prepare` job has created the draft release, the `vulkan-helper` job in
-`.github/workflows/release.yml` builds the Vulkan helper once per architecture and hands it on as a
-workflow artefact, which the installer build and the `msix` job download and check is a program for
-their architecture. The `msix` job runs the same build command natively per architecture and checks
-that the package carries `live-translation.exe`, `whisper-vulkan.exe`, `transcribe-helper.exe` and
-`models/ggml-silero-v5.1.2.bin`. It also starts the ARM64 program, without its package, with
+`.github/workflows/release.yml` builds the Vulkan and Cohere helpers once per architecture (and on
+ARM64 the Hexagon NPU helper plus its staged `npu-runtime/` files) and hands them on as workflow
+artefacts, which the installer build and the `msix` job download and check are programs for their
+architecture. The `msix` job runs the same build command natively per architecture and checks that
+the package carries `live-translation.exe`, `whisper-vulkan.exe`, `transcribe-helper.exe`,
+`models/ggml-silero-v5.1.2.bin`, and on ARM64 `whisper-npu.exe` plus all thirteen `npu-runtime/`
+files (the eight runtime binaries plus `Qualcomm_LICENSE.pdf` and the four upstream notice files).
+It also starts the ARM64 program, without its package, with
 [`scripts/check-windows-start.ps1`](https://github.com/fmadore/Live-translation/blob/main/scripts/check-windows-start.ps1);
 the installer job does the same with the x64 one. The `windows-attach` job, which has the right to,
 puts both `Live.Translation_<version>_<arch>.msix` on the release. The `bundle` job then combines

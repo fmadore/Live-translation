@@ -30,7 +30,9 @@ runs:
       run: |
         $machines = @{ 'x86_64-pc-windows-msvc' = 0x8664; 'aarch64-pc-windows-msvc' = 0xAA64 }
         if (-not $machines.ContainsKey($env:TARGET)) { throw "Unknown target $env:TARGET." }
-        foreach ($helper in 'whisper-vulkan', 'transcribe-helper') {
+        $helpers = @('whisper-vulkan', 'transcribe-helper')
+        if ($env:TARGET -eq 'aarch64-pc-windows-msvc') { $helpers += 'whisper-npu' }
+        foreach ($helper in $helpers) {
           $path = Join-Path 'src-tauri' 'binaries' "$helper-$env:TARGET.exe"
           if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "$path was not downloaded." }
           $stream = [System.IO.File]::OpenRead((Resolve-Path -LiteralPath $path).Path)

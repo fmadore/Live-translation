@@ -20,10 +20,14 @@ if (arch !== 'x64' && arch !== 'arm64') {
 }
 
 const target = arch === 'x64' ? 'x86_64-pc-windows-msvc' : 'aarch64-pc-windows-msvc';
-for (const [helper, script] of [
+const requiredHelpers = [
 	['whisper-vulkan', 'build-whisper-vulkan.mjs'],
 	['transcribe-helper', 'build-transcribe-helper.mjs']
-]) {
+];
+if (arch === 'arm64') {
+	requiredHelpers.push(['whisper-npu', 'build-whisper-npu.mjs']);
+}
+for (const [helper, script] of requiredHelpers) {
 	if (!existsSync(`src-tauri/binaries/${helper}-${target}.exe`)) {
 		console.error(
 			`The ${helper} helper is missing: run \`node scripts/${script} ${target}\` first.`
@@ -31,9 +35,36 @@ for (const [helper, script] of [
 		process.exit(1);
 	}
 }
+if (arch === 'arm64') {
+	for (const file of [
+		'onnxruntime.dll',
+		'onnxruntime_providers_shared.dll',
+		'onnxruntime_providers_qnn.dll',
+		'QnnHtp.dll',
+		'QnnSystem.dll',
+		'QnnHtpV73Stub.dll',
+		'libQnnHtpV73Skel.so',
+		'libqnnhtpv73.cat',
+		'onnxruntime-LICENSE.txt',
+		'onnxruntime-ThirdPartyNotices.txt',
+		'onnxruntime-qnn-LICENSE.txt',
+		'onnxruntime-qnn-ThirdPartyNotices.txt',
+		'Qualcomm_LICENSE.pdf'
+	]) {
+		if (!existsSync(`src-tauri/npu-runtime/${file}`)) {
+			console.error(
+				`The NPU runtime file ${file} is missing: run \`node scripts/build-whisper-npu.mjs ${target}\` first.`
+			);
+			process.exit(1);
+		}
+	}
+}
 
 const windows = 'src-tauri/tauri.windows.conf.json';
-copyFileSync('src-tauri/tauri.vulkan.conf.json', windows);
+copyFileSync(
+	arch === 'arm64' ? 'src-tauri/tauri.arm64.conf.json' : 'src-tauri/tauri.vulkan.conf.json',
+	windows
+);
 try {
 	execFileSync(
 		process.execPath,

@@ -44,7 +44,9 @@ npm-debug.log*
 # The Mac App Store provisioning profile, written by app-store.yml for its build only.
 src-tauri/macos/embedded.provisionprofile
 
-# The Vulkan and Cohere helpers, built into src-tauri/binaries/ by scripts/build-whisper-vulkan.mjs
-# and scripts/build-transcribe-helper.mjs for a release build, and the tauri.windows.conf.json scripts/bundle-msix.mjs lays in while it runs.
+# The Vulkan, NPU and Cohere helpers, built into src-tauri/binaries/ (and ARM64 QNN runtime
+# files into src-tauri/npu-runtime/) by scripts/build-*.mjs for a release build, and the
+# tauri.windows.conf.json scripts/bundle-msix.mjs lays in while it runs.
 src-tauri/binaries/
+src-tauri/npu-runtime/
 src-tauri/tauri.windows.conf.json

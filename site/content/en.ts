@@ -94,7 +94,7 @@ export const en = ({ count, checked, languages }: Facts) => ({
 			features: [
 				{
 					name: 'Whisper, in 99 languages',
-					text: 'Four models from 31 to 547 MB, for an old laptop or a fast one. It detects the language by itself if you like, and uses the graphics processor when it can.',
+					text: 'Four models from 31 to 547 MB, for an old laptop or a fast one. It detects the language by itself if you like, and uses the graphics processor — or Snapdragon’s Hexagon NPU — when it can.',
 					later: {
 						text: 'Words appear as they are spoken, and a test finds the best model for your computer.',
 						since: '2.7.0'
@@ -307,7 +307,7 @@ export const en = ({ count, checked, languages }: Facts) => ({
 			name: 'Whisper and Cohere Transcribe',
 			does: 'Subtitles in 99 languages with Whisper or 14 with Cohere, live or from a recording. Translation into English with Whisper.',
 			sound:
-				'Nowhere. Only the download of the model uses the connection, 31 MB to 1.3 GB from Hugging Face.'
+				'Nowhere. Only the download of the model uses the connection, 31 MB to 1.3 GB from Hugging Face (plus Qualcomm AI Hub for Hexagon NPU models on Snapdragon).'
 		},
 		cloud: {
 			gemini: {
@@ -447,8 +447,8 @@ export const en = ({ count, checked, languages }: Facts) => ({
 		support: 'Support',
 		source: 'Source code',
 		developers: 'For developers',
-		credit: `Made by [Frédérick Madore](https://www.frederickmadore.com/). Free and open source, under the [MIT licence](https://github.com/fmadore/Live-translation/blob/main/LICENSE).`,
-		zoom: 'Zoom is a trademark of Zoom Communications, Inc., which has no part in this app.'
+		credit: `Made by [Frédérick Madore](https://www.frederickmadore.com/). Free and open source, under the [MIT licence](https://github.com/fmadore/Live-translation/blob/main/LICENSE), with [third-party licences](https://github.com/fmadore/Live-translation/tree/main/src-tauri/resources/licenses) (the Windows ARM64 Store package includes Qualcomm QNN runtime libraries under Qualcomm’s AI Stack License).`,
+		zoom: 'Zoom is a trademark of Zoom Communications, Inc.; Qualcomm, Snapdragon and Hexagon are trademarks of Qualcomm Incorporated. Neither has any part in this app.'
 	}
 });
 

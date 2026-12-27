@@ -264,10 +264,11 @@ export const de: Messages = {
 			'Die ersten Wörter erscheinen nach wenigen Sekunden und werden korrigiert, sobald der Satz zu Ende ist. Ausgeschaltet kommt jeder Untertitel ganz und später, und der Computer hat weniger zu tun.',
 		graphics: 'Grafikprozessor verwenden',
 		graphicsNote:
-			'Schneller, wenn der Computer einen geeigneten hat; sonst, oder wenn er versagt, läuft Whisper auf dem Prozessor.',
+			'Schneller, wenn der Computer einen geeigneten Grafikprozessor oder eine Hexagon-NPU hat; sonst, oder wenn er versagt, läuft Whisper auf dem Prozessor.',
 		download: 'Modell herunterladen',
 		sizeMb: (mb: number) => `${mb}\u00a0MB`,
 		downloadSized: (model: string, mb: number) => `${model} herunterladen (${mb}\u00a0MB)`,
+		downloadNpu: (mb: number) => `NPU-Dateien herunterladen (${mb}\u00a0MB)`,
 		remove: 'Modell entfernen',
 		cancel: 'Download abbrechen',
 		ready: 'Modell für die Offline-Transkription bereit.',
@@ -284,6 +285,8 @@ export const de: Messages = {
 		discarding: 'Restliches Audio wird verworfen…',
 		engineGraphics: (device?: string) =>
 			device ? `Letzte Sitzung: Grafikprozessor (${device}).` : 'Letzte Sitzung: Grafikprozessor.',
+		engineNpu: (device?: string) =>
+			device ? `Letzte Sitzung: NPU (${device}).` : 'Letzte Sitzung: NPU.',
 		engineProcessor: 'Letzte Sitzung: Prozessor.',
 		engineFallback:
 			'Der Grafikprozessor konnte nicht verwendet werden, daher dekodiert Whisper auf dem Prozessor. Seine Meldung:',

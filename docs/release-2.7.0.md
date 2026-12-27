@@ -30,6 +30,11 @@ them. They are not for installing: Windows refuses them.
   beside the other ([guide](https://live-translation.frederickmadore.com/transcript-export.html)).
 - **Captions on a second display**, off by default: the same captions, or one of two caption languages
   on each ([guide](https://live-translation.frederickmadore.com/caption-layout.html)).
+- **Whisper on Snapdragon's Hexagon NPU** *(Windows ARM64 Microsoft Store package).* On Snapdragon
+  X laptops, Whisper Tiny, Base and Small run automatically on the Hexagon NPU through the bundled
+  `whisper-npu` helper when *Use the graphics processor* is on, freeing the processor for video
+  calls and falling back to the processor for Large v3 Turbo or if the NPU is unavailable
+  ([guide](https://live-translation.frederickmadore.com/local-whisper.html#graphics-processor)).
 - **Test this computer** finds out which of your downloaded models keep up with live speech, and whether
   the graphics processor helps
   ([guide](https://live-translation.frederickmadore.com/local-whisper.html#test-this-computer)).
@@ -85,11 +90,18 @@ them. They are not for installing: Windows refuses them.
 - Under X11, captions stay in front of a full-screen presentation.
 - The `.rpm` installs on openSUSE.
 
-## Privacy
+## Privacy and licences
 
 - The first session with Gemini or Mistral now says what the company may do with the audio beyond the
   captions.
 - An installed Windows app keeps a small log of its own problems on the computer. It is never sent and
   holds no captions, audio or keys, but a line can name an audio device or a folder.
+- On Windows ARM64 (Microsoft Store package), `whisper-npu` bundles ONNX Runtime (MIT, telemetry
+  disabled) and Qualcomm's QNN HTP runtime libraries under Qualcomm's AI Stack License (notices in
+  `npu-runtime/Qualcomm_LICENSE.pdf` and `licenses/onnxruntime-qnn.txt`; turning off *Use the
+  graphics processor* runs Whisper on the processor without loading QNN). Downloading Whisper Tiny,
+  Base or Small on a Snapdragon laptop with a Hexagon NPU fetches Qualcomm AI Hub's verified
+  precompiled archives (Apache 2.0) from `qaihub-public-assets.s3.us-west-2.amazonaws.com` alongside
+  Hugging Face's model file.
 - The [privacy policy](https://live-translation.frederickmadore.com/privacy.html), effective 27 December
-  2026, covers both. No new permission, network recipient or price.
+  2026, covers these changes. No new permission or price.

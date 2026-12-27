@@ -14,6 +14,8 @@ use std::time::Duration;
 
 use crate::sync::lock;
 
+use super::{helper, zip};
+
 use anyhow::{Context, Result, ensure};
 use helper_common::verify::hex;
 use reqwest::StatusCode;
@@ -34,6 +36,88 @@ const COHERE: (&str, &str) = (
     "handy-computer/cohere-transcribe-2.0-gguf",
     "c5ee570b152bafdede71a08da15a10526d889209",
 );
+/// Pinned Qualcomm precompiled NPU model metadata for one Whisper size (`Tiny`, `Base`, `Small`).
+/// Archives are published under Apache 2.0 on Qualcomm AI Hub (`v0.70.0`).
+#[derive(Debug, Clone, Copy)]
+pub struct NpuModel {
+    pub dir_name: &'static str,
+    pub archive_stem: &'static str,
+    pub url: &'static str,
+    pub archive_bytes: u64,
+    pub archive_sha256: &'static str,
+    pub unpacked_bytes: u64,
+    pub manifest_sha256: &'static str,
+    pub files: [(&'static str, u64); 4],
+}
+
+impl NpuModel {
+    fn zip_partial(&self) -> String {
+        format!("{}.zip.part", self.dir_name)
+    }
+
+    fn stage_dir(&self) -> String {
+        format!("{}.part", self.dir_name)
+    }
+
+    fn zip_entries(&self) -> [(String, &'static str, u64); 4] {
+        self.files.map(|(name, size)| {
+            let sub = if name.starts_with("encoder") {
+                "encoder_onnx"
+            } else {
+                "decoder_onnx"
+            };
+            (format!("{}/{sub}/{name}", self.archive_stem), name, size)
+        })
+    }
+}
+
+const NPU_TINY: NpuModel = NpuModel {
+    dir_name: "npu-tiny",
+    archive_stem: "whisper_tiny-precompiled_qnn_onnx-float-qualcomm_snapdragon_x_elite",
+    url: "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/whisper_tiny/releases/v0.70.0/whisper_tiny-precompiled_qnn_onnx-float-qualcomm_snapdragon_x_elite.zip",
+    archive_bytes: 105_834_458,
+    archive_sha256: "363bdffe049b61e58f4e856094fbc2e01e40c2213f95284b51511ebfe7fd243e",
+    unpacked_bytes: 117_231_791,
+    manifest_sha256: "ace084a7a9caaa417a919a994cc53ede813e5297f2cb5deeef2b8a08ad377b4c",
+    files: [
+        ("encoder.onnx", 1_122),
+        ("encoder.bin", 19_767_296),
+        ("decoder.onnx", 3_149),
+        ("decoder.bin", 97_460_224),
+    ],
+};
+
+const NPU_BASE: NpuModel = NpuModel {
+    dir_name: "npu-base",
+    archive_stem: "whisper_base-precompiled_qnn_onnx-float-qualcomm_snapdragon_x_elite",
+    url: "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/whisper_base/releases/v0.70.0/whisper_base-precompiled_qnn_onnx-float-qualcomm_snapdragon_x_elite.zip",
+    archive_bytes: 180_836_450,
+    archive_sha256: "e7ddfd14f60c7d1647b379479f9e08ec4cb6bdb04bb1b02353654d013aa29d21",
+    unpacked_bytes: 201_500_539,
+    manifest_sha256: "c7aaad0d76cc2b8d8520b06808e6376853235a53d0ea98f03558144eb9a54d41",
+    files: [
+        ("encoder.onnx", 1_542),
+        ("encoder.bin", 49_336_320),
+        ("decoder.onnx", 4_469),
+        ("decoder.bin", 152_158_208),
+    ],
+};
+
+const NPU_SMALL: NpuModel = NpuModel {
+    dir_name: "npu-small",
+    archive_stem: "whisper_small-precompiled_qnn_onnx-float-qualcomm_snapdragon_x_elite",
+    url: "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/whisper_small/releases/v0.70.0/whisper_small-precompiled_qnn_onnx-float-qualcomm_snapdragon_x_elite.zip",
+    archive_bytes: 573_021_359,
+    archive_sha256: "55ef1b23484e19074e4cbe8f1118f1d6df65113d2fa8e7d031f584966db23300",
+    unpacked_bytes: 628_317_199,
+    manifest_sha256: "e320f4ede2bc70987cc571237ec1911d158d629f1b60a760aa6cc739c7ce0fd5",
+    files: [
+        ("encoder.onnx", 2_814),
+        ("encoder.bin", 266_629_120),
+        ("decoder.onnx", 8_465),
+        ("decoder.bin", 361_676_800),
+    ],
+};
 
 /// The languages Cohere Transcribe 2 was trained on, in Whisper's codes (the same for these
 /// fourteen). Read from the models' `general.languages`.
@@ -157,6 +241,17 @@ impl ModelId {
     fn partial(self) -> String {
         format!("{}.part", self.file())
     }
+
+    /// Precompiled Qualcomm Hexagon NPU files for this model, where Qualcomm publishes them
+    /// (Tiny, Base and Small).
+    pub fn npu(self) -> Option<NpuModel> {
+        match self {
+            Self::Tiny => Some(NPU_TINY),
+            Self::Base => Some(NPU_BASE),
+            Self::Small => Some(NPU_SMALL),
+            Self::Turbo | Self::CohereNano | Self::Cohere => None,
+        }
+    }
 }
 
 /// Where a download comes from and what it must turn out to be. Always the pinned Hugging Face
@@ -192,10 +287,17 @@ pub struct ModelManager(Arc<Mutex<ModelState>>);
 
 #[derive(Default)]
 struct ModelState {
-    download: Option<(ModelId, CancellationToken, u64)>,
+    download: Option<DownloadState>,
     leases: Vec<ModelId>,
     /// Being deleted: no session may take it, and no download may start, until that is done.
     removing: Option<ModelId>,
+}
+
+struct DownloadState {
+    id: ModelId,
+    token: CancellationToken,
+    downloaded: u64,
+    total: u64,
 }
 
 #[derive(Serialize)]
@@ -207,6 +309,11 @@ pub struct ModelInfo {
     pub(crate) downloading: bool,
     pub(crate) downloaded_bytes: u64,
     pub(crate) in_use: bool,
+    /// On Snapdragon laptops with a Hexagon NPU: how many bytes the NPU files take when the
+    /// model is already installed for the processor (for example after an upgrade) without its
+    /// NPU files yet. Absent everywhere else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) npu_missing_bytes: Option<u64>,
 }
 
 pub fn directory(app: &AppHandle) -> Result<PathBuf> {
@@ -217,21 +324,80 @@ pub fn directory(app: &AppHandle) -> Result<PathBuf> {
 
 /// Deletes the `.part` files no current model downloads under (left by models removed or
 /// renamed in an update) and the random `.tmp*` names releases up to 1.6.1 used. Valid
-/// `.part` files are kept so an interrupted download can resume.
+/// `.part` files (both GGML and NPU `.zip.part` archives) are kept so interrupted downloads can
+/// resume; incomplete `npu-*.part` staging folders are removed.
 fn remove_stale_partials(dir: &Path) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
-    let ours: Vec<String> = ModelId::ALL.into_iter().map(ModelId::partial).collect();
+    let mut ours: Vec<String> = ModelId::ALL.into_iter().map(ModelId::partial).collect();
+    for id in ModelId::ALL {
+        if let Some(spec) = id.npu() {
+            ours.push(spec.zip_partial());
+        }
+    }
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_dir() && name.starts_with("npu-") && name.ends_with(".part") {
+            let _ = fs::remove_dir_all(entry.path());
+            continue;
+        }
         let stale_part = name.ends_with(".part") && !ours.iter().any(|p| p == name.as_ref());
-        if (stale_part || name.starts_with(".tmp")) && entry.file_type().is_ok_and(|t| t.is_file())
-        {
+        if (stale_part || name.starts_with(".tmp")) && file_type.is_file() {
             let _ = fs::remove_file(entry.path());
         }
     }
+}
+
+/// Whether `dir` holds all four unpacked NPU files at their pinned byte lengths.
+fn npu_dir_complete(dir: &Path, spec: &NpuModel) -> bool {
+    spec.files
+        .iter()
+        .all(|&(name, len)| fs::metadata(dir.join(name)).is_ok_and(|m| m.len() == len))
+}
+
+/// Stream-hash the four unpacked NPU files in `dir` and verify the combined manifest digest
+/// matches `spec.manifest_sha256`.
+fn verify_npu_manifest(dir: &Path, spec: &NpuModel) -> Result<()> {
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 64 * 1024];
+    let mut total = 0u64;
+    for &(name, expected_len) in &spec.files {
+        let path = dir.join(name);
+        let len = fs::metadata(&path)?.len();
+        ensure!(
+            len == expected_len,
+            "Whisper NPU model {name} size is wrong"
+        );
+        hasher.update(name.as_bytes());
+        hasher.update([0u8]);
+        hasher.update(len.to_le_bytes());
+
+        let mut file = File::open(&path)?;
+        let mut file_bytes = 0u64;
+        loop {
+            let n = file.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            file_bytes = file_bytes.saturating_add(n as u64);
+            total = total.saturating_add(n as u64);
+            hasher.update(&buf[..n]);
+        }
+        ensure!(
+            file_bytes == expected_len,
+            "Whisper NPU model {name} size changed during verification"
+        );
+    }
+    ensure!(
+        total == spec.unpacked_bytes && hex(&hasher.finalize()) == spec.manifest_sha256,
+        "Whisper NPU model integrity check failed; remove and download it again"
+    );
+    Ok(())
 }
 
 /// How one attempt at a file ended, short of an error to report.
@@ -278,9 +444,9 @@ struct Partial {
 
 impl Partial {
     /// The part an earlier download left, its end ready for what follows, or a new one.
-    fn open(dir: &Path, id: ModelId) -> Result<Self> {
+    fn open_file(dir: &Path, filename: &str) -> Result<Self> {
         remove_stale_partials(dir);
-        let path = dir.join(id.partial());
+        let path = dir.join(filename);
         let mut file = OpenOptions::new()
             .create(true)
             .truncate(false)
@@ -295,10 +461,10 @@ impl Partial {
     }
 
     /// An empty part, whatever was there.
-    async fn create(dir: &Path, id: ModelId) -> Result<Self> {
+    async fn create_file(dir: &Path, filename: String) -> Result<Self> {
         let dir = dir.to_owned();
         tokio::task::spawn_blocking(move || {
-            let partial = Self::open(&dir, id)?;
+            let partial = Self::open_file(&dir, &filename)?;
             let file = partial.handle()?;
             empty(&file)?;
             Ok(partial)
@@ -389,6 +555,21 @@ impl Partial {
         })
         .await?
     }
+
+    /// Flush, sync, and close the file handle while keeping the file on disk (used after
+    /// verifying a downloaded NPU zip archive so it can be unpacked before deletion).
+    async fn close(mut self) -> Result<PathBuf> {
+        self.flush().await?;
+        let file = self.file.take();
+        let path = self.path.clone();
+        tokio::task::spawn_blocking(move || {
+            let file = file.context("The partial download was already closed")?;
+            file.sync_all()?;
+            drop(file);
+            Ok(path)
+        })
+        .await?
+    }
 }
 
 /// Nothing in `file`, and the next write at its start.
@@ -400,40 +581,70 @@ fn empty(mut file: &File) -> Result<()> {
 
 impl ModelManager {
     pub fn list(&self, dir: &Path) -> Vec<ModelInfo> {
+        self.list_with(dir, helper::npu_available())
+    }
+
+    fn list_with(&self, dir: &Path, npu_enabled: bool) -> Vec<ModelInfo> {
         let state = lock(&self.0);
         ModelId::ALL
             .into_iter()
             .map(|id| {
-                let download = state.download.as_ref().filter(|d| d.0 == id);
+                let download = state.download.as_ref().filter(|d| d.id == id);
                 let installed =
                     fs::metadata(dir.join(id.file())).is_ok_and(|m| m.len() == id.bytes());
-                let downloaded_bytes = if installed {
-                    0
-                } else if let Some(d) = download {
-                    d.2
+                let npu = npu_enabled.then(|| id.npu()).flatten();
+                let npu_installed =
+                    npu.is_some_and(|spec| npu_dir_complete(&dir.join(spec.dir_name), &spec));
+                let npu_missing_bytes = npu
+                    .filter(|_| installed && !npu_installed)
+                    .map(|spec| spec.archive_bytes);
+                let bytes = if let Some(d) = download {
+                    d.total
+                } else if let Some(spec) = npu.filter(|_| !installed) {
+                    id.bytes().saturating_add(spec.archive_bytes)
                 } else {
-                    fs::metadata(dir.join(id.partial())).map_or(0, |m| m.len().min(id.bytes()))
+                    id.bytes()
+                };
+                let downloaded_bytes = if let Some(d) = download {
+                    d.downloaded
+                } else if installed {
+                    if let Some(spec) = npu.filter(|_| !npu_installed) {
+                        fs::metadata(dir.join(spec.zip_partial()))
+                            .map_or(0, |m| m.len().min(spec.archive_bytes))
+                    } else {
+                        0
+                    }
+                } else {
+                    let ggml_part =
+                        fs::metadata(dir.join(id.partial())).map_or(0, |m| m.len().min(id.bytes()));
+                    let npu_part = npu.map_or(0, |spec| {
+                        fs::metadata(dir.join(spec.zip_partial()))
+                            .map_or(0, |m| m.len().min(spec.archive_bytes))
+                    });
+                    ggml_part.saturating_add(npu_part)
                 };
                 ModelInfo {
                     id,
-                    bytes: id.bytes(),
+                    bytes,
                     installed,
                     downloading: download.is_some(),
                     downloaded_bytes,
                     in_use: state.leases.contains(&id),
+                    npu_missing_bytes,
                 }
             })
             .collect()
     }
 
     pub fn cancel_download(&self) {
-        if let Some((_, token, _)) = &lock(&self.0).download {
-            token.cancel();
+        if let Some(download) = &lock(&self.0).download {
+            download.token.cancel();
         }
     }
 
-    /// Delete `id`'s files. `evict` drops the copy parked between sessions, once no session can
-    /// take or park one any more: before that, a model parked in between would stay loaded.
+    /// Delete `id`'s files (including any unpacked or partial Qualcomm NPU files). `evict` drops
+    /// the copy parked between sessions, once no session can take or park one any more: before
+    /// that, a model parked in between would stay loaded.
     pub fn remove(&self, dir: &Path, id: ModelId, evict: impl FnOnce()) -> Result<()> {
         {
             let mut state = lock(&self.0);
@@ -447,8 +658,22 @@ impl ModelManager {
         }
         let _operation = RemoveGuard(self);
         evict();
-        for file in [dir.join(id.file()), dir.join(id.partial())] {
+        let mut files = vec![dir.join(id.file()), dir.join(id.partial())];
+        let mut dirs = Vec::new();
+        if let Some(spec) = id.npu() {
+            files.push(dir.join(spec.zip_partial()));
+            dirs.push(dir.join(spec.dir_name));
+            dirs.push(dir.join(spec.stage_dir()));
+        }
+        for file in files {
             match fs::remove_file(file) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        for folder in dirs {
+            match fs::remove_dir_all(folder) {
                 Ok(()) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
                 Err(e) => return Err(e.into()),
@@ -461,7 +686,7 @@ impl ModelManager {
     pub fn lease(&self, dir: &Path, id: ModelId) -> Result<ModelLease> {
         let mut state = lock(&self.0);
         ensure!(
-            state.download.as_ref().is_none_or(|d| d.0 != id),
+            state.download.as_ref().is_none_or(|d| d.id != id),
             "The model is still downloading"
         );
         ensure!(state.removing != Some(id), "The model is being removed");
@@ -479,15 +704,39 @@ impl ModelManager {
         })
     }
 
-    /// Download `id`. `evict` drops the copy parked between sessions, as for [`Self::remove`].
+    /// Download `id`. On Snapdragon laptops with a Hexagon NPU, downloads the Qualcomm NPU
+    /// archive alongside the processor model (or on its own if the processor model is already
+    /// installed). `evict` drops the copy parked between sessions, as for [`Self::remove`].
     pub async fn download(
         &self,
         dir: &Path,
         id: ModelId,
         evict: impl FnOnce() + Send + 'static,
     ) -> Result<()> {
-        self.download_from_with(dir, id, &Transfer::pinned(id), system_free_space, evict)
+        let npu_enabled = tokio::task::spawn_blocking(helper::npu_available)
             .await
+            .unwrap_or(false);
+        let npu_spec = npu_enabled.then(|| id.npu()).flatten();
+        let npu_transfer = npu_spec.map(|spec| {
+            (
+                spec,
+                Transfer {
+                    url: spec.url.to_owned(),
+                    bytes: spec.archive_bytes,
+                    sha256: spec.archive_sha256.to_owned(),
+                    stall: STALL,
+                },
+            )
+        });
+        self.download_plan(
+            dir,
+            id,
+            &Transfer::pinned(id),
+            npu_transfer.as_ref(),
+            system_free_space,
+            evict,
+        )
+        .await
     }
 
     #[cfg(test)]
@@ -496,11 +745,25 @@ impl ModelManager {
             .await
     }
 
+    #[cfg(test)]
     async fn download_from_with(
         &self,
         dir: &Path,
         id: ModelId,
         transfer: &Transfer,
+        free_space: fn(&Path) -> std::io::Result<u64>,
+        evict: impl FnOnce() + Send + 'static,
+    ) -> Result<()> {
+        self.download_plan(dir, id, transfer, None, free_space, evict)
+            .await
+    }
+
+    async fn download_plan(
+        &self,
+        dir: &Path,
+        id: ModelId,
+        ggml: &Transfer,
+        npu: Option<&(NpuModel, Transfer)>,
         free_space: fn(&Path) -> std::io::Result<u64>,
         evict: impl FnOnce() + Send + 'static,
     ) -> Result<()> {
@@ -516,20 +779,75 @@ impl ModelManager {
                 "The model is being used by a session"
             );
             ensure!(state.removing.is_none(), "A model is being removed");
-            state.download = Some((id, token.clone(), 0));
+            state.download = Some(DownloadState {
+                id,
+                token: token.clone(),
+                downloaded: 0,
+                total: ggml.bytes,
+            });
         }
         let _operation = DownloadGuard(self.clone());
+        let npu_spec = npu.map(|(spec, _)| *spec);
         // Ending a parked helper and asking a slow or network drive can both block.
         let parent = dir.to_owned();
-        let (kept, free) = tokio::task::spawn_blocking(move || {
-            evict();
-            fs::create_dir_all(&parent)?;
-            let kept = fs::metadata(parent.join(id.partial())).map_or(0, |m| m.len());
-            Ok::<_, anyhow::Error>((kept, free_space(&parent)))
-        })
-        .await??;
-        let kept = if kept > transfer.bytes { 0 } else { kept };
-        let needed = (transfer.bytes - kept).saturating_add(RESERVE);
+        let (ggml_installed, ggml_kept, npu_installed, npu_kept, free) =
+            tokio::task::spawn_blocking(move || {
+                evict();
+                fs::create_dir_all(&parent)?;
+                let ggml_installed =
+                    fs::metadata(parent.join(id.file())).is_ok_and(|m| m.len() == id.bytes());
+                let ggml_kept = fs::metadata(parent.join(id.partial())).map_or(0, |m| m.len());
+                let (npu_installed, npu_kept) = match npu_spec {
+                    Some(spec) => (
+                        npu_dir_complete(&parent.join(spec.dir_name), &spec),
+                        fs::metadata(parent.join(spec.zip_partial())).map_or(0, |m| m.len()),
+                    ),
+                    None => (false, 0),
+                };
+                Ok::<_, anyhow::Error>((
+                    ggml_installed,
+                    ggml_kept,
+                    npu_installed,
+                    npu_kept,
+                    free_space(&parent),
+                ))
+            })
+            .await??;
+
+        let need_npu = npu.is_some() && !npu_installed;
+        // Skip re-downloading GGML only when an upgrading Snapdragon user already has it and is
+        // fetching the missing NPU files.
+        let need_ggml = !(ggml_installed && need_npu);
+
+        let ggml_kept = if !need_ggml || ggml_kept > ggml.bytes {
+            0
+        } else {
+            ggml_kept
+        };
+        let npu_remaining = match npu {
+            Some((spec, transfer)) if need_npu => {
+                let kept = if npu_kept > transfer.bytes {
+                    0
+                } else {
+                    npu_kept
+                };
+                // Unpacking briefly holds both the zip and the unpacked folder on disk.
+                (transfer.bytes - kept).saturating_add(spec.unpacked_bytes)
+            }
+            _ => 0,
+        };
+        let ggml_remaining = if need_ggml { ggml.bytes - ggml_kept } else { 0 };
+        let total_transfer = (if need_ggml { ggml.bytes } else { 0 }).saturating_add(match npu {
+            Some((_, transfer)) if need_npu => transfer.bytes,
+            _ => 0,
+        });
+        if let Some(download) = &mut lock(&self.0).download {
+            download.total = total_transfer;
+        }
+
+        let needed = ggml_remaining
+            .saturating_add(npu_remaining)
+            .saturating_add(RESERVE);
         match free {
             Ok(available) if available < needed => {
                 return Err(anyhow::Error::new(NoSpace { needed, available }));
@@ -539,21 +857,89 @@ impl ModelManager {
             // drive still fails the download, with the system's own error, and keeps the part.
             Err(e) => tracing::warn!(error = %e, "free space on the models' drive unknown"),
         }
+
         let client = crate::http::builder()
             .connect_timeout(Duration::from_secs(15))
             .build()?;
-        let open_dir = dir.to_owned();
-        let partial = tokio::task::spawn_blocking(move || Partial::open(&open_dir, id)).await??;
+
+        if need_ggml {
+            self.download_file(
+                &DownloadTarget {
+                    dir,
+                    partial_name: &id.partial(),
+                    install_to: Some(dir.join(id.file())),
+                    progress_offset: 0,
+                },
+                &client,
+                ggml,
+                &token,
+            )
+            .await?;
+        }
+
+        if let Some((spec, npu_transfer)) = npu
+            && need_npu
+        {
+            let offset = if need_ggml { ggml.bytes } else { 0 };
+            let zip_part = spec.zip_partial();
+            self.download_file(
+                &DownloadTarget {
+                    dir,
+                    partial_name: &zip_part,
+                    install_to: None,
+                    progress_offset: offset,
+                },
+                &client,
+                npu_transfer,
+                &token,
+            )
+            .await?;
+            let unpack_dir = dir.to_owned();
+            let spec = *spec;
+            let cancel = token.clone();
+            tokio::task::spawn_blocking(move || unpack_verified_npu(&unpack_dir, &spec, &cancel))
+                .await??;
+        }
+        Ok(())
+    }
+
+    async fn download_file(
+        &self,
+        target: &DownloadTarget<'_>,
+        client: &reqwest::Client,
+        transfer: &Transfer,
+        token: &CancellationToken,
+    ) -> Result<()> {
+        let open_dir = target.dir.to_owned();
+        let open_name = target.partial_name.to_owned();
+        let partial =
+            tokio::task::spawn_blocking(move || Partial::open_file(&open_dir, &open_name))
+                .await??;
         match self
-            .attempt(dir, id, &client, partial, transfer, &token)
+            .attempt(
+                target.install_to.as_deref(),
+                client,
+                partial,
+                transfer,
+                target.progress_offset,
+                token,
+            )
             .await?
         {
             Attempt::Installed => Ok(()),
             // Once only: a fresh download that fails is reported.
             Attempt::StartOver => {
-                let partial = Partial::create(dir, id).await?;
+                let partial =
+                    Partial::create_file(target.dir, target.partial_name.to_owned()).await?;
                 match self
-                    .attempt(dir, id, &client, partial, transfer, &token)
+                    .attempt(
+                        target.install_to.as_deref(),
+                        client,
+                        partial,
+                        transfer,
+                        target.progress_offset,
+                        token,
+                    )
                     .await?
                 {
                     Attempt::Installed => Ok(()),
@@ -569,11 +955,11 @@ impl ModelManager {
     /// network error, a cancel) unless it is the file's own (too long, the wrong hash).
     async fn attempt(
         &self,
-        dir: &Path,
-        id: ModelId,
+        install_to: Option<&Path>,
         client: &reqwest::Client,
         mut partial: Partial,
         transfer: &Transfer,
+        progress_offset: u64,
         token: &CancellationToken,
     ) -> Result<Attempt> {
         let mut kept = partial.len().await?;
@@ -581,14 +967,19 @@ impl ModelManager {
             partial.discard().await;
             return Ok(Attempt::StartOver);
         }
-        self.progress(kept);
+        self.progress(progress_offset.saturating_add(kept));
         // The bytes kept, hashed again so the whole file is checked in one pass.
         let mut hash = partial.hash(token).await?;
         if kept == transfer.bytes {
             // Whole already (the app closed between the last byte and the install): checked
             // and installed without asking for anything.
             if hex(&hash.finalize()) == transfer.sha256 {
-                partial.install(dir.join(id.file())).await?;
+                match install_to {
+                    Some(dest) => partial.install(dest.to_owned()).await?,
+                    None => {
+                        partial.close().await?;
+                    }
+                }
                 return Ok(Attempt::Installed);
             }
             partial.discard().await;
@@ -627,7 +1018,7 @@ impl ModelManager {
                 partial.truncate().await?;
                 hash = Sha256::new();
                 kept = 0;
-                self.progress(0);
+                self.progress(progress_offset);
             }
         }
         if response
@@ -666,7 +1057,7 @@ impl ModelManager {
             if let Err(e) = partial.write(&chunk).await {
                 break Err(e);
             }
-            self.progress(total);
+            self.progress(progress_offset.saturating_add(total));
         };
         if let Err(e) = received {
             // What arrived is kept for the next download, written out first.
@@ -692,17 +1083,62 @@ impl ModelManager {
             }
             anyhow::bail!("Whisper model integrity check failed; remove and download it again");
         }
-        partial.install(dir.join(id.file())).await?;
+        match install_to {
+            Some(dest) => partial.install(dest.to_owned()).await?,
+            None => {
+                partial.close().await?;
+            }
+        }
         Ok(Attempt::Installed)
     }
 
-    /// The bytes of the file being downloaded that are on disk: on a resumed download it starts
-    /// at what was kept, not at zero.
+    /// The bytes of the download currently on disk.
     fn progress(&self, bytes: u64) {
         if let Some(download) = &mut lock(&self.0).download {
-            download.2 = bytes;
+            download.downloaded = bytes;
         }
     }
+}
+
+/// Unpack the verified NPU zip into a staging folder, verify the four files' combined manifest
+/// digest, move it atomically into place, and remove the zip archive.
+fn unpack_verified_npu(dir: &Path, spec: &NpuModel, token: &CancellationToken) -> Result<()> {
+    ensure!(!token.is_cancelled(), "Model download cancelled");
+    let archive = dir.join(spec.zip_partial());
+    let stage = dir.join(spec.stage_dir());
+    let target = dir.join(spec.dir_name);
+
+    let _ = fs::remove_dir_all(&stage);
+    fs::create_dir_all(&stage)?;
+
+    let owned = spec.zip_entries();
+    let wanted: Vec<(&str, &str, u64)> = owned
+        .iter()
+        .map(|(archive_path, out, len)| (archive_path.as_str(), *out, *len))
+        .collect();
+    let extracted = (|| {
+        zip::extract_entries(&archive, &stage, &wanted)?;
+        ensure!(!token.is_cancelled(), "Model download cancelled");
+        verify_npu_manifest(&stage, spec)
+    })();
+    if let Err(err) = extracted {
+        let _ = fs::remove_dir_all(&stage);
+        return Err(err);
+    }
+
+    if target.exists() {
+        fs::remove_dir_all(&target)?;
+    }
+    fs::rename(&stage, &target).context("Could not install the verified NPU model")?;
+    let _ = fs::remove_file(&archive);
+    Ok(())
+}
+
+struct DownloadTarget<'a> {
+    dir: &'a Path,
+    partial_name: &'a str,
+    install_to: Option<PathBuf>,
+    progress_offset: u64,
 }
 
 struct DownloadGuard(ModelManager);
@@ -729,18 +1165,31 @@ pub struct ModelLease {
     verified: Mutex<Option<Stamp>>,
 }
 
-/// What can be told of a file without reading it: its length and when it was last written.
+/// What can be told of a model's files without reading them: the processor file's length and
+/// write time, plus whether a complete NPU folder sits beside it (and its write time).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Stamp {
     bytes: u64,
     modified: Option<std::time::SystemTime>,
+    npu_modified: Option<std::time::SystemTime>,
 }
 
-fn stamp(path: &Path) -> Result<Stamp> {
+fn stamp_model(path: &Path, id: ModelId) -> Result<Stamp> {
     let metadata = fs::metadata(path)?;
+    let npu_modified = id.npu().and_then(|spec| {
+        let dir = path.parent()?.join(spec.dir_name);
+        if !npu_dir_complete(&dir, &spec) {
+            return None;
+        }
+        spec.files
+            .iter()
+            .filter_map(|&(name, _)| fs::metadata(dir.join(name)).ok()?.modified().ok())
+            .max()
+    });
     Ok(Stamp {
         bytes: metadata.len(),
         modified: metadata.modified().ok(),
+        npu_modified,
     })
 }
 
@@ -749,9 +1198,17 @@ impl ModelLease {
         self.id
     }
 
-    /// The model file as it is now, to hand to [`Self::verified`] once something has checked it.
+    /// The model's unpacked NPU folder beside `self.path`, when complete on disk.
+    pub fn npu_dir(&self) -> Option<PathBuf> {
+        let spec = self.id.npu()?;
+        let dir = self.path.parent()?.join(spec.dir_name);
+        npu_dir_complete(&dir, &spec).then_some(dir)
+    }
+
+    /// The model files as they are now, to hand to [`Self::verified`] once something has checked
+    /// them.
     pub fn stamp(&self) -> Result<Stamp> {
-        stamp(&self.path)
+        stamp_model(&self.path, self.id)
     }
 
     /// Record that the file, as it was at `before`, has been checked against the pinned digest
@@ -1432,5 +1889,188 @@ mod tests {
         assert_eq!(content_range(Some("bytes 100-999/*")), (Some(100), None));
         assert_eq!(content_range(None), (None, None));
         assert_eq!(content_range(Some("items 1-2/3")), (None, None));
+    }
+
+    #[test]
+    fn npu_models_are_pinned_https_and_sizes_sum_to_unpacked_total() {
+        for id in [ModelId::Tiny, ModelId::Base, ModelId::Small] {
+            let spec = id.npu().expect("Whisper Tiny/Base/Small have NPU exports");
+            assert!(
+                spec.url
+                    .starts_with("https://qaihub-public-assets.s3.us-west-2.amazonaws.com/")
+            );
+            assert!(spec.url.ends_with(".zip"));
+            let sum: u64 = spec.files.iter().map(|(_, len)| *len).sum();
+            assert_eq!(sum, spec.unpacked_bytes, "{id:?}");
+            assert_eq!(spec.archive_sha256.len(), 64);
+            assert_eq!(spec.manifest_sha256.len(), 64);
+        }
+        for id in [ModelId::Turbo, ModelId::CohereNano, ModelId::Cohere] {
+            assert!(id.npu().is_none(), "{id:?}");
+        }
+    }
+
+    /// Build a synthetic NPU zip + matching `NpuModel` spec for loopback download tests.
+    fn test_npu_archive(dir: &Path) -> (NpuModel, Vec<u8>) {
+        let enc_onnx = b"fake-encoder-onnx".as_slice();
+        let enc_bin = b"fake-encoder-weights-payload".as_slice();
+        let dec_onnx = b"fake-decoder-onnx".as_slice();
+        let dec_bin = b"fake-decoder-weights-payload-12345".as_slice();
+        let parts = [
+            ("encoder.onnx", enc_onnx),
+            ("encoder.bin", enc_bin),
+            ("decoder.onnx", dec_onnx),
+            ("decoder.bin", dec_bin),
+        ];
+
+        let mut manifest = Sha256::new();
+        let mut unpacked = 0u64;
+        for &(name, data) in &parts {
+            let len = data.len() as u64;
+            unpacked += len;
+            manifest.update(name.as_bytes());
+            manifest.update([0u8]);
+            manifest.update(len.to_le_bytes());
+            manifest.update(data);
+        }
+        let manifest_sha256: &'static str = Box::leak(hex(&manifest.finalize()).into_boxed_str());
+
+        let zip_path = dir.join("fixture.zip");
+        zip::write_test_zip(
+            &zip_path,
+            &[
+                ("test_npu/encoder_onnx/encoder.onnx", enc_onnx, false),
+                ("test_npu/encoder_onnx/encoder.bin", enc_bin, true),
+                ("test_npu/decoder_onnx/decoder.onnx", dec_onnx, false),
+                ("test_npu/decoder_onnx/decoder.bin", dec_bin, true),
+            ],
+        )
+        .unwrap();
+        let archive_bytes = fs::read(&zip_path).unwrap();
+        let archive_sha256: &'static str =
+            Box::leak(hex(&Sha256::digest(&archive_bytes)).into_boxed_str());
+
+        let spec = NpuModel {
+            dir_name: "npu-tiny",
+            archive_stem: "test_npu",
+            url: "http://invalid",
+            archive_bytes: archive_bytes.len() as u64,
+            archive_sha256,
+            unpacked_bytes: unpacked,
+            manifest_sha256,
+            files: [
+                ("encoder.onnx", enc_onnx.len() as u64),
+                ("encoder.bin", enc_bin.len() as u64),
+                ("decoder.onnx", dec_onnx.len() as u64),
+                ("decoder.bin", dec_bin.len() as u64),
+            ],
+        };
+        (spec, archive_bytes)
+    }
+
+    #[tokio::test]
+    async fn npu_download_unpacks_verifies_and_removes_cleanly() {
+        let scratch = tempfile::tempdir().unwrap();
+        let (spec, archive_bytes) = test_npu_archive(scratch.path());
+        let dir = tempfile::tempdir().unwrap();
+
+        let ggml_url = serve(ok(
+            vec![(Duration::ZERO, PAYLOAD.to_vec())],
+            Some(PAYLOAD.len()),
+            false,
+        ));
+        let npu_url = serve(ok(
+            vec![(Duration::ZERO, archive_bytes.clone())],
+            Some(archive_bytes.len()),
+            false,
+        ));
+        let npu_transfer = Transfer {
+            url: npu_url,
+            bytes: spec.archive_bytes,
+            sha256: spec.archive_sha256.to_owned(),
+            stall: Duration::from_secs(5),
+        };
+
+        let manager = ModelManager::default();
+        manager
+            .download_plan(
+                dir.path(),
+                ModelId::Tiny,
+                &transfer(ggml_url),
+                Some(&(spec, npu_transfer)),
+                |_| Ok(u64::MAX),
+                || {},
+            )
+            .await
+            .unwrap();
+
+        // Both GGML and unpacked NPU directory exist; zip archive was removed after unpacking.
+        assert!(dir.path().join(ModelId::Tiny.file()).is_file());
+        assert!(npu_dir_complete(&dir.path().join(spec.dir_name), &spec));
+        assert!(!dir.path().join(spec.zip_partial()).exists());
+        assert!(verify_npu_manifest(&dir.path().join(spec.dir_name), &spec).is_ok());
+
+        // Removing the model deletes both GGML and the unpacked NPU folder.
+        manager.remove(dir.path(), ModelId::Tiny, || {}).unwrap();
+        assert!(!dir.path().join(ModelId::Tiny.file()).exists());
+        assert!(!dir.path().join(spec.dir_name).exists());
+    }
+
+    #[tokio::test]
+    async fn upgrading_with_existing_ggml_reports_npu_missing_and_skips_ggml_download() {
+        let scratch = tempfile::tempdir().unwrap();
+        let (spec, archive_bytes) = test_npu_archive(scratch.path());
+        let dir = tempfile::tempdir().unwrap();
+
+        // Pre-install GGML at exact expected size (simulating a user upgrading from v2.7.0).
+        let ggml_path = dir.path().join(ModelId::Tiny.file());
+        File::create(&ggml_path)
+            .unwrap()
+            .set_len(ModelId::Tiny.bytes())
+            .unwrap();
+
+        let manager = ModelManager::default();
+        let listed = manager
+            .list_with(dir.path(), true)
+            .into_iter()
+            .find(|m| m.id == ModelId::Tiny)
+            .unwrap();
+        assert!(
+            listed.installed,
+            "already-installed GGML stays usable offline"
+        );
+        assert_eq!(listed.npu_missing_bytes, Some(NPU_TINY.archive_bytes));
+
+        // GGML URL returns 404: download succeeds ONLY because existing GGML is skipped!
+        let bad_ggml = serve(Script {
+            head: "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                .to_owned(),
+            body: Vec::new(),
+            hang: false,
+        });
+        let npu_url = serve(ok(
+            vec![(Duration::ZERO, archive_bytes.clone())],
+            Some(archive_bytes.len()),
+            false,
+        ));
+        let npu_transfer = Transfer {
+            url: npu_url,
+            bytes: spec.archive_bytes,
+            sha256: spec.archive_sha256.to_owned(),
+            stall: Duration::from_secs(5),
+        };
+        manager
+            .download_plan(
+                dir.path(),
+                ModelId::Tiny,
+                &transfer(bad_ggml),
+                Some(&(spec, npu_transfer)),
+                |_| Ok(u64::MAX),
+                || {},
+            )
+            .await
+            .unwrap();
+
+        assert!(npu_dir_complete(&dir.path().join(spec.dir_name), &spec));
     }
 }

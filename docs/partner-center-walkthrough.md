@@ -17,7 +17,9 @@ file's [history](https://github.com/fmadore/Live-translation/commits/main/docs/p
    [Store identity](microsoft-store.md#store-identity-assigned), and that each package holds
    `whisper-vulkan.exe`, `transcribe-helper.exe`, `models/ggml-silero-v5.1.2.bin`, the
    wave-to-words icon assets, the [icon variants](packaging-msix.md#icon-variants-and-resourcespri)
-   and `resources.pri`.
+   and `resources.pri`, and that the ARM64 package also holds `whisper-npu.exe` and all 13 files
+   under `npu-runtime/` (the eight ONNX Runtime / Qualcomm QNN runtime binaries plus
+   `Qualcomm_LICENSE.pdf` and the four upstream licence and third-party notice files).
 2. Test signed per-architecture packages on x64 and ARM64
    ([packaging instructions](packaging-msix.md)). The side-by-side Whisper Test app is separate
    evidence: do not upload it.
@@ -80,6 +82,29 @@ Captions in Zoom needs no product declaration, but three things must stay in pla
 The age-rating questionnaire asks about third-party connections: cloud providers and model
 downloads the user asks for use the network.
 
+### Qualcomm QNN runtime (Windows ARM64): licence, notices and trademarks
+
+From 2.7.0, the ARM64 package bundles `whisper-npu.exe` and Qualcomm's proprietary QNN HTP runtime
+libraries under `npu-runtime/` (x64 packages do not include them). Keep four things in place:
+
+1. **Bundled notices (Qualcomm AI Stack License Sections 1(iv), 2(b) and 10(h)):**
+   `npu-runtime/Qualcomm_LICENSE.pdf`, `npu-runtime/onnxruntime-qnn-ThirdPartyNotices.txt`,
+   `npu-runtime/onnxruntime-qnn-LICENSE.txt`, `npu-runtime/onnxruntime-ThirdPartyNotices.txt` and
+   `npu-runtime/onnxruntime-LICENSE.txt` sit beside the runtime DLLs in the ARM64 `.msix`
+   (`release.yml` verifies all 13 files), and `licenses/onnxruntime-qnn.txt` summarises the terms.
+   The QNN binaries are distributed solely as object code incorporated in the app.
+2. **Additional license terms** in every Store listing (EN, FR, DE): disclose the MIT licence for
+   the app, the Qualcomm AI Stack License terms for the ARM64 QNN runtime (object code only, no
+   reverse engineering, Section 2(d) prohibited uses, Section 2(e) high-risk applications advisory,
+   U.S. export control, and that turning off *Use the graphics processor* runs Whisper on the CPU
+   without loading QNN), and Apache 2.0 for optional Qualcomm AI Hub NPU models.
+3. **Copyright and trademark info & description closing line** (Store Policies 10.1 and 11.2):
+   attribute Qualcomm, Snapdragon and Hexagon to Qualcomm Incorporated alongside Zoom, state
+   non-affiliation, and show no Qualcomm logo.
+4. **Notes for certification:** name `whisper-npu.exe`, `npu-runtime/` (telemetry disabled), and
+   `qaihub-public-assets.s3.us-west-2.amazonaws.com` for on-demand NPU model downloads on
+   Snapdragon PCs.
+
 ## Packages
 
 Delete every package already listed, then upload the single unsigned
@@ -96,7 +121,7 @@ locally signed or Whisper Test file here.
 
 Suggested `runFullTrust` justification:
 
-> Win32 desktop app packaged as MSIX. The full-trust process handles microphone/WASAPI capture, local Whisper and Cohere transcription and translation with temporary audio buffering (on the processor, or on the graphics processor, through the bundled whisper-vulkan.exe and transcribe-helper.exe helpers it starts), verified model downloads, Windows Credential Manager, a click-through overlay and transcript export. No driver, service, auto-start task, telemetry or developer relay.
+> Win32 desktop app packaged as MSIX. The full-trust process handles microphone/WASAPI capture, local Whisper and Cohere transcription and translation with temporary audio buffering (on the processor, on the graphics processor through whisper-vulkan.exe, on a Snapdragon Hexagon NPU on Windows ARM64 through whisper-npu.exe and its bundled npu-runtime/ libraries with telemetry disabled, and for Cohere through transcribe-helper.exe), verified model downloads, Windows Credential Manager, a click-through overlay and transcript export. No driver, service, auto-start task, telemetry or developer relay.
 
 ## Store listings
 
@@ -109,10 +134,13 @@ paste from [store-listing.md](store-listing.md):
 3. **Features**: one line per entry, at most 20 entries of 200 characters.
 4. **Short description**: under 270 characters, which is what compact views show.
 5. **Additional system requirements**: separate lines, each under 200 characters.
-6. **Screenshots**, in filename order, each with its [caption](store-listing.md#screenshots).
-7. **Store logos**: the Store takes the icon from the package. If an optional **1:1 App tile icon
+6. **Copyright and trademark info** and **Additional license terms**: paste each language's text
+   covering the MIT licence, Zoom and Qualcomm/Snapdragon/Hexagon trademark attribution, and
+   Qualcomm's AI Stack License for the ARM64 QNN runtime ([2.7.0 copy](store-listing-next.md#qualcomm-licence-and-trademarks-270)).
+7. **Screenshots**, in filename order, each with its [caption](store-listing.md#screenshots).
+8. **Store logos**: the Store takes the icon from the package. If an optional **1:1 App tile icon
    (300 × 300)** was uploaded, it must show the wave-to-words mark.
-8. **16:9 Super hero art**, under **Trailers and additional assets** › **Windows and Xbox image**
+9. **16:9 Super hero art**, under **Trailers and additional assets** › **Windows and Xbox image**
    (in the French interface: *Bandes-annonces et ressources supplémentaires* › *Image de Windows et
    de Xbox* › *Image de super héros 16:9*):
    [`super-hero-art.png`](store-screenshots/super-hero-art.png) (1920 × 1080), the same file in each
@@ -140,7 +168,9 @@ existing installation keeps its engine and audio choices.
 
 - Packages and copy agree on the version.
 - The Product declaration for purchases outside Microsoft commerce is still ticked.
-- Each description ends with the Zoom trademark line.
+- Each description ends with the Zoom and Qualcomm/Snapdragon/Hexagon trademark and ARM64 licence
+  line, and **Copyright and trademark info** plus **Additional license terms** are filled in all
+  three languages.
 - The screenshots match the installed app, and each listing carries the super hero art.
 - Both routes without an account work: Whisper after its download, and the scripted demo. Neither
   replaces testing the cloud features the listing advertises.

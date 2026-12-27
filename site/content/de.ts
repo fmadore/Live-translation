@@ -78,7 +78,7 @@ export const de = ({ count, checked, languages }: Facts): Content => ({
 			features: [
 				{
 					name: 'Whisper, in 99 Sprachen',
-					text: 'Vier Modelle von 31 bis 547 MB, für ältere und für schnelle Laptops. Es erkennt die Sprache auf Wunsch selbst und nutzt die Grafikkarte, wenn es kann.',
+					text: 'Vier Modelle von 31 bis 547 MB, für ältere und für schnelle Laptops. Es erkennt die Sprache auf Wunsch selbst und nutzt die Grafikkarte — oder die Hexagon-NPU eines Snapdragon — wenn es kann.',
 					later: {
 						text: 'Wörter erscheinen, während sie gesprochen werden, und ein Test findet das beste Modell für Ihren Computer.',
 						since: '2.7.0'
@@ -294,7 +294,7 @@ export const de = ({ count, checked, languages }: Facts): Content => ({
 			name: 'Whisper und Cohere Transcribe',
 			does: 'Untertitel in 99 Sprachen mit Whisper oder 14 mit Cohere, live oder aus einer Aufnahme. Übersetzung ins Englische mit Whisper.',
 			sound:
-				'Nirgendwohin. Nur der Download des Modells geht ins Internet, 31 MB bis 1,3 GB von Hugging Face.'
+				'Nirgendwohin. Nur der Download des Modells geht ins Internet, 31 MB bis 1,3 GB von Hugging Face (sowie Qualcomm AI Hub für Hexagon-NPU-Modelle auf Snapdragon).'
 		},
 		cloud: {
 			gemini: {
@@ -456,7 +456,7 @@ export const de = ({ count, checked, languages }: Facts): Content => ({
 		source: 'Quellcode',
 		developers: 'Für Entwickler',
 		credit:
-			'Eine App von [Frédérick Madore](https://www.frederickmadore.com/). Kostenlos und quelloffen, unter der [MIT-Lizenz](https://github.com/fmadore/Live-translation/blob/main/LICENSE).',
-		zoom: 'Zoom ist eine Marke von Zoom Communications, Inc., das an dieser App nicht beteiligt ist.'
+			'Eine App von [Frédérick Madore](https://www.frederickmadore.com/). Kostenlos und quelloffen, unter der [MIT-Lizenz](https://github.com/fmadore/Live-translation/blob/main/LICENSE), samt [Lizenzen Dritter](https://github.com/fmadore/Live-translation/tree/main/src-tauri/resources/licenses) (das Windows-ARM64-Store-Paket enthält Qualcomm-QNN-Laufzeitbibliotheken unter der Qualcomm AI Stack License).',
+		zoom: 'Zoom ist eine Marke von Zoom Communications, Inc.; Qualcomm, Snapdragon und Hexagon sind Marken von Qualcomm Incorporated. Keines von beiden ist an dieser App beteiligt.'
 	}
 });
