@@ -3,7 +3,7 @@ name = "cohere-trial"
 version = "0.0.0"
 description = "Trial: Cohere Transcribe 2 Nano (transcribe.cpp) beside the app's Whisper (whisper-rs)"
 edition = "2024"
-rust-version = "1.100.1"
+rust-version = "1.101.0"
 license = "MIT"
 publish = false
 
