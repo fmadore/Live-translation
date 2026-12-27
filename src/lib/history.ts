@@ -3,6 +3,7 @@ import { get, writable } from 'svelte/store';
 import { markerRecord, readLine, readMarker } from './document';
 import { asStatus, isAppError, type AppError } from './errors';
 import { persistedFlag } from './persisted';
+import { spokenLanguageFor } from './providers';
 import { api } from './tauri';
 import {
 	OUTPUT_MODES,
@@ -334,6 +335,16 @@ export function isSessionDeleted(error: unknown): boolean {
 	return isAppError(error) && error.id === SESSION_DELETED.id;
 }
 
+/** The language spoken in a session, for its record: a rehearsal's or the demo's, or the one the
+ *  operator chose. `auto` when the engine was left to detect it, and for a choice that is no caption
+ *  language: a record can name none but those, and one that did could not be read again. */
+function sourceLanguageOf(options: StartOptions): SavedSession['sourceLanguage'] {
+	if (options.rehearsal) return options.rehearsal;
+	if (options.provider === 'ondevice') return options.targetLanguage;
+	const chosen = spokenLanguageFor(options.provider, options.spokenLanguage, options.whisperModel);
+	return isTargetLanguage(chosen) ? chosen : 'auto';
+}
+
 export function createHistoryCoordinator(
 	port: Pick<
 		typeof api,
@@ -425,13 +436,18 @@ export function createHistoryCoordinator(
 		return Math.max(0, now.getTime() - Date.parse(session.startedAt));
 	}
 	/** Take back the deletion of sessions the core did not delete: they stay listed, so they
-	 *  stay renameable, and the recording one is written again, whole, with what its lines
-	 *  gained meanwhile. */
+	 *  stay renameable, and the recording one is written again, whole, with the lines and
+	 *  markers it gained meanwhile. */
 	function undelete(ids: Iterable<string>) {
 		for (const id of ids) {
 			if (!deleted.delete(id)) continue;
 			if (active?.id === id) persist();
 		}
+	}
+	/** The core has deleted a session: if it is the recording one, the rest of it is not kept. */
+	function forget(id: string) {
+		failed.delete(id);
+		if (active?.id === id) active = null;
 	}
 	/** Cancel a scheduled append write, reporting whether one was waiting. */
 	function cancelScheduled() {
@@ -453,8 +469,7 @@ export function createHistoryCoordinator(
 				endedAt: null,
 				durationMs: 0,
 				mode: options.mode,
-				sourceLanguage:
-					options.rehearsal ?? (options.provider === 'ondevice' ? options.targetLanguage : 'auto'),
+				sourceLanguage: sourceLanguageOf(options),
 				targetLanguage: options.mode === 'translate' ? options.targetLanguage : null,
 				secondTargetLanguage: secondCaptionLanguageOf(options) ?? null,
 				lines: [],
@@ -468,7 +483,8 @@ export function createHistoryCoordinator(
 			if (active?.endedAt === null) active.startedAt = active.savedAt = at.toISOString();
 		},
 		append(line: TranscriptLine, now = new Date()) {
-			if (!active || !enabled() || deleted.has(active.id)) return;
+			// While it is being deleted too, which can still fail: see `undelete`.
+			if (!active || !enabled()) return;
 			active.lines = [line, ...active.lines];
 			active.savedAt = now.toISOString();
 			// A line can still come after the record has ended. The core's Idle, which commits
@@ -483,7 +499,7 @@ export function createHistoryCoordinator(
 		},
 		/** An operator's marker, on the session's own timeline. Written with the next lines. */
 		mark(marker: TranscriptMarker) {
-			if (!active || !enabled() || deleted.has(active.id)) return;
+			if (!active || !enabled()) return;
 			active.markers = [marker, ...(active.markers ?? [])];
 			scheduleAppends();
 		},
@@ -551,7 +567,7 @@ export function createHistoryCoordinator(
 					undelete([id]);
 					throw error;
 				}
-				failed.delete(id);
+				forget(id);
 				onSaved(failed.size > 0);
 			});
 			queue = result.catch(onError);
@@ -575,7 +591,7 @@ export function createHistoryCoordinator(
 					throw error;
 				}
 				undelete(outcome.failed.map((failure) => failure.item));
-				for (const id of outcome.deleted) failed.delete(id);
+				for (const id of outcome.deleted) forget(id);
 				onSaved(failed.size > 0);
 				return outcome;
 			});
