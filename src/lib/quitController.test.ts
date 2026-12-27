@@ -101,6 +101,24 @@ it('takes no other answer while one is being carried out', async () => {
 	expect(controller.closePrompt).toBe(false);
 });
 
+// The stop is what ends the session the first one left behind, should there be one.
+it('hands the stop to the answer, and stays up when that did not quit', async () => {
+	const stop = vi.fn();
+	const controller = createQuitController({
+		stop,
+		toggleOverlayVisible: vi.fn(),
+		togglePause: vi.fn(),
+		openSettings: vi.fn()
+	});
+	await controller.onCloseRequested();
+	mocks.resolveClose.mockResolvedValue(false);
+	await controller.onCloseChoice('save');
+	expect(mocks.resolveClose).toHaveBeenCalledExactlyOnceWith('save', stop);
+	expect(controller.closePrompt).toBe(true);
+	expect(controller.closeAnswering).toBeNull();
+	expect(controller.closeError).toBe('');
+});
+
 it('the tray Quit with nothing live claims the close and goes straight to the unsaved question', async () => {
 	mocks.endsLiveSession.mockReturnValue(false);
 	const stop = vi.fn();

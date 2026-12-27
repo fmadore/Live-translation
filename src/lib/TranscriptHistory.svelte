@@ -43,7 +43,7 @@
 	import { statusMessage } from './stores';
 	import RecoveryPreference from './RecoveryPreference.svelte';
 	// The same remembered choice as the transcript toolbar's, like the original-speech option.
-	import { exportFormat as format, canExportFormat } from './exportFormat';
+	import { exportFormat as format, canExportFormat, leavesMarkersOut } from './exportFormat';
 	import {
 		groupTranscript,
 		hasOriginalSpeech,
@@ -518,6 +518,8 @@
 					</div>
 					{#if !canSaveSelected}<p class="hint">
 							{selected.lines.length ? $t.transcript.noTiming : $t.transcript.markersNeedFormat}
+						</p>{:else if leavesMarkersOut($format, selected.markers?.length ?? 0)}<p class="hint">
+							{$t.transcript.markersLeftOut}
 						</p>{/if}
 					<div class="saved-text" role="region" aria-label={$t.history.fullTranscript}>
 						<TranscriptRows

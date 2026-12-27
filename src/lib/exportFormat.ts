@@ -43,6 +43,12 @@ export function canExportFormat(
 	return timed || (format !== 'srt' && (format !== 'vtt' || markersOnly));
 }
 
+/** Whether a file in `format` leaves out the markers of a transcript that has `markerCount`: SRT
+ *  has no place for them. */
+export function leavesMarkersOut(format: TranscriptFormat, markerCount: number): boolean {
+	return format === 'srt' && markerCount > 0;
+}
+
 /**
  * The format to save `lines` in when there is no chance to ask: the chosen one, or Markdown
  * when it needs timing the lines lack. The monitor disables Save in that case and explains

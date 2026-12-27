@@ -13,6 +13,11 @@
 		/** True when the close arrived mid-session and capture has just been drained, so the
 		 *  count can be explained rather than appearing from nowhere. */
 		endedSession: boolean;
+		/** Audio local transcription has yet to get to, in seconds, when the stop did not wait for
+		 *  all of it. Closing leaves it out, so the operator hears about it before choosing. */
+		pendingSeconds?: number;
+		/** The format Save writes has no place for the operator's markers (`leavesMarkersOut`). */
+		dropsMarkers?: boolean;
 		/** The answer being carried out: Save while the transcript is written, Discard while the
 		 *  spool is cleared and the app quits. Every answer is locked meanwhile, Escape too, so
 		 *  nothing can be pressed twice or taken back halfway through. */
@@ -22,7 +27,15 @@
 		onChoice: (choice: CloseChoice) => void;
 	}
 
-	let { lines, endedSession, answering, error, onChoice }: Props = $props();
+	let {
+		lines,
+		endedSession,
+		pendingSeconds = 0,
+		dropsMarkers = false,
+		answering,
+		error,
+		onChoice
+	}: Props = $props();
 	const busy = $derived(answering !== null);
 
 	let saveEl = $state<HTMLButtonElement | null>(null);
@@ -39,9 +52,15 @@
 	onDismiss={busy ? undefined : () => onChoice('cancel')}
 >
 	<p>
-		{#if endedSession}{$t.prompt.unsaved.sessionEnded}{/if}
+		{#if endedSession && !pendingSeconds}{$t.prompt.unsaved.sessionEnded}{/if}
 		{lines ? $t.prompt.unsaved.body(lines) : $t.prompt.unsaved.markersOnly}
 	</p>
+	{#if pendingSeconds > 0}
+		<p>{$t.prompt.unsaved.whisperPending(pendingSeconds)}</p>
+	{/if}
+	{#if dropsMarkers}
+		<p>{$t.prompt.markersLeftOut}</p>
+	{/if}
 
 	{#if error}
 		<p class="error" role="alert">{$t.prompt.unsaved.failed(error)}</p>

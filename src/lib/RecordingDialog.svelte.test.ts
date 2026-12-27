@@ -163,6 +163,21 @@ describe('the recording dialog', () => {
 		expect(screen.queryByRole('alert')).toBeNull();
 	});
 
+	it('says when saving it first would leave its markers out', async () => {
+		const spoken = { id: 1, text: 'Welcome.', sourceText: '', origin: 'microphone' } as const;
+		restoreTranscript(
+			[{ ...spoken, startMs: 0, endMs: 900 }],
+			[{ id: 2, atMs: 1000, label: 'Second speaker' }]
+		);
+		await open();
+		expect(screen.queryByText(/without your markers/)).toBeNull();
+		exportFormat.set('srt');
+		expect(await screen.findByText(/saved as SRT, without your markers/)).toBeInTheDocument();
+		await fireEvent.click(button('Save it first…'));
+		await waitFor(() => expect(get(transcriptDirty)).toBe(false));
+		expect(screen.queryByText(/without your markers/)).toBeNull();
+	});
+
 	it('warns of a transcript that was never saved, and saves it', async () => {
 		restoreTranscript([
 			{ id: 1, text: 'What was said before.', sourceText: '', origin: 'microphone' }

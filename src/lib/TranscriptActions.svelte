@@ -15,7 +15,7 @@
 		transcriptDirty
 	} from './stores';
 	import { TRANSCRIPT_WARN_LINES } from './document';
-	import { exportFormat, canExportFormat } from './exportFormat';
+	import { exportFormat, canExportFormat, leavesMarkersOut } from './exportFormat';
 	import { saveTranscriptDocument, transcriptDocument } from './saveDocument';
 	import {
 		hasTranscriptTiming,
@@ -90,6 +90,16 @@
 	const missingTiming = $derived(
 		!canExportFormat($exportFormat, timed, !transcript.length && markers.length > 0)
 	);
+	/** What the chosen format cannot do with this transcript: be saved in at all, or keep its
+	 *  markers. The second only says what Save would leave out, so it is there when Save is. */
+	const formatNote = $derived.by(() => {
+		if (missingTiming && hasContent)
+			return transcript.length ? $t.transcript.noTiming : $t.transcript.markersNeedFormat;
+		const canSave = !live || exportOpen;
+		return canSave && leavesMarkersOut($exportFormat, markers.length)
+			? $t.transcript.markersLeftOut
+			: '';
+	});
 	// Clear throws away unsaved text, so when there is any it asks once rather than acting on
 	// the first click. New captions withdraw the question — the log the operator was about to
 	// throw away is no longer the log in front of them — so it is derived from the transcript,
@@ -319,9 +329,7 @@
 <!-- The two notes below are statuses that stay in the DOM and change only their text — a live
      region inserted together with its text is often missed. Empty, they take no room. -->
 <p class="hint live-slot" role="status">
-	{#if missingTiming && hasContent}{transcript.length
-			? $t.transcript.noTiming
-			: $t.transcript.markersNeedFormat}{/if}
+	{formatNote}
 </p>
 
 <!-- The announcement lives in its own always-present region — a live region created at the

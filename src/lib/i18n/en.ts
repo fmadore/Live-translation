@@ -1176,6 +1176,9 @@ export const en = {
 		/** Beside each paragraph's speaker, counted from the start. */
 		includeTimes: 'Include times',
 		markersNeedFormat: 'Choose text, Markdown, Word or WebVTT to save markers.',
+		/** Beside the format while it is SRT and the transcript has markers. */
+		markersLeftOut:
+			'SRT leaves your markers out. Choose text, Markdown, Word or WebVTT to save them too.',
 		noTiming: 'This recovered transcript has no timing. Save it as text, Markdown or Word.',
 		clear: 'Clear',
 		confirmClear: 'Discard unsaved lines?',
@@ -1216,7 +1219,7 @@ export const en = {
 		addLabel: 'Add a marker to the transcript',
 		field: 'Marker text (optional)',
 		placeholder: 'Talk 2 starts',
-		hint: 'Leave it blank for a numbered section break. Markers are saved and exported with the transcript, but never shown on the overlay.',
+		hint: 'Leave it blank for a numbered section break. Markers are saved with the transcript in every format but SRT, and never shown on the overlay.',
 		confirm: 'Add',
 		cancel: 'Cancel',
 		/** A marker left blank, by its number in the document; also what the saved file says. */
@@ -1247,6 +1250,10 @@ export const en = {
 		 *  takes 256 characters. */
 		signOut:
 			'Captions or dictated text would be lost. Cancel to go back to the app and decide what to keep.',
+		/** Where a save is offered without the choice of its format: on closing, and before a recording
+		 *  takes the place of the transcript. */
+		markersLeftOut:
+			'The transcript would be saved as SRT, without your markers. To keep them, cancel and choose another format above the transcript.',
 		unsaved: {
 			title: 'Save this transcript before closing?',
 			sessionEnded: 'The session has been stopped and the last captions collected.',
@@ -1255,6 +1262,8 @@ export const en = {
 				lines === 1
 					? '1 line has not been saved. Closing without saving discards it.'
 					: `${lines} lines have not been saved. Closing without saving discards them.`,
+			whisperPending: (seconds: number) =>
+				`Local transcription still has ${seconds} s of audio to process. Closing now leaves it out of the transcript. To wait for it, choose Cancel.`,
 			failed: (error: string) => `Could not save: ${error}`,
 			save: 'Save and close',
 			saving: 'Saving…',

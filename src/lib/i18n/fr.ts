@@ -1114,6 +1114,8 @@ export const fr: Messages = {
 		includeTimes: 'Inclure le minutage',
 		markersNeedFormat:
 			'Choisissez le texte, Markdown, Word ou WebVTT pour enregistrer les repères.',
+		markersLeftOut:
+			'Le format SRT laisse vos repères de côté. Choisissez le texte, Markdown, Word ou WebVTT pour les enregistrer aussi.',
 		noTiming:
 			'Cette transcription récupérée ne contient pas d’horodatage. Enregistrez-la en texte, en Markdown ou en Word.',
 		clear: 'Effacer',
@@ -1155,7 +1157,7 @@ export const fr: Messages = {
 		addLabel: 'Ajouter un repère à la transcription',
 		field: 'Texte du repère (facultatif)',
 		placeholder: 'Début de la 2e intervention',
-		hint: 'Laissez vide pour une section numérotée. Les repères sont enregistrés et exportés avec la transcription, mais jamais affichés sur la surimpression.',
+		hint: 'Laissez vide pour une section numérotée. Les repères sont enregistrés avec la transcription dans tous les formats sauf SRT, mais jamais affichés sur la surimpression.',
 		confirm: 'Ajouter',
 		cancel: 'Annuler',
 		section: (n: number) => `Section ${n}`,
@@ -1181,6 +1183,8 @@ export const fr: Messages = {
 	prompt: {
 		signOut:
 			'Des sous-titres ou un texte dicté seraient perdus. Annulez pour revenir à l’application et choisir ce qu’il faut garder.',
+		markersLeftOut:
+			'La transcription serait enregistrée en SRT, sans vos repères. Pour les garder, annulez et choisissez un autre format au-dessus de la transcription.',
 		unsaved: {
 			title: 'Enregistrer cette transcription avant de fermer ?',
 			sessionEnded: 'La session a été arrêtée et les derniers sous-titres ont été récupérés.',
@@ -1189,6 +1193,8 @@ export const fr: Messages = {
 				lines < 2
 					? `${lines} ligne n’a pas été enregistrée. Fermer sans enregistrer la supprime.`
 					: `${lines} lignes n’ont pas été enregistrées. Fermer sans enregistrer les supprime.`,
+			whisperPending: (seconds: number) =>
+				`La transcription locale doit encore traiter ${seconds} s de son. Si vous fermez maintenant, ce son manquera à la transcription. Pour l’attendre, choisissez Annuler.`,
 			failed: (error: string) => `Enregistrement impossible : ${error}`,
 			save: 'Enregistrer et fermer',
 			saving: 'Enregistrement…',

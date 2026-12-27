@@ -1104,6 +1104,8 @@ export const de: Messages = {
 		includeOriginal: 'Originalwortlaut einschließen',
 		includeTimes: 'Zeitangaben einschließen',
 		markersNeedFormat: 'Wählen Sie Text, Markdown, Word oder WebVTT, um die Marken zu speichern.',
+		markersLeftOut:
+			'SRT lässt Ihre Marken weg. Wählen Sie Text, Markdown, Word oder WebVTT, um sie mitzuspeichern.',
 		noTiming:
 			'Dieses wiederhergestellte Transkript hat keine Zeitangaben. Speichern Sie es als Text, Markdown oder Word.',
 		clear: 'Leeren',
@@ -1144,7 +1146,7 @@ export const de: Messages = {
 		addLabel: 'Eine Marke ins Transkript setzen',
 		field: 'Text der Marke (optional)',
 		placeholder: 'Vortrag 2 beginnt',
-		hint: 'Leer lassen für einen nummerierten Abschnitt. Marken werden mit dem Transkript gespeichert und exportiert, aber nie im Overlay gezeigt.',
+		hint: 'Leer lassen für einen nummerierten Abschnitt. Marken werden mit dem Transkript in jedem Format außer SRT gespeichert, aber nie im Overlay gezeigt.',
 		confirm: 'Setzen',
 		cancel: 'Abbrechen',
 		section: (n: number) => `Abschnitt ${n}`,
@@ -1169,6 +1171,8 @@ export const de: Messages = {
 	prompt: {
 		signOut:
 			'Untertitel oder diktierter Text gingen verloren. Abbrechen, um in der App zu entscheiden, was erhalten bleibt.',
+		markersLeftOut:
+			'Das Transkript würde als SRT gespeichert, ohne Ihre Marken. Um sie zu behalten, brechen Sie ab und wählen Sie über dem Transkript ein anderes Format.',
 		unsaved: {
 			title: 'Dieses Transkript vor dem Schließen speichern?',
 			sessionEnded: 'Die Sitzung wurde beendet und die letzten Untertitel wurden erfasst.',
@@ -1177,6 +1181,8 @@ export const de: Messages = {
 				lines === 1
 					? '1 Zeile wurde nicht gespeichert. Schließen ohne Speichern verwirft sie.'
 					: `${lines} Zeilen wurden nicht gespeichert. Schließen ohne Speichern verwirft sie.`,
+			whisperPending: (seconds: number) =>
+				`Die lokale Transkription muss noch ${seconds} s Audio verarbeiten. Wenn Sie jetzt schließen, fehlt es im Transkript. Um darauf zu warten, wählen Sie Abbrechen.`,
 			failed: (error: string) => `Speichern nicht möglich: ${error}`,
 			save: 'Speichern und schließen',
 			saving: 'Wird gespeichert…',

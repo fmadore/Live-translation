@@ -117,6 +117,23 @@ it('reopens raw history without replacing the live transcript and exports every 
 	view.unmount();
 });
 
+it('says beside the format that SRT leaves the markers of the session out', async () => {
+	const marked = { ...saved, markers: [{ id: 2, atMs: 500, label: 'Second speaker' }] };
+	vi.mocked(api.listHistory).mockResolvedValue(
+		listing({ id: saved.id, contents: encodeSessionLog(marked) })
+	);
+	const view = render(TranscriptHistory);
+	await waitFor(() => expect(view.container.querySelector('.session')).not.toBeNull());
+	await fireEvent.click(view.container.querySelector('.session')!);
+	const format = view.getByRole('combobox', { name: 'Export format' });
+	await fireEvent.change(format, { target: { value: 'srt' } });
+	expect(view.getByText(/^SRT leaves your markers out/)).toBeInTheDocument();
+	expect(view.getByText('Save as…')).toBeEnabled();
+	await fireEvent.change(format, { target: { value: 'markdown' } });
+	expect(view.queryByText(/^SRT leaves your markers out/)).toBeNull();
+	view.unmount();
+});
+
 it('copies and deletes a selected session only after confirmation', async () => {
 	const writeText = vi.fn().mockResolvedValue(undefined);
 	Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });

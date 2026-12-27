@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
 	clearRecovery: vi.fn(),
 	ackClose: vi.fn(),
 	confirmClose: vi.fn(),
+	discardWhisperPending: vi.fn(),
 	writeHistory: vi.fn(),
 	appendHistory: vi.fn(),
 	deleteHistory: vi.fn()
@@ -19,6 +20,7 @@ const {
 	applyStatus,
 	beginSession,
 	clearTranscript,
+	linesAtRisk,
 	pushCaption,
 	restoreTranscript,
 	savedPath,
@@ -48,6 +50,9 @@ function startRunning() {
 	applyStatus({ state: 'running', origin: 'microphone' });
 }
 
+/** The stop an answer is given, when no session is left for it to end. */
+const noStop = vi.fn(async () => {});
+
 beforeEach(() => {
 	vi.clearAllMocks();
 	applyStatus({ state: 'idle' });
@@ -57,13 +62,14 @@ beforeEach(() => {
 	mocks.clearRecovery.mockResolvedValue(undefined);
 	mocks.ackClose.mockResolvedValue(undefined);
 	mocks.confirmClose.mockResolvedValue(undefined);
+	mocks.discardWhisperPending.mockReset().mockResolvedValue(undefined);
 });
 
 describe('preparing to close', () => {
 	it('saves a marker before the first caption on quit', async () => {
 		addMarker('Opening speaker', 2000);
 		exportFormat.set('srt');
-		expect(await resolveClose('save')).toBe(true);
+		expect(await resolveClose('save', noStop)).toBe(true);
 		expect(mocks.saveTranscript).toHaveBeenCalledWith(
 			expect.stringContaining('Opening speaker'),
 			expect.stringMatching(/\.md$/)
@@ -72,7 +78,7 @@ describe('preparing to close', () => {
 	it('preserves the marker as a NOTE when WebVTT is selected', async () => {
 		addMarker('Opening speaker', 2000);
 		exportFormat.set('vtt');
-		expect(await resolveClose('save')).toBe(true);
+		expect(await resolveClose('save', noStop)).toBe(true);
 		expect(mocks.saveTranscript).toHaveBeenCalledWith(
 			expect.stringContaining('NOTE 0:00:02 Opening speaker'),
 			expect.stringMatching(/\.vtt$/)
@@ -81,7 +87,7 @@ describe('preparing to close', () => {
 	it('does not quit or clear recovery when Save As is cancelled', async () => {
 		pushCaption(caption(1, 'Keep me'));
 		mocks.saveTranscript.mockResolvedValue(null);
-		expect(await resolveClose('save')).toBe(false);
+		expect(await resolveClose('save', noStop)).toBe(false);
 		expect(mocks.confirmClose).not.toHaveBeenCalled();
 		expect(mocks.clearRecovery).not.toHaveBeenCalled();
 		expect(get(transcriptDirty)).toBe(true);
@@ -282,6 +288,8 @@ describe('with History on', () => {
 		pushCaption(caption(2, 'after'));
 
 		await expect(prepareClose(stop)).resolves.toMatchObject({ prompt: true });
+		// The one after is in the history, so it is not among those that closing would lose.
+		expect(get(linesAtRisk)).toBe(1);
 	});
 
 	it('asks once History is switched off', async () => {
@@ -356,7 +364,7 @@ describe('answering the prompt', () => {
 	it('writes Markdown, records the save, retires the spool, and quits', async () => {
 		pushCaption(caption(1, 'worth keeping'));
 
-		await resolveClose('save');
+		await resolveClose('save', noStop);
 
 		const [content, filename] = mocks.saveTranscript.mock.calls[0];
 		expect(content).toContain('worth keeping');
@@ -365,6 +373,9 @@ describe('answering the prompt', () => {
 		expect(get(savedPath)).toBe('C:\\Docs\\Live-translation\\transcript.md');
 		expect(mocks.clearRecovery).toHaveBeenCalledTimes(1);
 		expect(mocks.confirmClose).toHaveBeenCalledTimes(1);
+		// The session was over, so there was nothing to stop or drop first.
+		expect(noStop).not.toHaveBeenCalled();
+		expect(mocks.discardWhisperPending).not.toHaveBeenCalled();
 	});
 
 	// D19: the quit prompt's Save always wrote Markdown, whatever the toolbar said.
@@ -372,7 +383,7 @@ describe('answering the prompt', () => {
 		exportFormat.set('vtt');
 		pushCaption(caption(1, 'worth keeping'));
 
-		await expect(resolveClose('save')).resolves.toBe(true);
+		await expect(resolveClose('save', noStop)).resolves.toBe(true);
 
 		const [content, filename] = mocks.saveTranscript.mock.calls[0];
 		expect(content).toMatch(/^WEBVTT/);
@@ -386,7 +397,7 @@ describe('answering the prompt', () => {
 		exportFormat.set('srt');
 		restoreTranscript([{ id: 1, text: 'recovered', sourceText: '', origin: 'microphone' }]);
 
-		await expect(resolveClose('save')).resolves.toBe(true);
+		await expect(resolveClose('save', noStop)).resolves.toBe(true);
 
 		const [content, filename] = mocks.saveTranscript.mock.calls[0];
 		expect(content).toContain('recovered');
@@ -399,7 +410,7 @@ describe('answering the prompt', () => {
 		pushCaption(caption(1, 'worth keeping'));
 		mocks.saveTranscript.mockRejectedValue(new Error('could not create "D:\\\\Docs"'));
 
-		await expect(resolveClose('save')).rejects.toThrow('could not create');
+		await expect(resolveClose('save', noStop)).rejects.toThrow('could not create');
 		expect(mocks.confirmClose).not.toHaveBeenCalled();
 		expect(get(transcriptDirty)).toBe(true);
 	});
@@ -407,7 +418,7 @@ describe('answering the prompt', () => {
 	it('discards by deleting the spool and quitting without writing a transcript', async () => {
 		pushCaption(caption(1, 'not worth keeping'));
 
-		await resolveClose('discard');
+		await resolveClose('discard', noStop);
 
 		expect(mocks.saveTranscript).not.toHaveBeenCalled();
 		expect(mocks.clearRecovery).toHaveBeenCalledTimes(1);
@@ -420,8 +431,84 @@ describe('answering the prompt', () => {
 		pushCaption(caption(1, 'not worth keeping'));
 		mocks.clearRecovery.mockRejectedValue(new Error('file is locked'));
 
-		await expect(resolveClose('discard')).resolves.toBe(true);
+		await expect(resolveClose('discard', noStop)).resolves.toBe(true);
 		expect(mocks.confirmClose).toHaveBeenCalledTimes(1);
+	});
+});
+
+// Local transcription further behind than the quit waits for goes on while the question is up, and
+// a caption it finished with the Save dialog open was in no file. Closing drops what it has left.
+describe('saving while local transcription is still at work', () => {
+	/** A core that ends its session once the backlog is dropped, `last` words on their way. It
+	 *  answers the drop at once, and they come after. */
+	function behind(last: Caption) {
+		let ended = () => {};
+		const over = new Promise<void>((resolve) => (ended = resolve));
+		mocks.discardWhisperPending.mockImplementation(async () => {
+			setTimeout(() => {
+				pushCaption(last);
+				applyStatus({ state: 'idle' });
+				ended();
+			}, 5);
+		});
+		return vi.fn(() => over);
+	}
+
+	it('drops the rest before the dialog opens, and the file has all that was captioned', async () => {
+		startRunning();
+		pushCaption(caption(1, 'before the stop'));
+		const stop = behind(caption(3, 'just finished', false));
+		await expect(prepareClose(stop, 0)).resolves.toEqual({ endedSession: true, prompt: true });
+		pushCaption(caption(2, 'while the question was up'));
+
+		await expect(resolveClose('save', stop)).resolves.toBe(true);
+
+		expect(mocks.discardWhisperPending).toHaveBeenCalledBefore(mocks.saveTranscript);
+		const [content] = mocks.saveTranscript.mock.calls[0];
+		for (const text of ['before the stop', 'while the question was up', 'just finished'])
+			expect(content).toContain(text);
+		expect(mocks.confirmClose).toHaveBeenCalledOnce();
+	});
+
+	it('does not quit over a caption that is in no file, and does once it is saved', async () => {
+		startRunning();
+		pushCaption(caption(1, 'before'));
+		// A session that does not end, whatever it is told.
+		const stop = vi.fn(() => new Promise<void>(() => {}));
+		mocks.saveTranscript.mockImplementationOnce(async () => {
+			pushCaption(caption(2, 'while the dialog was open'));
+			return 'C:\\Docs\\Live-translation\\transcript.md';
+		});
+
+		await expect(resolveClose('save', stop, 0)).resolves.toBe(false);
+		expect(mocks.confirmClose).not.toHaveBeenCalled();
+		expect(mocks.clearRecovery).not.toHaveBeenCalled();
+		expect(get(linesAtRisk)).toBe(1);
+
+		await expect(resolveClose('save', stop, 0)).resolves.toBe(true);
+		expect(mocks.saveTranscript.mock.lastCall![0]).toContain('while the dialog was open');
+		expect(mocks.confirmClose).toHaveBeenCalledOnce();
+	});
+
+	it('goes on with the save when the core cannot drop it', async () => {
+		startRunning();
+		pushCaption(caption(1, 'worth keeping'));
+		mocks.discardWhisperPending.mockRejectedValue(new Error('no core'));
+		const stop = vi.fn(async () => applyStatus({ state: 'idle' }));
+
+		await expect(resolveClose('save', stop)).resolves.toBe(true);
+		expect(mocks.saveTranscript).toHaveBeenCalledOnce();
+	});
+
+	// The core drops it as it quits.
+	it('does not wait for it on a discard', async () => {
+		startRunning();
+		pushCaption(caption(1, 'not worth keeping'));
+		const stop = vi.fn(() => new Promise<void>(() => {}));
+
+		await expect(resolveClose('discard', stop)).resolves.toBe(true);
+		expect(stop).not.toHaveBeenCalled();
+		expect(mocks.confirmClose).toHaveBeenCalledOnce();
 	});
 });
 

@@ -109,15 +109,33 @@ export async function prepareClose(
 }
 
 /**
+ * End a session the stop before the question did not see the end of: local transcription goes on
+ * with a long backlog. Closing drops that audio whatever the answer (`confirm_close` in the core).
+ * Dropped before the Save dialog opens, it brings no caption while the dialog is up, which would be
+ * in no file.
+ */
+async function endUnfinished(stopSession: () => Promise<void>, timeoutMs: number): Promise<void> {
+	if (!get(mayBringCaptions)) return;
+	await api.discardWhisperPending().catch(() => {});
+	await withTimeout(stopSession(), timeoutMs);
+	await endTranscriptSession();
+}
+
+/**
  * Act on the operator's answer and quit. `cancel` is handled by the caller — it is the one
  * answer that changes nothing.
  *
  * Save writes the format chosen in the transcript toolbar, as its own Save as… would. A
  * failed save throws and the app stays open: quitting on a write that did not land would
- * lose precisely what the operator just asked to keep.
+ * lose precisely what the operator just asked to keep. Answers whether the app is quitting.
  */
-export async function resolveClose(choice: Exclude<CloseChoice, 'cancel'>): Promise<boolean> {
+export async function resolveClose(
+	choice: Exclude<CloseChoice, 'cancel'>,
+	stopSession: () => Promise<void>,
+	timeoutMs = QUIT_DRAIN_TIMEOUT_MS
+): Promise<boolean> {
 	if (choice === 'save') {
+		await endUnfinished(stopSession, timeoutMs);
 		const format = savableFormat(get(exportFormat), get(transcript), get(markers).length);
 		if (!(await saveTranscriptDocument(format))) return false;
 	} else {
@@ -125,6 +143,8 @@ export async function resolveClose(choice: Exclude<CloseChoice, 'cancel'>): Prom
 		await recovery.clear().catch(() => {});
 	}
 	await sessionHistory.flush();
+	// A session that would not end even so can still have brought a line behind the dialog.
+	if (choice === 'save' && get(transcriptAtRisk)) return false;
 	await api.confirmClose();
 	return true;
 }
