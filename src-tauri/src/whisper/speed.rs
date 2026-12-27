@@ -522,9 +522,14 @@ mod tests {
         let quick = LoadedModel::scripted(Box::new(|decode, samples| {
             assert!(decode.preview);
             assert_eq!(samples.len(), OPENING);
-            // Half as many threads take twice as long.
-            let threads = u64::try_from(decode.threads).unwrap();
-            std::thread::sleep(Duration::from_millis(400 / threads));
+            // Wide gap so VM scheduler jitter under parallel `cargo test` cannot invert the order.
+            let delay = match decode.threads {
+                8.. => 5,
+                6.. => 120,
+                4.. => 220,
+                _ => 320,
+            };
+            std::thread::sleep(Duration::from_millis(delay));
             Some(a_line(800))
         }));
         assert_eq!(
@@ -548,8 +553,12 @@ mod tests {
             if decode.threads > 6 {
                 return None;
             }
-            let threads = u64::try_from(decode.threads).unwrap();
-            std::thread::sleep(Duration::from_millis(300 / threads));
+            let delay = match decode.threads {
+                6 => 5,
+                4 => 140,
+                _ => 240,
+            };
+            std::thread::sleep(Duration::from_millis(delay));
             Some(a_line(800))
         }));
         assert_eq!(
