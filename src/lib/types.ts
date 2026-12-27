@@ -121,12 +121,18 @@ export interface Timed {
 	audioMs: number;
 	tookMs: number;
 }
+/** How the graphics processor did in that test: it wrote what was said, as far as it came; it wrote
+ *  something else, as some drivers do without reporting an error; or it failed. */
+export const GRAPHICS_OUTCOMES = ['right', 'wrong', 'failed'] as const;
 /** What the test of a model on this computer found (`whisper::speed::Speed`). */
 export interface ModelSpeed {
 	processor: Timed;
-	/** Null when the graphics processor was not to be tried, or there is none to use. `right` is
-	 *  whether it wrote what was said: some drivers compute wrongly and report no error. */
-	graphics: { timed: Timed; device: string | null; right: boolean } | null;
+	/** Null when the graphics processor was not to be tried, or there is none to use. */
+	graphics: {
+		timed: Timed;
+		device: string | null;
+		outcome: (typeof GRAPHICS_OUTCOMES)[number];
+	} | null;
 	/** The most threads to decode with; null when that could not be told. */
 	threads: number | null;
 	/** Other programs were using the processor too. */

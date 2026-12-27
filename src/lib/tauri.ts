@@ -80,8 +80,10 @@ export const api = {
 		invoke<void>('download_whisper_model', { model }),
 	cancelWhisperDownload: () => invoke<void>('cancel_whisper_download'),
 	removeWhisperModel: (model: WhisperModelId) => invoke<void>('remove_whisper_model', { model }),
-	/** Drop what a local model has left to do, or end the test of one. */
+	/** Drop what a local model has left to do. */
 	discardWhisperPending: () => invoke<void>('discard_whisper_pending'),
+	/** Ends the test of a model, and no session. */
+	stopWhisperTest: () => invoke<void>('stop_whisper_test'),
 	/** Time a downloaded model on this computer; null when that was ended before it was done.
 	 *  `detecting` is whether the setup leaves the spoken language to be detected. */
 	testWhisperModel: (

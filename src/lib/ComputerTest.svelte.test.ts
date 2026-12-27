@@ -8,12 +8,12 @@ import { DEFAULT_START_OPTIONS } from './startOptions';
 import { options, statusMessage, whisperModels } from './stores';
 import { WHISPER_MODELS, type ModelSpeed, type WhisperModelId } from './types';
 
-const mocks = vi.hoisted(() => ({ test: vi.fn(), models: vi.fn(), discard: vi.fn() }));
+const mocks = vi.hoisted(() => ({ test: vi.fn(), models: vi.fn(), stop: vi.fn() }));
 vi.mock('./tauri', () => ({
 	api: {
 		testWhisperModel: mocks.test,
 		whisperModels: mocks.models,
-		discardWhisperPending: mocks.discard
+		stopWhisperTest: mocks.stop
 	}
 }));
 
@@ -21,17 +21,22 @@ vi.mock('./tauri', () => ({
 const speed = (
 	seconds: number,
 	onGraphics?: number,
-	{ right = true, ...rest }: Partial<ModelSpeed> & { right?: boolean } = {}
+	{
+		outcome = 'right',
+		...rest
+	}: Partial<ModelSpeed> & { outcome?: NonNullable<ModelSpeed['graphics']>['outcome'] } = {}
 ): ModelSpeed => ({
 	processor: { audioMs: 20_000, tookMs: 20_000 * seconds },
 	graphics:
 		onGraphics === undefined
 			? null
-			: { timed: { audioMs: 20_000, tookMs: 20_000 * onGraphics }, device: 'GPU', right },
+			: { timed: { audioMs: 20_000, tookMs: 20_000 * onGraphics }, device: 'GPU', outcome },
 	threads: null,
 	busy: false,
 	...rest
 });
+/** The time of a model that was not even done with the first window in time. */
+const nothing = { audioMs: 0, tookMs: 0 };
 const models = (...installed: WhisperModelId[]) =>
 	WHISPER_MODELS.map((id) => ({
 		id,
@@ -118,12 +123,14 @@ it('can be stopped, and then says what is left to test', async () => {
 	mocks.test
 		.mockResolvedValueOnce(speed(0.05))
 		.mockImplementationOnce(() => new Promise((resolve) => (end = resolve)));
-	mocks.discard.mockImplementation(async () => end(null));
 	const view = setUp('tiny', 'base');
 	await fireEvent.click(view.getByRole('button', { name: 'Test this computer' }));
 	await waitFor(() => expect(view.getByRole('status')).toHaveTextContent('Testing Base, 2 of 2…'));
 	await fireEvent.click(view.getByRole('button', { name: 'Stop the test' }));
-	expect(mocks.discard).toHaveBeenCalledOnce();
+	expect(mocks.stop).toHaveBeenCalledOnce();
+	// A model that is reading cannot be stopped before it is done with that.
+	await waitFor(() => expect(view.getByRole('status')).toHaveTextContent('Stopping…'));
+	end(null);
 	expect(await view.findByText('Not tested yet: Base.')).toBeInTheDocument();
 	expect(rows(view.getByRole('table')).slice(1)).toEqual(['Tiny | two sources | 3 min']);
 	// The best of those tested may not be the best there is.
@@ -132,7 +139,7 @@ it('can be stopped, and then says what is left to test', async () => {
 
 it('says when the graphics processor is better left alone, and leaves it alone', async () => {
 	options.set({ ...DEFAULT_START_OPTIONS, spokenLanguage: 'sv', whisperModel: 'base' });
-	modelSpeeds.set({ base: speed(0.2, 0.05, { right: false }) });
+	modelSpeeds.set({ base: speed(0.2, 0.05, { outcome: 'wrong' }) });
 	const view = setUp('base');
 	expect(view.getByText(/writes the wrong words here/)).toBeInTheDocument();
 	// By the processor's time: what the other wrote is worth nothing.
@@ -144,6 +151,13 @@ it('says when the graphics processor is better left alone, and leaves it alone',
 	expect(await view.findByText(/is no faster than the processor here/)).toBeInTheDocument();
 	modelSpeeds.set({ base: speed(0.45, 0.03) });
 	expect(await view.findByText(/is 15 times as fast as the processor/)).toBeInTheDocument();
+	// Not even done with the first window in time: the processor, and then the other one.
+	modelSpeeds.set({ base: { ...speed(1, 0.1), processor: nothing } });
+	expect(await view.findByText(/is many times as fast as the processor/)).toBeInTheDocument();
+	const tooSlow = { timed: nothing, device: null, outcome: 'right' } as const;
+	modelSpeeds.set({ base: { ...speed(0.2), graphics: tooSlow } });
+	expect(await view.findByText(/is no faster than the processor here/)).toBeInTheDocument();
+	expect(view.queryByText(/wrong words/)).toBeNull();
 
 	// As on a Snapdragon, whose driver Whisper does not use.
 	expect(view.queryByText(/finds no graphics processor/)).toBeNull();
@@ -155,8 +169,25 @@ it('says when the graphics processor is better left alone, and leaves it alone',
 	await waitFor(() => expect(view.queryByText(/finds no graphics processor/)).toBeNull());
 });
 
+it('names the models that the graphics processor failed with, and how it does with the others', async () => {
+	options.set({ ...DEFAULT_START_OPTIONS, spokenLanguage: 'sv', whisperModel: 'base' });
+	const failed = speed(0.9, 0, { outcome: 'failed' });
+	modelSpeeds.set({ base: speed(0.3, 0.1), small: failed, turbo: failed });
+	const view = setUp('base', 'small', 'turbo');
+	expect(
+		view.getByText(
+			'With Small and Large v3 Turbo, the graphics processor failed and the processor took over.'
+		)
+	).toBeInTheDocument();
+	expect(
+		view.getByText('The graphics processor is 3 times as fast as the processor.')
+	).toBeInTheDocument();
+	expect(view.queryByText(/wrong words|finds no graphics/)).toBeNull();
+	// Base is to be used as it is, on the graphics processor.
+	expect(view.queryByRole('button', { name: /^Use|^Switch/ })).toBeNull();
+});
+
 it('says when no model keeps up, and when the computer was busy', async () => {
-	const nothing = { audioMs: 0, tookMs: 0 };
 	modelSpeeds.set({ base: { ...speed(1, undefined, { busy: true }), processor: nothing } });
 	const view = setUp('base');
 	expect(view.getByRole('status')).toHaveTextContent('None of these keeps up with live speech');

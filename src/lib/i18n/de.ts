@@ -319,10 +319,13 @@ export const de: Messages = {
 			`${model} (${mb}\u00a0MB) ist genauer und würde wahrscheinlich auch mithalten. Wählen Sie es oben aus, um es herunterzuladen, und testen Sie dann noch einmal.`,
 		graphicsFaster: (times: string) =>
 			`Der Grafikprozessor ist ${times}-mal so schnell wie der Prozessor.`,
+		graphicsMuchFaster: 'Der Grafikprozessor ist um ein Vielfaches schneller als der Prozessor.',
 		graphicsSlower:
 			'Der Grafikprozessor ist hier nicht schneller als der Prozessor: Whisper läuft besser ohne ihn.',
 		graphicsWrong:
 			'Der Grafikprozessor schreibt hier falsche Wörter: Whisper muss ohne ihn auskommen.',
+		graphicsFailed: (models: string) =>
+			`Mit ${models} ist der Grafikprozessor ausgefallen, und der Prozessor hat übernommen.`,
 		graphicsOff: 'Grafikprozessor ausschalten',
 		graphicsNone:
 			'Whisper findet hier keinen Grafikprozessor, den es nutzen kann, und läuft auf dem Prozessor.',

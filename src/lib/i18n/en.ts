@@ -354,10 +354,14 @@ export const en = {
 		/** `times` is a number such as 3 or 1.5, already written in the interface language. */
 		graphicsFaster: (times: string) =>
 			`The graphics processor is ${times} times as fast as the processor.`,
+		/** The processor was not even done with the first ten seconds of speech in time. */
+		graphicsMuchFaster: 'The graphics processor is many times as fast as the processor.',
 		graphicsSlower:
 			'The graphics processor is no faster than the processor here, so Whisper does better without it.',
 		graphicsWrong:
 			'The graphics processor writes the wrong words here, so Whisper has to do without it.',
+		graphicsFailed: (models: string) =>
+			`With ${models}, the graphics processor failed and the processor took over.`,
 		graphicsOff: 'Switch the graphics processor off',
 		graphicsNone:
 			'Whisper finds no graphics processor that it can use here, so it runs on the processor.',

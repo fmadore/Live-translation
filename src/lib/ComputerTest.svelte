@@ -36,19 +36,28 @@
 			: null
 	);
 
-	/** What to say of the graphics processor: that it computes wrongly, if it ever did, and otherwise
-	 *  how it does with the model to use, or with the heaviest that was tried on it. */
+	/** How the graphics processor did with each model that was tried on it. */
+	const onGraphics = $derived(
+		tested.flatMap((id) => {
+			const verdict = graphicsVerdict(speeds[id]!);
+			return verdict ? [{ id, ...verdict }] : [];
+		})
+	);
+	const failed = $derived(onGraphics.filter((it) => it.outcome === 'failed').map((it) => it.id));
+	/** What to say of it otherwise: that it computes wrongly, if it ever did, and else how it does with
+	 *  the model to use, or with the heaviest that can be compared. */
 	const graphics = $derived.by(() => {
-		const { graphicsFaster, graphicsSlower, graphicsWrong, graphicsNone } = $t.computerTest;
-		const verdict = (id: WhisperModelId | null | undefined) => {
-			const speed = id && speeds[id];
-			return speed ? graphicsVerdict(speed) : null;
-		};
-		const all = tested.flatMap((id) => verdict(id) ?? []);
-		if (all.some((v) => !v.right)) return graphicsWrong;
-		const found = verdict(advice?.live) ?? all.at(-1);
-		if (found) return found.on ? graphicsFaster(times(found.times)) : graphicsSlower;
-		return $graphicsTried && tested.some((id) => !isCohereModel(id)) ? graphicsNone : null;
+		const say = $t.computerTest;
+		if (onGraphics.length === 0)
+			return $graphicsTried && tested.some((id) => !isCohereModel(id)) ? say.graphicsNone : null;
+		if (onGraphics.some((it) => it.outcome === 'wrong')) return say.graphicsWrong;
+		const compared = onGraphics.filter((it) => it.outcome === 'right' && !Number.isNaN(it.times));
+		const found = compared.find((it) => it.id === advice?.live) ?? compared.at(-1);
+		if (!found) return null;
+		if (!found.on) return say.graphicsSlower;
+		return Number.isFinite(found.times)
+			? say.graphicsFaster(times(found.times))
+			: say.graphicsMuchFaster;
 	});
 	const threads = $derived(tested.map((id) => speeds[id]?.threads).find((n) => n) ?? null);
 	const busy = $derived(tested.some((id) => speeds[id]?.busy));
@@ -106,7 +115,9 @@
 		<div class="findings" role="status">
 			{#if $modelTest}
 				<p class="hint">
-					{$t.computerTest.testing(name($modelTest.model), $modelTest.n, $modelTest.of)}
+					{$modelTest.stopping
+						? $t.rail.stopping
+						: $t.computerTest.testing(name($modelTest.model), $modelTest.n, $modelTest.of)}
 				</p>
 			{:else if advice}
 				<p class="finding">
@@ -158,6 +169,9 @@
 				</p>
 			{/if}
 			{#if busy}<p class="hint">{$t.computerTest.busy}</p>{/if}
+			{#if failed.length > 0}
+				<p class="hint">{$t.computerTest.graphicsFailed(list.format(failed.map(name)))}</p>
+			{/if}
 			{#if graphics}<p class="hint">{graphics}</p>{/if}
 			{#if threads}<p class="hint">{$t.computerTest.threads(threads)}</p>{/if}
 		{/if}

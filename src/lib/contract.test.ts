@@ -4,6 +4,7 @@ import {
 	AUDIO_SOURCES,
 	EVT,
 	GLOBAL_SHORTCUTS,
+	GRAPHICS_OUTCOMES,
 	ORIGINS,
 	OUTPUT_MODES,
 	PROVIDERS,
@@ -297,11 +298,21 @@ describe('ModelSpeed', () => {
 			return sorted([...found].map(([, field]) => camelCase(field)));
 		};
 		const timed: Timed = { audioMs: 0, tookMs: 0 };
-		const graphics: NonNullable<ModelSpeed['graphics']> = { timed, device: null, right: true };
+		const graphics: NonNullable<ModelSpeed['graphics']> = {
+			timed,
+			device: null,
+			outcome: 'right'
+		};
 		const speed: ModelSpeed = { processor: timed, graphics, threads: null, busy: false };
 		expect(fields('Timed')).toEqual(sorted(Object.keys(timed)));
 		expect(fields('OnGraphics')).toEqual(sorted(Object.keys(graphics)));
 		expect(fields('Speed')).toEqual(sorted(Object.keys(speed)));
+	});
+
+	it('has the same outcomes on both sides', () => {
+		expect(sorted(GRAPHICS_OUTCOMES)).toEqual(
+			sorted(serdeVariants(rust('whisper/speed.rs'), 'Outcome'))
+		);
 	});
 });
 

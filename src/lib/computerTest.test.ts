@@ -1,25 +1,37 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 
-const mocks = vi.hoisted(() => ({ test: vi.fn(), models: vi.fn(), discard: vi.fn() }));
+const mocks = vi.hoisted(() => ({ test: vi.fn(), models: vi.fn(), stop: vi.fn() }));
 vi.mock('./tauri', () => ({
 	api: {
 		testWhisperModel: mocks.test,
 		whisperModels: mocks.models,
-		discardWhisperPending: mocks.discard
+		stopWhisperTest: mocks.stop
 	}
 }));
-const { advise, graphicsVerdict, modelSpeeds, modelTest, paceOf, sourcesFollowed, testComputer } =
-	await import('./computerTest');
-const { whisperThreads } = await import('./computerTest');
+const {
+	advise,
+	graphicsVerdict,
+	modelSpeeds,
+	modelTest,
+	paceOf,
+	sourcesFollowed,
+	stopComputerTest,
+	testComputer,
+	whisperThreads
+} = await import('./computerTest');
 const { options, statusMessage, whisperModels } = await import('./stores');
 const { DEFAULT_START_OPTIONS } = await import('./startOptions');
 const { WHISPER_MODELS } = await import('./types');
 import type { ModelSpeed, WhisperModelId, WhisperModelInfo } from './types';
 
 /** A model that needs `seconds` for each second of audio on the processor, and `onGraphics` on the
- *  graphics processor, where it wrote what was said unless `right` is false. */
-const speed = (seconds: number, onGraphics?: number, right = true): ModelSpeed => ({
+ *  graphics processor, where it wrote what was said unless `outcome` says otherwise. */
+const speed = (
+	seconds: number,
+	onGraphics?: number,
+	outcome: NonNullable<ModelSpeed['graphics']>['outcome'] = 'right'
+): ModelSpeed => ({
 	processor: { audioMs: 20_000, tookMs: 20_000 * seconds },
 	graphics:
 		onGraphics === undefined
@@ -27,12 +39,14 @@ const speed = (seconds: number, onGraphics?: number, right = true): ModelSpeed =
 			: {
 					timed: { audioMs: 20_000, tookMs: 20_000 * onGraphics },
 					device: 'GPU',
-					right
+					outcome
 				},
 	threads: null,
 	busy: false
 });
-const tooSlow: ModelSpeed = { ...speed(1), processor: { audioMs: 0, tookMs: 0 } };
+/** Not even done with the first window in time. */
+const nothing = { audioMs: 0, tookMs: 0 };
+const tooSlow: ModelSpeed = { ...speed(1), processor: nothing };
 
 const models = (...installed: WhisperModelId[]): WhisperModelInfo[] =>
 	WHISPER_MODELS.map((id) => ({
@@ -91,6 +105,22 @@ describe('testing the computer', () => {
 		expect(get(modelTest)).toBeNull();
 	});
 
+	it('is stopped even between two models, and says so while the core cannot stop yet', async () => {
+		let done!: (speed: ModelSpeed) => void;
+		mocks.test.mockImplementationOnce(() => new Promise((resolve) => (done = resolve)));
+		const testing = testComputer();
+		expect(get(modelTest)).toMatchObject({ model: 'tiny', stopping: false });
+		await stopComputerTest();
+		expect(mocks.stop).toHaveBeenCalledOnce();
+		expect(get(modelTest)).toMatchObject({ model: 'tiny', stopping: true });
+		// It was done before the core heard of it.
+		done(speed(0.1));
+		await testing;
+		expect(mocks.test).toHaveBeenCalledOnce();
+		expect(Object.keys(get(modelSpeeds))).toEqual(['tiny']);
+		expect(get(modelTest)).toBeNull();
+	});
+
 	it('goes on after a model that does not load, and says why it did not', async () => {
 		mocks.test
 			.mockRejectedValueOnce({ id: 'error.whisperTest', detail: 'digest' })
@@ -111,15 +141,31 @@ describe('what the times mean', () => {
 	});
 
 	it('uses the graphics processor only where it is quicker and writes what was said', () => {
-		expect(graphicsVerdict(speed(0.6, 0.2))).toMatchObject({ on: true, right: true });
+		expect(graphicsVerdict(speed(0.6, 0.2))).toMatchObject({ on: true, outcome: 'right' });
 		expect(graphicsVerdict(speed(0.6, 0.2))!.times).toBeCloseTo(3);
 		expect(paceOf(speed(0.6, 0.2))).toBeCloseTo(0.2);
-		expect(graphicsVerdict(speed(0.2, 0.6))).toMatchObject({ on: false, right: true });
-		expect(graphicsVerdict(speed(0.6, 0.1, false))).toMatchObject({ on: false, right: false });
-		expect(paceOf(speed(0.6, 0.1, false))).toBeCloseTo(0.6);
-		// A model that is too slow for the processor may be quick enough on the other.
-		expect(paceOf({ ...speed(1, 0.3), processor: tooSlow.processor })).toBeCloseTo(0.3);
+		expect(graphicsVerdict(speed(0.2, 0.6))).toMatchObject({ on: false, outcome: 'right' });
+		for (const outcome of ['wrong', 'failed'] as const) {
+			expect(graphicsVerdict(speed(0.6, 0.1, outcome))).toMatchObject({ on: false, outcome });
+			expect(paceOf(speed(0.6, 0.1, outcome))).toBeCloseTo(0.6);
+		}
 		expect(graphicsVerdict(speed(0.6))).toBeNull();
+	});
+
+	it('compares the two processors as far as they came in time', () => {
+		// A model that is too slow for the processor may be quick enough on the other.
+		const onlyThere = { ...speed(1, 0.3), processor: nothing };
+		expect(paceOf(onlyThere)).toBeCloseTo(0.3);
+		expect(graphicsVerdict(onlyThere)).toMatchObject({ on: true, times: Infinity });
+		const right = { timed: nothing, device: null, outcome: 'right' } as const;
+		expect(graphicsVerdict({ ...speed(0.6), graphics: right })).toMatchObject({
+			on: false,
+			times: 0
+		});
+		expect(graphicsVerdict({ ...tooSlow, graphics: right })).toMatchObject({
+			on: false,
+			times: NaN
+		});
 	});
 });
 

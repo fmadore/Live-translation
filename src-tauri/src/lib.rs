@@ -248,6 +248,7 @@ pub fn run() {
             commands::remove_whisper_model,
             commands::discard_whisper_pending,
             commands::test_whisper_model,
+            commands::stop_whisper_test,
             commands::choose_recording,
             commands::start_session,
             commands::stop_session,

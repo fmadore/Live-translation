@@ -217,7 +217,7 @@ const STATES = {
 			const timed = (tookMs: number) => ({ audioMs: 20_800, tookMs });
 			core.handle('test_whisper_model', () => ({
 				processor: timed(1040),
-				graphics: { timed: timed(840), device: 'GPU', right: true },
+				graphics: { timed: timed(840), device: 'GPU', outcome: 'right' },
 				threads: 6,
 				busy: true
 			}));

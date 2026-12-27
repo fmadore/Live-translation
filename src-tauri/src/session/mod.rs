@@ -104,6 +104,8 @@ pub struct SessionManager {
     active_test: Mutex<Option<ActiveTest>>,
     /// Ends the last test of a model, which may be over (`model_test.rs`).
     model_test: Mutex<CancellationToken>,
+    /// Held by a test of a model until it has let go of it.
+    testing: AsyncMutex<()>,
     local_abort: Mutex<Option<CancellationToken>>,
     /// Shared by every source switch in flight. Stop and Start cancel it before they wait for
     /// the lifecycle lock, so neither waits out a switch's model load.
@@ -445,10 +447,9 @@ impl SessionManager {
 
     /// Throw away what the local engines have left to transcribe, and end the session with it:
     /// the window offers it only while every source still at work is finishing, and uses it to
-    /// cancel a dictation or the test of a model. Available while Stop owns the lifecycle lock and
-    /// drains a long backlog.
+    /// cancel a dictation. Available while Stop owns the lifecycle lock and drains a long
+    /// backlog.
     pub fn discard_local_pending(&self) {
-        self.end_model_test();
         if let Some(abort) = lock(&self.local_abort).as_ref() {
             abort.cancel();
         }

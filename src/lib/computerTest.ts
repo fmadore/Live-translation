@@ -17,8 +17,14 @@ export type Speeds = Partial<Record<WhisperModelId, ModelSpeed>>;
 /** The models tested since the app opened, each as the last test found it. */
 export const modelSpeeds = writable<Speeds>({});
 
-/** The model being tested, and which one of how many it is; null while none is. */
-export const modelTest = writable<{ model: WhisperModelId; n: number; of: number } | null>(null);
+/** The model being tested, which one of how many it is, and whether the operator has stopped it: it
+ *  can go on for a while, since a model cannot be stopped as it reads. Null while none is. */
+export const modelTest = writable<{
+	model: WhisperModelId;
+	n: number;
+	of: number;
+	stopping: boolean;
+} | null>(null);
 
 /** Whether the last test was to try the graphics processor. */
 export const graphicsTried = writable(false);
@@ -50,7 +56,9 @@ export async function testComputer(): Promise<void> {
 	let threads: number | null = null;
 	try {
 		for (const [i, model] of installed.entries()) {
-			modelTest.set({ model, n: i + 1, of: installed.length });
+			// Stopped just as the model before was done.
+			if (get(modelTest)?.stopping) return;
+			modelTest.set({ model, n: i + 1, of: installed.length, stopping: false });
 			try {
 				const speed = await api.testWhisperModel(model, graphics, !setup.spokenLanguage, threads);
 				if (!speed) return;
@@ -71,21 +79,24 @@ export async function testComputer(): Promise<void> {
 	}
 }
 
-export const stopComputerTest = () => api.discardWhisperPending();
+export async function stopComputerTest(): Promise<void> {
+	modelTest.update((test) => test && { ...test, stopping: true });
+	await api.stopWhisperTest();
+}
 
 /** The time a model takes for a second of audio, in seconds; endless for one that was not done
  *  with the first window. */
 const pace = ({ audioMs, tookMs }: Timed): number => (audioMs ? tookMs / audioMs : Infinity);
 
-/** What is best done with the graphics processor for this model: `off` when it is slower than the
- *  processor or computes wrongly, null when it was not tried. */
+/** How the graphics processor did with this model, and whether the model is best run `on` it: not
+ *  when it is slower than the processor, or fails, or computes wrongly. Null when it was not tried. */
 export const graphicsVerdict = ({ processor, graphics }: ModelSpeed) =>
 	graphics && {
-		device: graphics.device,
-		right: graphics.right,
-		/** How many times as fast as the processor. */
+		outcome: graphics.outcome,
+		/** How many times as fast as the processor: endless when only the processor was not done
+		 *  with the first window in time, and not a number when neither was. */
 		times: pace(processor) / pace(graphics.timed),
-		on: graphics.right && pace(graphics.timed) < pace(processor)
+		on: graphics.outcome === 'right' && pace(graphics.timed) < pace(processor)
 	};
 
 /** The time this model takes for a second of audio with the better of the two processors. */

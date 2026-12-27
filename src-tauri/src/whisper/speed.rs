@@ -69,8 +69,19 @@ pub struct OnGraphics {
     pub timed: Timed,
     /// The graphics processor's name from its driver; none on a Mac.
     pub device: Option<String>,
-    /// It wrote what the recording says. Some drivers compute wrongly and report no error.
-    pub right: bool,
+    pub outcome: Outcome,
+}
+
+/// How the graphics processor did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Outcome {
+    /// It wrote what the recording says, as far as it came in time.
+    Right,
+    /// It wrote something else. Some drivers compute wrongly and report no error.
+    Wrong,
+    /// It failed, and the processor took over, as it would in a session.
+    Failed,
 }
 
 /// What to test a model with: the operator's setup, as far as it changes how long a window takes.
@@ -96,13 +107,20 @@ pub fn measure(
         let busy = other_programs_are_busy();
         let load = |graphics| backend::load(app, model, graphics, abort);
         let on_processor = load(false)?;
+        // Cohere's helper can be ended at any moment, and does not need the look ahead.
+        let hopeless = !model.is_cohere()
+            && is_hopeless(&on_processor, &samples, setup.threads, LONGEST, abort);
         let threads = setup.threads.or_else(|| {
-            (!busy)
+            (!busy && !hopeless)
                 .then(|| quickest_threads(&on_processor, &samples, abort))
                 .flatten()
         });
         let setup = Setup { threads, ..setup };
-        let (processor, _) = time(&on_processor, &samples, setup, LONGEST, abort)?;
+        let processor = if hopeless {
+            Timed::default()
+        } else {
+            time(&on_processor, &samples, setup, LONGEST, abort)?.0
+        };
         // Two models at once may be more than the computer has memory for.
         drop(on_processor);
         let graphics = if setup.graphics && !model.is_cohere() {
@@ -124,6 +142,25 @@ pub fn measure(
     measured.map(Some)
 }
 
+/// Whether `model` would not be done with the first window within `limit`, going by a preview of it
+/// (`preview.rs`), which takes a third of the time at most.
+///
+/// Whisper reads a window in one go that nothing can interrupt, and a large model takes most of a
+/// minute for it on a slow computer: far longer than `limit`, and as long for whoever wants to stop
+/// the test. This tells sooner.
+fn is_hopeless(
+    model: &LoadedModel,
+    samples: &[f32],
+    threads: Option<i32>,
+    limit: Duration,
+    abort: &CancellationToken,
+) -> bool {
+    let decode = spoken_english(threads.unwrap_or_else(pipeline::default_threads), true);
+    let began = Instant::now();
+    model.preview(&decode, &samples[..OPENING], limit / 3, abort);
+    began.elapsed() > limit / 3
+}
+
 /// Time `model`, which was to be loaded on the graphics processor. `None` when that was not to be.
 fn on_graphics(
     model: &LoadedModel,
@@ -138,13 +175,31 @@ fn on_graphics(
     let device = model.engine().device;
     // The driver makes ready what the first window needs, which no session does twice.
     model.decode(&spoken_english(4, false), &samples[..OPENING], abort)?;
-    let (timed, text) = time(model, samples, setup, LONGEST, abort)?;
+    // One that fails is replaced by the processor, whose time is known already.
+    let (timed, text) = if on_it() {
+        time(model, samples, setup, LONGEST, abort)?
+    } else {
+        Default::default()
+    };
     Ok(Some(OnGraphics {
         timed,
         device,
-        // One that failed has been replaced by the processor meanwhile.
-        right: on_it() && says_what_was_said(&text, timed, samples),
+        outcome: if on_it() {
+            judge(&text, timed, samples)
+        } else {
+            Outcome::Failed
+        },
     }))
+}
+
+/// Whether what was written in the time that `timed` says is right. One that was not even done with
+/// the first window in time wrote nothing to go by: too slow, as its time says, but not wrong.
+fn judge(text: &str, timed: Timed, samples: &[f32]) -> Outcome {
+    if timed.audio_ms == 0 || says_what_was_said(text, timed, samples) {
+        Outcome::Right
+    } else {
+        Outcome::Wrong
+    }
 }
 
 /// Transcribe the recording as a session would, but no longer than `limit`: how long it took, and
@@ -376,6 +431,24 @@ mod tests {
         assert_eq!(timed, Timed::default());
     }
 
+    /// The operator would wait most of a minute for it to be done with a window.
+    #[test]
+    fn a_model_that_is_far_too_slow_is_told_by_a_preview() {
+        let abort = CancellationToken::new();
+        let takes = |ms| {
+            let model = LoadedModel::scripted(Box::new(move |decode, samples| {
+                assert!(decode.preview && decode.threads == 5);
+                assert_eq!(samples.len(), OPENING);
+                std::thread::sleep(Duration::from_millis(ms));
+                Some(a_line(800))
+            }));
+            let limit = Duration::from_millis(900);
+            is_hopeless(&model, &recording(), Some(5), limit, &abort)
+        };
+        assert!(takes(400));
+        assert!(!takes(1));
+    }
+
     #[test]
     fn as_few_threads_as_are_about_as_quick_as_the_quickest() {
         let ms = |times: &[(i32, u64)]| {
@@ -433,5 +506,20 @@ mod tests {
         assert!(!right("!!!!!!!!", 20));
         assert!(!right("", 20));
         assert!(!right("", 0));
+    }
+
+    /// The operator is told to do without a graphics processor that writes the wrong words, so one
+    /// that wrote none in time must not count as one.
+    #[test]
+    fn a_graphics_processor_that_is_too_slow_is_not_a_wrong_one() {
+        let wrote = |text: &str, timed| judge(text, timed, &recording());
+        let whole = Timed {
+            audio_ms: 20_000,
+            took_ms: 100,
+        };
+        assert_eq!(wrote(RECORDING, whole), Outcome::Right);
+        assert_eq!(wrote("the the the the of of of", whole), Outcome::Wrong);
+        assert_eq!(wrote("", whole), Outcome::Wrong);
+        assert_eq!(wrote("", Timed::default()), Outcome::Right);
     }
 }

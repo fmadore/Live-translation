@@ -328,7 +328,9 @@ after the other, from the smallest. A model reads the English rehearsal recordin
 through the same windows, speech detection and reconciliation as a session, on the processor and then on
 the graphics processor if **Use the graphics processor** is on and there is one. It gets 25 seconds on
 each. The result is a time and the length of audio done in it, so a model that is stopped half-way has
-still been timed.
+still been timed. Whisper reads a window in one go that nothing can interrupt, which takes a large model
+most of a minute on a slow computer. A Whisper model therefore reads a preview first: one that needs more
+than a third of the 25 seconds for that would not be done with a window in time, and is not given one.
 
 - **Threads.** The first model that is quick enough decodes eight seconds of the recording with the usual
   number of threads, with three quarters and half of it, and with one for each logical processor but one,
@@ -340,11 +342,15 @@ still been timed.
   together: the rest is for a faster speaker, for the words shown before a window is over and for the
   programs of the meeting. A recording may take as long as it lasts.
 - **The graphics processor's words** are compared with the recording's text. Some drivers compute wrongly
-  and report no error, so a quick result alone would be no reason to use one.
+  and report no error, so a quick result alone would be no reason to use one. One that fails is replaced by
+  the processor, as in a session, and the results name the models that it failed with. One that was not
+  done with the first window in time is slower than the processor, and not called wrong.
 - **A model that is not downloaded** is named when it is more accurate and, from the measured times of the
   six models relative to each other, would keep up with a third of the time to spare.
 
-Nothing is captured or sent. A test never runs beside a session: Start, a recording and Quit end it.
+Nothing is captured or sent. Start, a recording and Quit end a test, as its own button does
+(`session/model_test.rs`). It may go on for some seconds until the model can be interrupted: a session
+waits for that one second at most, and Quit two.
 
 ## Building
 

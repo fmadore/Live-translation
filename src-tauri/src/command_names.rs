@@ -29,6 +29,7 @@ pub const COMMANDS: &[&str] = &[
     "remove_whisper_model",
     "discard_whisper_pending",
     "test_whisper_model",
+    "stop_whisper_test",
     "choose_recording",
     "start_session",
     "stop_session",

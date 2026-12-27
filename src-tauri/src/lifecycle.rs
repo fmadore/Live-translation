@@ -378,7 +378,10 @@ fn release_everything(app: &AppHandle) {
     manager.discard_local_pending();
     // Also when no session runs: one may be starting, or a model being tested, and a model on a
     // Mac's graphics processor has to be let go of before the app ends.
-    let _ = crate::sync::wait_at_most(EXIT_STOP_TIMEOUT, manager.stop(app));
+    let _ = crate::sync::wait_at_most(EXIT_STOP_TIMEOUT, async {
+        manager.stop(app).await;
+        manager.model_test_over().await;
+    });
     app.state::<crate::whisper::ModelCache>().clear();
     crate::whisper::end_all_helpers();
     crate::awake::release();

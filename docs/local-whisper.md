@@ -54,14 +54,16 @@ live captions, with a button that chooses it, and the best one for recordings. A
 - **what it keeps up with:** two sources at once, as with *Both*, one source, or only recordings;
 - **how long an hour of recording takes.**
 
-Below it, you read whether the [graphics processor](#graphics-processor) is faster than the processor
-here and gets the words right, and how many threads the processor is best given. Sessions use that number
-from then on. Where there is room for a better model than those you have, the app names it.
+Below it, you read how the [graphics processor](#graphics-processor) does here: whether it is faster than
+the processor, writes the wrong words or fails. You also read how many threads the processor is best
+given, which sessions use from then on. Where there is room for a better model than those you have, the
+app names it.
 
 ![The panel after a test: Small is named best for live captions and Large v3 Turbo for recordings, above a button that chooses Small. In the table, Base and Small keep up with two sources, Large v3 Turbo with recordings only. The graphics processor is 2.1 times as fast as the processor.](assets/guides/computer-test.webp)
 
 Before you test, close what else is working hard, and plug the laptop in if it will be plugged in at the
-event: many are slower on battery. **Start** ends a test that is still running.
+event: many are slower on battery. **Stop the test** ends one that is still running, and so does
+**Start**. A large model may need some seconds to stop.
 
 ## Cohere Transcribe
 
