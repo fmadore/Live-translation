@@ -2,9 +2,11 @@
 
 **Effective date:** 27 December 2026 (from 2.7.0, a session in the
 [optional history](#optional-transcript-history) also says which spoken language you chose for its
-subtitles, and the app remembers whether offline words are shown as they are spoken and how many
-processor threads *Test this computer* found best. All of it stays on your computer. Nothing else has
-changed)
+subtitles, the app remembers whether offline words are shown as they are spoken and how many
+processor threads *Test this computer* found best, and on Windows ARM64 laptops with a Qualcomm
+Hexagon NPU the Microsoft Store package includes `whisper-npu` with ONNX Runtime (telemetry turned
+off) and downloads Qualcomm AI Hub's precompiled Whisper NPU models when you download Tiny, Base or
+Small. All recognition stays on your computer)
 
 Previous version: 25 December 2026 (from 2.7.0, the Mac App Store version no longer keeps the folder
 of your last export: the save dialog of macOS remembers it instead)
@@ -87,24 +89,31 @@ If a cloud source stops mid-session, you can continue it offline on your compute
 or Cohere Transcribe); from that point on, that source's audio stays on your computer.
 
 On Windows and Linux, Whisper can run in `whisper-vulkan`, a bundled helper that uses your graphics
-processor. Audio reaches it only through local memory, never over a network, and it keeps nothing
-once the session ends. Cohere Transcribe runs in `transcribe-helper`, another bundled helper, on
-every system, in the same way: audio reaches it through local memory only, and it keeps nothing
-once the session ends. The speech-detection model that skips silence before either — and marks natural speech pauses
-locally for Gemini subtitles — is bundled with the app and is never downloaded.
+processor. On Windows ARM64 laptops with a Qualcomm Hexagon NPU, the Microsoft Store package also
+includes `whisper-npu` and its local ONNX Runtime and Qualcomm QNN runtime libraries; ONNX
+Runtime's telemetry is disabled both in the environment (`ORT_DISABLE_TELEMETRY=1`) and through its
+API before any session is created. Audio reaches either helper only through local memory, never over
+a network, and neither keeps anything once the session ends. Cohere Transcribe runs in
+`transcribe-helper`, another bundled helper, on every system, in the same way: audio reaches it
+through local memory only, and it keeps nothing once the session ends. The speech-detection model
+that skips silence before either — and marks natural speech pauses locally for Gemini subtitles —
+is bundled with the app and is never downloaded.
 
 Whisper and Cohere model files download only when you click their **Download** button. Downloads contact
 Hugging Face and its file-delivery infrastructure (Whisper's from the `ggerganov/whisper.cpp`
-repository, Cohere's from `handy-computer`'s), which receive ordinary network request details such as
-your IP address, with no captured audio, captions or API keys. If a proxy server is configured in
-Windows Settings, macOS network settings, or `HTTPS_PROXY`/`HTTP_PROXY`, downloads go through it
-and the proxy sees the same request details. While downloading, the file is saved as `<model>.part`
-in the models folder; if the download is interrupted or cancelled, the partial file is kept locally
-so the next download can resume where it left off, and is deleted if checksum verification fails or
-once the verified model is renamed into place. The app verifies each model's size and SHA-256 checksum before installation
-and before use. Models stay in the application's local-data `whisper-models` folder until you
-remove them. Once a model is installed, local transcription and translation need no internet
-connection.
+repository, Cohere's from `handy-computer`'s), and on Snapdragon laptops with a Hexagon NPU,
+downloads of Whisper Tiny, Base and Small also fetch Qualcomm AI Hub's precompiled NPU archives
+from Qualcomm's public Amazon S3 bucket (`qaihub-public-assets.s3.us-west-2.amazonaws.com`). Those
+hosts receive ordinary network request details such as your IP address, with no captured audio,
+captions or API keys. If a proxy server is configured in Windows Settings, macOS network settings,
+or `HTTPS_PROXY`/`HTTP_PROXY`, downloads go through it and the proxy sees the same request details.
+While downloading, files are saved under `.part` names in the models folder; if the download is
+interrupted or cancelled, the partial file is kept locally so the next download can resume where it
+left off, and is deleted if checksum verification fails or once the verified model is installed into
+place. The app verifies each model's size and SHA-256 checksum (including the four unpacked NPU
+model files) before installation and before use. Models stay in the application's local-data
+`whisper-models` folder until you remove them. Once a model is installed, local transcription and
+translation need no internet connection.
 
 ## Captions and transcripts
 
@@ -380,7 +389,8 @@ sections above.
 The developer operates no server, relay, account system, telemetry, advertising, analytics or
 crash-reporting service for this app, and receives no audio, captions, transcripts, API keys,
 payment details, purchase history, device identifiers or usage data. Apart from the
-speech providers, Zoom meetings and Hugging Face model downloads you choose, the app makes two
+speech providers, Zoom meetings and model downloads (Hugging Face and, on Snapdragon laptops with a
+Hexagon NPU, Qualcomm AI Hub's public S3 bucket) you choose, the app makes two
 kinds of request on its own: the optional daily version check to GitHub, on copies installed from
 GitHub, and, in the Mac App Store build, the request to Apple's App Store at launch for the tip
 prices.
@@ -456,8 +466,9 @@ The built-in demonstration and local transcription (Whisper and Cohere Transcrib
 English translation alike) contact none of these services. Captions shared with Zoom are governed by the
 [Zoom Privacy Statement](https://www.zoom.com/en/trust/privacy/privacy-statement/) and the meeting
 host's settings. Model downloads are covered by the
-[Hugging Face privacy policy](https://huggingface.co/privacy). GitHub version checks, and visits to
-the website, are covered by the
+[Hugging Face privacy policy](https://huggingface.co/privacy) and, for precompiled Snapdragon NPU
+models, by the [Qualcomm Privacy Policy](https://www.qualcomm.com/site/privacy) and Amazon Web
+Services hosting terms. GitHub version checks, and visits to the website, are covered by the
 [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Children

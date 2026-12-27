@@ -308,12 +308,24 @@ it('says where the latest session decoded, and why not on the graphics processor
 			view.getByText('Latest session: graphics processor (NVIDIA GeForce RTX 4060).')
 		).toBeTruthy()
 	);
+	whisperEngine.set({ backend: 'npu', device: 'Qualcomm Hexagon NPU' });
+	await waitFor(() =>
+		expect(view.getByText('Latest session: NPU (Qualcomm Hexagon NPU).')).toBeTruthy()
+	);
 	whisperEngine.set({
 		backend: 'cpu',
 		gpuFailure: 'ggml_vulkan: error ErrorDeviceLost at ggml-vulkan.cpp:2209'
 	});
 	await waitFor(() => expect(view.getByText('Latest session: processor.')).toBeTruthy());
 	expect(view.getByText(/ErrorDeviceLost/)).toBeTruthy();
+});
+
+it('offers to download missing NPU files for an already-installed model on Snapdragon', async () => {
+	mocks.models.mockResolvedValue([{ ...base, installed: true, npuMissingBytes: 180_836_450 }]);
+	const view = render(WhisperModels, { locked: false, browserMode: false });
+	const button = await view.findByRole('button', { name: 'Download NPU files (173\u00a0MB)' });
+	await fireEvent.click(button);
+	expect(mocks.download).toHaveBeenCalledWith('base');
 });
 
 it('shows a graphics processor failure on the stage while the session runs', async () => {

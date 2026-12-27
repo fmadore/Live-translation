@@ -2338,6 +2338,7 @@ dependencies = [
  "cpal",
  "crc32fast",
  "dotenvy",
+ "flate2",
  "fs4",
  "futures-util",
  "gtk",
@@ -5468,6 +5469,19 @@ dependencies = [
  "thiserror 2.0.21",
  "windows",
  "windows-core",
+]
+
+[[package]]
+name = "whisper-npu"
+version = "2.7.0"
+dependencies = [
+ "base64 0.23.1",
+ "flate2",
+ "helper-common",
+ "libloading 0.9.1",
+ "rustfft",
+ "sha2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

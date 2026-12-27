@@ -335,6 +335,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         working-directory: src-tauri
 
+      # The Hexagon NPU helper (src-tauri/whisper-npu): dynamically loads ONNX Runtime and
+      # Qualcomm's QNN execution provider on Windows ARM64, so it builds and unit-tests on every
+      # lane with no native SDK.
+      - name: clippy and tests (Whisper NPU helper)
+        shell: pwsh
+        run: |
+          cargo clippy --locked -p whisper-npu --all-targets -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p whisper-npu
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        working-directory: src-tauri
+
       # The Cohere helper (src-tauri/transcribe-helper): transcribe.cpp built from source with
       # CMake, on the processor only, on every lane, since it ships on every system. It builds in
       # the shared target folder, so the Rust cache above keeps its native build too.

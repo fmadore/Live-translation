@@ -1,0 +1,38 @@
+[package]
+name = "whisper-npu"
+version = "2.7.0"
+description = "Live Translation's Whisper on a Qualcomm Hexagon NPU, through ONNX Runtime QNN, as a helper program"
+authors = ["Frédérick Madore"]
+edition = "2024"
+rust-version = "1.101.0"
+license = "MIT"
+repository = "https://github.com/fmadore/Live-translation"
+publish = false
+
+# A program of its own rather than part of the app: ONNX Runtime and Qualcomm's QNN libraries
+# are loaded dynamically at runtime on Windows ARM64, so a computer without them or without a
+# Hexagon NPU ends this helper cleanly and the app carries on on the processor. Compiling the
+# crate needs no native SDK, so every CI lane lints and unit-tests it.
+[[bin]]
+name = "whisper-npu"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.23"
+flate2 = "1.1"
+helper-common = { path = "../helper-common" }
+libloading = "0.9"
+rustfft = "6.4"
+sha2 = "0.11"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_LibraryLoader"] }
+
+[lints.clippy]
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+cast_possible_wrap = "warn"
+cast_lossless = "warn"
+needless_pass_by_value = "warn"
+match_same_arms = "warn"
+unnecessary_wraps = "warn"

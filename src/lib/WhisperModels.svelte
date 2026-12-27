@@ -6,6 +6,7 @@
 	import { options, whisperModels } from './stores';
 	import { whisperEngine as engine } from './whisperProgress';
 	import {
+		downloadWhisperModel,
 		removeWhisperModel,
 		watchWhisperModels,
 		whisperDownloading as downloadingStore,
@@ -47,6 +48,10 @@
 		if (locked || browserMode) return;
 		void removeWhisperModel(selected);
 	}
+	function downloadNpu() {
+		if (locked || browserMode) return;
+		void downloadWhisperModel(selected);
+	}
 	// No native calls in a browser preview.
 	onMount(() => (browserMode ? undefined : watchWhisperModels()));
 </script>
@@ -87,12 +92,22 @@
 				: $t.whisper.missing}
 	</p>
 	{#if model?.installed}
-		<ToolButton
-			disabled={locked || browserMode || busy || downloading || model.inUse}
-			onclick={remove}
-		>
-			{$t.whisper.remove}
-		</ToolButton>
+		<div class="actions">
+			<ToolButton
+				disabled={locked || browserMode || busy || downloading || model.inUse}
+				onclick={remove}
+			>
+				{$t.whisper.remove}
+			</ToolButton>
+			{#if model.npuMissingBytes && $options.whisperGpu !== false && !cohere}
+				<ToolButton
+					disabled={locked || browserMode || busy || downloading || model.inUse}
+					onclick={downloadNpu}
+				>
+					{$t.whisper.downloadNpu(Math.ceil(model.npuMissingBytes / 1048576))}
+				</ToolButton>
+			{/if}
+		</div>
 	{/if}
 	<Preference
 		label={$t.whisper.previews}
@@ -116,7 +131,9 @@
 		<p class="engine">
 			{$engine.backend === 'cpu'
 				? $t.whisper.engineProcessor
-				: $t.whisper.engineGraphics($engine.device)}
+				: $engine.backend === 'npu'
+					? $t.whisper.engineNpu($engine.device)
+					: $t.whisper.engineGraphics($engine.device)}
 		</p>
 		{#if $engine.gpuFailure}
 			<p class="engine">
@@ -139,6 +156,11 @@
 	}
 	.models > :global(.ui-field) {
 		align-self: stretch;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 	.engine {
 		margin: 0;

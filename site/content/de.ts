@@ -78,7 +78,7 @@ export const de = ({ count, checked, languages }: Facts): Content => ({
 			features: [
 				{
 					name: 'Whisper, in 99 Sprachen',
-					text: 'Vier Modelle von 31 bis 547 MB, für ältere und für schnelle Laptops. Es erkennt die Sprache auf Wunsch selbst und nutzt die Grafikkarte, wenn es kann.',
+					text: 'Vier Modelle von 31 bis 547 MB, für ältere und für schnelle Laptops. Es erkennt die Sprache auf Wunsch selbst und nutzt die Grafikkarte — oder die Hexagon-NPU eines Snapdragon — wenn es kann.',
 					later: {
 						text: 'Wörter erscheinen, während sie gesprochen werden, und ein Test findet das beste Modell für Ihren Computer.',
 						since: '2.7.0'
@@ -294,7 +294,7 @@ export const de = ({ count, checked, languages }: Facts): Content => ({
 			name: 'Whisper und Cohere Transcribe',
 			does: 'Untertitel in 99 Sprachen mit Whisper oder 14 mit Cohere, live oder aus einer Aufnahme. Übersetzung ins Englische mit Whisper.',
 			sound:
-				'Nirgendwohin. Nur der Download des Modells geht ins Internet, 31 MB bis 1,3 GB von Hugging Face.'
+				'Nirgendwohin. Nur der Download des Modells geht ins Internet, 31 MB bis 1,3 GB von Hugging Face (sowie Qualcomm AI Hub für Hexagon-NPU-Modelle auf Snapdragon).'
 		},
 		cloud: {
 			gemini: {

@@ -278,15 +278,19 @@ export const en = {
 		previews: 'Show words as they are spoken',
 		previewsNote:
 			'The first words appear within a few seconds and are corrected once the sentence is over. Off, each caption comes whole and later, and the computer has less to do.',
-		/** The switch for running Whisper on the graphics processor, and the note under it. */
+		/** The switch for running Whisper on the graphics processor (or Hexagon NPU on Snapdragon),
+		 *  and the note under it. */
 		graphics: 'Use the graphics processor',
 		graphicsNote:
-			'Faster where the computer has a suitable one; otherwise, or if it fails, Whisper runs on the processor.',
+			'Faster where the computer has a suitable graphics processor or Hexagon NPU; otherwise, or if it fails, Whisper runs on the processor.',
 		download: 'Download model',
 		/** The model's size, in megabytes. */
 		sizeMb: (mb: number) => `${mb}\u00a0MB`,
 		/** The pre-flight row's button on a first run: the chosen model and its size. */
 		downloadSized: (model: string, mb: number) => `Download ${model} (${mb}\u00a0MB)`,
+		/** Button beside Remove when an upgraded Snapdragon laptop already has the processor model
+		 *  installed without its Hexagon NPU files yet. */
+		downloadNpu: (mb: number) => `Download NPU files (${mb}\u00a0MB)`,
 		remove: 'Remove model',
 		cancel: 'Cancel download',
 		ready: 'Model ready for offline transcription.',
@@ -308,6 +312,9 @@ export const en = {
 			device
 				? `Latest session: graphics processor (${device}).`
 				: 'Latest session: graphics processor.',
+		/** Same readout when decoding ran on a Qualcomm Hexagon NPU. */
+		engineNpu: (device?: string) =>
+			device ? `Latest session: NPU (${device}).` : 'Latest session: NPU.',
 		engineProcessor: 'Latest session: processor.',
 		/** The graphics processor was switched on but could not be used; the driver's or the
 		 *  helper's own words follow, untranslated. */

@@ -91,6 +91,10 @@ These change the description and the feature lines as well as What's new.
   sentence goes on, where a caption used to come whole, ten seconds later or more. On by default, with a
   switch under the model. It is the main thing the cloud engines had and the offline ones did not, so it
   can lead What's new.
+- **Whisper on Snapdragon's Hexagon NPU** ([guide](local-whisper.md#graphics-processor)): on
+  Windows ARM64 laptops with a Snapdragon X Hexagon NPU, Whisper Tiny, Base and Small run
+  automatically on the NPU through the bundled `whisper-npu.exe` helper when *Use the graphics
+  processor* is on, falling back cleanly to the processor for Large v3 Turbo or on error.
 - **Test this computer** ([guide](local-whisper.md#test-this-computer)): a button under the model times
   the downloaded models on a recording that comes with the app, offline, and names the best one for live
   captions and for recordings on this computer. It answers the question that the choice between six models
@@ -178,15 +182,21 @@ installs on openSUSE.
 
 ### Certification, privacy and packages
 
-- **No new capability, entitlement, network recipient or price.** *Transcribe a recording* opens the
-  system's file dialog and reads the one file chosen, which the packages could already do for the list
-  of names. No file type is registered, so nothing opens the app from Explorer or the Finder.
+- **No new capability, entitlement or price; one new model-download host on Snapdragon ARM64.**
+  *Transcribe a recording* opens the system's file dialog and reads the one file chosen, which the
+  packages could already do for the list of names. No file type is registered, so nothing opens the
+  app from Explorer or the Finder. The ARM64 MSIX bundles `whisper-npu.exe` and its ONNX Runtime
+  1.30.0 + Qualcomm QNN 2.7.0 runtime libraries under `npu-runtime/` (telemetry disabled; x64
+  packages are unchanged); downloading Whisper Tiny, Base or Small on a Snapdragon laptop with a
+  Hexagon NPU fetches Qualcomm AI Hub's precompiled archives from
+  `qaihub-public-assets.s3.us-west-2.amazonaws.com` alongside Hugging Face's GGML file.
 - **A test step** for the certification notes: under *Where the audio comes from*, click **Transcribe a
   recording…**, choose any audio file, click **Download**, then **Transcribe**.
 - **Consent:** before the first session with Gemini or Mistral, the app now says what the company may do
   with the audio beyond the captions. *Generative AI* in Partner Center can point to it.
 - **Privacy policy:** effective **27 December 2026**, for the problem log, what Google and Mistral may do
-  with the audio, recordings, the DeepL glossary's id, and the spoken language the history keeps.
+  with the audio, recordings, the DeepL glossary's id, the spoken language the history keeps, and
+  `whisper-npu` / Qualcomm AI Hub model downloads on Snapdragon laptops.
 - **Languages:** the packages now declare English, French and German. Partner Center then asks for a
   listing in each, which all three have; the Mac App Store shows them under *Languages*.
 - **Screenshots:** the setup, the running rail, the transcript and *Settings → Captions* and *→ Reading*
