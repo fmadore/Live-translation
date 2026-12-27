@@ -264,6 +264,16 @@ processor, as do Cohere's models.
   0.74 s (28× real time) with live previews starting at 1.0 s; 10-second windows take ~0.26–0.28 s
   on Tiny, ~0.36–0.41 s on Base (`sustained_high_performance`), and ~0.73–0.83 s on Small, with
   zero errors on English and French on Small.
+- **Licensing.** ONNX Runtime (`1.30.0`) and the ONNX Runtime QNN execution provider wrapper
+  (`2.7.0`) are MIT-licensed, and the optional Qualcomm AI Hub precompiled Whisper archives are
+  Apache 2.0. The Qualcomm QNN HTP runtime libraries (`QnnHtp.dll`, `QnnSystem.dll`,
+  `QnnHtpV73Stub.dll`, `libQnnHtpV73Skel.so`, `libqnnhtpv73.cat`) are proprietary software of
+  Qualcomm Technologies, Inc., distributed solely as object code incorporated in the Windows ARM64
+  Microsoft Store package under Qualcomm's AI Stack License (full text and upstream notices
+  bundled beside them in `npu-runtime/Qualcomm_LICENSE.pdf` and
+  `npu-runtime/onnxruntime-qnn-ThirdPartyNotices.txt`, summarised in
+  [`onnxruntime-qnn.txt`](https://github.com/fmadore/Live-translation/blob/main/src-tauri/resources/licenses/onnxruntime-qnn.txt)).
+  Turning off **Use the graphics processor** runs Whisper on the CPU without loading QNN.
 
 ## Audio handling and limits
 

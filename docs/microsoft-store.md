@@ -84,9 +84,16 @@ before submission; a passing local check does not imply certification.
   language but English is refused, and Large v3 Turbo is not offered for translation.
 - [ ] From 1.13.0: the package carries `whisper-vulkan.exe` beside the app and
   `models/ggml-silero-v5.1.2.bin`; on a PC with a usable graphics processor the log names it
-  (`Whisper model loaded device=vulkan: …`), with *Use the graphics processor* off it says
-  `cpu`, and on a Snapdragon it stays on the processor. A quiet room produces no invented
-  captions; Large v3 Turbo downloads and transcribes.
+  (`Whisper model loaded device=vulkan: …`), and with *Use the graphics processor* off it says
+  `cpu`. A quiet room produces no invented captions; Large v3 Turbo downloads and transcribes.
+- [ ] From 2.7.0 (ARM64 only): the ARM64 package carries `whisper-npu.exe` beside the app and all
+  13 files under `npu-runtime/` (the eight ONNX Runtime + Qualcomm QNN runtime binaries plus
+  `Qualcomm_LICENSE.pdf` and the four upstream licence/notice files). On a Snapdragon X laptop with
+  a Hexagon NPU, Tiny, Base and Small download Qualcomm AI Hub's verified NPU archives alongside
+  the GGML file and decode on the NPU (`Latest session: NPU (Qualcomm Hexagon NPU)`); turning
+  *Use the graphics processor* off or picking Large v3 Turbo runs on the processor without loading
+  QNN. Partner Center's **Copyright and trademark info**, **Additional license terms**, and each
+  description's closing line include Qualcomm's AI Stack License disclosure and trademark notices.
 - [ ] From 1.13.0: the first session or rehearsal with each cloud provider asks before audio is
   sent, with Cancel in focus, once per provider; Whisper and the demo are never asked about.
   Names and terms reach Gemini subtitles and Whisper.

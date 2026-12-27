@@ -1,5 +1,7 @@
 ONNX Runtime 1.30.0 (onnxruntime.dll and onnxruntime_providers_shared.dll), bundled in the
-Windows ARM64 Microsoft Store package under npu-runtime/ for the whisper-npu helper.
+Windows ARM64 Microsoft Store package under npu-runtime/ for the whisper-npu helper. Its full
+upstream notice files are also bundled beside the DLLs at npu-runtime/onnxruntime-LICENSE.txt
+and npu-runtime/onnxruntime-ThirdPartyNotices.txt.
 
 MIT License
 

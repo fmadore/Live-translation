@@ -187,7 +187,8 @@ Get-ChildItem src-tauri/target/appx/arm64 -Recurse -Name
 `live-translation.exe`, `whisper-vulkan.exe`, `transcribe-helper.exe`, `whisper-npu.exe` (ARM64),
 `npu-runtime\*` (ARM64), `AppxManifest.xml`, `Assets\*.png`, `models\ggml-silero-v5.1.2.bin` and
 the two neutral rehearsal fixtures should be there. The release workflow refuses a package without
-the helpers, the speech-detection model, or (on ARM64) the eight NPU runtime files. There should be
+the helpers, the speech-detection model, or (on ARM64) the eight NPU runtime binaries and five
+upstream licence/notice files (`Qualcomm_LICENSE.pdf` included). There should be
 no `windows-ai` directory or WinRT ML DLL.
 
 Do **not** pass `--regenerate-assets`. It rebuilds `gen/windows/Assets/` from
@@ -374,8 +375,9 @@ ARM64 the Hexagon NPU helper plus its staged `npu-runtime/` files) and hands the
 artefacts, which the installer build and the `msix` job download and check are programs for their
 architecture. The `msix` job runs the same build command natively per architecture and checks that
 the package carries `live-translation.exe`, `whisper-vulkan.exe`, `transcribe-helper.exe`,
-`models/ggml-silero-v5.1.2.bin`, and on ARM64 `whisper-npu.exe` plus all eight `npu-runtime/`
-files. It also starts the ARM64 program, without its package, with
+`models/ggml-silero-v5.1.2.bin`, and on ARM64 `whisper-npu.exe` plus all thirteen `npu-runtime/`
+files (the eight runtime binaries plus `Qualcomm_LICENSE.pdf` and the four upstream notice files).
+It also starts the ARM64 program, without its package, with
 [`scripts/check-windows-start.ps1`](https://github.com/fmadore/Live-translation/blob/main/scripts/check-windows-start.ps1);
 the installer job does the same with the x64 one. The `windows-attach` job, which has the right to,
 puts both `Live.Translation_<version>_<arch>.msix` on the release. The `bundle` job then combines

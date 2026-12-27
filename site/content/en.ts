@@ -447,8 +447,8 @@ export const en = ({ count, checked, languages }: Facts) => ({
 		support: 'Support',
 		source: 'Source code',
 		developers: 'For developers',
-		credit: `Made by [Frédérick Madore](https://www.frederickmadore.com/). Free and open source, under the [MIT licence](https://github.com/fmadore/Live-translation/blob/main/LICENSE).`,
-		zoom: 'Zoom is a trademark of Zoom Communications, Inc., which has no part in this app.'
+		credit: `Made by [Frédérick Madore](https://www.frederickmadore.com/). Free and open source, under the [MIT licence](https://github.com/fmadore/Live-translation/blob/main/LICENSE), with [third-party licences](https://github.com/fmadore/Live-translation/tree/main/src-tauri/resources/licenses) (the Windows ARM64 Store package includes Qualcomm QNN runtime libraries under Qualcomm’s AI Stack License).`,
+		zoom: 'Zoom is a trademark of Zoom Communications, Inc.; Qualcomm, Snapdragon and Hexagon are trademarks of Qualcomm Incorporated. Neither has any part in this app.'
 	}
 });
 

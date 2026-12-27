@@ -120,7 +120,11 @@ the NPU files alongside it (132 MB for Tiny, 230 MB for Base, 728 MB for Small),
 NPU is found, or if it fails, Whisper goes on with the processor, and the line under the switch says
 which device the latest session used, and why.
 
-Large v3 Turbo and Cohere's models run on the processor on Snapdragon laptops.
+Large v3 Turbo and Cohere's models run on the processor on Snapdragon laptops. On Windows ARM64,
+the Qualcomm QNN runtime libraries bundled for the Hexagon NPU carry Qualcomm's AI Stack License
+([terms summary](https://github.com/fmadore/Live-translation/blob/main/src-tauri/resources/licenses/onnxruntime-qnn.txt);
+full text in the package under `npu-runtime/Qualcomm_LICENSE.pdf`); turning off **Use the graphics
+processor** runs Whisper on the processor without loading them.
 
 ## What your computer needs
 

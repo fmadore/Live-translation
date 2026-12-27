@@ -104,29 +104,48 @@ type OrtChar = u16;
 type OrtChar = c_char;
 
 #[cfg(windows)]
-fn to_ort_path(path: &Path) -> Result<Vec<OrtChar>, String> {
-    use std::os::windows::ffi::OsStrExt;
-    let wide: Vec<u16> = path
-        .as_os_str()
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect();
-    if wide[..wide.len() - 1].contains(&0) {
-        return Err("Path contains an interior NUL character".into());
-    }
-    Ok(wide)
-}
-
+struct OrtPath(Vec<u16>);
 #[cfg(not(windows))]
-fn to_ort_path(path: &Path) -> Result<Vec<OrtChar>, String> {
-    use std::os::unix::ffi::OsStrExt;
-    let cstr = CString::new(path.as_os_str().as_bytes())
-        .map_err(|_| "Path contains an interior NUL character".to_owned())?;
-    Ok(cstr
-        .into_bytes_with_nul()
-        .into_iter()
-        .map(|b| b as c_char)
-        .collect())
+struct OrtPath(CString);
+
+impl OrtPath {
+    #[cfg(windows)]
+    fn new(path: &Path) -> Result<Self, String> {
+        use std::os::windows::ffi::OsStrExt;
+        let wide: Vec<u16> = path
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        if wide[..wide.len() - 1].contains(&0) {
+            return Err("Path contains an interior NUL character".into());
+        }
+        Ok(Self(wide))
+    }
+
+    #[cfg(not(windows))]
+    fn new(path: &Path) -> Result<Self, String> {
+        use std::os::unix::ffi::OsStrExt;
+        CString::new(path.as_os_str().as_bytes())
+            .map(Self)
+            .map_err(|_| "Path contains an interior NUL character".to_owned())
+    }
+
+    fn as_ptr(&self) -> *const OrtChar {
+        self.0.as_ptr()
+    }
+
+    #[cfg(test)]
+    #[cfg(windows)]
+    fn is_nul_terminated(&self) -> bool {
+        self.0.last() == Some(&0)
+    }
+
+    #[cfg(test)]
+    #[cfg(not(windows))]
+    fn is_nul_terminated(&self) -> bool {
+        self.0.as_bytes_with_nul().last() == Some(&0)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -205,7 +224,7 @@ impl Api {
         registration_name: &CStr,
         library_path: &Path,
     ) -> Result<(), String> {
-        let wide = to_ort_path(library_path)?;
+        let wide = OrtPath::new(library_path)?;
         // SAFETY: `env.raw`, `registration_name`, and `wide` are valid for the call.
         let status = unsafe {
             let f: unsafe extern "system" fn(
@@ -397,7 +416,7 @@ impl Api {
         model_path: &Path,
         opts: &OrtSessionOptionsHandle,
     ) -> Result<OrtSessionHandle, String> {
-        let wide = to_ort_path(model_path)?;
+        let wide = OrtPath::new(model_path)?;
         let mut session = ptr::null_mut();
         // SAFETY: `env.raw`, `wide`, and `opts.raw` are valid; `session` receives the handle.
         let status = unsafe {
@@ -1342,9 +1361,9 @@ mod tests {
     #[test]
     fn os_path_encoding_handles_unicode_and_rejects_nul() {
         let path = Path::new("C:/Users/Frédérick/whisper-models/npu-base/encoder.onnx");
-        let encoded = to_ort_path(path).unwrap();
-        assert_eq!(*encoded.last().unwrap(), 0);
+        let encoded = OrtPath::new(path).unwrap();
+        assert!(encoded.is_nul_terminated());
         let bad = Path::new(OsStr::new("bad\0path"));
-        assert!(to_ort_path(bad).is_err());
+        assert!(OrtPath::new(bad).is_err());
     }
 }

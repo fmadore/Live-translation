@@ -182,14 +182,24 @@ installs on openSUSE.
 
 ### Certification, privacy and packages
 
-- **No new capability, entitlement or price; one new model-download host on Snapdragon ARM64.**
-  *Transcribe a recording* opens the system's file dialog and reads the one file chosen, which the
-  packages could already do for the list of names. No file type is registered, so nothing opens the
-  app from Explorer or the Finder. The ARM64 MSIX bundles `whisper-npu.exe` and its ONNX Runtime
-  1.30.0 + Qualcomm QNN 2.7.0 runtime libraries under `npu-runtime/` (telemetry disabled; x64
-  packages are unchanged); downloading Whisper Tiny, Base or Small on a Snapdragon laptop with a
-  Hexagon NPU fetches Qualcomm AI Hub's precompiled archives from
-  `qaihub-public-assets.s3.us-west-2.amazonaws.com` alongside Hugging Face's GGML file.
+- **No new capability, entitlement or price; one new model-download host and third-party NPU
+  runtime licence on Snapdragon ARM64.** *Transcribe a recording* opens the system's file dialog
+  and reads the one file chosen, which the packages could already do for the list of names. No file
+  type is registered, so nothing opens the app from Explorer or the Finder. The ARM64 MSIX bundles
+  `whisper-npu.exe` and its ONNX Runtime 1.30.0 (MIT) + Qualcomm QNN 2.7.0 runtime libraries under
+  `npu-runtime/` (telemetry disabled; x64 packages are unchanged), together with
+  `Qualcomm_LICENSE.pdf` and all upstream third-party notice files. Downloading Whisper Tiny, Base
+  or Small on a Snapdragon laptop with a Hexagon NPU fetches Qualcomm AI Hub's precompiled archives
+  (Apache 2.0) from `qaihub-public-assets.s3.us-west-2.amazonaws.com` alongside Hugging Face's GGML
+  file.
+- **Qualcomm AI Stack License and trademarks (Windows ARM64):** the Qualcomm QNN HTP runtime
+  binaries (`QnnHtp.dll`, `QnnSystem.dll`, `QnnHtpV73Stub.dll`, `libQnnHtpV73Skel.so`,
+  `libqnnhtpv73.cat`) are proprietary software of Qualcomm Technologies, Inc. distributed solely as
+  object code incorporated in the Windows ARM64 package under Qualcomm's AI Stack License
+  ([summary](https://github.com/fmadore/Live-translation/blob/main/src-tauri/resources/licenses/onnxruntime-qnn.txt);
+  full text in `npu-runtime/Qualcomm_LICENSE.pdf`). For 2.7.0, update each language's description
+  closing line, Partner Center's **Copyright and trademark info** and **Additional license terms**
+  fields, and the certification notes with the copy [below](#qualcomm-licence-and-trademarks-270).
 - **A test step** for the certification notes: under *Where the audio comes from*, click **Transcribe a
   recording…**, choose any audio file, click **Download**, then **Transcribe**.
 - **Consent:** before the first session with Gemini or Mistral, the app now says what the company may do
@@ -202,6 +212,95 @@ installs on openSUSE.
 - **Screenshots:** the setup, the running rail, the transcript and *Settings → Captions* and *→ Reading*
   look different from 2.6.0's, so all but the Windows overlay were retaken on 24 December 2026 with
   `npm run screenshots:store`: replace them in both Stores.
+
+### Qualcomm licence and trademarks (2.7.0)
+
+Paste these into Partner Center (and into [store-listing.md](store-listing.md) before tagging
+2.7.0) in all three listing languages. Every paragraph is one unwrapped line.
+
+#### Description closing line (replaces the Zoom-only final line)
+
+**English (United States):**
+
+```text
+Zoom is a trademark of Zoom Communications, Inc. Qualcomm, Snapdragon and Hexagon are trademarks or registered trademarks of Qualcomm Incorporated. Live Translation & Subtitles is not affiliated with or endorsed by Zoom or Qualcomm. The Windows ARM64 package includes Qualcomm QNN runtime components distributed solely as incorporated in this app under Qualcomm's AI Stack License (full terms and third-party notices are included in the package; turning off Use the graphics processor runs Whisper on the CPU without them).
+```
+
+**Français (France):**
+
+```text
+Zoom est une marque de Zoom Communications, Inc. Qualcomm, Snapdragon et Hexagon sont des marques ou des marques déposées de Qualcomm Incorporated. Live Translation & Subtitles n'est ni affiliée à Zoom ou Qualcomm, ni approuvée par eux. Le paquet Windows ARM64 inclut des composants d'exécution Qualcomm QNN distribués uniquement en tant que composants intégrés à cette application sous la licence Qualcomm AI Stack License (les conditions complètes et avis tiers sont fournis dans le paquet ; désactiver Utiliser le processeur graphique exécute Whisper sur le processeur sans les charger).
+```
+
+**Deutsch (Deutschland):**
+
+```text
+Zoom ist eine Marke von Zoom Communications, Inc. Qualcomm, Snapdragon und Hexagon sind Marken oder eingetragene Marken von Qualcomm Incorporated. Live Translation & Subtitles ist weder mit Zoom noch mit Qualcomm verbunden und wird von keinem der beiden unterstützt. Das Windows-ARM64-Paket enthält Qualcomm-QNN-Laufzeitkomponenten, die ausschließlich als Bestandteil dieser App unter der Qualcomm AI Stack License bereitgestellt werden (vollständige Bedingungen und Drittanbieterhinweise liegen im Paket bei; das Ausschalten von Grafikprozessor verwenden führt Whisper ohne sie auf der CPU aus).
+```
+
+#### Copyright and trademark info (Partner Center)
+
+**English (United States):**
+
+```text
+© 2026 Frédérick Madore (MIT License). Third-party notices included in the package. Zoom is a trademark of Zoom Communications, Inc. Qualcomm, Snapdragon and Hexagon are trademarks or registered trademarks of Qualcomm Incorporated.
+```
+
+**Français (France):**
+
+```text
+© 2026 Frédérick Madore (licence MIT). Avis tiers inclus dans le paquet. Zoom est une marque de Zoom Communications, Inc. Qualcomm, Snapdragon et Hexagon sont des marques ou des marques déposées de Qualcomm Incorporated.
+```
+
+**Deutsch (Deutschland):**
+
+```text
+© 2026 Frédérick Madore (MIT-Lizenz). Drittanbieterhinweise im Paket enthalten. Zoom ist eine Marke von Zoom Communications, Inc. Qualcomm, Snapdragon und Hexagon sind Marken oder eingetragene Marken von Qualcomm Incorporated.
+```
+
+#### Additional license terms (Partner Center)
+
+**English (United States):**
+
+```text
+Live Translation & Subtitles is open-source software licensed under the MIT License (https://github.com/fmadore/Live-translation/blob/main/LICENSE). Third-party open-source licence notices are included in the app under licenses/.
+
+The Windows ARM64 package additionally includes proprietary Qualcomm AI Engine Direct (QNN) HTP runtime libraries (QnnHtp.dll, QnnSystem.dll, QnnHtpV73Stub.dll, libQnnHtpV73Skel.so and libqnnhtpv73.cat) under npu-runtime/, distributed solely in object code format as incorporated in this app under Qualcomm's AI Stack License. The complete Qualcomm AI Stack License (npu-runtime/Qualcomm_LICENSE.pdf) and upstream notice files (npu-runtime/onnxruntime-qnn-ThirdPartyNotices.txt, npu-runtime/onnxruntime-ThirdPartyNotices.txt) are included in the Windows ARM64 package and must not be removed or altered. Under Qualcomm's AI Stack License, those Qualcomm QNN runtime libraries may not be redistributed standalone, reverse engineered, decompiled or disassembled; are subject to U.S. export control and economic sanctions laws; may not be used for prohibited ("Unacceptable Risk") applications listed in Section 2(d) of Qualcomm_LICENSE.pdf; and Qualcomm advises against using them in connection with high-risk applications listed in Section 2(e) (such as education and vocational training, employment, essential private or public services, law enforcement, migration/asylum/border control, administration of justice, democratic processes or consequential decision-making). Turning off "Use the graphics processor" in Settings runs Whisper on the CPU without loading the Qualcomm QNN runtime.
+
+Optional precompiled Whisper NPU models downloaded on demand on Snapdragon PCs are distributed by Qualcomm AI Hub under the Apache License, Version 2.0 (converted from OpenAI Whisper, MIT License).
+```
+
+**Français (France):**
+
+```text
+Live Translation & Subtitles est un logiciel open source sous licence MIT (https://github.com/fmadore/Live-translation/blob/main/LICENSE). Les avis de licences open source tiers figurent dans l'application sous licenses/.
+
+Le paquet Windows ARM64 inclut en outre des bibliothèques d'exécution propriétaires Qualcomm AI Engine Direct (QNN) HTP (QnnHtp.dll, QnnSystem.dll, QnnHtpV73Stub.dll, libQnnHtpV73Skel.so et libqnnhtpv73.cat) sous npu-runtime/, distribuées uniquement sous forme de code objet intégré à cette application selon la licence Qualcomm AI Stack License. Le texte complet (npu-runtime/Qualcomm_LICENSE.pdf) et les avis tiers d'origine (npu-runtime/onnxruntime-qnn-ThirdPartyNotices.txt, npu-runtime/onnxruntime-ThirdPartyNotices.txt) sont inclus dans le paquet Windows ARM64 et ne doivent pas être supprimés ni modifiés. Selon cette licence, ces bibliothèques Qualcomm QNN ne peuvent pas être redistribuées séparément ni faire l'objet d'ingénierie inverse, de décompilation ou de désassemblage ; elles sont soumises aux lois américaines sur le contrôle des exportations et les sanctions économiques ; elles ne peuvent pas être utilisées pour les usages interdits (« Unacceptable Risk ») de la section 2(d) de Qualcomm_LICENSE.pdf ; et Qualcomm déconseille leur usage dans les applications à haut risque de la section 2(e) (notamment éducation et formation professionnelle, emploi, services publics ou privés essentiels, forces de l'ordre, migration/asile/frontières, justice, processus démocratiques ou décisions à conséquences majeures). Désactiver « Utiliser le processeur graphique » exécute Whisper sur le processeur sans charger l'exécution Qualcomm QNN.
+
+Les modèles Whisper NPU précompilés téléchargés à la demande sur PC Snapdragon sont distribués par Qualcomm AI Hub sous licence Apache 2.0 (convertis depuis OpenAI Whisper, licence MIT).
+```
+
+**Deutsch (Deutschland):**
+
+```text
+Live Translation & Subtitles ist Open-Source-Software unter der MIT-Lizenz (https://github.com/fmadore/Live-translation/blob/main/LICENSE). Lizenzhinweise zu Open-Source-Komponenten Dritter liegen in der App unter licenses/ bei.
+
+Das Windows-ARM64-Paket enthält zusätzlich proprietäre Laufzeitbibliotheken für Qualcomm AI Engine Direct (QNN) HTP (QnnHtp.dll, QnnSystem.dll, QnnHtpV73Stub.dll, libQnnHtpV73Skel.so und libqnnhtpv73.cat) unter npu-runtime/, die ausschließlich als Bestandteil dieser App im Objektcodeformat unter der Qualcomm AI Stack License bereitgestellt werden. Der vollständige Lizenztext (npu-runtime/Qualcomm_LICENSE.pdf) sowie die zugehörigen Drittanbieterhinweise (npu-runtime/onnxruntime-qnn-ThirdPartyNotices.txt, npu-runtime/onnxruntime-ThirdPartyNotices.txt) sind im Windows-ARM64-Paket enthalten und dürfen nicht entfernt oder verändert werden. Nach der Qualcomm AI Stack License dürfen diese Qualcomm-QNN-Bibliotheken nicht eigenständig weitergegeben, zurückentwickelt, dekompiliert oder disassembliert werden; sie unterliegen den US-Exportkontroll- und Sanktionsgesetzen; sie dürfen nicht für die in Abschnitt 2(d) von Qualcomm_LICENSE.pdf untersagten Anwendungen („Unacceptable Risk“) verwendet werden; und Qualcomm rät von der Verwendung für Hochrisikoanwendungen nach Abschnitt 2(e) ab (u. a. Bildung und Berufsbildung, Beschäftigung, wesentliche private oder öffentliche Dienste, Strafverfolgung, Migration/Asyl/Grenzkontrolle, Rechtspflege, demokratische Prozesse oder folgenreiche Entscheidungen). Durch Ausschalten von „Grafikprozessor verwenden“ läuft Whisper auf der CPU, ohne die Qualcomm-QNN-Laufzeit zu laden.
+
+Optionale vorkompilierte Whisper-NPU-Modelle, die auf Snapdragon-PCs auf Abruf geladen werden, stammen von Qualcomm AI Hub unter der Apache-Lizenz 2.0 (konvertiert aus OpenAI Whisper, MIT-Lizenz).
+```
+
+#### Certification notes additions (for 2.7.0)
+
+- In the final full-trust summary paragraph of [store-listing.md](store-listing.md#notes-for-certification),
+  add `whisper-npu.exe` (and its local `npu-runtime/` ONNX Runtime 1.30.0 + Qualcomm QNN 2.7.0
+  libraries, telemetry disabled, bundled in the ARM64 package only with `Qualcomm_LICENSE.pdf` and
+  third-party notices) beside `whisper-vulkan.exe` and `transcribe-helper.exe`, and note that on
+  Snapdragon ARM64 laptops downloading Whisper Tiny, Base or Small also fetches Qualcomm AI Hub's
+  verified Apache 2.0 archives from `qaihub-public-assets.s3.us-west-2.amazonaws.com`.
+- In Additional system requirements (EN/FR/DE), note that on Snapdragon ARM64 laptops Whisper Tiny,
+  Base and Small can also run on the Hexagon NPU (larger initial download for the precompiled NPU
+  model files).
 
 ## What 2.6.0 adds
 

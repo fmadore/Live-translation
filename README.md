@@ -44,7 +44,8 @@ English, French and German interface · MIT licence**
 
 - **Offline subtitles.** Run locally on your computer with **Whisper** (99 spoken languages or
   automatic detection; Tiny 31 MiB, Base 57 MiB, Small 182 MiB or Large v3 Turbo 547 MiB, using
-  your graphics processor when available via Metal on macOS or Vulkan on Windows and Linux) or
+  your graphics processor when available via Metal on macOS or Vulkan on Windows and Linux, or the
+  Hexagon NPU on Snapdragon Windows ARM64 laptops from 2.7.0 for Tiny, Base and Small) or
   **Cohere Transcribe 2** (14 languages; Nano 503 MiB or 2B 1.31 GiB on the CPU). Download a model
   once, then caption completely offline with no account or API key. Built-in speech detection skips
   silence and music before decoding. Speed and accuracy depend on your hardware, model and
@@ -125,6 +126,7 @@ When something does not work, look in [troubleshooting](docs/troubleshooting.md)
 
 With Whisper or Cohere Transcribe, audio never leaves your computer, and neither does a recording. Pending speech sits in a temporary file that is
 deleted automatically when closed, never as a saved recording. Models download from Hugging Face
+(plus Qualcomm AI Hub for precompiled Hexagon NPU models on Snapdragon ARM64 laptops from 2.7.0)
 only when you ask for them and are verified by SHA-256 before use. Cloud engines stream audio
 directly to the provider you choose, and API keys stay in Windows Credential Manager, the macOS
 Keychain or, on Linux, the desktop's keyring (Secret Service). The developer receives no audio, keys, transcripts or telemetry.
@@ -182,8 +184,8 @@ npm run verify:rust
 `npm run verify` runs `format:check`, `check`, `lint`, `knip`, `check:languages`, `test`, `build`
 and `test:style` in sequence, stopping on the first failure. `npm run verify:rust` runs
 `cargo fmt --all --check`, `cargo clippy --locked --all-targets --all-features -- -D warnings` and
-`cargo test --locked --all-features` on `src-tauri/Cargo.toml`, then `verify:cohere`, the same two
-for the Cohere helper, matching CI.
+`cargo test --locked --all-features` on `src-tauri/Cargo.toml`, then `verify:cohere` and
+`verify:npu`, the same two for the Cohere and Hexagon NPU helpers, matching CI.
 `npm run verify:vulkan` lints and tests the Whisper Vulkan helper; it requires the Vulkan SDK and,
 on Windows, a short `CARGO_TARGET_DIR` such as `C:\wv` (see
 [the local engines](docs/local-engines.md#building)).
@@ -209,4 +211,9 @@ Studies*, STIAS, Stellenbosch, 21–24 September 2026. Thanks to
 [@valentinrabot](https://github.com/valentinrabot) for proposing local transcription in
 [issue #98](https://github.com/fmadore/Live-translation/issues/98) and for his meeting feedback.
 [Citation metadata](CITATION.cff) · [MIT licence](LICENSE) · the
-[licences](src-tauri/resources/licenses) of the engines, models and decoders the app contains.
+[licences](src-tauri/resources/licenses) of the engines, models and decoders the app contains
+(including Qualcomm's AI Stack License for the proprietary Qualcomm QNN HTP runtime binaries
+bundled solely in the Windows ARM64 Microsoft Store package; see
+[`onnxruntime-qnn.txt`](src-tauri/resources/licenses/onnxruntime-qnn.txt)).
+Qualcomm, Snapdragon and Hexagon are trademarks or registered trademarks of Qualcomm Incorporated;
+this project is not affiliated with Qualcomm.

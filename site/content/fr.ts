@@ -468,8 +468,8 @@ const words = ({ count, checked, languages }: Facts): Content => ({
 		source: 'Code source',
 		developers: 'Pour les développeurs',
 		credit:
-			'Une application de [Frédérick Madore](https://www.frederickmadore.com/). Gratuite et open source, sous [licence MIT](https://github.com/fmadore/Live-translation/blob/main/LICENSE).',
-		zoom: 'Zoom est une marque de Zoom Communications, Inc., qui n’a aucune part dans cette application.'
+			'Une application de [Frédérick Madore](https://www.frederickmadore.com/). Gratuite et open source, sous [licence MIT](https://github.com/fmadore/Live-translation/blob/main/LICENSE), avec ses [licences tierces](https://github.com/fmadore/Live-translation/tree/main/src-tauri/resources/licenses) (le paquet Windows ARM64 du Store inclut les bibliothèques Qualcomm QNN sous licence Qualcomm AI Stack License).',
+		zoom: 'Zoom est une marque de Zoom Communications, Inc. ; Qualcomm, Snapdragon et Hexagon sont des marques de Qualcomm Incorporated. Aucune n’a part à cette application.'
 	}
 });
 

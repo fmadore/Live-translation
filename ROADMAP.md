@@ -49,7 +49,10 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   - *On Windows, a Snapdragon and an Intel or AMD PC:* **Test this computer** with each model, plugged in
     and on battery, and whether what it says is so in a session; offline words as they are spoken, with
     one source and with two; offline captions during a Teams or Zoom call; what
-    [`experiments/whisper-speed`](experiments/whisper-speed/README.md) measures there.
+    [`experiments/whisper-speed`](experiments/whisper-speed/README.md) measures there; and on
+    Snapdragon ARM64, installing and launching the signed Store `.msix` carrying `whisper-npu.exe`
+    and `npu-runtime/` under package identity (`whisper-npu` and the standalone `npu-runtime/`
+    layout were verified live on a Snapdragon X Elite before merging).
   - *On a Mac:* the same, with the sandboxed build for the file dialog; one application captured while
     others start and stop playing; two sources with Whisper on Metal, and their memory; the window
     loaded again during a session; the rows of the first caption after launch, and those of *Stable
@@ -300,11 +303,11 @@ glossaries, live corrections and offline text translation are not planned.
   whenever both sources are on screen; captions on attendees' phones over the LAN (F4) and local
   text translation (F8) were set aside in the
   [#187](https://github.com/fmadore/Live-translation/issues/187) triage.
-- Whisper on a Snapdragon's neural processor (NPU), which would leave the processor to the video call.
-  whisper.cpp has no support for it that could ship here, so it would take ONNX Runtime with Qualcomm's
-  QNN execution provider, and the models that Qualcomm publishes for it, in a helper of its own. The trial
-  in [`experiments/whisper-npu`](experiments/whisper-npu/README.md) measures its speed and its words
-  against the processor's. Whether to build the helper is for its results on a real Snapdragon to say.
+- Whisper on a Snapdragon's neural processor (NPU): implemented for 2.7.0 in
+  `src-tauri/whisper-npu` (dynamic ONNX Runtime 1.30.0 + Qualcomm QNN 2.7.0, bundled in the Windows
+  ARM64 Microsoft Store package; see [Hexagon NPU](docs/local-engines.md#hexagon-npu)). Verified
+  live on a Snapdragon X Elite (`local_whisper_npu_smoke`: 20.8 s in 0.74 s, 28× real time);
+  remaining verification is a signed ARM64 `.msix` install under Store package identity.
 - Streaming local recognition ([#391](https://github.com/fmadore/Live-translation/issues/391)): from
   2.7.0 a model on the computer reads what is being said every second or two, and shows it before its
   window is over ([how](docs/local-engines.md#words-before-a-window-is-over)). A model made for it would
