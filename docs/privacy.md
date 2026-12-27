@@ -2,8 +2,9 @@
 
 **Effective date:** 27 December 2026 (from 2.7.0, a session in the
 [optional history](#optional-transcript-history) also says which spoken language you chose for its
-subtitles, and the app remembers whether offline words are shown as they are spoken. All of it stays
-on your computer. Nothing else has changed)
+subtitles, and the app remembers whether offline words are shown as they are spoken and how many
+processor threads *Test this computer* found best. All of it stays on your computer. Nothing else has
+changed)
 
 Previous version: 25 December 2026 (from 2.7.0, the Mac App Store version no longer keeps the folder
 of your last export: the save dialog of macOS remembers it instead)
@@ -267,7 +268,8 @@ developer never receives, copies, proxies or stores your keys.
 The app stores ordinary interface preferences locally on your device:
 
 - **Setup and engines:** the last mode, the last engine used in each, the local model, whether
-  it uses the graphics processor and shows words as they are spoken, the spoken language, audio source and devices, whether the
+  it uses the graphics processor and shows words as they are spoken, how many processor threads it is
+  best given (once you have tested the computer), the spoken language, audio source and devices, whether the
   room microphone's echo is left out, caption languages and favourites, names and terms entered for Mistral, Gemini subtitles and translation,
   OpenAI subtitles, Qwen and local Whisper, and which cloud providers you have agreed to send audio to.
 - **Overlay and reading:** overlay position and size for up to eight display arrangements

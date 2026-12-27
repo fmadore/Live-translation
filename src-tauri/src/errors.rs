@@ -74,6 +74,8 @@ pub mod id {
     /// Not enough free disk space on the models' drive for the remaining download plus reserve.
     pub const WHISPER_NO_SPACE: &str = "error.whisperNoSpace";
     pub const WHISPER_SESSION: &str = "error.whisperSession";
+    /// The test of how fast a model is on this computer failed.
+    pub const WHISPER_TEST: &str = "error.whisperTest";
     /// This processor lacks the instruction sets the Whisper engine was built for.
     pub const WHISPER_CPU: &str = "error.whisperCpu";
     /// Enumerating input devices failed before any device was opened.

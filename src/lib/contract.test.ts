@@ -15,7 +15,16 @@ import {
 	WHISPER_MODELS,
 	ZOOM_STATES
 } from './types';
-import type { AppPage, CurrentRun, Provider, RunStatus, SourceSwitch, StatusUpdate } from './types';
+import type {
+	AppPage,
+	CurrentRun,
+	ModelSpeed,
+	Provider,
+	RunStatus,
+	SourceSwitch,
+	StatusUpdate,
+	Timed
+} from './types';
 import { captureSettings } from './deviceFailure.svelte';
 import { en } from './i18n/en';
 import { DEMO_LANGUAGES } from './languages';
@@ -276,6 +285,23 @@ describe('SourceSwitch', () => {
 			/pub async fn switch_source_engine\([^)]*request: SourceSwitch/
 		);
 		expect(TAURI_TS).toMatch(/invoke<void>\('switch_source_engine', \{ request \}\)/);
+	});
+});
+
+describe('ModelSpeed', () => {
+	it('has the same fields on both sides', () => {
+		const source = rust('whisper/speed.rs');
+		const fields = (name: string) => {
+			const block = source.slice(source.indexOf(`pub struct ${name} {`));
+			const found = block.slice(0, block.indexOf('\n}')).matchAll(/^\s+pub ([a-z_]+):/gm);
+			return sorted([...found].map(([, field]) => camelCase(field)));
+		};
+		const timed: Timed = { audioMs: 0, tookMs: 0 };
+		const graphics: NonNullable<ModelSpeed['graphics']> = { timed, device: null, right: true };
+		const speed: ModelSpeed = { processor: timed, graphics, threads: null, busy: false };
+		expect(fields('Timed')).toEqual(sorted(Object.keys(timed)));
+		expect(fields('OnGraphics')).toEqual(sorted(Object.keys(graphics)));
+		expect(fields('Speed')).toEqual(sorted(Object.keys(speed)));
 	});
 });
 

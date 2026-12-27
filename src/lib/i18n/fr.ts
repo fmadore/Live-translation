@@ -301,6 +301,44 @@ export const fr: Messages = {
 		translateHint:
 			'Traduit la parole de l’une des 99 langues prises en charge vers l’anglais uniquement. Choisissez Small : Tiny et Base traduisent mal.'
 	},
+	computerTest: {
+		test: 'Tester cet ordinateur',
+		stop: 'Arrêter le test',
+		note: 'Chronomètre chaque modèle téléchargé sur un court enregistrement, pour voir lesquels suivent la parole en direct ici. Le test prend jusqu’à une minute par modèle et n’envoie rien.',
+		testing: (model: string, n: number, of: number) =>
+			of > 1 ? `Test de ${model}, ${n} sur ${of}…` : `Test de ${model}…`,
+		table: 'Vitesse des modèles sur cet ordinateur',
+		model: 'Modèle',
+		keepsUp: 'Suit',
+		two: 'deux sources',
+		one: 'une source',
+		recordingsOnly: 'enregistrements seulement',
+		none: 'rien',
+		hour: 'Une heure prend',
+		overTwoHours: 'plus de 2 h',
+		live: (model: string) => `Le meilleur ici pour les sous-titres en direct\u00a0: ${model}.`,
+		recordings: (model: string) => `Le meilleur pour les enregistrements\u00a0: ${model}.`,
+		noneKeepsUp:
+			'Aucun de ces modèles ne suit la parole en direct sur cet ordinateur. Un moteur dans le cloud le ferait\u00a0: c’est son fournisseur qui fait le travail.',
+		use: (model: string) => `Utiliser ${model}`,
+		worthTrying: (model: string, mb: number) =>
+			`${model} (${mb}\u00a0Mo) est plus précis et suivrait sans doute aussi. Choisissez-le ci-dessus pour le télécharger, puis refaites le test.`,
+		graphicsFaster: (times: string) =>
+			`Le processeur graphique est ${times} fois plus rapide que le processeur.`,
+		graphicsSlower:
+			'Le processeur graphique n’est pas plus rapide que le processeur ici\u00a0: Whisper fait mieux sans lui.',
+		graphicsWrong:
+			'Le processeur graphique écrit de mauvais mots ici\u00a0: Whisper doit s’en passer.',
+		graphicsOff: 'Désactiver le processeur graphique',
+		graphicsNone:
+			'Whisper ne trouve ici aucun processeur graphique qu’il puisse utiliser\u00a0: il fonctionne sur le processeur.',
+		threads: (n: number) =>
+			n === 1
+				? 'Le processeur est au mieux avec un seul fil d’exécution. Les sessions l’utilisent désormais.'
+				: `Le processeur est au mieux avec ${n} fils d’exécution. Les sessions en utilisent autant désormais.`,
+		busy: 'D’autres programmes occupaient le processeur\u00a0: les modèles peuvent être plus rapides. Fermez-les et refaites le test.',
+		untested: (models: string) => `Pas encore testé\u00a0: ${models}.`
+	},
 	engine: {
 		whisper: 'Whisper',
 		'whisper-translate': 'Whisper',
@@ -1349,6 +1387,7 @@ export const fr: Messages = {
 		whisperModel: 'Le modèle de transcription n’a pas pu être préparé',
 		whisperNoSpace: 'Espace disque insuffisant pour télécharger ce modèle',
 		whisperSession: 'La transcription locale n’a pas pu se terminer ; elle peut être incomplète',
+		whisperTest: 'Le modèle n’a pas pu être testé',
 		whisperCpu:
 			'La transcription locale ne peut pas fonctionner sur ce processeur ; choisissez un autre moteur, par exemple la démonstration intégrée',
 		deviceEnumeration: 'Windows n’a pas pu énumérer les appareils audio',

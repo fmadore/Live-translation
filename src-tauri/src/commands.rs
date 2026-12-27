@@ -259,6 +259,31 @@ pub fn discard_whisper_pending(manager: State<'_, SessionManager>) {
     manager.discard_local_pending();
 }
 
+/// Time a model that is downloaded on a recording that the app brings (`whisper/speed.rs`), so that
+/// the operator can choose one that keeps up on this computer. Nothing when it was ended before it
+/// was done, by Start, Quit or `discard_whisper_pending`.
+#[tauri::command]
+pub async fn test_whisper_model(
+    app: AppHandle,
+    manager: State<'_, SessionManager>,
+    model: crate::whisper::models::ModelId,
+    graphics: bool,
+    detecting: bool,
+    threads: Option<std::num::NonZeroU8>,
+) -> Result<Option<crate::whisper::speed::Speed>, AppError> {
+    crate::whisper::cpu::ensure_supported()
+        .map_err(|error| AppError::with(id::WHISPER_CPU, error))?;
+    let setup = crate::whisper::speed::Setup {
+        graphics,
+        detecting,
+        threads: threads.map(|n| n.get().into()),
+    };
+    manager
+        .test_model(&app, model, setup)
+        .await
+        .map_err(|error| AppError::with(id::WHISPER_TEST, error))
+}
+
 #[tauri::command]
 pub async fn stop_session(
     app: AppHandle,

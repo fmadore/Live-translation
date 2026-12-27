@@ -91,6 +91,10 @@ These change the description and the feature lines as well as What's new.
   sentence goes on, where a caption used to come whole, ten seconds later or more. On by default, with a
   switch under the model. It is the main thing the cloud engines had and the offline ones did not, so it
   can lead What's new.
+- **Test this computer** ([guide](local-whisper.md#test-this-computer)): a button under the model times
+  the downloaded models on a recording that comes with the app, offline, and names the best one for live
+  captions and for recordings on this computer. It answers the question that the choice between six models
+  raises, so the description can say so after naming them.
 - **Times in the transcript:** each paragraph shows when it began, and Word, Markdown and text can
   carry the times.
 - **DeepL** translates into 48 languages in place of 42, and follows a glossary and spoken terms kept

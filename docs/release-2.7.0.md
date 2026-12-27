@@ -30,6 +30,9 @@ them. They are not for installing: Windows refuses them.
   beside the other ([guide](https://live-translation.frederickmadore.com/transcript-export.html)).
 - **Captions on a second display**, off by default: the same captions, or one of two caption languages
   on each ([guide](https://live-translation.frederickmadore.com/caption-layout.html)).
+- **Test this computer** finds out which of your downloaded models keep up with live speech, and whether
+  the graphics processor helps
+  ([guide](https://live-translation.frederickmadore.com/local-whisper.html#test-this-computer)).
 - **Times in the transcript,** in the window, in the history and, if you want them, in exports.
 - **DeepL** translates into 48 languages in place of 42, and follows a glossary and spoken terms from
   your DeepL account. It is still experimental.

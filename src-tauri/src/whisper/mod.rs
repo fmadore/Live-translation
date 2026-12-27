@@ -29,6 +29,7 @@ mod preview;
 mod prompt;
 pub(crate) mod reconcile;
 mod segment;
+pub mod speed;
 pub mod spool;
 #[cfg(test)]
 mod tests;

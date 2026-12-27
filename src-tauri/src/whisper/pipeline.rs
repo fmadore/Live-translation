@@ -50,8 +50,21 @@ pub(super) fn inference_threads(logical: usize) -> i32 {
 }
 
 /// `inference_threads`, on this computer.
-fn default_threads() -> i32 {
+pub(super) fn default_threads() -> i32 {
     inference_threads(std::thread::available_parallelism().map_or(2, usize::from))
+}
+
+/// The counts of threads that the test of the computer tries (`speed.rs`): the usual one, three
+/// quarters and half of it, and one for each logical processor but one. An x64 processor may have
+/// a single thread for each core after all, and nothing but trying tells.
+pub(super) fn threads_to_try(logical: usize) -> Vec<i32> {
+    let usual = inference_threads(logical);
+    let most = i32::try_from(logical.saturating_sub(1)).unwrap_or(i32::MAX);
+    let mut counts = vec![usual, usual * 3 / 4, usual / 2, most.min(12)];
+    counts.retain(|&count| count > 0);
+    counts.sort_unstable_by_key(|&count| std::cmp::Reverse(count));
+    counts.dedup();
+    counts
 }
 
 #[derive(Clone, Serialize)]
@@ -98,6 +111,8 @@ pub struct LocalSession {
     pub recording: bool,
     /// Show the words of a live window while they are being spoken.
     pub previews: bool,
+    /// The most threads for a window, where the test of the computer found them out.
+    pub threads: Option<i32>,
     pub origin: Origin,
     pub input: Receiver<TimedChunk>,
     pub spool: Arc<Spool>,
@@ -122,6 +137,7 @@ pub async fn run(config: LocalSession) {
         glossary,
         recording,
         previews,
+        threads,
         origin,
         input,
         spool,
@@ -159,6 +175,7 @@ pub async fn run(config: LocalSession) {
                 glossary: &glossary,
                 recording,
                 previews,
+                threads,
                 turns,
             },
             spool,
@@ -390,6 +407,8 @@ pub(super) struct Task<'a> {
     pub(super) recording: bool,
     /// Caption a live window while it is being spoken, before it is decoded in full.
     pub(super) previews: bool,
+    /// The most threads for a window; [`inference_threads`] when nobody has found out better.
+    pub(super) threads: Option<i32>,
     /// Where the lines' turn ids come from.
     pub(super) turns: TurnCounter,
 }
@@ -587,7 +606,7 @@ impl<'a, E, R> Captioner<'a, E, R> {
             spool,
             abort,
             prompt: glossary_prompt(model, task.glossary),
-            threads: default_threads(),
+            threads: task.threads.unwrap_or_else(default_threads),
             reconciler: Reconciler::continuing(task.turns.clone()),
             languages: Languages::new(task.language),
             previews: (task.previews && !task.recording).then(Previews::default),

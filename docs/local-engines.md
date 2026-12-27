@@ -320,6 +320,31 @@ while it decodes: a window that other programs crowd is begun again with fewer t
 (`helper-common/src/threads.rs`). Once they are done, the next window has them all again. The Cohere
 helper does the same. On Metal and Vulkan the graphics processor does the work, and the number is fixed.
 
+## Testing the computer
+
+**Test this computer** (`whisper/speed.rs`, `src/lib/computerTest.ts`) times the downloaded models one
+after the other, from the smallest. A model reads the English rehearsal recording, 21 seconds long,
+through the same windows, speech detection and reconciliation as a session, on the processor and then on
+the graphics processor if **Use the graphics processor** is on and there is one. It gets 25 seconds on
+each. The result is a time and the length of audio done in it, so a model that is stopped half-way has
+still been timed.
+
+- **Threads.** The first model that is quick enough decodes eight seconds of the recording with the usual
+  number of threads, with three quarters and half of it, and with one for each logical processor but one,
+  twelve at most: an x64 processor may have a single thread per core after all. It does so twice with each,
+  and for six seconds at most. The lowest number within 10 % of the quickest is kept in the interface's
+  storage and sent with every session, as the most threads a window may use. Beside busy programs it is not
+  tried, and the results say that the computer was busy.
+- **What keeps up.** Live, the time for a second of audio has to be at most half a second, over all sources
+  together: the rest is for a faster speaker, for the words shown before a window is over and for the
+  programs of the meeting. A recording may take as long as it lasts.
+- **The graphics processor's words** are compared with the recording's text. Some drivers compute wrongly
+  and report no error, so a quick result alone would be no reason to use one.
+- **A model that is not downloaded** is named when it is more accurate and, from the measured times of the
+  six models relative to each other, would keep up with a third of the time to spare.
+
+Nothing is captured or sent. A test never runs beside a session: Start, a recording and Quit end it.
+
 ## Building
 
 `whisper-rs` 0.16.0 vendors whisper.cpp 1.8.3 through `whisper-rs-sys` 0.15.0, both pinned

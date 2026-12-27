@@ -13,6 +13,7 @@ import {
 	statusMessage
 } from './stores';
 import { api } from './tauri';
+import { whisperThreads } from './computerTest';
 import { secondCaptionLanguageOf, type SourceSwitch, type StartOptions } from './types';
 import { captionLanguageError } from './languages';
 import { spokenLanguageFor } from './providers';
@@ -85,7 +86,8 @@ export function createSessionController(
 					options.provider,
 					options.spokenLanguage,
 					options.whisperModel
-				)
+				),
+				whisperThreads: get(whisperThreads) ?? undefined
 			};
 			beginSession(selected);
 			const work = Promise.resolve().then(() => port.startSession(selected));

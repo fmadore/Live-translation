@@ -193,6 +193,7 @@ impl SessionBuilder<'_> {
                 glossary: session.options.glossary.clone(),
                 recording: session.options.recording.is_some(),
                 previews: session.options.whisper_previews,
+                threads: session.options.whisper_threads.map(|n| n.get().into()),
                 origin: slot.origin,
                 input,
                 spool,

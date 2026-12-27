@@ -89,13 +89,17 @@ export const en = ({ count, checked, languages }: Facts) => ({
 			lead: 'Download a speech model once, and the app writes subtitles without a connection, an account or a key. Nothing that is said leaves the computer.',
 			picture: {
 				name: 'engines',
-				alt: 'The choice of engine for subtitles: On this computer, free, is selected above Mistral, Gemini and OpenAI with their prices per hour, then the Whisper model and the use of the graphics processor.'
+				alt: 'The choice of engine for subtitles: On this computer, free, is selected above Mistral, Gemini and OpenAI with their prices per hour, then the Whisper model, switches for words as they are spoken and for the graphics processor, and the button that tests the computer.'
 			},
 			features: [
-				feature(
-					'Whisper, in 99 languages',
-					'Four models from 31 to 547 MB, for an old laptop or a fast one. It detects the language by itself if you like, and uses the graphics processor when it can.'
-				),
+				{
+					name: 'Whisper, in 99 languages',
+					text: 'Four models from 31 to 547 MB, for an old laptop or a fast one. It detects the language by itself if you like, and uses the graphics processor when it can.',
+					later: {
+						text: 'Words appear as they are spoken, and a test finds the best model for your computer.',
+						since: '2.7.0'
+					}
+				},
 				feature(
 					'Cohere Transcribe, in 14',
 					'More accurate and faster than Whisper in the languages it knows, on the processor alone.'

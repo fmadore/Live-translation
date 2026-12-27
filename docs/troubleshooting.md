@@ -170,6 +170,8 @@ sources. **Pause** and **Stop** end the bill; hiding the overlay does not.
 The computer does not keep up with the speech. No word is lost: the app catches up in the pauses, and
 after **Stop** it finishes what is waiting, so let it. To be faster next time:
 
+- click **Test this computer**, under the model (from 2.7.0): it names the
+  [best of your models that keeps up](local-whisper.md#test-this-computer);
 - choose a smaller model: **Base** or **Tiny**, or **Cohere Nano** when it knows your language, which
   is much faster on the processor than Whisper models as accurate;
 - keep **Use the graphics processor** on;

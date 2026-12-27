@@ -12,6 +12,7 @@ use super::backend::*;
 use super::models::{self, ModelId, ModelManager};
 use super::pipeline::*;
 use super::segment::{AtPauses, Window};
+use super::speed::as_spoken;
 use super::spool::{Spool, TimedChunk};
 use super::*;
 use crate::errors::{AppError, id};
@@ -418,6 +419,16 @@ fn inference_threads_leave_room_for_capture_and_stop_at_eight() {
 }
 
 #[test]
+fn the_test_of_the_computer_tries_fewer_threads_than_usual_and_more() {
+    for (logical, most) in [(1, 1), (2, 1), (4, 3), (8, 7), (12, 11), (16, 12), (32, 12)] {
+        let counts = threads_to_try(logical);
+        assert_eq!(counts[0], most, "{logical} processors: {counts:?}");
+        assert!(counts.contains(&inference_threads(logical)), "{counts:?}");
+        assert!(counts.is_sorted_by(|more, fewer| more > fewer && *fewer > 0));
+    }
+}
+
+#[test]
 fn the_task_reaches_whisper_with_the_spoken_language_still_set() {
     // whisper-rs exposes no getters; its Debug output shows the native parameters.
     for translate in [false, true] {
@@ -671,10 +682,63 @@ async fn local_whisper_smoke() {
     smoke(&placement, expected).await;
 }
 
-/// The English rehearsal.
+/// The recording that the computer is tested with.
 fn rehearsal() -> Vec<f32> {
     let resources = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources");
     crate::audio::fixture::load_fixture(&resources.join("fixtures/rehearsal-en.wav")).unwrap()
+}
+
+/// As "Test this computer" has a model do, but for as long as it takes.
+const ON_ITS_OWN: speed::Setup = speed::Setup {
+    graphics: false,
+    detecting: false,
+    threads: None,
+};
+const AS_LONG_AS_IT_TAKES: Duration = Duration::from_secs(1200);
+
+/// A measurement rather than a check: how long every model in the folder that
+/// `WHISPER_SMOKE_MODEL_CACHE` names takes on this processor, which is what `RELATIVE_COST` in
+/// `src/lib/computerTest.ts` comes from. `TRANSCRIBE_HELPER` names a release build of the Cohere
+/// helper.
+#[test]
+#[ignore = "takes minutes; run with --ignored --nocapture every_model_is_timed"]
+fn every_model_is_timed() {
+    let dir = std::env::var_os("WHISPER_SMOKE_MODEL_CACHE").expect("set the folder");
+    let helper = std::env::var_os("TRANSCRIBE_HELPER").map(PathBuf::from);
+    let (manager, abort, samples) = (
+        ModelManager::default(),
+        CancellationToken::new(),
+        rehearsal(),
+    );
+    let mut threads = None;
+    for id in ModelId::ALL {
+        let Ok(lease) = manager.lease(Path::new(&dir), id) else {
+            eprintln!("{id:?}: not there");
+            continue;
+        };
+        let vad = bundled_vad();
+        let model = if id.is_cohere() {
+            let helper = helper.as_deref().expect("set TRANSCRIBE_HELPER");
+            load_cohere(lease, Some(&vad), helper, &abort).unwrap()
+        } else {
+            let placement = Placement {
+                metal: false,
+                helper: None,
+                allow_software: false,
+                abort: &abort,
+            };
+            load_lease(lease, Some(&vad), &placement).unwrap()
+        };
+        threads = threads.or_else(|| speed::quickest_threads(&model, &samples, &abort));
+        let setup = speed::Setup {
+            threads,
+            ..ON_ITS_OWN
+        };
+        let (timed, text) =
+            speed::time(&model, &samples, setup, AS_LONG_AS_IT_TAKES, &abort).unwrap();
+        eprintln!("{id:?}: {timed:?}, threads {threads:?}");
+        assert!(speed::says_what_was_said(&text, timed, &samples), "{text}");
+    }
 }
 
 /// The same, through the Vulkan helper named by `WHISPER_VULKAN_HELPER` (built with
@@ -835,28 +899,21 @@ async fn smoke(placement: &Placement<'_>, expected_device: &str) {
         }
     }
     quiet_audio_with_a_prompt(&model, &glossary);
+    the_test_of_the_computer_hears_what_was_said(&model);
     // A software renderer is slower than anyone speaks.
     if !placement.allow_software {
         words_are_shown_as_they_are_spoken(&model);
     }
 }
 
-/// 16 kHz samples as a source delivers them: a tenth of a second at a time, in 16-bit PCM.
-fn as_spoken(samples: &[f32]) -> impl Iterator<Item = TimedChunk> {
-    (0..)
-        .step_by(100)
-        .zip(samples.chunks(1600))
-        .map(|(start_ms, chunk)| {
-            #[expect(
-                clippy::cast_possible_truncation,
-                reason = "the samples are 16-bit PCM over 32768, so this restores them exactly"
-            )]
-            let pcm = |sample: &f32| ((*sample * 32768.0) as i16).to_le_bytes();
-            TimedChunk {
-                start_ms,
-                pcm: chunk.iter().flat_map(pcm).collect(),
-            }
-        })
+/// Where a model runs well, the test of the computer has to say so.
+fn the_test_of_the_computer_hears_what_was_said(model: &LoadedModel) {
+    let (samples, abort) = (rehearsal(), CancellationToken::new());
+    let (timed, text) =
+        speed::time(model, &samples, ON_ITS_OWN, AS_LONG_AS_IT_TAKES, &abort).unwrap();
+    eprintln!("the test of the computer: {timed:?}");
+    assert_eq!(timed.audio_ms, samples.len() as u64 / 16);
+    assert!(speed::says_what_was_said(&text, timed, &samples), "{text}");
 }
 
 /// Speech as it comes: its words are shown while a window is being spoken, and the window's first

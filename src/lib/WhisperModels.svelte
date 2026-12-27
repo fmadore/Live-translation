@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import ComputerTest from './ComputerTest.svelte';
+	import { modelTest } from './computerTest';
 	import { t } from './i18n';
 	import { options, whisperModels } from './stores';
 	import { whisperEngine as engine } from './whisperProgress';
@@ -23,7 +25,7 @@
 	let { locked, browserMode }: { locked: boolean; browserMode: boolean } = $props();
 	// Which model, and removing one. Downloading it is the pre-flight checklist's row, beside
 	// this step whenever it shows: a second button here only asked twice.
-	const busy = $derived($whisperModelBusy);
+	const busy = $derived($whisperModelBusy || $modelTest !== null);
 	const selected = $derived($options.whisperModel ?? 'base');
 	const model = $derived($whisperModels.find((m) => m.id === selected));
 	const downloading = $derived($downloadingStore);
@@ -122,6 +124,7 @@
 			</p>
 		{/if}
 	{/if}
+	{#if !browserMode}<ComputerTest {locked} />{/if}
 </div>
 
 <style>
