@@ -62,6 +62,15 @@ them. They are not for installing: Windows refuses them.
   nor billed.
 - *Get a key* and the other links open in the browser.
 
+## Transcript and history
+
+- **Save and close** writes every caption on screen. With Whisper or Cohere far behind, one that came while
+  you chose the file could be missing from it. The question now says how much sound is left, and **Cancel**
+  waits for it.
+- SRT files have no place for markers, and the app now says so before you save.
+- The history keeps the spoken language you chose for subtitles, so its language filter finds them and Word
+  checks the spelling in it.
+
 ## Linux
 
 - System audio no longer stops after about three minutes, and follows a new default output.
@@ -76,5 +85,5 @@ them. They are not for installing: Windows refuses them.
   captions.
 - An installed Windows app keeps a small log of its own problems on the computer. It is never sent and
   holds no captions, audio or keys, but a line can name an audio device or a folder.
-- The [privacy policy](https://live-translation.frederickmadore.com/privacy.html), effective 25 December
+- The [privacy policy](https://live-translation.frederickmadore.com/privacy.html), effective 27 December
   2026, covers both. No new permission, network recipient or price.

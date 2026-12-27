@@ -215,6 +215,9 @@ development, NSIS and Store MSIX builds:
 - Cancel from both the toolbar and the quit prompt; confirm nothing is written and the app stays
   open.
 - Try an unwritable destination; confirm the previous file and unsaved indicator survive.
+- With history off and a local model far behind (Large v3 Turbo on the processor, say), quit during
+  speech. After about eight seconds the question says how much sound is left. **Cancel** lets it finish;
+  **Save and close** opens the dialog within a few seconds, and the file has every line on screen.
 - Open exported SRT and WebVTT files in a subtitle player and check two-source captions.
 - Open a Word export in Word, of one language and of two with the original speech.
 

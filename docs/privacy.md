@@ -1,7 +1,11 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 25 December 2026 (from 2.7.0, the Mac App Store version no longer keeps the folder
-of your last export: the save dialog of macOS remembers it instead. Nothing else has changed)
+**Effective date:** 27 December 2026 (from 2.7.0, a session in the
+[optional history](#optional-transcript-history) also says which spoken language you chose for its
+subtitles. It stays on your computer like the rest of it. Nothing else has changed)
+
+Previous version: 25 December 2026 (from 2.7.0, the Mac App Store version no longer keeps the folder
+of your last export: the save dialog of macOS remembers it instead)
 
 Previous version: 24 December 2026 (a visit to [the website](#the-website) now reaches nobody but
 GitHub, which hosts it: its home page no longer loads badges from Microsoft and Apple, nor asks
@@ -161,7 +165,8 @@ Microsoft Store copy [has a folder of its own](#windows), and so have [macOS](#m
 [Linux](#linux))
 
 Each file stores its optional title (for a recording, the name of its file until you change it),
-start time, duration through the last save, output mode, known language details, raw translated and source text with cue timing, and any transcript markers
+start time, duration through the last save, output mode, its languages (the spoken one only if it
+was chosen), raw translated and source text with cue timing, and any transcript markers
 (text and timestamp). A session containing only markers is also saved. Auto-detected source
 languages are marked as such rather than guessed. No audio, credentials, application identity or
 device name is saved.

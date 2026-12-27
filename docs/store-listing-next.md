@@ -140,6 +140,10 @@ One sentence each, for What's new (1,500 characters, so choose) and for the rele
   which nothing was heard leaves the clipboard alone.
 - With session history on, the app quits, and lets the computer sign out, without asking once every
   caption is in the history.
+- *Save and close* writes every caption on screen: with Whisper or Cohere far behind, one that came while
+  the file was being chosen could be missing. The question now says how much sound is left to transcribe.
+- The app says when a file in SRT would leave out the markers.
+- The history keeps the spoken language chosen for subtitles, so its language filter finds them.
 - An API key saved while the keychain was slow to answer is no longer shown as missing.
 - Only a key saved in the app counts: one set in the environment for another tool is no longer used, nor
   billed.
@@ -170,8 +174,8 @@ installs on openSUSE.
   recording…**, choose any audio file, click **Download**, then **Transcribe**.
 - **Consent:** before the first session with Gemini or Mistral, the app now says what the company may do
   with the audio beyond the captions. *Generative AI* in Partner Center can point to it.
-- **Privacy policy:** effective **25 December 2026**, for the problem log, what Google and Mistral may do
-  with the audio, recordings, and the DeepL glossary's id.
+- **Privacy policy:** effective **27 December 2026**, for the problem log, what Google and Mistral may do
+  with the audio, recordings, the DeepL glossary's id, and the spoken language the history keeps.
 - **Languages:** the packages now declare English, French and German. Partner Center then asks for a
   listing in each, which all three have; the Mac App Store shows them under *Languages*.
 - **Screenshots:** the setup, the running rail, the transcript and *Settings → Captions* and *→ Reading*

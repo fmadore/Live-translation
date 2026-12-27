@@ -127,7 +127,8 @@ The transcript is an explicit document with a saved state, not a scrolling side 
   or marker that is in no file the operator saved and that the history does not hold. History
   counts only while it is on and none of its writes is failing, and only for what the core has
   answered for (`holds` in `src/lib/history.ts`): not for a line still queued, a session deleted
-  since, or a restored recovery copy. The save badge, Clear and the spool go by `transcriptDirty`.
+  since, or a restored recovery copy. The question on quitting counts those lines alone
+  (`linesAtRisk`). The save badge, Clear and the spool go by `transcriptDirty`.
 - **Optional recovery spool.** Off by default. When enabled, `src/lib/recovery.ts` writes the
   finalised lines to one file in the app's local data directory every few seconds while the
   document is unsaved; `recovery.rs` treats it as opaque UTF-8, and the format (caption fields
@@ -379,8 +380,9 @@ its final status, is that it has nothing left to finish. The writer and inferenc
 capture even on unwind, and producer outcome guards publish failures before EOF. Pause keeps
 processing the backlog but drops newly captured frames before the writer queue; a second of
 idle input releases the window the worker holds, so the last words before a Pause or a quiet
-spell are captioned at once. Quit discards the backlog rather than waiting for it. Backlog
-limits and disk or overflow failures are covered in [the local engines](local-engines.md).
+spell are captioned at once. Quit waits eight seconds for the backlog and then discards it
+([leaving the app](#leaving-the-app)). Backlog limits and disk or overflow failures are covered in
+[the local engines](local-engines.md).
 
 **Continuing a source with Whisper**
 ([#248](https://github.com/fmadore/Live-translation/issues/248)). `switch_source_engine`,
@@ -603,7 +605,8 @@ writes and remembers how many of each session's lines are already on disk. It wr
 session's first line at once, later lines at most every 5 seconds, and anything waiting at
 Stop, quit, retry and the next Start. It retries failures, orders deletion after any in-flight
 write, finishes the record of a run whose sources all end by themselves, and
-keeps a tombstone so an active deleted session cannot reappear.
+keeps a tombstone so an active deleted session cannot reappear. What that session gains while its
+deletion is under way is taken all the same, and written should the deletion fail.
 
 A session file is a log ([file format](#file-format)). After the first
 write, `append_history` adds only the new lines; the first write and any write after a failure
@@ -624,7 +627,8 @@ by default and independent of crash recovery. See [history](transcript-history.m
 
 Each session is a single UUID-named JSON Lines file under the app's `history` folder:
 
-1. a header (`version: 2`, ID, start time, mode, languages and title);
+1. a header (`version: 2`, ID, start time, mode, languages and title), whose spoken language is
+   `auto` unless the operator chose one that is also a caption language;
 2. one `{"line": …}` record per finalised line, oldest first;
 3. a progress record (`savedAt`, `durationMs`, `endedAt`) after each write;
 4. a `{"title": …}` record for each rename;
@@ -949,7 +953,10 @@ them is a cheap path that skips a step:
 4. **Stop and drain.** `stop_session` cancels capture and gives the providers a bounded window
    to hand over their last turn; `prepareClose` bounds the wait on that.
 5. **Finalize.** The in-flight turn is committed and the history's last write awaited, then text
-   that would be lost gets Save / Discard / Cancel. A save that fails keeps the app open.
+   that would be lost gets Save / Discard / Cancel. A save that fails keeps the app open. Local
+   transcription can be at work on a backlog all this time, and the question says how much is left:
+   Cancel lets it finish. Save drops it first (`resolveClose`), since a caption that came while the
+   dialog was open would be in no file; should one come all the same, the app stays open and asks.
 6. **Exit.** `confirm_close` stops the session again, so releasing the capture devices does not
    depend on the renderer having got that far, then calls `app.exit(0)`. Every way out reaches
    `RunEvent::Exit`, where `lifecycle::release_everything` gives back the rest: the system-wide
