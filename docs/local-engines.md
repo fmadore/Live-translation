@@ -234,8 +234,8 @@ writer overflow stop the source and report that its transcript may be incomplete
 not grow with the audio backlog.
 
 Recognition uses windows of up to roughly 10 seconds, one second of overlap and conservative
-silence endpointing. It produces finalised captions rather than speculative word-by-word interim
-captions. A final short window is padded for inference and its timestamps are clamped to the
+silence endpointing. A window is decoded into final captions once it is over; what is shown until
+then are [previews](#words-before-a-window-is-over). A final short window is padded for inference and its timestamps are clamped to the
 actual audio duration. Pauses keep the meeting's elapsed time, and each window's time is taken
 from the capture timestamp of the audio it starts in rather than counted in samples, so a
 capture clock running slightly fast or slow cannot drift caption times over a long meeting.
@@ -272,6 +272,37 @@ away instead of waiting for more. Normal Stop drains input and the final partial
 without the cloud pipeline’s five-second limit. An explicit discard token interrupts
 inference. Temporary audio is delete-on-close and cannot be recovered after the process exits;
 see [privacy](privacy.md).
+
+## Words before a window is over
+
+A caption that waits for the end of its window comes ten seconds or more after its first words. With
+**Show words as they are spoken**, on unless turned off, what there is of a live window is therefore
+decoded every second or two and shown, as the unfinished words of a cloud engine are
+([#391](https://github.com/fmadore/Live-translation/issues/391), `whisper/preview.rs`). A preview has
+the turn that the window's first caption will have, so that caption takes its place; when the window
+turns out to hold nothing, a final caption without text takes it back. The transcript and Zoom go by
+the final captions, which are decoded as they were without previews.
+
+- **What it costs.** Whisper encodes a frame of 30 seconds however little it is given. A preview is read
+  in about ten of them, as one segment, with a limit on its length and no second try at a doubtful text:
+  with Tiny and Base, a third of the time of a full window. In a trial on 20 beginnings of the
+  rehearsal recordings, 76 % of the first words were those of the full decoding with Tiny, and 92 % with
+  Base. whisper.cpp 1.8.3 would go on using the short frame to detect the language of the next window, so
+  `engine.rs` sets it back after each preview.
+- **When one is made.** Only when there is nothing else to read, at most once a second, and after a rest
+  twice as long as the last one took, so for a third of the time at most. One that takes more than two
+  seconds is given up, and no other is tried for 15 seconds, then 30, and so on up to five minutes: a
+  computer that is too slow for them needs its time for the windows. In the app's own process a preview
+  ends as soon as a window of the other source is waiting; a helper finishes the one it has begun.
+- **What it brings.** In the app on four x64 cores at 2.1 GHz, the first words of the rehearsal came 1.2
+  seconds after they were spoken with Cohere Nano and 1.5 with Tiny, or 3.6 and 4.1 with the language
+  detected. Without previews they came after 12 and 14.
+- **What is shown of it.** All that the latest reading says, but for the last word when the speaker is
+  still talking, since the end of the sound has often cut it. Words that two readings in a row agree on are
+  changed only once two agree on others. What has been captioned already is left out, and so are loops,
+  credits and what counts as silence.
+- **In which language.** The one chosen, or else that of the window before until three seconds have been
+  spoken. It is then detected, once for the window.
 
 ## Threads and other programs
 

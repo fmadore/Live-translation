@@ -225,6 +225,12 @@ impl Speech {
             .collect()
     }
 
+    /// Whether nobody was speaking any more at the end of the samples it was found in, `samples` of
+    /// them: not for a [`MARGIN`] at least.
+    pub fn ended(&self, samples: usize) -> bool {
+        self.window_end().is_none_or(|end| end < samples)
+    }
+
     /// Length of the joined audio in milliseconds.
     pub fn duration_ms(&self) -> u64 {
         to_ms(self.samples.len())

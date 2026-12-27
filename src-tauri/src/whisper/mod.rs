@@ -25,6 +25,7 @@ mod helper;
 mod language;
 pub mod models;
 mod pipeline;
+mod preview;
 mod prompt;
 pub(crate) mod reconcile;
 mod segment;

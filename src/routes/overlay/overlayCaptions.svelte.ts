@@ -21,7 +21,9 @@ import { captionBudget, clampOverlayWidth } from '#lib/appearance.js';
 import { TRACK_ORDER, trackLane, trackOf, trackOrigin } from '#lib/types.js';
 import type { Caption, Lane, Origin, StatusUpdate, Track } from '#lib/types.js';
 
-/** An in-progress line that stalls (no turn-complete arriving) clears after this. */
+/** An in-progress line that stalls (no turn-complete arriving) clears after this. A local model's
+ *  does not stall: its window of speech goes on, or the computer is too slow to read it again
+ *  before its end, so the line stays as long as a finished one. */
 const INTERIM_HOLD_MS = 3000;
 
 /** A speaker's previous turn and current turn are usually one continuous sentence, so in
@@ -109,7 +111,8 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 	 *  turn-complete ever arrives, the line has to disappear on its own. */
 	function scheduleExpiry(c: Caption) {
 		const track = trackOf(c.origin, c.lane);
-		const finished = inWindows.has(c.origin) ? Math.max(hold, LOCAL_HOLD_SECONDS) : hold;
+		const local = inWindows.has(c.origin);
+		const finished = local ? Math.max(hold, LOCAL_HOLD_SECONDS) : hold;
 		clearTimeout(timers[track]);
 		timers[track] = setTimeout(
 			() => {
@@ -118,7 +121,7 @@ export function createOverlayCaptions(initial: ReadingSettings) {
 				delete previous[track];
 				delete history[track];
 			},
-			c.final ? finished * 1000 : INTERIM_HOLD_MS
+			c.final || local ? finished * 1000 : INTERIM_HOLD_MS
 		);
 	}
 

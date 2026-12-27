@@ -86,6 +86,11 @@ These change the description and the feature lines as well as What's new.
   description, the fifteenth feature line and the captions of pictures 5 and 9.
 - **Captions on a second display** ([guide](caption-layout.md#captions-on-a-second-display)): a second
   overlay, off by default, with the same captions, or with one of two caption languages on each display.
+- **Offline words as they are spoken** ([guide](local-whisper.md#what-to-expect-of-the-captions)): with
+  Whisper or Cohere on the computer, words appear within a few seconds and are corrected as the
+  sentence goes on, where a caption used to come whole, ten seconds later or more. On by default, with a
+  switch under the model. It is the main thing the cloud engines had and the offline ones did not, so it
+  can lead What's new.
 - **Times in the transcript:** each paragraph shows when it began, and Word, Markdown and text can
   carry the times.
 - **DeepL** translates into 48 languages in place of 42, and follows a glossary and spoken terms kept
@@ -100,6 +105,8 @@ One sentence each, for What's new (1,500 characters, so choose) and for the rele
 **Captions**
 
 - Captions stay readable over a white slide: the backing is even behind every row.
+- Offline captions no longer fall far behind while another program, such as a video call, keeps the
+  processor busy.
 - On the stage, live captions use the width of the window, and two languages stand under one speaker.
 - With Mistral and OpenAI, a speaker who does not pause gets a new line every two or three sentences.
 - On Windows, the last words before a call goes quiet are captioned at once with Gemini, Mistral,

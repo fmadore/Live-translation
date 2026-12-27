@@ -105,8 +105,13 @@ engines on your computer as unavailable if they cannot run; cloud engines work a
 
 ## What to expect of the captions
 
-- **They come sentence by sentence**, up to about ten seconds after the words, and not word by word as
-  with most cloud engines.
+- **Words appear while they are spoken** *from 2.7.0*, and are corrected as the sentence goes on. The first
+  ones come within a second or two if you have chosen the spoken language, and after about four if the app
+  detects it, since it needs to hear three seconds first. The finished caption takes their place ten
+  seconds or more after its first words, and it is the one that the transcript and Zoom get. Up to 2.6.0,
+  nothing is shown before it. A computer that is too slow for this shows finished captions only. To have
+  only those, or to leave more of the processor to other programs, turn off **Show words as they are
+  spoken**, under the model.
 - **Silence and music are left out**, and so are most of the phrases that Whisper invents over noise.
   Some still get through: check a transcript before you share it.
 - **A room that alternates between two languages** is followed when the language is left to be detected.

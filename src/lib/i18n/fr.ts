@@ -76,7 +76,7 @@ export const fr: Messages = {
 		holdHint:
 			'Adapter à la fenêtre et Compact uniquement. La lecture stable conserve les sous-titres jusqu’à leur défilement ou l’arrêt de la session.',
 		holdLocal: (seconds: number) =>
-			`Au moins ${seconds} secondes avec un modèle sur cet ordinateur, qui écrit ses sous-titres toutes les 10 secondes environ.`,
+			`Au moins ${seconds} secondes avec un modèle sur cet ordinateur, dont les sous-titres peuvent arriver à 10 secondes d’intervalle.`,
 		pace: 'Actualisation des sous-titres',
 		immediate: 'Immédiate',
 		steady: 'Plus stable',
@@ -263,6 +263,9 @@ export const fr: Messages = {
 		cohereHint:
 			'Cohere Transcribe 2 connaît 14 langues : anglais, français, allemand, italien, espagnol, portugais, grec, néerlandais, polonais, chinois, japonais, coréen, vietnamien et arabe. Il fonctionne sur le processeur, plus vite que Whisper à précision égale, transcrit seulement et n’utilise pas les noms et termes.',
 		cohereEngine: 'Cohere',
+		previews: 'Afficher les mots au fil de la parole',
+		previewsNote:
+			'Les premiers mots s’affichent en quelques secondes et sont corrigés une fois la phrase terminée. Sinon, chaque sous-titre arrive entier et plus tard, et l’ordinateur a moins à faire.',
 		graphics: 'Utiliser le processeur graphique',
 		graphicsNote:
 			'Plus rapide si l’ordinateur en a un qui convient ; sinon, ou en cas d’échec, Whisper fonctionne sur le processeur.',

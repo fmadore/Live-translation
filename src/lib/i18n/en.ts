@@ -73,7 +73,7 @@ export const en = {
 		holdHint:
 			'Fit window and Compact only. Stable reading keeps captions until they scroll out or the session stops.',
 		holdLocal: (seconds: number) =>
-			`At least ${seconds} seconds with a model on this computer, which writes its captions about every 10 seconds.`,
+			`At least ${seconds} seconds with a model on this computer, whose captions can come 10 seconds apart.`,
 		pace: 'Caption updates',
 		immediate: 'Immediate',
 		steady: 'Steadier',
@@ -274,6 +274,10 @@ export const en = {
 			'Cohere Transcribe 2 knows 14 languages: English, French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese and Arabic. It runs on the processor, faster than Whisper for the same accuracy, transcribes only and does not use the names and terms.',
 		/** The local engine's name when a Cohere model runs it, where Whisper's would be. */
 		cohereEngine: 'Cohere',
+		/** The switch for showing a sentence while it is still being spoken, and the note under it. */
+		previews: 'Show words as they are spoken',
+		previewsNote:
+			'The first words appear within a few seconds and are corrected once the sentence is over. Off, each caption comes whole and later, and the computer has less to do.',
 		/** The switch for running Whisper on the graphics processor, and the note under it. */
 		graphics: 'Use the graphics processor',
 		graphicsNote:

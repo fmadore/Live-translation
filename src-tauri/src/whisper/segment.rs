@@ -40,6 +40,12 @@ pub struct Window {
     pub mid_speech: bool,
 }
 
+/// The beginning of a window that is still being spoken.
+pub struct SoFar<'a> {
+    pub samples: &'a [f32],
+    pub start_ms: u64,
+}
+
 /// Where nobody speaks in some samples, in order (`vad::Speech::pauses`).
 pub type FindPauses<'a> = &'a dyn Fn(&[f32]) -> Vec<Range<usize>>;
 
@@ -210,6 +216,14 @@ impl<'a> Segmenter<'a> {
             });
         }
         ready
+    }
+
+    /// What is held of the next window, once a second of it is new and not all of it silent.
+    pub fn so_far(&self) -> Option<SoFar<'_>> {
+        (self.speech && self.fresh >= RATE).then_some(SoFar {
+            samples: &self.samples,
+            start_ms: self.start_ms,
+        })
     }
 
     /// The first `heard` samples, as a window. The next one hears the last `again` of them as well,

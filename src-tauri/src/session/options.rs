@@ -328,17 +328,19 @@ mod tests {
     }
 
     #[test]
-    fn the_graphics_processor_is_on_unless_turned_off() {
-        assert!(local("whisper", "transcribe", "en").whisper_gpu);
+    fn the_graphics_processor_and_the_previews_are_on_unless_turned_off() {
+        let on = local("whisper", "transcribe", "en");
+        assert!(on.whisper_gpu && on.whisper_previews);
         let off: StartOptions = serde_json::from_value(serde_json::json!({
             "source": "microphone",
             "targetLanguage": "en",
             "provider": "whisper",
             "mode": "transcribe",
             "whisperGpu": false,
+            "whisperPreviews": false,
         }))
         .unwrap();
-        assert!(!off.whisper_gpu);
+        assert!(!off.whisper_gpu && !off.whisper_previews);
     }
 
     #[test]

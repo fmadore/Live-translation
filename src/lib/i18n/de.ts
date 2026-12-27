@@ -74,7 +74,7 @@ export const de: Messages = {
 		holdHint:
 			'Nur für „An Fenster anpassen“ und „Kompakt“. Der ruhige Lesemodus behält Untertitel, bis sie herausrollen oder die Sitzung endet.',
 		holdLocal: (seconds: number) =>
-			`Mindestens ${seconds} Sekunden mit einem Modell auf diesem Computer, das seine Untertitel etwa alle 10 Sekunden schreibt.`,
+			`Mindestens ${seconds} Sekunden mit einem Modell auf diesem Computer, dessen Untertitel bis zu 10 Sekunden auseinanderliegen können.`,
 		pace: 'Aktualisierung der Untertitel',
 		immediate: 'Sofort',
 		steady: 'Ruhiger',
@@ -259,6 +259,9 @@ export const de: Messages = {
 		cohereHint:
 			'Cohere Transcribe 2 kennt 14 Sprachen: Englisch, Französisch, Deutsch, Italienisch, Spanisch, Portugiesisch, Griechisch, Niederländisch, Polnisch, Chinesisch, Japanisch, Koreanisch, Vietnamesisch und Arabisch. Es läuft auf dem Prozessor, schneller als Whisper bei gleicher Genauigkeit, transkribiert nur und nutzt die Namen und Begriffe nicht.',
 		cohereEngine: 'Cohere',
+		previews: 'Wörter schon beim Sprechen anzeigen',
+		previewsNote:
+			'Die ersten Wörter erscheinen nach wenigen Sekunden und werden korrigiert, sobald der Satz zu Ende ist. Ausgeschaltet kommt jeder Untertitel ganz und später, und der Computer hat weniger zu tun.',
 		graphics: 'Grafikprozessor verwenden',
 		graphicsNote:
 			'Schneller, wenn der Computer einen geeigneten hat; sonst, oder wenn er versagt, läuft Whisper auf dem Prozessor.',

@@ -192,6 +192,7 @@ impl SessionBuilder<'_> {
                 translate: slot.engine.can_translate(),
                 glossary: session.options.glossary.clone(),
                 recording: session.options.recording.is_some(),
+                previews: session.options.whisper_previews,
                 origin: slot.origin,
                 input,
                 spool,

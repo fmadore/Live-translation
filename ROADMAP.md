@@ -46,6 +46,8 @@ package or a native speaker, kept distinct from unit and fixture tests. The
     on; a recording from a phone, one from Zoom and a two-hour one; its Word file opened in Word, in one
     language and in two; captions on a second display, with another scaling than the first, unplugged and
     plugged in again ([what to check](docs/release-checks.md)).
+  - *On Windows, a Snapdragon and an Intel or AMD PC:* offline words as they are spoken, with one source
+    and with two; offline captions during a Teams or Zoom call.
   - *On a Mac:* the same, with the sandboxed build for the file dialog; one application captured while
     others start and stop playing; two sources with Whisper on Metal, and their memory; the window
     loaded again during a session; the rows of the first caption after launch, and those of *Stable
@@ -296,10 +298,12 @@ glossaries, live corrections and offline text translation are not planned.
   whenever both sources are on screen; captions on attendees' phones over the LAN (F4) and local
   text translation (F8) were set aside in the
   [#187](https://github.com/fmadore/Live-translation/issues/187) triage.
-- Streaming local recognition ([#391](https://github.com/fmadore/Live-translation/issues/391)): NVIDIA's cache-aware streaming models (Nemotron Speech
-  Streaming, English; Nemotron 3.5 ASR Streaming, 15 languages with detection) and Parakeet TDT
-  v3 (25 languages) through sherpa-onnx, as OpenWhispr runs them, would give interim captions
-  offline, which Whisper's ten-second windows cannot. Lessons from their Windows packaging:
+- Streaming local recognition ([#391](https://github.com/fmadore/Live-translation/issues/391)): from
+  2.7.0 a model on the computer reads what is being said every second or two, and shows it before its
+  window is over ([how](docs/local-engines.md#words-before-a-window-is-over)). A model made for it would
+  need less work and fewer corrections. NVIDIA's cache-aware streaming models (Nemotron Speech Streaming,
+  English; Nemotron 3.5 ASR Streaming, 15 languages with detection) and Parakeet TDT v3 (25 languages) run
+  through sherpa-onnx in OpenWhispr. Lessons from their Windows packaging:
   rename the bundled ONNX Runtime and rewrite its importers, because Windows 11 ships an older
   `onnxruntime.dll` in System32 that some loader configurations pick first; and use sherpa's
   `-no-tts` archives, whose TTS builds link espeak-ng (GPL-3.0). whisper.cpp 1.9.0 added
@@ -308,8 +312,8 @@ glossaries, live corrections and offline text translation are not planned.
   which now runs Cohere Transcribe in its own helper, also runs Nemotron's streaming models and
   Parakeet: the trial measured Nemotron 3.5 ASR Streaming's words on screen within a second at
   Whisper Small's accuracy on clean speech
-  ([`experiments/cohere-transcribe`](experiments/cohere-transcribe/README.md)), so a live
-  preview line from the same helper is the likely next step. Research only.
+  ([`experiments/cohere-transcribe`](experiments/cohere-transcribe/README.md)), so a live line from the
+  same helper is the likely next step where the previews are not enough. Research only.
 - Cohere Transcribe on the graphics processor: the Cohere helper runs on the processor only, which
   holds Cohere 2B back on slower PCs. llama.cpp v1.2.0 (16 December 2026) runs Cohere Transcribe
   2.0 through its multimodal library

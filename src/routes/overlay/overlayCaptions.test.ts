@@ -93,6 +93,20 @@ describe('overlay captions', () => {
 		c.dispose();
 	});
 
+	it('keeps what a local model has heard so far until its caption comes, or nothing does', () => {
+		const c = createOverlayCaptions(fit);
+		c.status({ state: 'running', origin: 'system', engine: 'whisper' });
+		c.push(caption('system', 1, 'First', false));
+		vi.advanceTimersByTime(9000);
+		expect(c.lines[0]).toMatchObject({ text: 'First', interim: true });
+		c.push(caption('system', 1, 'First words.'));
+		expect(c.lines[0]).toMatchObject({ text: 'First words.', interim: false });
+		c.push(caption('system', 2, 'Thank', false));
+		c.push(caption('system', 2, ''));
+		expect(c.lines).toEqual([]);
+		c.dispose();
+	});
+
 	it('goes back to the chosen pause when a cloud engine takes a local source over', () => {
 		const c = createOverlayCaptions(fit);
 		c.status({ state: 'running', origin: 'system', engine: 'whisper' });

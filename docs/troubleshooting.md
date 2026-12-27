@@ -173,6 +173,8 @@ after **Stop** it finishes what is waiting, so let it. To be faster next time:
 - choose a smaller model: **Base** or **Tiny**, or **Cohere Nano** when it knows your language, which
   is much faster on the processor than Whisper models as accurate;
 - keep **Use the graphics processor** on;
+- turn off **Show words as they are spoken**, under the model: finished captions then have the processor
+  to themselves;
 - plug the laptop in, and close what else is working hard.
 
 ### The words are wrong

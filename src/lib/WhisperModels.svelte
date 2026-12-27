@@ -92,6 +92,13 @@
 			{$t.whisper.remove}
 		</ToolButton>
 	{/if}
+	<Preference
+		label={$t.whisper.previews}
+		note={$t.whisper.previewsNote}
+		checked={$options.whisperPreviews !== false}
+		disabled={locked}
+		onchange={(on) => ($options = { ...$options, whisperPreviews: on })}
+	/>
 	<!-- Cohere's helper decodes on the processor only, so the switch is Whisper's alone; it
 	     keeps its setting for when a Whisper model is chosen again. -->
 	{#if !cohere}

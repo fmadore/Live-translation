@@ -3,8 +3,8 @@
 //! helper to the processor.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
@@ -18,7 +18,7 @@ use whisper_rs::{WhisperContext, WhisperContextParameters, WhisperState};
 use super::engine::{self, RawSegment};
 use super::models::{self, ModelId, ModelLease, ModelManager, Stamp};
 use super::{cpu, helper, vad};
-use crate::sync::lock;
+use crate::sync::{lock, try_lock};
 
 /// How long an unused local model stays loaded between sessions before freeing its memory.
 pub const IDLE_UNLOAD: Duration = Duration::from_secs(180);
@@ -37,6 +37,8 @@ pub struct LoadedModel {
     /// wait and leave capture and the interface fighting for what is left; taking turns
     /// finishes both sooner. The graphics processor helper takes one window at a time anyway.
     inference: Mutex<Backend>,
+    /// How many windows are waiting for `inference`: a preview gives way to them.
+    waiting: AtomicUsize,
     pub(super) vad: Option<vad::Vad>,
     /// Held while a session is active so Settings cannot remove or re-download the file;
     /// released while parked in [`ModelCache`] between sessions.
@@ -98,11 +100,22 @@ enum Backend {
         worker: Box<helper::Worker>,
         program: PathBuf,
     },
+    /// A test's answers, in place of a model.
     #[cfg(test)]
-    Dummy,
+    Scripted(Script),
 }
 
+/// What a test's model makes of a window, or of the beginning of one.
+#[cfg(test)]
+pub(super) type Script = Box<dyn FnMut(&engine::Decode, &[f32]) -> Option<Decoded> + Send>;
+
 impl Backend {
+    /// Decodes nothing.
+    #[cfg(test)]
+    fn dummy() -> Self {
+        Self::Scripted(Box::new(|_, _| None))
+    }
+
     /// What `whisper-engine` says of this backend.
     fn engine(&self, gpu_failure: Option<String>) -> Engine {
         let (backend, device) = match self {
@@ -110,7 +123,7 @@ impl Backend {
             Self::Helper(worker) => ("vulkan", Some(worker.device.clone())),
             Self::Cohere { .. } => ("cpu", None),
             #[cfg(test)]
-            Self::Dummy => ("cpu", None),
+            Self::Scripted(_) => ("cpu", None),
         };
         Engine {
             backend,
@@ -341,6 +354,7 @@ pub(super) fn load_lease(
         stamp,
         engine: Mutex::new(backend.engine(gpu_failure)),
         inference: Mutex::new(backend),
+        waiting: AtomicUsize::new(0),
         vad: vad.and_then(vad::Vad::load),
         lease: Mutex::new(Some(lease)),
         engine_changed: AtomicBool::new(false),
@@ -375,6 +389,7 @@ pub(super) fn load_cohere(
         stamp,
         engine: Mutex::new(backend.engine(None)),
         inference: Mutex::new(backend),
+        waiting: AtomicUsize::new(0),
         vad: vad.and_then(vad::Vad::load),
         lease: Mutex::new(Some(lease)),
         engine_changed: AtomicBool::new(false),
@@ -418,13 +433,25 @@ impl LoadedModel {
     /// A model that decodes nothing, for the session's tests.
     #[cfg(test)]
     pub fn dummy(id: ModelId, lease: Option<ModelLease>) -> Arc<Self> {
+        Self::on(Backend::dummy(), id, lease)
+    }
+
+    /// A model that says what a test has it say.
+    #[cfg(test)]
+    pub(super) fn scripted(script: Script) -> Arc<Self> {
+        Self::on(Backend::Scripted(script), ModelId::default(), None)
+    }
+
+    #[cfg(test)]
+    fn on(backend: Backend, id: ModelId, lease: Option<ModelLease>) -> Arc<Self> {
         Arc::new(Self {
             id,
             graphics: false,
             no_gpu: false,
             stamp: Stamp::default(),
-            engine: Mutex::new(Backend::Dummy.engine(None)),
-            inference: Mutex::new(Backend::Dummy),
+            engine: Mutex::new(backend.engine(None)),
+            inference: Mutex::new(backend),
+            waiting: AtomicUsize::new(0),
             vad: None,
             lease: Mutex::new(lease),
             engine_changed: AtomicBool::new(false),
@@ -460,7 +487,7 @@ impl LoadedModel {
             Backend::InProcess { .. } => true,
             Backend::Helper(worker) | Backend::Cohere { worker, .. } => worker.is_alive(),
             #[cfg(test)]
-            Backend::Dummy => true,
+            Backend::Scripted(_) => true,
         }
     }
 
@@ -478,7 +505,7 @@ impl LoadedModel {
             Backend::Helper(worker) => format!("vulkan: {}", worker.device),
             Backend::Cohere { .. } => "cpu: cohere helper".to_owned(),
             #[cfg(test)]
-            Backend::Dummy => "test".to_owned(),
+            Backend::Scripted(_) => "test".to_owned(),
         }
     }
 
@@ -495,7 +522,7 @@ impl LoadedModel {
             // No prompt: Cohere takes neither a context nor a vocabulary.
             Backend::Cohere { .. } => 0,
             #[cfg(test)]
-            Backend::Dummy => 0,
+            Backend::Scripted(_) => 0,
         }
     }
 
@@ -513,7 +540,7 @@ impl LoadedModel {
             Backend::Helper(worker) => worker.tokenize(text),
             Backend::Cohere { .. } => None,
             #[cfg(test)]
-            Backend::Dummy => None,
+            Backend::Scripted(_) => None,
         }
     }
 
@@ -535,7 +562,11 @@ impl LoadedModel {
         samples: &[f32],
         abort: &CancellationToken,
     ) -> Result<Option<Decoded>> {
-        let mut backend = lock(&self.inference);
+        let mut backend = self.next_in_turn();
+        #[cfg(test)]
+        if let Backend::Scripted(script) = &mut *backend {
+            return Ok(script(decode, samples));
+        }
         if let Backend::Cohere { worker, program } = &mut *backend {
             return self.decode_cohere(worker, program, decode, samples, abort);
         }
@@ -583,6 +614,58 @@ impl LoadedModel {
         decode_here(context, state, threads, decode, samples, || {
             abort.is_cancelled()
         })
+    }
+
+    /// Decode what has been spoken so far of a window, to show it before the window is over
+    /// (`preview.rs`). `None` when it came to nothing: the model was not free, a window came to
+    /// wait for it, it took longer than `patience`, or it failed, in which case the window that
+    /// follows finds that out and acts on it.
+    pub(super) fn preview(
+        &self,
+        decode: &engine::Decode,
+        samples: &[f32],
+        patience: Duration,
+        abort: &CancellationToken,
+    ) -> Option<Decoded> {
+        let mut backend = try_lock(&self.inference)?;
+        let decoded = match &mut *backend {
+            Backend::InProcess {
+                context,
+                state,
+                threads,
+                ..
+            } => {
+                let began = Instant::now();
+                decode_here(context, state, threads, decode, samples, || {
+                    abort.is_cancelled()
+                        || self.waiting.load(Ordering::Relaxed) > 0
+                        || began.elapsed() > patience
+                })
+            }
+            // A helper answers every request it has begun on: to stop it is to end it.
+            Backend::Helper(worker) | Backend::Cohere { worker, .. } => worker
+                .decode(decode, samples, abort)
+                .map(|(segments, language)| Some(Decoded { segments, language })),
+            #[cfg(test)]
+            Backend::Scripted(script) => Ok(script(decode, samples)),
+        };
+        decoded.unwrap_or_else(|error| {
+            tracing::debug!("a preview failed: {error:#}");
+            None
+        })
+    }
+
+    /// Whether the model is not decoding, for either source.
+    pub(super) fn is_free(&self) -> bool {
+        try_lock(&self.inference).is_some()
+    }
+
+    /// `inference`, for a window, once the one before it is decoded.
+    fn next_in_turn(&self) -> MutexGuard<'_, Backend> {
+        self.waiting.fetch_add(1, Ordering::Relaxed);
+        let backend = lock(&self.inference);
+        self.waiting.fetch_sub(1, Ordering::Relaxed);
+        backend
     }
 }
 
@@ -722,6 +805,9 @@ mod tests {
 
     use super::super::tiny_model::tiny_model;
     use super::*;
+
+    /// More than a preview needs on a computer that is running every other test at once.
+    const LONG: Duration = Duration::from_secs(600);
 
     /// A backend as the move sees it, without a model.
     #[derive(Debug, PartialEq)]
@@ -880,6 +966,7 @@ mod tests {
             translate: true,
             threads: 2,
             prompt: vec![1_001, 1_002, 1_003],
+            ..Default::default()
         };
         let windows = [(microphone, tone(440.0)), (system, tone(2_500.0))];
         let read = |model: &LoadedModel, (decode, samples): &(engine::Decode, Vec<f32>)| {
@@ -907,6 +994,37 @@ mod tests {
         }
     }
 
+    /// whisper.cpp 1.8.3 keeps the shorter frame a preview is read in until it has detected the
+    /// language of the window after it. This model hears this tone as another in each.
+    #[test]
+    fn a_window_decodes_the_same_after_a_preview_of_it() {
+        let window = tone(700.0);
+        let kept = CancellationToken::new();
+        let decode = engine::Decode {
+            threads: 2,
+            ..Default::default()
+        };
+        let preview = engine::Decode {
+            preview: true,
+            ..decode.clone()
+        };
+        let read = |model: &LoadedModel| model.decode(&decode, &window, &kept).unwrap().unwrap();
+        let alone = read(&decoding_model());
+
+        let model = decoding_model();
+        let shown = model.preview(&preview, &window, LONG, &kept).unwrap();
+        assert_ne!(shown.language, alone.language);
+        assert_eq!(read(&model), alone);
+        // Nor is a preview read in the frame of the window before it.
+        assert_eq!(model.preview(&preview, &window, LONG, &kept), Some(shown));
+        let french = engine::Decode {
+            language: Some("fr".to_owned()),
+            ..preview
+        };
+        assert!(model.preview(&french, &window, LONG, &kept).is_some());
+        assert_eq!(read(&model), alone);
+    }
+
     /// Asked to stop at any point, whisper.cpp leaves the state as good as new.
     #[test]
     fn a_window_decodes_the_same_after_one_that_was_stopped() {
@@ -931,6 +1049,30 @@ mod tests {
             let again = engine::run(&mut state, &decode, 2, &window, || false).unwrap();
             assert_eq!(again, whole, "stopped when asked for the {last}th time");
         }
+    }
+
+    #[test]
+    fn a_preview_gives_way_to_a_window_and_is_not_made_while_one_is_decoded() {
+        let model = decoding_model();
+        let kept = CancellationToken::new();
+        let preview = engine::Decode {
+            threads: 2,
+            preview: true,
+            ..Default::default()
+        };
+        let window = tone(440.0);
+        assert!(model.is_free());
+        // The other source's window has come to wait for the model.
+        model.waiting.fetch_add(1, Ordering::Relaxed);
+        assert_eq!(model.preview(&preview, &window, LONG, &kept), None);
+        model.waiting.fetch_sub(1, Ordering::Relaxed);
+        assert!(model.preview(&preview, &window, LONG, &kept).is_some());
+
+        let decoding = model.next_in_turn();
+        assert_eq!(model.waiting.load(Ordering::Relaxed), 0);
+        assert!(!model.is_free());
+        assert_eq!(model.preview(&preview, &window, LONG, &kept), None);
+        drop(decoding);
     }
 
     /// The state weighs several times what a small model does: a parked model keeps only itself.
@@ -967,8 +1109,9 @@ mod tests {
                 .as_ref()
                 .is_some_and(|failure| says_no_gpu(&anyhow::anyhow!(failure.clone()))),
             stamp,
-            engine: Mutex::new(Backend::Dummy.engine(gpu_failure)),
-            inference: Mutex::new(Backend::Dummy),
+            engine: Mutex::new(Backend::dummy().engine(gpu_failure)),
+            inference: Mutex::new(Backend::dummy()),
+            waiting: AtomicUsize::new(0),
             vad: None,
             lease: Mutex::new(lease),
             engine_changed: AtomicBool::new(false),

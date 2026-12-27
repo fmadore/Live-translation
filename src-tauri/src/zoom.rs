@@ -335,7 +335,7 @@ fn interims_only_grow(provider: Provider) -> bool {
         | Provider::Mistral
         | Provider::Qwen => true,
         // Transcribe Live replaces its hypothesis; the demonstration rewrites its partial
-        // line; Whisper sends finals only.
+        // line; a local model reads what is being said again each time.
         // DeepL's tentative text is replaced by each update, so even the start of a turn that
         // begins with it can change.
         Provider::GeminiTranscribe

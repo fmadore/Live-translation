@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 use super::backend::*;
 use super::models::{self, ModelId, ModelManager};
 use super::pipeline::*;
-use super::segment::AtPauses;
+use super::segment::{AtPauses, Window};
 use super::spool::{Spool, TimedChunk};
 use super::*;
 use crate::errors::{AppError, id};
@@ -132,11 +132,17 @@ fn echo(
     emit: Emit<'_>,
     report: Report<'_>,
 ) -> Result<()> {
-    pump(spool, abort, live(10), |window| {
+    pump(spool, abort, live(10), |window: Window| {
         spool.complete(window.consumed, window.consumed_ms);
         if window.speech {
             let end_ms = window.start_ms + window.samples.len() as u64 / 16;
-            emit("words", window.start_ms, end_ms, 0);
+            emit(Said {
+                text: "words",
+                start_ms: window.start_ms,
+                end_ms,
+                turn: 0,
+                final_: true,
+            });
         }
         report();
         Ok(())
@@ -230,7 +236,7 @@ async fn a_local_replacement_continues_the_turn_ids() {
     drop(input);
     drive(pipeline, move |spool, abort, emit, report| {
         let mut reconciler = super::reconcile::Reconciler::continuing(turns);
-        pump(spool, abort, live(10), |window| {
+        pump(spool, abort, live(10), |window: Window| {
             spool.complete(window.consumed, window.consumed_ms);
             if window.speech {
                 let segment = super::reconcile::RawSegment {
@@ -242,7 +248,13 @@ async fn a_local_replacement_continues_the_turn_ids() {
                 };
                 let duration_ms = window.samples.len() as u64 / 16;
                 if let Some(line) = reconciler.accept(window.start_ms, duration_ms, &segment) {
-                    emit(&line.text, line.start_ms, line.end_ms, line.turn);
+                    emit(Said {
+                        text: &line.text,
+                        start_ms: line.start_ms,
+                        end_ms: line.end_ms,
+                        turn: line.turn,
+                        final_: true,
+                    });
                 }
             }
             report();
@@ -446,12 +458,17 @@ fn quiet_input_releases_held_speech_without_waiting_for_more_audio() {
     let (sent, windows) = std::sync::mpsc::channel();
     let reader = spool.clone();
     let worker = std::thread::spawn(move || {
-        pump(&reader, &CancellationToken::new(), live(100), |window| {
-            reader.complete(window.consumed, window.consumed_ms);
-            sent.send((window.start_ms, window.consumed, window.speech))
-                .unwrap();
-            Ok(())
-        })
+        pump(
+            &reader,
+            &CancellationToken::new(),
+            live(100),
+            |window: Window| {
+                reader.complete(window.consumed, window.consumed_ms);
+                sent.send((window.start_ms, window.consumed, window.speech))
+                    .unwrap();
+                Ok(())
+            },
+        )
     });
     // Input is still open, as during Pause: only going idle can release these two seconds.
     let window = windows.recv_timeout(Duration::from_secs(10)).unwrap();
@@ -474,11 +491,16 @@ fn a_backlog_is_worked_through_in_long_windows_then_normal_ones() {
     }
     spool.finish();
     let mut cuts = Vec::new();
-    pump(&spool, &CancellationToken::new(), live(5_000), |window| {
-        spool.complete(window.consumed, window.consumed_ms);
-        cuts.push((window.start_ms, window.samples.len()));
-        Ok(())
-    })
+    pump(
+        &spool,
+        &CancellationToken::new(),
+        live(5_000),
+        |window: Window| {
+            spool.complete(window.consumed, window.consumed_ms);
+            cuts.push((window.start_ms, window.samples.len()));
+            Ok(())
+        },
+    )
     .unwrap();
     // 40 s queued: one 28 s window, after which 13 s remain and 10 s windows resume.
     assert_eq!(
@@ -514,7 +536,7 @@ fn a_recording_is_read_to_its_end_in_long_windows() {
         &spool,
         &CancellationToken::new(),
         Pace::Recording(pauses),
-        |window| {
+        |window: Window| {
             spool.complete(window.consumed, window.consumed_ms);
             cuts.push((window.start_ms, window.samples.len() / 1600));
             Ok(())
@@ -540,7 +562,7 @@ fn nothing_that_holds_a_recording_up_ends_its_window_early() {
             &reader,
             &CancellationToken::new(),
             Pace::Recording(pauses),
-            |window| {
+            |window: Window| {
                 sent.send((window.start_ms, window.samples.len() / 1600))
                     .unwrap();
                 Ok(())
@@ -569,7 +591,7 @@ fn discarding_stops_the_pump_without_flushing() {
     let abort = CancellationToken::new();
     abort.cancel();
     let mut windows = 0;
-    pump(&spool, &abort, live(10), |_| {
+    pump(&spool, &abort, live(10), |_: Window| {
         windows += 1;
         Ok(())
     })
@@ -649,6 +671,12 @@ async fn local_whisper_smoke() {
     smoke(&placement, expected).await;
 }
 
+/// The English rehearsal.
+fn rehearsal() -> Vec<f32> {
+    let resources = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources");
+    crate::audio::fixture::load_fixture(&resources.join("fixtures/rehearsal-en.wav")).unwrap()
+}
+
 /// The same, through the Vulkan helper named by `WHISPER_VULKAN_HELPER` (built with
 /// `cargo build -p whisper-vulkan`). A software renderer is allowed, so CI's Linux lane runs
 /// it on Mesa's lavapipe with `GGML_VK_VISIBLE_DEVICES=0`: slow, but the whole path.
@@ -719,8 +747,7 @@ fn local_cohere_smoke() {
                 language,
                 translate: false,
                 glossary: &glossary,
-                recording: false,
-                turns: TurnCounter::default(),
+                ..Task::default()
             },
         );
         eprintln!("{fixture} {language:?} ({:.2?}): {text}", started.elapsed());
@@ -733,11 +760,11 @@ fn local_cohere_smoke() {
         language: Some("en"),
         translate: false,
         glossary: &[],
-        recording: false,
-        turns: TurnCounter::default(),
+        ..Task::default()
     };
     let text = decode_samples(&model, &silence, &task);
     assert!(text.trim().is_empty(), "silence: {text}");
+    words_are_shown_as_they_are_spoken(&model);
 }
 
 async fn smoke(placement: &Placement<'_>, expected_device: &str) {
@@ -797,8 +824,7 @@ async fn smoke(placement: &Placement<'_>, expected_device: &str) {
                 language,
                 translate,
                 glossary: terms,
-                recording: false,
-                turns: TurnCounter::default(),
+                ..Task::default()
             },
         );
         // The time is the one number CI can compare across instruction-set changes.
@@ -809,6 +835,65 @@ async fn smoke(placement: &Placement<'_>, expected_device: &str) {
         }
     }
     quiet_audio_with_a_prompt(&model, &glossary);
+    // A software renderer is slower than anyone speaks.
+    if !placement.allow_software {
+        words_are_shown_as_they_are_spoken(&model);
+    }
+}
+
+/// 16 kHz samples as a source delivers them: a tenth of a second at a time, in 16-bit PCM.
+fn as_spoken(samples: &[f32]) -> impl Iterator<Item = TimedChunk> {
+    (0..)
+        .step_by(100)
+        .zip(samples.chunks(1600))
+        .map(|(start_ms, chunk)| {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "the samples are 16-bit PCM over 32768, so this restores them exactly"
+            )]
+            let pcm = |sample: &f32| ((*sample * 32768.0) as i16).to_le_bytes();
+            TimedChunk {
+                start_ms,
+                pcm: chunk.iter().flat_map(pcm).collect(),
+            }
+        })
+}
+
+/// Speech as it comes: its words are shown while a window is being spoken, and the window's first
+/// caption takes their place.
+fn words_are_shown_as_they_are_spoken(model: &LoadedModel) {
+    let samples = rehearsal();
+    let spool = Spool::new().unwrap();
+    let started = std::time::Instant::now();
+    let mut said = Vec::new();
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            for chunk in as_spoken(&samples[..16_000 * 13]) {
+                let at = Duration::from_millis(chunk.start_ms);
+                std::thread::sleep(at.saturating_sub(started.elapsed()));
+                spool.push(&chunk).unwrap();
+            }
+            spool.finish();
+        });
+        let task = Task {
+            language: Some("en"),
+            previews: true,
+            ..Task::default()
+        };
+        let keep = |line: Said<'_>| {
+            let at = started.elapsed().as_secs_f32();
+            let kind = if line.final_ { "caption" } else { "preview" };
+            eprintln!("{at:5.1} s {kind} {}: {}", line.turn, line.text);
+            said.push((line.turn, line.final_, line.text.to_lowercase()));
+        };
+        transcribe(model, &task, &spool, &CancellationToken::new(), keep, || {}).unwrap();
+    });
+    let first_final = said.iter().position(|(_, last, _)| *last).unwrap();
+    assert!(first_final > 0, "nothing was shown before {said:?}");
+    let (turn, _, text) = &said[first_final - 1];
+    assert!(text.contains("rehearsal"), "{said:?}");
+    assert_eq!(*turn, said[first_final].0, "{said:?}");
+    assert!(said.last().is_some_and(|(_, last, _)| *last), "{said:?}");
 }
 
 /// The names-and-terms prompt over audio with little or no speech in it, where Whisper is
@@ -821,8 +906,7 @@ fn quiet_audio_with_a_prompt(model: &LoadedModel, glossary: &[String]) {
         language: Some("en"),
         translate: false,
         glossary,
-        recording: false,
-        turns: TurnCounter::default(),
+        ..Task::default()
     };
     let only_terms = |text: &str| {
         let words: Vec<String> = text.split_whitespace().map(reconcile::normalise).collect();
@@ -883,21 +967,8 @@ fn quiet_audio_with_a_prompt(model: &LoadedModel, glossary: &[String]) {
 /// source would, and return the captions joined.
 fn decode_samples(model: &LoadedModel, samples: &[f32], task: &Task<'_>) -> String {
     let spool = Spool::new().unwrap();
-    for (i, chunk) in samples.chunks(1600).enumerate() {
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "the samples are 16-bit PCM over 32768, so this restores them exactly"
-        )]
-        let pcm = chunk
-            .iter()
-            .flat_map(|s| ((*s * 32768.0) as i16).to_le_bytes())
-            .collect();
-        spool
-            .push(&TimedChunk {
-                start_ms: i as u64 * 100,
-                pcm,
-            })
-            .unwrap();
+    for chunk in as_spoken(samples) {
+        spool.push(&chunk).unwrap();
     }
     spool.finish();
     let mut text = String::new();
@@ -907,11 +978,11 @@ fn decode_samples(model: &LoadedModel, samples: &[f32], task: &Task<'_>) -> Stri
         task,
         &spool,
         &CancellationToken::new(),
-        |caption, start, end, _| {
-            assert!(start >= last_end && end >= start);
-            assert!(end <= samples.len() as u64 / 16);
-            last_end = end;
-            text.push_str(caption);
+        |said| {
+            assert!(said.start_ms >= last_end && said.end_ms >= said.start_ms);
+            assert!(said.end_ms <= samples.len() as u64 / 16);
+            last_end = said.end_ms;
+            text.push_str(said.text);
             text.push(' ');
         },
         || {},
