@@ -674,6 +674,7 @@ fn bundled_vad() -> PathBuf {
 async fn local_whisper_smoke() {
     let placement = Placement {
         metal: cfg!(target_os = "macos"),
+        npu_helper: None,
         helper: None,
         allow_software: false,
         abort: &CancellationToken::new(),
@@ -727,6 +728,7 @@ fn every_model_is_timed() {
         } else {
             let placement = Placement {
                 metal: false,
+                npu_helper: None,
                 helper: None,
                 allow_software: false,
                 abort: &abort,
@@ -756,11 +758,103 @@ async fn local_whisper_vulkan_smoke() {
     );
     let placement = Placement {
         metal: false,
+        npu_helper: None,
         helper: Some(&helper),
         allow_software: true,
         abort: &CancellationToken::new(),
     };
     smoke(&placement, "vulkan: ").await;
+}
+
+/// The same production pipeline through the Hexagon NPU helper named by `WHISPER_NPU_HELPER`
+/// (built with `cargo build -p whisper-npu`) and an unpacked NPU Tiny folder named by
+/// `WHISPER_NPU_TINY_DIR`, on a Snapdragon X laptop.
+#[tokio::test]
+#[ignore = "needs a Snapdragon Hexagon NPU and helper; run with --ignored local_whisper_npu_smoke"]
+async fn local_whisper_npu_smoke() {
+    let helper =
+        PathBuf::from(std::env::var_os("WHISPER_NPU_HELPER").expect("set WHISPER_NPU_HELPER"));
+    let npu_source =
+        PathBuf::from(std::env::var_os("WHISPER_NPU_TINY_DIR").expect("set WHISPER_NPU_TINY_DIR"));
+    let temp = tempfile::tempdir().unwrap();
+    // Non-ASCII on purpose: verifies QNN loading under accented and CJK Windows usernames.
+    let dir = temp.path().join("réunion-日本語");
+    std::fs::create_dir(&dir).unwrap();
+    let manager = ModelManager::default();
+    smoke_model(&manager, &dir).await;
+    let npu_target = dir.join(ModelId::Tiny.npu().unwrap().dir_name);
+    std::fs::create_dir(&npu_target).unwrap();
+    for (name, _) in ModelId::Tiny.npu().unwrap().files {
+        std::fs::copy(npu_source.join(name), npu_target.join(name)).unwrap();
+    }
+    let placement = Placement {
+        metal: false,
+        npu_helper: Some(&helper),
+        helper: None,
+        allow_software: false,
+        abort: &CancellationToken::new(),
+    };
+    let model = load_lease(
+        manager.lease(&dir, ModelId::Tiny).unwrap(),
+        Some(&bundled_vad()),
+        &placement,
+    )
+    .unwrap();
+    assert!(model.vad.is_some(), "speech detection did not load");
+    let device = model.device();
+    eprintln!("device: {device}");
+    assert!(device.starts_with("npu: "), "{device}");
+    assert_eq!(model.engine().backend, "npu");
+    let long: Vec<String> = (0..100).map(|i| format!("Université numéro {i}")).collect();
+    let prompt = glossary_prompt(&model, &long);
+    assert!(
+        prompt.len() >= 8 && prompt.len() < long.len(),
+        "prompt.len() = {}",
+        prompt.len()
+    );
+    let glossary = ["IWAC".to_string(), "Voxtral".to_string()];
+    for (fixture, language, translate, expected) in [
+        ("rehearsal-en.wav", None, false, "caption"),
+        ("rehearsal-fr.wav", Some("fr"), false, "public"),
+        ("rehearsal-fr.wav", None, true, "public"),
+    ] {
+        let samples = crate::audio::fixture::load_fixture(
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("resources/fixtures")
+                .join(fixture),
+        )
+        .unwrap();
+        let started = std::time::Instant::now();
+        let text = decode_samples(
+            &model,
+            &samples,
+            &Task {
+                language,
+                translate,
+                glossary: &glossary,
+                ..Task::default()
+            },
+        );
+        eprintln!(
+            "{fixture} {language:?} translate={translate} ({:.2?}): {text}",
+            started.elapsed()
+        );
+        assert!(text.to_lowercase().contains(expected), "{fixture}: {text}");
+    }
+    let silence = vec![0.0_f32; 16_000 * 25];
+    let text = decode_samples(
+        &model,
+        &silence,
+        &Task {
+            language: None,
+            translate: false,
+            glossary: &glossary,
+            ..Task::default()
+        },
+    );
+    assert!(text.trim().is_empty(), "silence: {text}");
+    the_test_of_the_computer_hears_what_was_said(&model);
+    words_are_shown_as_they_are_spoken(&model);
 }
 
 /// A Cohere model through the Cohere helper and the production spool, segmentation, speech

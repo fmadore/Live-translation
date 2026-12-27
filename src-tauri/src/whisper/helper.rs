@@ -1,10 +1,10 @@
-//! The local helper programs (`whisper-vulkan` on the graphics processor and `transcribe-helper`
-//! for Cohere Transcribe 2 on the processor), seen from the app: started when a session begins,
-//! sent each window over the framed `helper_common::protocol` stream, and stopped with the
-//! session. Every way a helper can fail — it cannot start (for example, no Vulkan loader on the
-//! PC), it finds no usable graphics processor, it stops answering, it dies — comes back here as an
-//! error; for Whisper on Vulkan the caller falls back to the processor, and for Cohere it retries
-//! once on a fresh helper.
+//! The local helper programs (`whisper-vulkan` on the graphics processor, `whisper-npu` on a
+//! Qualcomm Hexagon NPU, and `transcribe-helper` for Cohere Transcribe 2 on the processor), seen
+//! from the app: started when a session begins, sent each window over the framed
+//! `helper_common::protocol` stream, and stopped with the session. Every way a helper can fail —
+//! it cannot start (for example, no Vulkan loader on the PC), it finds no usable device, it stops
+//! answering, it dies — comes back here as an error; for Whisper on Vulkan or NPU the caller falls
+//! back to the processor, and for Cohere it retries once on a fresh helper.
 
 use std::collections::VecDeque;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -67,6 +67,13 @@ const VULKAN_HELPER: Helper = Helper {
     retry_failed_window: true,
 };
 
+const NPU_HELPER: Helper = Helper {
+    label: "NPU helper",
+    thread_prefix: "whisper-npu",
+    timeouts: TIMEOUTS,
+    retry_failed_window: true,
+};
+
 const COHERE_HELPER: Helper = Helper {
     label: "Cohere helper",
     thread_prefix: "transcribe-helper",
@@ -107,6 +114,61 @@ pub fn cohere_helper_path() -> Option<PathBuf> {
     let name = format!("transcribe-helper{}", std::env::consts::EXE_SUFFIX);
     let path = std::env::current_exe().ok()?.with_file_name(name);
     path.is_file().then_some(path)
+}
+
+/// The Hexagon NPU helper (`whisper-npu.exe`) beside the app's executable on Windows ARM64,
+/// where the ARM64 MSIX puts it. `None` on other systems and architectures.
+pub fn npu_helper_path() -> Option<PathBuf> {
+    if !(cfg!(windows) && cfg!(target_arch = "aarch64")) {
+        return None;
+    }
+    let name = format!("whisper-npu{}", std::env::consts::EXE_SUFFIX);
+    let path = std::env::current_exe().ok()?.with_file_name(name);
+    path.is_file().then_some(path)
+}
+
+/// Whether this computer has both the `whisper-npu` helper beside the app and a usable Qualcomm
+/// Hexagon NPU. Checked once per app run via `whisper-npu --probe` (about 200 ms on Snapdragon;
+/// instant `false` when the helper is absent). Call from a blocking thread, not an async worker.
+pub fn npu_available() -> bool {
+    static AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *AVAILABLE.get_or_init(|| {
+        let Some(program) = npu_helper_path() else {
+            return false;
+        };
+        probe_npu(&program)
+    })
+}
+
+fn probe_npu(program: &Path) -> bool {
+    let mut command = Command::new(program);
+    command
+        .arg("--probe")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+    let Ok(mut child) = command.spawn() else {
+        return false;
+    };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
+            }
+        }
+    }
 }
 
 /// One request on its way to the helper: its JSON frame, and a window's samples, which are
@@ -162,7 +224,40 @@ impl Worker {
         allow_software: bool,
         abort: &CancellationToken,
     ) -> Result<Self> {
-        Self::spawn(program, lease, allow_software, abort, VULKAN_HELPER)
+        Self::spawn_load(
+            program,
+            &Request::Load {
+                path: lease.path.clone(),
+                bytes: lease.id().bytes(),
+                sha256: lease.id().sha256().to_owned(),
+                allow_software,
+            },
+            abort,
+            VULKAN_HELPER,
+        )
+    }
+
+    /// Start the Hexagon NPU helper (`whisper-npu`) and load the precompiled ONNX/QNN model in
+    /// `model_dir` (verified against `bytes` and `sha256`).
+    pub fn start_npu(
+        program: &Path,
+        model_dir: &Path,
+        bytes: u64,
+        sha256: &str,
+        allow_software: bool,
+        abort: &CancellationToken,
+    ) -> Result<Self> {
+        Self::spawn_load(
+            program,
+            &Request::Load {
+                path: model_dir.to_owned(),
+                bytes,
+                sha256: sha256.to_owned(),
+                allow_software,
+            },
+            abort,
+            NPU_HELPER,
+        )
     }
 
     /// Start the Cohere helper, which speaks the same protocol, and load the leased model on
@@ -172,13 +267,22 @@ impl Worker {
         lease: &ModelLease,
         abort: &CancellationToken,
     ) -> Result<Self> {
-        Self::spawn(program, lease, false, abort, COHERE_HELPER)
+        Self::spawn_load(
+            program,
+            &Request::Load {
+                path: lease.path.clone(),
+                bytes: lease.id().bytes(),
+                sha256: lease.id().sha256().to_owned(),
+                allow_software: false,
+            },
+            abort,
+            COHERE_HELPER,
+        )
     }
 
-    fn spawn(
+    fn spawn_load(
         program: &Path,
-        lease: &ModelLease,
-        allow_software: bool,
+        load_request: &Request,
         abort: &CancellationToken,
         helper: Helper,
     ) -> Result<Self> {
@@ -212,15 +316,7 @@ impl Worker {
                 }
             };
         let mut worker = Self::attach(Some(child), stdin, stdout, stderr, helper, helper.timeouts)?;
-        worker.load(
-            &Request::Load {
-                path: lease.path.clone(),
-                bytes: lease.id().bytes(),
-                sha256: lease.id().sha256().to_owned(),
-                allow_software,
-            },
-            abort,
-        )?;
+        worker.load(load_request, abort)?;
         Ok(worker)
     }
 
@@ -774,7 +870,7 @@ fn cause(lines: &[String]) -> Option<&str> {
 /// word before it stopped.
 fn specific(lines: &[String]) -> Option<&str> {
     const LOAD_EXCEPTION: &str = "exception during model load: ";
-    const HELPERS: [&str; 2] = ["whisper-vulkan: ", "transcribe-helper: "];
+    const HELPERS: [&str; 3] = ["whisper-vulkan: ", "whisper-npu: ", "transcribe-helper: "];
     let find = |test: &dyn Fn(&str) -> Option<usize>| {
         lines
             .iter()
@@ -791,6 +887,20 @@ fn specific(lines: &[String]) -> Option<&str> {
         })
     })
     .or_else(|| find(&|line| line.find("vk::").filter(|_| line.contains(": Error"))))
+    .or_else(|| {
+        find(&|line| {
+            line.find("[E:onnxruntime:")
+                .and_then(|at| line[at..].find("] ").map(|end| at + end + 2))
+                .filter(|&at| !line[at..].trim().is_empty())
+        })
+    })
+    .or_else(|| {
+        find(&|line| {
+            line.find("<E>")
+                .map(|at| at + 3)
+                .filter(|&at| !line[at..].trim().is_empty())
+        })
+    })
     .or_else(|| {
         find(&|line| {
             HELPERS.iter().find_map(|prefix| {
@@ -949,6 +1059,20 @@ mod tests {
         assert_eq!(
             cause(&log),
             Some("vk::Device::createBuffer: ErrorOutOfDeviceMemory")
+        );
+        let ort_log = lines(concat!(
+            "2026-12-27 19:53:28.901 [E:onnxruntime:, qnn_execution_provider.cc:120] ",
+            "Failed to initialize QNN HTP backend\n",
+            "whisper-npu: Could not load NPU encoder\n",
+        ));
+        assert_eq!(
+            cause(&ort_log),
+            Some("Failed to initialize QNN HTP backend")
+        );
+        let npu_log = lines("whisper-npu: No usable graphics processor (QNN devices found: [])\n");
+        assert_eq!(
+            cause(&npu_log),
+            Some("No usable graphics processor (QNN devices found: [])")
         );
         assert_eq!(
             cause(&lines(

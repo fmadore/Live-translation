@@ -25,7 +25,7 @@ crate-type = ["rlib"]
 # never be linked beside whisper.cpp's. Commands run here without `-p` or `--workspace` build the
 # app alone.
 [workspace]
-members = ["helper-common", "whisper-vulkan", "transcribe-helper"]
+members = ["helper-common", "whisper-vulkan", "whisper-npu", "transcribe-helper"]
 
 [build-dependencies]
 tauri-build = { version = "2.8.0", features = [] }
@@ -86,8 +86,10 @@ whisper-rs-sys = "=0.15.0"
 # model downloads follow the Windows proxy setting that university networks often require.
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
 sha2 = "0.11"
-# The checksums inside a Word export (`src/word.rs`). Tauri compiles it already, for its icons.
+# The checksums inside a Word export (`src/word.rs`) and NPU model ZIP extraction
+# (`src/whisper/zip.rs`). Tauri compiles both crates already.
 crc32fast = "1.5"
+flate2 = "1.1"
 fs4 = "1.1.1"
 tempfile = "3"
 tracing = "0.1"

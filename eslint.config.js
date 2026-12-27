@@ -24,7 +24,7 @@ export default defineConfig(
 			// Agent worktrees: whole checkouts of this repo, linted in their own right. ESLint does
 			// not read git's excludes, so without this it would lint them against this tsconfig.
 			'.claude/',
-			// Standalone Rust/Python experiments (may hold `.venv/` or `target/` locally).
+			// Local experiment workspaces (.venv, target/, cache/).
 			'experiments/'
 		]
 	},
@@ -58,7 +58,8 @@ export default defineConfig(
 						// A script that a test imports is in tsconfig.json's project already.
 						'scripts/!(rerun-starved-jobs).mjs'
 					],
-					defaultProject: 'tsconfig.json'
+					defaultProject: 'tsconfig.json',
+					maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16
 				},
 				tsconfigRootDir: import.meta.dirname,
 				extraFileExtensions: ['.svelte']

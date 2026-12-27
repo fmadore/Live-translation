@@ -36,6 +36,7 @@ mod tests;
 #[cfg(test)]
 mod tiny_model;
 pub(crate) mod vad;
+mod zip;
 
 use anyhow::{Result, ensure};
 

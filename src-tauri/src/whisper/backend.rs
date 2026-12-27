@@ -51,18 +51,18 @@ pub struct LoadedModel {
 }
 
 /// Where a session's windows are decoded, reported on `whisper-engine` as each source starts
-/// and again if the graphics processor fails, so the operator can see it rather than find it in
-/// a log the installed app does not write.
+/// and again if the graphics processor or NPU fails, so the operator can see it rather than find
+/// it in a log the installed app does not write.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Engine {
-    /// `cpu`, `metal` or `vulkan`.
+    /// `cpu`, `metal`, `vulkan` or `npu`.
     pub backend: &'static str,
-    /// The graphics processor, as its driver names it: with `vulkan` only.
+    /// The graphics processor or NPU, as its driver names it: with `vulkan` and `npu`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device: Option<String>,
-    /// Why the graphics processor the operator left switched on is not in use: technical text
-    /// from the driver or the helper, shown as it is under the interface's own sentence.
+    /// Why the graphics processor or NPU the operator left switched on is not in use: technical
+    /// text from the driver or the helper, shown as it is under the interface's own sentence.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gpu_failure: Option<String>,
 }
@@ -92,8 +92,13 @@ enum Backend {
         threads: Option<Threads>,
         device: &'static str,
     },
-    /// The Vulkan helper, on the graphics processor it chose.
-    Helper(Box<helper::Worker>),
+    /// A hardware-accelerator helper (`whisper-vulkan` on a graphics processor, or `whisper-npu`
+    /// on a Qualcomm Hexagon NPU).
+    Helper {
+        worker: Box<helper::Worker>,
+        /// `"vulkan"` or `"npu"`.
+        kind: &'static str,
+    },
     /// The Cohere helper, on the processor: a Cohere model's only engine, so it has no fallback.
     /// `program` is kept to start it again, once for each window it fails on.
     Cohere {
@@ -120,7 +125,7 @@ impl Backend {
     fn engine(&self, gpu_failure: Option<String>) -> Engine {
         let (backend, device) = match self {
             Self::InProcess { device, .. } => (*device, None),
-            Self::Helper(worker) => ("vulkan", Some(worker.device.clone())),
+            Self::Helper { worker, kind } => (*kind, Some(worker.device.clone())),
             Self::Cohere { .. } => ("cpu", None),
             #[cfg(test)]
             Self::Scripted(_) => ("cpu", None),
@@ -251,7 +256,9 @@ impl ModelCache {
 pub(super) struct Placement<'a> {
     /// Metal, in this process (macOS).
     pub(super) metal: bool,
-    /// The Vulkan helper to try first (Windows and Linux).
+    /// The Hexagon NPU helper to try first (Windows ARM64 when NPU model files are installed).
+    pub(super) npu_helper: Option<&'a Path>,
+    /// The Vulkan helper to try (Windows and Linux).
     pub(super) helper: Option<&'a Path>,
     /// Let the helper choose a software renderer: the tests' only graphics processor.
     pub(super) allow_software: bool,
@@ -260,8 +267,9 @@ pub(super) struct Placement<'a> {
     pub(super) abort: &'a CancellationToken,
 }
 
-/// Load `id` for a session. `graphics` is the operator's choice to use the graphics processor
-/// where there is one; `abort`, the session's discard token, ends a load stuck in the helper.
+/// Load `id` for a session. `graphics` is the operator's choice to use the graphics processor or
+/// Hexagon NPU where there is one; `abort`, the session's discard token, ends a load stuck in the
+/// helper.
 pub fn load(
     app: &AppHandle,
     id: ModelId,
@@ -271,13 +279,18 @@ pub fn load(
     let lease = app
         .state::<ModelManager>()
         .lease(&models::directory(app)?, id)?;
+    let npu_helper = if !id.is_cohere() && graphics && lease.npu_dir().is_some() {
+        helper::npu_helper_path()
+    } else {
+        None
+    };
     let helper = if id.is_cohere() {
         None
     } else {
         graphics.then(helper::helper_path).flatten()
     };
     let metal = !id.is_cohere() && graphics && cfg!(target_os = "macos");
-    let effective_graphics = metal || helper.is_some();
+    let effective_graphics = metal || npu_helper.is_some() || helper.is_some();
     let stamp = lease.stamp()?;
     if let Some(cache) = app.try_state::<ModelCache>()
         && let Some(cached) = cache.take_matching(id, effective_graphics, stamp)
@@ -296,6 +309,7 @@ pub fn load(
         vad_path(app).as_deref(),
         &Placement {
             metal,
+            npu_helper: npu_helper.as_deref(),
             helper: helper.as_deref(),
             allow_software: false,
             abort,
@@ -320,36 +334,76 @@ pub(super) fn load_lease(
     cpu::ensure_supported()?;
     let mut gpu_failure = None;
     let mut no_gpu = false;
-    let helper = placement.helper.and_then(|program| {
+    let mut accelerated: Option<(&'static str, helper::Worker)> = None;
+
+    // On Windows ARM64 with NPU model files installed, try the Hexagon NPU helper first.
+    let mut npu_failed_hard = false;
+    if let Some(program) = placement.npu_helper
+        && let Some(spec) = lease.id().npu()
+        && let Some(npu_dir) = lease.npu_dir()
+    {
+        match helper::Worker::start_npu(
+            program,
+            &npu_dir,
+            spec.unpacked_bytes,
+            spec.manifest_sha256,
+            placement.allow_software,
+            placement.abort,
+        ) {
+            Ok(worker) => {
+                accelerated = Some(("npu", worker));
+            }
+            Err(error) => {
+                tracing::info!("Whisper NPU helper not used: {error:#}");
+                gpu_failure = Some(failure_text(&error));
+                no_gpu = says_no_gpu(&error);
+                // If an NPU was present and failed, keep its error instead of letting Vulkan
+                // overwrite it with an Adreno rejection.
+                npu_failed_hard = !no_gpu;
+            }
+        }
+    }
+
+    if accelerated.is_none()
+        && !npu_failed_hard
+        && !placement.abort.is_cancelled()
+        && let Some(program) = placement.helper
+    {
         // The helper checks the file against the pinned digest before it loads it: once it
         // has, a fallback to the processor later in the session need not hash it again.
         let before = lease.stamp().ok();
-        helper::Worker::start(program, &lease, placement.allow_software, placement.abort)
-            .inspect(|_| {
+        match helper::Worker::start(program, &lease, placement.allow_software, placement.abort) {
+            Ok(worker) => {
                 if let Some(before) = before {
                     lease.verified(before);
                 }
-            })
-            .inspect_err(|error| {
+                gpu_failure = None;
+                no_gpu = false;
+                accelerated = Some(("vulkan", worker));
+            }
+            Err(error) => {
                 tracing::info!("Whisper stays on the processor: {error:#}");
-                gpu_failure = Some(failure_text(error));
-                no_gpu = says_no_gpu(error);
-            })
-            .ok()
-    });
+                gpu_failure = Some(failure_text(&error));
+                no_gpu = says_no_gpu(&error);
+            }
+        }
+    }
     ensure!(
         !placement.abort.is_cancelled(),
         "Model loading was cancelled"
     );
-    let backend = match helper {
-        Some(worker) => Backend::Helper(Box::new(worker)),
+    let backend = match accelerated {
+        Some((kind, worker)) => Backend::Helper {
+            worker: Box::new(worker),
+            kind,
+        },
         None => in_process(&lease, placement.metal)?,
     };
     let stamp = lease.stamp()?;
     let id = lease.id();
     let model = LoadedModel {
         id,
-        graphics: placement.metal || placement.helper.is_some(),
+        graphics: placement.metal || placement.npu_helper.is_some() || placement.helper.is_some(),
         no_gpu,
         stamp,
         engine: Mutex::new(backend.engine(gpu_failure)),
@@ -485,7 +539,7 @@ impl LoadedModel {
         }
         match &mut *lock(&self.inference) {
             Backend::InProcess { .. } => true,
-            Backend::Helper(worker) | Backend::Cohere { worker, .. } => worker.is_alive(),
+            Backend::Helper { worker, .. } | Backend::Cohere { worker, .. } => worker.is_alive(),
             #[cfg(test)]
             Backend::Scripted(_) => true,
         }
@@ -498,11 +552,11 @@ impl LoadedModel {
             && self.is_healthy_for_cache()
     }
 
-    /// Where the model runs now: `cpu`, `metal`, or the graphics processor the helper chose.
+    /// Where the model runs now: `cpu`, `metal`, `vulkan: <device>`, or `npu: <device>`.
     pub fn device(&self) -> String {
         match &*lock(&self.inference) {
             Backend::InProcess { device, .. } => (*device).to_owned(),
-            Backend::Helper(worker) => format!("vulkan: {}", worker.device),
+            Backend::Helper { worker, kind } => format!("{kind}: {}", worker.device),
             Backend::Cohere { .. } => "cpu: cohere helper".to_owned(),
             #[cfg(test)]
             Backend::Scripted(_) => "test".to_owned(),
@@ -518,7 +572,7 @@ impl LoadedModel {
     pub(super) fn text_context(&self) -> i32 {
         match &*lock(&self.inference) {
             Backend::InProcess { context, .. } => context.n_text_ctx(),
-            Backend::Helper(worker) => worker.text_context,
+            Backend::Helper { worker, .. } => worker.text_context,
             // No prompt: Cohere takes neither a context nor a vocabulary.
             Backend::Cohere { .. } => 0,
             #[cfg(test)]
@@ -537,7 +591,7 @@ impl LoadedModel {
             // whisper-rs mishandles whisper.cpp's "needs more room" answer, so it must never
             // get one.
             Backend::InProcess { context, .. } => context.tokenize(text, text.len() + 1).ok(),
-            Backend::Helper(worker) => worker.tokenize(text),
+            Backend::Helper { worker, .. } => worker.tokenize(text),
             Backend::Cohere { .. } => None,
             #[cfg(test)]
             Backend::Scripted(_) => None,
@@ -570,7 +624,7 @@ impl LoadedModel {
         if let Backend::Cohere { worker, program } = &mut *backend {
             return self.decode_cohere(worker, program, decode, samples, abort);
         }
-        if let Backend::Helper(worker) = &mut *backend {
+        if let Backend::Helper { worker, .. } = &mut *backend {
             match judge(worker.decode(decode, samples, abort), abort) {
                 HelperVerdict::Decoded((segments, language)) => {
                     return Ok(Some(Decoded { segments, language }));
@@ -578,7 +632,7 @@ impl LoadedModel {
                 HelperVerdict::Discarded => return Ok(None),
                 HelperVerdict::FallBack(error) => {
                     tracing::warn!(
-                        "Whisper's graphics processor failed; carrying on on the processor: {error:#}"
+                        "Whisper's accelerator helper failed; carrying on on the processor: {error:#}"
                     );
                     move_to_processor(
                         &mut *backend,
@@ -586,7 +640,7 @@ impl LoadedModel {
                         &self.engine,
                         &self.engine_changed,
                         |backend| {
-                            if let Backend::Helper(worker) = backend {
+                            if let Backend::Helper { worker, .. } = backend {
                                 worker.end();
                             }
                         },
@@ -643,7 +697,7 @@ impl LoadedModel {
                 })
             }
             // A helper answers every request it has begun on: to stop it is to end it.
-            Backend::Helper(worker) | Backend::Cohere { worker, .. } => worker
+            Backend::Helper { worker, .. } | Backend::Cohere { worker, .. } => worker
                 .decode(decode, samples, abort)
                 .map(|(segments, language)| Some(Decoded { segments, language })),
             #[cfg(test)]

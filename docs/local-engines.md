@@ -192,7 +192,8 @@ device too (`Whisper model loaded device=…`).
   card (NVIDIA, AMD Radeon RX or Pro, Intel Arc A or B) before integrated graphics, Microsoft's
   Direct3D 12 layer last; never a software renderer, a device under 2 GiB, or Snapdragon's
   Adreno, where Vulkan computed wrong answers that end normally, so no fallback would catch
-  them. Snapdragon PCs therefore stay on the processor.
+  them. Snapdragon X laptops instead use the [Hexagon NPU helper](#hexagon-npu) for Whisper Tiny,
+  Base and Small, and stay on the processor for Large v3 Turbo and Cohere.
 - **When it fails.** A helper that cannot start (no Vulkan loader), finds no usable device or
   cannot load the model leaves the session on the processor from the start. One that fails or
   stops answering later (out of graphics memory, a driver fault; a minute without an answer,
@@ -221,6 +222,58 @@ device too (`Whisper model loaded device=…`).
   and SHA-256 again before whisper.cpp sees it, as the app does.
 - **Speed is not measured yet.** GitHub's runners have no graphics processor. Before an event,
   try the room's own speech on the event's computer, with the switch on and off.
+
+## Hexagon NPU
+
+On Windows ARM64 laptops with a Qualcomm Hexagon NPU (Snapdragon X series), Whisper Tiny, Base
+and Small can run in `whisper-npu.exe` (`src-tauri/whisper-npu/`), a separate helper program that
+speaks the same framed `helper_common::protocol` stream as `whisper-vulkan` and uses the same
+**Use the graphics processor** switch. Large v3 Turbo has no Qualcomm NPU export and stays on the
+processor, as do Cohere's models.
+
+- **Dynamic ONNX Runtime + QNN loading.** `whisper-npu` loads `onnxruntime.dll` (1.30.0) and
+  `onnxruntime_providers_qnn.dll` (2.7.0) dynamically at runtime from `npu-runtime/` beside the
+  executable (or `WHISPER_NPU_RUNTIME_DIR` for tests) through `libloading`, targeting ONNX
+  Runtime's C API v22+. Building and unit-testing the crate requires no native SDK, so every CI
+  lane compiles, lints and tests it. Telemetry is disabled before any session starts
+  (`ORT_DISABLE_TELEMETRY=1` and `DisableTelemetryEvents`), and CPU execution fallback is disabled
+  (`session.disable_cpu_ep_fallback = "1"`) so a missing or failing NPU always returns an error
+  and lets the app fall back cleanly to in-process `whisper.cpp` on the processor.
+- **Unicode paths.** `whisper-npu.exe` embeds a Windows UTF-8 `activeCodePage` manifest and enters
+  the model directory via Unicode-aware `set_current_dir` (restored immediately after
+  `CreateSession`) so ONNX Runtime's QNN EpContext loader opens pure-ASCII relative filenames
+  (`encoder.onnx`, `decoder.onnx`) and works under accented or CJK Windows usernames.
+- **Precompiled models and verification.** On Snapdragon machines where `whisper-npu --probe`
+  reports a Hexagon NPU, downloading Tiny, Base or Small fetches both the GGML file (used for
+  **Test this computer**'s processor pass and mid-session CPU fallback) and Qualcomm AI Hub's
+  pinned precompiled v0.70.0 archive (`qaihub-public-assets.s3.us-west-2.amazonaws.com`, Apache
+  2.0, verified by SHA-256). The app unpacks only `encoder.onnx`, `encoder.bin`, `decoder.onnx`
+  and `decoder.bin` into `whisper-models/npu-<size>/` via its pure-Rust streaming ZIP reader
+  (`whisper/zip.rs`), verifies their sizes and 4-file domain-separated manifest SHA-256, and
+  deletes the zip archive. `whisper-npu` stream-verifies the same 4-file manifest before loading
+  any model. Upgraded installations that already have the GGML file stay usable offline and show
+  a **Download NPU files** button beside **Remove model**.
+- **Decoding parity.** `whisper-npu` computes the 80-band Slaney log-mel spectrogram with
+  `rustfft`, embeds the compressed `multilingual.tiktoken` BPE vocabulary (MIT, ~370 KiB) for
+  prompt tokenisation and UTF-8 decoding, and runs greedy decoding inside Qualcomm's 200-token
+  context (`text_context = 108`, up to 53 prompt tokens) with language detection, English
+  translation, OpenAI Whisper timestamp grammar rules, per-window no-speech probability,
+  per-segment mean log-probability, and bounded single-segment previews.
+- **Measured on Snapdragon X Elite.** In `local_whisper_npu_smoke` on a 12-core Snapdragon X Elite
+  (`X1E80100`, Hexagon NPU driver `30.0.225.10000`), Tiny decoded the 20.8 s English rehearsal in
+  0.74 s (28× real time) with live previews starting at 1.0 s; 10-second windows take ~0.26–0.28 s
+  on Tiny, ~0.36–0.41 s on Base (`sustained_high_performance`), and ~0.73–0.83 s on Small, with
+  zero errors on English and French on Small.
+- **Licensing.** ONNX Runtime (`1.30.0`) and the ONNX Runtime QNN execution provider wrapper
+  (`2.7.0`) are MIT-licensed, and the optional Qualcomm AI Hub precompiled Whisper archives are
+  Apache 2.0. The Qualcomm QNN HTP runtime libraries (`QnnHtp.dll`, `QnnSystem.dll`,
+  `QnnHtpV73Stub.dll`, `libQnnHtpV73Skel.so`, `libqnnhtpv73.cat`) are proprietary software of
+  Qualcomm Technologies, Inc., distributed solely as object code incorporated in the Windows ARM64
+  Microsoft Store package under Qualcomm's AI Stack License (full text and upstream notices
+  bundled beside them in `npu-runtime/Qualcomm_LICENSE.pdf` and
+  `npu-runtime/onnxruntime-qnn-ThirdPartyNotices.txt`, summarised in
+  [`onnxruntime-qnn.txt`](https://github.com/fmadore/Live-translation/blob/main/src-tauri/resources/licenses/onnxruntime-qnn.txt)).
+  Turning off **Use the graphics processor** runs Whisper on the CPU without loading QNN.
 
 ## Audio handling and limits
 
@@ -408,6 +461,18 @@ and Linux, and `tauri.cohere.conf.json` alone on macOS:
 node scripts/build-transcribe-helper.mjs x86_64-pc-windows-msvc   # or another target
 ```
 
+The [Hexagon NPU helper](#hexagon-npu) (`src-tauri/whisper-npu`) is bundled in the Windows ARM64
+MSIX package only (`tauri.arm64.conf.json`), together with the eight pinned ONNX Runtime 1.30.0
+and Qualcomm QNN 2.7.0 runtime files staged into `src-tauri/npu-runtime/`:
+
+```powershell
+node scripts/build-whisper-npu.mjs aarch64-pc-windows-msvc
+```
+
+To try it from a development build on a Snapdragon laptop, copy
+`src-tauri/binaries/whisper-npu-aarch64-pc-windows-msvc.exe` beside the app's executable as
+`whisper-npu.exe` and copy `src-tauri/npu-runtime/` beside it.
+
 Its ggml is built for the instruction sets below too, through `TRANSCRIBE_CMAKE_ARGS` in
 `.cargo/config.toml`, so the same processor check covers it. A development build looks for
 `transcribe-helper` beside its executable; build it with `cargo build -p transcribe-helper` and
@@ -494,7 +559,10 @@ TRANSCRIBE_HELPER=$PWD/target/debug/transcribe-helper TRANSCRIBE_HELPER_MODEL=/p
 ```
 
 `cargo test -p transcribe-helper` covers its messages, the integrity check and the sentences it
-makes from word timings.
+makes from word timings. `cargo test -p whisper-npu` covers IEEE 754 float16 conversion, language
+IDs, log-mel filterbanks, embedded BPE tokenisation, greedy timestamp/language/prompt/preview
+decoding, and 4-file NPU manifest verification; on a Snapdragon laptop, `local_whisper_npu_smoke`
+runs the full production pipeline through `whisper-npu` under a non-ASCII directory path.
 
 The helper's own tests (`cargo test -p whisper-vulkan`) cover the messages, broken streams,
 device choice and the integrity check; the app's cover speech spans, the bundled model finding

@@ -113,10 +113,18 @@ spoken language.
 
 **Use the graphics processor**, under the model, is on by default. It speeds up Whisper, Large v3 Turbo
 above all, on every Mac with Apple silicon and on Windows and Linux computers with a graphics card or
-integrated graphics. Where it finds nothing usable, or fails, Whisper goes on with the processor,
-and the line under the switch says which of the two the latest session used, and why.
+integrated graphics. On Snapdragon X Windows laptops (Microsoft Store ARM64 package), it runs Whisper
+Tiny, Base and Small on the Qualcomm Hexagon NPU automatically; downloading one of those models fetches
+the NPU files alongside it (132 MB for Tiny, 230 MB for Base, 728 MB for Small), or you can click
+**Download NPU files** beside **Remove model** after upgrading. Where no suitable graphics processor or
+NPU is found, or if it fails, Whisper goes on with the processor, and the line under the switch says
+which device the latest session used, and why.
 
-PCs with a Snapdragon use the processor, and so do Cohere's models.
+Large v3 Turbo and Cohere's models run on the processor on Snapdragon laptops. On Windows ARM64,
+the Qualcomm QNN runtime libraries bundled for the Hexagon NPU carry Qualcomm's AI Stack License
+([terms summary](https://github.com/fmadore/Live-translation/blob/main/src-tauri/resources/licenses/onnxruntime-qnn.txt);
+full text in the package under `npu-runtime/Qualcomm_LICENSE.pdf`); turning off **Use the graphics
+processor** runs Whisper on the processor without loading them.
 
 ## What your computer needs
 

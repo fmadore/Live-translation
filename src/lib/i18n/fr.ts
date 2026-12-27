@@ -268,10 +268,11 @@ export const fr: Messages = {
 			'Les premiers mots s’affichent en quelques secondes et sont corrigés une fois la phrase terminée. Sinon, chaque sous-titre arrive entier et plus tard, et l’ordinateur a moins à faire.',
 		graphics: 'Utiliser le processeur graphique',
 		graphicsNote:
-			'Plus rapide si l’ordinateur en a un qui convient ; sinon, ou en cas d’échec, Whisper fonctionne sur le processeur.',
+			'Plus rapide si l’ordinateur a un processeur graphique adapté ou un NPU Hexagon ; sinon, ou en cas d’échec, Whisper fonctionne sur le processeur.',
 		download: 'Télécharger le modèle',
 		sizeMb: (mb: number) => `${mb}\u00a0Mo`,
 		downloadSized: (model: string, mb: number) => `Télécharger ${model} (${mb}\u00a0Mo)`,
+		downloadNpu: (mb: number) => `Télécharger les fichiers NPU (${mb}\u00a0Mo)`,
 		remove: 'Supprimer le modèle',
 		cancel: 'Annuler le téléchargement',
 		ready: 'Modèle prêt pour la transcription hors ligne.',
@@ -290,6 +291,8 @@ export const fr: Messages = {
 			device
 				? `Dernière session : processeur graphique (${device}).`
 				: 'Dernière session : processeur graphique.',
+		engineNpu: (device?: string) =>
+			device ? `Dernière session : NPU (${device}).` : 'Dernière session : NPU.',
 		engineProcessor: 'Dernière session : processeur.',
 		engineFallback:
 			'Le processeur graphique n’a pas pu être utilisé : Whisper décode donc sur le processeur. Ce qu’il a signalé :',

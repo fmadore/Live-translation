@@ -16,7 +16,7 @@ package-lock.json
 .impeccable
 # Agent worktrees: whole checkouts of this repo, formatted in their own right.
 .claude/worktrees
-# Standalone Rust/Python experiments (may hold `.venv/`, `target/`, `cache/` locally).
+# Local experiment workspaces (.venv, target/, cache/).
 experiments
 
 # Tauri's, not ours. Its config and capability files are 2-space JSON by Tauri convention and

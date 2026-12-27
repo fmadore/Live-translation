@@ -33,12 +33,13 @@ X.Y.Z*, that one's number. At the next version, `npm test` lists the pages where
 ## The route
 
 1. **Bump the version** in `package.json`, `src-tauri/Cargo.toml`,
-   `src-tauri/whisper-vulkan/Cargo.toml`, `src-tauri/transcribe-helper/Cargo.toml` and
-   `src-tauri/tauri.conf.json`, synchronize the root app versions in `package-lock.json` and
-   `src-tauri/Cargo.lock` (the `live-translation`, `whisper-vulkan` and `transcribe-helper`
-   entries), and set `version` and `date-released` in `CITATION.cff`.
+   `src-tauri/whisper-vulkan/Cargo.toml`, `src-tauri/whisper-npu/Cargo.toml`,
+   `src-tauri/transcribe-helper/Cargo.toml` and `src-tauri/tauri.conf.json`, synchronize the root
+   app versions in `package-lock.json` and `src-tauri/Cargo.lock` (the `live-translation`,
+   `whisper-vulkan`, `whisper-npu` and `transcribe-helper` entries), and set `version` and
+   `date-released` in `CITATION.cff`.
    `npm test` fails until the files it reads agree (`src/lib/version.test.ts`); the release
-   workflow also refuses a tag when the five manifests differ. They must match and be
+   workflow also refuses a tag when the six manifests differ. They must match and be
    **higher than the version already in the Store** — Partner Center
    rejects a package that does not increase. The first segment can never be `0`. Commit them
    together as `chore(release): X.Y.Z`, with the texts of the [table above](#what-to-write-and-where).
@@ -47,7 +48,7 @@ X.Y.Z*, that one's number. At the next version, `npm test` lists the pages where
 2. **Tag and push after manual testing**: `git tag vX.Y.Z` then `git push origin vX.Y.Z`,
    with the tested version; never reuse a published tag. The
    [`Release installers`](https://github.com/fmadore/Live-translation/blob/main/.github/workflows/release.yml) workflow first checks that the tag
-   is `v` followed by the version in all five manifests, then that CI passed on the tagged
+   is `v` followed by the version in all six manifests, then that CI passed on the tagged
    commit, waiting up to four hours for a run still going or due another try, before anything
    is built. It then
    creates the GitHub release as a **draft** and attaches the NSIS and MSI installers, the

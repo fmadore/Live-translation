@@ -1,0 +1,67 @@
+ONNX Runtime QNN Execution Provider 2.7.0 (onnxruntime_providers_qnn.dll) and Qualcomm AI
+Engine Direct (QNN) HTP runtime libraries (QnnHtp.dll, QnnSystem.dll, QnnHtpV73Stub.dll,
+libQnnHtpV73Skel.so, libqnnhtpv73.cat), bundled in the Windows ARM64 Microsoft Store package
+under npu-runtime/ for the whisper-npu helper.
+
+1. Qualcomm AI Engine Direct (QNN) HTP runtime binaries
+
+The Qualcomm QNN runtime binaries are proprietary software of Qualcomm Technologies, Inc. (QTI)
+and its Affiliates, and are NOT licensed under this repository's MIT License. They are
+distributed solely in object code format and solely as incorporated in the Windows ARM64
+application under Qualcomm's AI Stack License. The full Qualcomm AI Stack License
+(npu-runtime/Qualcomm_LICENSE.pdf) and its third-party notice file
+(npu-runtime/onnxruntime-qnn-ThirdPartyNotices.txt) are bundled beside the binaries in the
+Windows ARM64 package and must not be removed or altered.
+
+Key end-user conditions of Qualcomm's AI Stack License (see npu-runtime/Qualcomm_LICENSE.pdf
+for the full binding text):
+- Incorporated object code only: no standalone redistribution or sublicensing, and no reverse
+  engineering, decompilation or disassembly of the Qualcomm QNN binaries.
+- Prohibited ("Unacceptable Risk") use cases (Section 2(d)): the Qualcomm QNN runtime may not
+  be used for unfair, manipulative or deceptive acts; exploiting vulnerabilities of age,
+  disability or social or economic situation; predictive policing; social scoring; emotion
+  recognition in workplace or education; real-time remote biometric identification in publicly
+  accessible spaces for law enforcement; biometric categorisation of sensitive characteristics;
+  or generating facial recognition databases by scraping internet or CCTV images.
+- High-risk applications advisory (Section 2(e)): Qualcomm advises against using the Qualcomm
+  QNN runtime for or in connection with high-risk applications, including biometric
+  identification, critical infrastructure, education and vocational training, employment,
+  essential private or public services and benefits, law enforcement, migration/asylum/border
+  control, social media recommender systems, administration of justice and democratic processes,
+  or any AI system making or substantially influencing a consequential decision. Turning off
+  "Use the graphics processor" in the app runs Whisper on the CPU without loading the Qualcomm
+  QNN runtime.
+- Export control (Section 10(f)): the Qualcomm QNN binaries are subject to U.S. export control
+  and economic sanctions laws (EAR and OFAC) and applicable local regulations.
+- Provided "AS IS" without warranty of any kind.
+
+Qualcomm, Snapdragon and Hexagon are trademarks or registered trademarks of Qualcomm
+Incorporated. Live Translation & Subtitles is not affiliated with or endorsed by Qualcomm.
+
+2. ONNX Runtime QNN Execution Provider wrapper (onnxruntime_providers_qnn.dll)
+
+The ONNX Runtime QNN execution provider wrapper is licensed under the MIT License below (full
+notice also bundled at npu-runtime/onnxruntime-qnn-LICENSE.txt):
+
+MIT License
+
+Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

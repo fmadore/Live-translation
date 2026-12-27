@@ -97,6 +97,9 @@ export interface WhisperModelInfo {
 	downloading: boolean;
 	downloadedBytes: number;
 	inUse: boolean;
+	/** On Snapdragon laptops with a Hexagon NPU: how many bytes the NPU files take when the
+	 *  processor model is already installed (for example after an upgrade) without them yet. */
+	npuMissingBytes?: number;
 }
 export interface WhisperProgress {
 	origin: Origin;
@@ -106,13 +109,13 @@ export interface WhisperProgress {
 	finalizing: boolean;
 }
 /** Where a local Whisper session decodes (`whisper::Engine`), reported as each source starts
- *  and again if the graphics processor fails mid-session. */
+ *  and again if the graphics processor or NPU fails mid-session. */
 export interface WhisperEngine {
-	backend: 'cpu' | 'metal' | 'vulkan';
-	/** The graphics processor, as its driver names it: with `vulkan` only. */
+	backend: 'cpu' | 'metal' | 'vulkan' | 'npu';
+	/** The graphics processor or NPU, as its driver names it: with `vulkan` and `npu`. */
 	device?: string;
-	/** Why the graphics processor the operator left switched on is not in use: technical text
-	 *  from the driver or the helper, shown as it is under the interface's own sentence. */
+	/** Why the graphics processor or NPU the operator left switched on is not in use: technical
+	 *  text from the driver or the helper, shown as it is under the interface's own sentence. */
 	gpuFailure?: string;
 }
 /** How long a model took for how much of a recording: none of it when it was not even done with the
