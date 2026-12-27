@@ -34,14 +34,18 @@ const IDLE: Duration = Duration::from_secs(1);
 /// A backlog beyond this switches to long windows; see `segment::LONG_WINDOW`.
 const LONG_WINDOW_BACKLOG_MS: u64 = 30_000;
 
-/// The most threads a window is decoded with; other programs may leave cores for fewer
-/// (`helper_common::threads`). ggml's workers busy-wait between operations, so a thread per
-/// hardware thread starves capture and the interface, and beyond about eight these small models
-/// stop getting faster. x64 processors are assumed to have SMT: half the logical processors is one
-/// thread per core, and the sibling hardware threads absorb capture and the interface.
-/// Windows-on-ARM has no SMT, so one core is left free instead.
+/// The most threads a window is decoded with; other programs and Windows core parking may leave
+/// cores for fewer (`helper_common::threads`). ggml's workers busy-wait between operations, so a
+/// thread per hardware thread starves capture and the interface, and beyond about eight these small
+/// models stop getting faster. x64 processors are assumed to have SMT: half the logical processors
+/// is one thread per core, and the sibling hardware threads absorb capture and the interface.
+/// Windows-on-ARM has no SMT, yet Windows 11's Balanced power plan on Snapdragon laptops keeps half
+/// the cores parked even under multi-thread load (6 of 12 on X Elite), and whisper.cpp's encoder
+/// cannot be aborted mid-pass if given more threads than unparked cores; half the logical
+/// processors stays within the unparked cores from the first window, while Test this computer tries
+/// higher counts if the machine unparks more. Non-Windows ARM64 leaves one core free instead.
 pub(super) fn inference_threads(logical: usize) -> i32 {
-    let threads = if cfg!(target_arch = "x86_64") {
+    let threads = if cfg!(any(windows, target_arch = "x86_64")) {
         logical / 2
     } else {
         logical.saturating_sub(1)
@@ -54,15 +58,16 @@ pub(super) fn default_threads() -> i32 {
     inference_threads(std::thread::available_parallelism().map_or(2, usize::from))
 }
 
-/// The counts of threads that the test of the computer tries (`speed.rs`): the usual one, three
-/// quarters and half of it, and one for each logical processor but one. An x64 processor may have
-/// a single thread for each core after all, and nothing but trying tells.
+/// The counts of threads that the test of the computer tries (`speed.rs`), from fewest to most:
+/// half and three quarters of the usual count, the usual count, and one for each logical processor
+/// but one. Ascending order ensures safe lower counts are measured first before probing higher
+/// counts that may hit core-parking or contention cliffs.
 pub(super) fn threads_to_try(logical: usize) -> Vec<i32> {
     let usual = inference_threads(logical);
     let most = i32::try_from(logical.saturating_sub(1)).unwrap_or(i32::MAX);
-    let mut counts = vec![usual, usual * 3 / 4, usual / 2, most.min(12)];
+    let mut counts = vec![usual / 2, usual * 3 / 4, usual, most.min(12)];
     counts.retain(|&count| count > 0);
-    counts.sort_unstable_by_key(|&count| std::cmp::Reverse(count));
+    counts.sort_unstable();
     counts.dedup();
     counts
 }

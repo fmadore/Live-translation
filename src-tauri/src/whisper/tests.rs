@@ -405,7 +405,7 @@ async fn discarding_the_backlog_is_reported_as_an_incomplete_transcript() {
 
 #[test]
 fn inference_threads_leave_room_for_capture_and_stop_at_eight() {
-    if cfg!(target_arch = "x86_64") {
+    if cfg!(any(windows, target_arch = "x86_64")) {
         assert_eq!(
             [1, 2, 4, 8, 12, 16, 32].map(inference_threads),
             [1, 1, 2, 4, 6, 8, 8]
@@ -422,9 +422,13 @@ fn inference_threads_leave_room_for_capture_and_stop_at_eight() {
 fn the_test_of_the_computer_tries_fewer_threads_than_usual_and_more() {
     for (logical, most) in [(1, 1), (2, 1), (4, 3), (8, 7), (12, 11), (16, 12), (32, 12)] {
         let counts = threads_to_try(logical);
-        assert_eq!(counts[0], most, "{logical} processors: {counts:?}");
+        assert_eq!(
+            counts.last().copied(),
+            Some(most),
+            "{logical} processors: {counts:?}"
+        );
         assert!(counts.contains(&inference_threads(logical)), "{counts:?}");
-        assert!(counts.is_sorted_by(|more, fewer| more > fewer && *fewer > 0));
+        assert!(counts.is_sorted_by(|fewer, more| *fewer > 0 && fewer < more));
     }
 }
 

@@ -143,7 +143,7 @@ fn decode(preview: bool) -> engine::Decode {
 
 /// `inference_threads` in `src-tauri/src/whisper/pipeline.rs`.
 fn at_most(cores: usize) -> i32 {
-    let threads = if cfg!(target_arch = "x86_64") {
+    let threads = if cfg!(any(windows, target_arch = "x86_64")) {
         cores / 2
     } else {
         cores.saturating_sub(1)
