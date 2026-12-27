@@ -3,11 +3,13 @@
 //! This module owns the lifecycle — start, pause, stop — and what a running session holds.
 //! `options` validates a start and decides its sources and caption languages, `settings`
 //! configures and spawns their clients, `builder` wires each source's producer to
-//! them, `run` numbers what they send the windows, `capture` covers the devices, and `preflight`
-//! is the level-only test that shares the lifecycle lock.
+//! them, `run` numbers what they send the windows, and `capture` covers the devices. Two tests
+//! share the lifecycle lock: `preflight`'s of the audio levels, and `model_test`'s of how fast
+//! the computer transcribes.
 
 mod builder;
 mod capture;
+mod model_test;
 mod options;
 mod preflight;
 mod run;
@@ -100,6 +102,10 @@ pub struct SessionManager {
     /// Preflight level test. Shares `lifecycle` with the session, so the two can never be
     /// holding the same capture device at once.
     active_test: Mutex<Option<ActiveTest>>,
+    /// Ends the last test of a model, which may be over (`model_test.rs`).
+    model_test: Mutex<CancellationToken>,
+    /// Held by a test of a model until it has let go of it.
+    testing: AsyncMutex<()>,
     local_abort: Mutex<Option<CancellationToken>>,
     /// Shared by every source switch in flight. Stop and Start cancel it before they wait for
     /// the lifecycle lock, so neither waits out a switch's model load.
@@ -280,6 +286,7 @@ impl SessionManager {
     /// Start a session, and answer with its run's number.
     pub async fn start(&self, app: &AppHandle, options: StartOptions) -> Result<u64> {
         self.cancel_switches();
+        self.end_model_test();
         let _lifecycle = self.lifecycle.lock().await;
         self.stop_active(app).await;
         // A preflight test is holding the very devices this session is about to open.
@@ -440,7 +447,8 @@ impl SessionManager {
 
     /// Throw away what the local engines have left to transcribe, and end the session with it:
     /// the window offers it only while every source still at work is finishing, and uses it to
-    /// cancel a dictation. Available while Stop owns the lifecycle lock and drains a long backlog.
+    /// cancel a dictation. Available while Stop owns the lifecycle lock and drains a long
+    /// backlog.
     pub fn discard_local_pending(&self) {
         if let Some(abort) = lock(&self.local_abort).as_ref() {
             abort.cancel();
@@ -456,6 +464,7 @@ impl SessionManager {
     /// Stop the session and answer with its run's number, or nothing when none was running.
     pub async fn stop(&self, events: &impl Reports) -> Option<u64> {
         self.cancel_switches();
+        self.end_model_test();
         let _lifecycle = self.lifecycle.lock().await;
         self.stop_active(events).await
     }
@@ -465,6 +474,7 @@ impl SessionManager {
     /// window that asks while a session starts is told of it, model load and all, and one that
     /// asks while a session drains is not.
     pub async fn current_run(&self) -> Option<OfRun<CurrentRun>> {
+        self.end_model_test();
         let _lifecycle = self.lifecycle.lock().await;
         let active = lock(&self.active);
         let ActiveSession {
@@ -500,6 +510,9 @@ impl SessionManager {
             &request,
             move |model, graphics, abort| load_model(model_app, model, graphics, abort),
             |session, slot| {
+                // Before its first caption.
+                app.state::<crate::zoom::ZoomCaptions>()
+                    .continue_source(request.origin, request.to);
                 SessionBuilder {
                     app,
                     api_key: String::new(),
@@ -837,7 +850,7 @@ mod tests {
 
     /// A running session as `start` leaves one, minus its devices: one source per origin, each
     /// with the client task `client` makes from its token.
-    fn session(
+    pub(super) fn session(
         local: bool,
         origins: &[Origin],
         client: impl Fn(CancellationToken) -> AsyncJoinHandle<()>,
@@ -1178,7 +1191,7 @@ mod tests {
     }
 
     /// A client that has already returned, as one whose provider ended the source has.
-    fn finished(_: CancellationToken) -> AsyncJoinHandle<()> {
+    pub(super) fn finished(_: CancellationToken) -> AsyncJoinHandle<()> {
         AsyncJoinHandle::Tokio(tokio::spawn(async {}))
     }
 

@@ -10,7 +10,7 @@ import { de } from '../../src/lib/i18n/de';
 import { en, type Messages } from '../../src/lib/i18n/en';
 import { fr } from '../../src/lib/i18n/fr';
 import type { HistoryListing } from '../../src/lib/history';
-import type { AudioLevel, Caption, StatusUpdate } from '../../src/lib/types';
+import type { AudioLevel, Caption, StatusUpdate, WhisperModelId } from '../../src/lib/types';
 import { FakeCore } from './fakeCore';
 
 const CATALOGS = { en, fr, de } as const;
@@ -202,6 +202,32 @@ const STATES = {
 			]);
 		},
 		async reach() {}
+	},
+	/** The computer tested with every model but the heaviest: the table, and under it the notes
+	 *  that can stand there together. */
+	'idle-tested': {
+		overflowOnly: true,
+		prepare(core) {
+			const model = { bytes: 1_404_711_296, downloading: false, downloadedBytes: 0, inUse: false };
+			const tested: WhisperModelId[] = ['tiny', 'base', 'small', 'turbo', 'cohere-nano'];
+			core.handle('whisper_models', () => [
+				...tested.map((id) => ({ ...model, id, installed: true })),
+				{ ...model, id: 'cohere', installed: false }
+			]);
+			const timed = (tookMs: number) => ({ audioMs: 20_800, tookMs });
+			core.handle('test_whisper_model', () => ({
+				processor: timed(1040),
+				graphics: { timed: timed(840), device: 'GPU', outcome: 'right' },
+				threads: 6,
+				busy: true
+			}));
+		},
+		async reach({ page, t }) {
+			await press(page, 'button', t.computerTest.test);
+			const best = t.whisper.names['cohere-nano'];
+			await expect(page.getByRole('button', { name: t.computerTest.use(best) })).toBeVisible();
+			await expect(page.getByText(t.computerTest.busy)).toBeVisible();
+		}
 	},
 	/** Subtitles from a cloud engine, with no key saved. */
 	'idle-voxtral': {

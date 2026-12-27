@@ -3,9 +3,9 @@
 //! translates plus the untranslated technical detail; see `errors.rs`.
 //!
 //! Most commands are `async`, and hand blocking keychain, device, filesystem and thread-join
-//! work to Tauri's blocking pool. Four are synchronous, so Tauri runs them on the main thread:
-//! `whisper_cpu_support`, `pause_session`, `cancel_whisper_download` and
-//! `discard_whisper_pending`. Each only reads an answer worked out once or signals something
+//! work to Tauri's blocking pool. Five are synchronous, so Tauri runs them on the main thread:
+//! `whisper_cpu_support`, `pause_session`, `cancel_whisper_download`, `discard_whisper_pending`
+//! and `stop_whisper_test`. Each only reads an answer worked out once or signals something
 //! already running, which is quicker than handing it to a worker would be.
 
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -257,6 +257,41 @@ pub async fn remove_whisper_model(
 )]
 pub fn discard_whisper_pending(manager: State<'_, SessionManager>) {
     manager.discard_local_pending();
+}
+
+/// Time a model that is downloaded on a recording that the app brings (`whisper/speed.rs`), so that
+/// the operator can choose one that keeps up on this computer. Nothing when it was ended before it
+/// was done, by Start, Quit or `stop_whisper_test`.
+#[tauri::command]
+pub async fn test_whisper_model(
+    app: AppHandle,
+    manager: State<'_, SessionManager>,
+    model: crate::whisper::models::ModelId,
+    graphics: bool,
+    detecting: bool,
+    threads: Option<std::num::NonZeroU8>,
+) -> Result<Option<crate::whisper::speed::Speed>, AppError> {
+    crate::whisper::cpu::ensure_supported()
+        .map_err(|error| AppError::with(id::WHISPER_CPU, error))?;
+    let setup = crate::whisper::speed::Setup {
+        graphics,
+        detecting,
+        threads: threads.map(|n| n.get().into()),
+    };
+    manager
+        .test_model(&app, model, setup)
+        .await
+        .map_err(|error| AppError::with(id::WHISPER_TEST, error))
+}
+
+/// End the test of a model, and nothing else: a session that has just taken its place goes on.
+#[tauri::command]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands receive their arguments by value"
+)]
+pub fn stop_whisper_test(manager: State<'_, SessionManager>) {
+    manager.end_model_test();
 }
 
 #[tauri::command]

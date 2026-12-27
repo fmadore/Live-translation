@@ -123,6 +123,9 @@ export function markTranscriptSaved(
 // languages — whose ids are independent counters never clobber each other.
 const pending: Partial<Record<Track, Caption>> = {};
 
+/** The finished turn that each track's current one took the place of on the stage. */
+const before: Partial<Record<Track, Caption>> = {};
+
 let nextLineId = 1;
 
 /** The name of the recording whose transcript this is, for the documents made of it; empty when it
@@ -225,13 +228,24 @@ export function pushCaption(c: Caption) {
 		const detected = c.detectedLanguage;
 		detectedLanguages.update((m) => (m[track] === detected ? m : { ...m, [track]: detected }));
 	}
-	// Re-insert this track last so the object's key order tracks recency; a withdrawn turn
-	// leaves the stage.
 	currentCaptions.update((m) => {
+		const shown = m[track];
+		if (withdrawn) {
+			// It leaves the stage to the turn it took the place of, where the two stood.
+			if (shown?.turnId !== c.turnId) return m;
+			const next = { ...m };
+			if (before[track]) next[track] = before[track];
+			else delete next[track];
+			delete before[track];
+			return next;
+		}
+		if (!shown) delete before[track];
+		else if (shown.turnId !== c.turnId && shown.text.trim())
+			before[track] = { ...shown, final: true };
+		// Re-insert this track last so the object's key order tracks recency.
 		const next: Partial<Record<Track, Caption>> = {};
 		for (const t of Object.keys(m) as Track[]) if (t !== track) next[t] = m[t];
-		if (!withdrawn) next[track] = c;
-		else if (m[track] && m[track].turnId !== c.turnId) next[track] = m[track];
+		next[track] = c;
 		return next;
 	});
 	const prev = pending[track];

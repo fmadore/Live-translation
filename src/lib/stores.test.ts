@@ -173,6 +173,30 @@ describe('a withdrawn turn', () => {
 		expect(get(transcript).map((line) => line.text)).toEqual(['a question from the room']);
 	});
 
+	it('gives the stage back to the finished one that it took the place of', () => {
+		pushCaption(caption(3, 'a question from the room'));
+		pushCaption({ ...caption(1, 'remote speaker', false), origin: 'system' });
+		pushCaption(caption(4, 'a cough', false));
+		pushCaption(caption(4, ''));
+		const { microphone } = get(currentCaptions);
+		expect(microphone).toMatchObject({ text: 'a question from the room', final: true });
+
+		// One that never was called finished is, by then: it is in the log, and not in flight too.
+		pushCaption(caption(5, 'an answer', false));
+		pushCaption(caption(6, 'a cough', false));
+		pushCaption(caption(6, ''));
+		expect(get(currentCaptions).microphone).toMatchObject({ text: 'an answer', final: true });
+		expect(get(inFlightLines).map((line) => line.origin)).toEqual(['system']);
+		const logged = get(transcript).map((line) => line.text);
+		expect(logged).toEqual(['an answer', 'a question from the room']);
+
+		// Nor does what was on it before the source ended come back.
+		currentCaptions.set({});
+		pushCaption(caption(7, 'a cough', false));
+		pushCaption(caption(7, ''));
+		expect(get(currentCaptions)).toEqual({});
+	});
+
 	it('leaves a newer turn of the same source alone', () => {
 		pushCaption(caption(5, 'the next turn', false));
 		pushCaption(caption(4, ''));

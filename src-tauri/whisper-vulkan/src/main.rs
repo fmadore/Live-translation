@@ -83,13 +83,9 @@ impl Engine for Loaded {
         decode: &Decode,
         samples: &[f32],
     ) -> Result<(Vec<RawSegment>, i32), String> {
-        self.state
-            .full(engine::params(decode), samples)
-            .map_err(|error| format!("Whisper failed: {error}"))?;
-        Ok((
-            engine::segments(&self.state),
-            self.state.full_lang_id_from_state(),
-        ))
+        // The graphics processor does the work: other programs can have the processor's cores.
+        engine::run(&mut self.state, decode, decode.threads, samples, || false)
+            .map_err(|error| format!("Whisper failed: {error}"))
     }
 }
 

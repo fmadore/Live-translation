@@ -23,14 +23,17 @@ const MAX_FRAME: usize = 64 << 20;
 pub const NO_USABLE_DEVICE: &str = "No usable graphics processor";
 
 /// How one window is decoded. `language` is the language it was spoken in, or `None` to detect
-/// it; `translate` turns the task from transcription into translation into English; `prompt` is
-/// the session's names and terms as tokens, empty when there are none.
+/// it; `translate` turns the task from transcription into translation into English; `threads` is
+/// how many threads it may take, which a busy computer has fewer of ([`crate::threads`]); `prompt`
+/// is the session's names and terms as tokens, empty when there are none. A `preview` is of a
+/// window still being spoken, which will be decoded in full later: it is to be quick.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Decode {
     pub language: Option<String>,
     pub translate: bool,
     pub threads: i32,
     pub prompt: Vec<i32>,
+    pub preview: bool,
 }
 
 /// One segment as whisper.cpp reported it, before the app decides whether to caption it.
@@ -150,6 +153,7 @@ mod tests {
             translate: true,
             threads: 4,
             prompt: vec![50, 51],
+            preview: true,
         });
         send(&mut stream, &request).unwrap();
         write_frame(&mut stream, &samples_to_bytes(&[0.25, -1.0])).unwrap();

@@ -119,10 +119,14 @@ aside.rail › section.rail-section:nth(3) › div.models › label.ui-field ›
 aside.rail › section.rail-section:nth(3) › div.models › label.ui-field › span.ui-select › svg { color: #555e6c; display: block; position: absolute; width: 12px; height: 12px; transform: translate(0px, -50%) }
 aside.rail › section.rail-section:nth(3) › div.models › p.hint { font-size: 12px; line-height: 1.5; color: #555e6c; margin: 0px }
 aside.rail › section.rail-section:nth(3) › div.models › p.hint.sr-only[role=status] { font-size: 12px; line-height: 1.5; white-space: collapse nowrap; color: #555e6c; position: absolute; width: 1px; height: 1px; overflow: hidden; margin: 0px }
-aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref { font-size: 12px; line-height: 1.5; text-wrap-style: pretty; color: #394150; display: grid; align-items: start; grid-template-columns: auto 1fr; gap: 8px }
-aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref › input[type=checkbox] "Use the graphics processor" { color: #000000; display: block; flex: 0 0 auto; width: 16px; height: 16px; margin: 1px 0px 0px }
-aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref › span { display: block }
-aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref › span › small { color: #555e6c; display: block; margin: 4px 0px 0px }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref:nth(1) { font-size: 12px; line-height: 1.5; text-wrap-style: pretty; color: #394150; display: grid; align-items: start; grid-template-columns: auto 1fr; gap: 8px }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref:nth(1) › input[type=checkbox] "Show words as they are spoken" { color: #000000; display: block; flex: 0 0 auto; width: 16px; height: 16px; margin: 1px 0px 0px }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref:nth(1) › span { display: block }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref:nth(1) › span › small { color: #555e6c; display: block; margin: 4px 0px 0px }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref:nth(2) { font-size: 12px; line-height: 1.5; text-wrap-style: pretty; color: #394150; display: grid; align-items: start; grid-template-columns: auto 1fr; gap: 8px }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref:nth(2) › input[type=checkbox] "Use the graphics processor" { color: #000000; display: block; flex: 0 0 auto; width: 16px; height: 16px; margin: 1px 0px 0px }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref:nth(2) › span { display: block }
+aside.rail › section.rail-section:nth(3) › div.models › label.ui-pref:nth(2) › span › small { color: #555e6c; display: block; margin: 4px 0px 0px }
 aside.rail › div.divider:nth(3) { flex: 0 0 auto; max-width: 380px; height: 1px; background-color: #e1e4e9 }
 aside.rail › section.rail-section:nth(4) { display: flex; flex-direction: column; flex: 0 0 auto; gap: 8px; max-width: 380px }
 aside.rail › section.rail-section:nth(4) › div.step-head { display: flex; align-items: center; gap: 8px }

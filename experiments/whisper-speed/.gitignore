@@ -1,0 +1,3 @@
+# Build output, and the models the trial downloads.
+/target/
+/models/

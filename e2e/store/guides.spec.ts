@@ -89,6 +89,48 @@ test('whisper-download', async ({ page }) => {
 	await shoot(app, () => between(page.locator('main.stage'), heading, page.locator('.checklist')));
 });
 
+/** *Test this computer*, once it is done: a laptop whose graphics processor helps. */
+test('computer-test', async ({ page }) => {
+	await tall(page);
+	/** The seconds for the 20.8-second recording, on the processor and on the other one. */
+	const TIMES: Partial<Record<WhisperModelId, [number, number]>> = {
+		base: [2.6, 2],
+		small: [9.4, 4.4],
+		turbo: [25, 12.1]
+	};
+	const timed = (seconds: number) => ({ audioMs: 20_800, tookMs: seconds * 1000 });
+	const app = await open(
+		page,
+		'en',
+		{ ...SUBTITLES, whisperModel: 'base' },
+		{
+			prepare(core) {
+				core.handle('whisper_models', () => [
+					model('base', 59_707_625, true),
+					model('small', 190_085_487, true),
+					model('turbo', 574_041_195, true),
+					model('cohere', 1_404_711_296, false)
+				]);
+				core.handle('test_whisper_model', (args) => {
+					const [processor, graphics] = TIMES[args.model as WhisperModelId]!;
+					return {
+						processor: timed(processor),
+						graphics: { timed: timed(graphics), device: 'Intel(R) Arc(TM) Graphics', right: true },
+						threads: 6,
+						busy: false
+					};
+				});
+			}
+		}
+	);
+	const { computerTest } = app.t;
+	await press(page, 'button', computerTest.test);
+	const threads = page.getByText(computerTest.threads(6));
+	await expect(threads).toBeVisible();
+	const button = page.getByRole('button', { name: computerTest.test });
+	await shoot(app, () => between(rail(page), button, threads, 10));
+});
+
 test('application-capture', async ({ page }) => {
 	await tall(page);
 	const app = await open(

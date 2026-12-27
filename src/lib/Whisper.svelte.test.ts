@@ -69,7 +69,7 @@ it('removes an installed model, except while it is in use or another downloads',
 	mocks.models.mockResolvedValue([{ ...base, installed: true }]);
 	const view = render(WhisperModels, { locked: false, browserMode: false });
 	const remove = await waitFor(() => view.getByRole('button', { name: 'Remove model' }));
-	expect(view.getByRole('status')).not.toHaveClass('sr-only');
+	expect(view.getByText('Model ready for offline transcription.')).not.toHaveClass('sr-only');
 	whisperModels.set([{ ...base, installed: true, inUse: true }]);
 	await waitFor(() => expect(remove).toBeDisabled());
 	whisperModels.set([{ ...base, installed: true }]);
@@ -284,6 +284,19 @@ it('announces finishing once and a confirmed discard once, not the seconds count
 	await waitFor(() => expect(status.textContent).toBe(''));
 	view.unmount();
 });
+
+it.each(['base', 'cohere-nano'] as const)(
+	'shows words as they are spoken with %s, unless told not to',
+	async (whisperModel) => {
+		options.set({ ...DEFAULT_START_OPTIONS, provider: 'whisper', whisperModel });
+		const view = render(WhisperModels, { locked: false, browserMode: false });
+		const shown = view.getByRole('checkbox', { name: 'Show words as they are spoken' });
+		expect(shown).toBeChecked();
+		await fireEvent.click(shown);
+		expect(get(options).whisperPreviews).toBe(false);
+		expect(shown).not.toBeChecked();
+	}
+);
 
 it('says where the latest session decoded, and why not on the graphics processor', async () => {
 	const view = render(WhisperModels, { locked: false, browserMode: false });

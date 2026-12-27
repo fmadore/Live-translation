@@ -1,0 +1,25 @@
+[package]
+name = "whisper-speed"
+version = "0.0.0"
+description = "How fast the app's Whisper decodes on this computer, by number of threads, alone and beside busy programs"
+edition = "2024"
+rust-version = "1.101.0"
+license = "MIT"
+publish = false
+
+# Not a member of the app's workspace (`src-tauri/`): nothing here reaches the app, its lock file
+# or its CI. Built and run on its own; see README.md.
+[workspace]
+
+[dependencies]
+# The app's pins (`src-tauri/Cargo.toml`): the same whisper.cpp 1.8.3.
+whisper-rs = { version = "=0.16.0", default-features = false }
+# Its choice of threads, and its check of a model's file.
+helper-common = { path = "../../src-tauri/helper-common" }
+hound = "3.5.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Power"] }
+
+[profile.release]
+debug = false

@@ -73,12 +73,16 @@ export const de = ({ count, checked, languages }: Facts): Content => ({
 			lead: 'Laden Sie einmal ein Sprachmodell herunter, und die App untertitelt ohne Verbindung, ohne Konto und ohne Schlüssel. Nichts, was gesagt wird, verlässt den Computer.',
 			picture: {
 				name: 'engines',
-				alt: 'Die Wahl der Engine für Untertitel: Auf diesem Computer, kostenlos, ist ausgewählt, darunter Mistral, Gemini und OpenAI mit ihren Preisen pro Stunde, dann das Whisper-Modell und die Nutzung der Grafikkarte.'
+				alt: 'Die Wahl der Engine für Untertitel: Auf diesem Computer, kostenlos, ist ausgewählt, darunter Mistral, Gemini und OpenAI mit ihren Preisen pro Stunde, dann das Whisper-Modell, die Schalter für Wörter, während sie gesprochen werden, und für die Grafikkarte, und der Knopf, der den Computer testet.'
 			},
 			features: [
 				{
 					name: 'Whisper, in 99 Sprachen',
-					text: 'Vier Modelle von 31 bis 547 MB, für ältere und für schnelle Laptops. Es erkennt die Sprache auf Wunsch selbst und nutzt die Grafikkarte, wenn es kann.'
+					text: 'Vier Modelle von 31 bis 547 MB, für ältere und für schnelle Laptops. Es erkennt die Sprache auf Wunsch selbst und nutzt die Grafikkarte, wenn es kann.',
+					later: {
+						text: 'Wörter erscheinen, während sie gesprochen werden, und ein Test findet das beste Modell für Ihren Computer.',
+						since: '2.7.0'
+					}
 				},
 				{
 					name: 'Cohere Transcribe, in 14',

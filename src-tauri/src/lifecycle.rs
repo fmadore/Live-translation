@@ -24,7 +24,7 @@ use crate::sync::lock;
 /// controls, so it is never the window an answer is wanted from.
 pub const OPERATOR_LABEL: &str = "operator";
 
-/// How long an exit waits for a session still running to give back its devices.
+/// How long an exit waits for a session still running to give back its devices, and its model.
 const EXIT_STOP_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// What a close request — the window's X, Alt+F4, Task View's X — does to a window.
@@ -376,9 +376,12 @@ fn release_everything(app: &AppHandle) {
     crate::hotkeys::release(app);
     let manager = app.state::<SessionManager>();
     manager.discard_local_pending();
-    if manager.is_active() {
-        let _ = crate::sync::wait_at_most(EXIT_STOP_TIMEOUT, manager.stop(app));
-    }
+    // Also when no session runs: one may be starting, or a model being tested, and a model on a
+    // Mac's graphics processor has to be let go of before the app ends.
+    let _ = crate::sync::wait_at_most(EXIT_STOP_TIMEOUT, async {
+        manager.stop(app).await;
+        manager.model_test_over().await;
+    });
     app.state::<crate::whisper::ModelCache>().clear();
     crate::whisper::end_all_helpers();
     crate::awake::release();

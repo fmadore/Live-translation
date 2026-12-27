@@ -30,6 +30,9 @@ them. They are not for installing: Windows refuses them.
   beside the other ([guide](https://live-translation.frederickmadore.com/transcript-export.html)).
 - **Captions on a second display**, off by default: the same captions, or one of two caption languages
   on each ([guide](https://live-translation.frederickmadore.com/caption-layout.html)).
+- **Test this computer** finds out which of your downloaded models keep up with live speech, and whether
+  the graphics processor helps
+  ([guide](https://live-translation.frederickmadore.com/local-whisper.html#test-this-computer)).
 - **Times in the transcript,** in the window, in the history and, if you want them, in exports.
 - **DeepL** translates into 48 languages in place of 42, and follows a glossary and spoken terms from
   your DeepL account. It is still experimental.
@@ -40,8 +43,11 @@ them. They are not for installing: Windows refuses them.
 
 - They stay readable over a white slide: the backing is even behind every row.
 - A speaker who does not pause gets a new line every two or three sentences with Mistral and OpenAI.
-- With Whisper or Cohere on the computer, a caption stays until the next one comes, and a sentence is
-  cut in two less often.
+- **With Whisper or Cohere on the computer, words appear while they are spoken** and are corrected as the
+  sentence goes on. Until now a caption came whole, ten seconds or more after its first words. A switch
+  under the model turns this off.
+- Those captions also stay until the next one comes, cut a sentence in two less often, and no longer fall
+  far behind when a video call or another program keeps the processor busy.
 - With filler words hidden, an *um* on its own no longer takes the caption before it off the screen.
 - A full stop that a cloud service sends late is no longer a caption of its own, and the next sentence
   keeps its original.

@@ -75,6 +75,7 @@ impl SessionManager {
         system_device_id: Option<String>,
         system_capture: SystemCapture,
     ) -> Result<()> {
+        self.end_model_test();
         let _lifecycle = self.lifecycle.lock().await;
         if lock(&self.active)
             .as_ref()

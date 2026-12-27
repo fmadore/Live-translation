@@ -14,6 +14,7 @@ import type {
 	CurrentRun,
 	DeepLVocabulary,
 	GlobalShortcutStatus,
+	ModelSpeed,
 	OnDeviceReadiness,
 	Recording,
 	StoredRecovery,
@@ -97,6 +98,8 @@ export function numberRuns() {
 export const IDLE_CORE: Readonly<Record<string, CommandHandler>> = {
 	whisper_cpu_support: (): WhisperCpuSupport => ({ supported: true, missing: [] }),
 	whisper_models: (): WhisperModelInfo[] => [],
+	// Ended before it was done, as by a session that starts.
+	test_whisper_model: (): ModelSpeed | null => null,
 	list_microphones: (): AudioDevice[] => [
 		{ id: 'mic-1', name: 'Lectern microphone', isDefault: true }
 	],

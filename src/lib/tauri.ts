@@ -4,6 +4,7 @@
 
 import type {
 	WhisperCpuSupport,
+	ModelSpeed,
 	WhisperModelId,
 	WhisperModelInfo,
 	WhisperProgress,
@@ -79,7 +80,18 @@ export const api = {
 		invoke<void>('download_whisper_model', { model }),
 	cancelWhisperDownload: () => invoke<void>('cancel_whisper_download'),
 	removeWhisperModel: (model: WhisperModelId) => invoke<void>('remove_whisper_model', { model }),
+	/** Drop what a local model has left to do. */
 	discardWhisperPending: () => invoke<void>('discard_whisper_pending'),
+	/** Ends the test of a model, and no session. */
+	stopWhisperTest: () => invoke<void>('stop_whisper_test'),
+	/** Time a downloaded model on this computer; null when that was ended before it was done.
+	 *  `detecting` is whether the setup leaves the spoken language to be detected. */
+	testWhisperModel: (
+		model: WhisperModelId,
+		graphics: boolean,
+		detecting: boolean,
+		threads: number | null
+	) => invoke<ModelSpeed | null>('test_whisper_model', { model, graphics, detecting, threads }),
 	renameHistory: (id: string, title: string) => invoke<void>('rename_history', { id, title }),
 	/** Of the first overlay, or of the second one; the overlay window itself gets its own. */
 	getOverlayPlacement: (second = false) =>

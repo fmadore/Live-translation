@@ -197,6 +197,12 @@ impl Spool {
         self.reached_ms.store(reached_ms, Ordering::Relaxed);
     }
 
+    /// Whether the reader has all there is, with more to come: it is hearing the source live.
+    pub fn caught_up(&self) -> bool {
+        let data = lock(&self.data);
+        data.read == data.written && !data.ended
+    }
+
     pub fn reached_ms(&self) -> u64 {
         self.reached_ms.load(Ordering::Relaxed)
     }

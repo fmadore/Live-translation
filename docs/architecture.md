@@ -79,6 +79,8 @@ caption events ── optional, opt-in ── Zoom caption sender → Zoom meeti
      A live window ends at 10 seconds, or at the longest pause after its sixth if there is one.
      Where the language is detected, a window also ends at a pause of about a second: Whisper takes
      a whole window for one language, and writes nonsense for what was said in another.
+     Nothing of a recording is shown before its window is over, as the words of a live one are
+     ([previews](local-engines.md#words-before-a-window-is-over)).
 
    Its captions go to the operator window alone, as a dictation's do, but into the transcript, and
    into the history under the file's name when that is on.
@@ -171,8 +173,8 @@ The transcript is an explicit document with a saved state, not a scrolling side 
 | Mistral Voxtral Realtime 3.1 | Transcribe | 16 kHz PCM16 | transcription deltas, lines closed at detected turn ends | flush, end, drain |
 | Google Gemini Transcribe Live | Transcribe | 16 kHz PCM16 | interim/final input transcription | audio stream end, drain to final |
 | OpenAI Realtime transcription | Transcribe | 24 kHz PCM16 | transcription deltas, buffer committed by the client at pauses | commit, drain to its completion |
-| Local Whisper | Transcribe | 16 kHz PCM16 | finalised multilingual segments | EOF, finish queued audio |
-| Local Whisper translation | Translate, English only | 16 kHz PCM16 | finalised segments in English, no source text | EOF, finish queued audio |
+| Local Whisper | Transcribe | 16 kHz PCM16 | finalised multilingual segments, previews of the window being spoken | EOF, finish queued audio |
+| Local Whisper translation | Translate, English only | 16 kHz PCM16 | finalised segments and previews in English, no source text | EOF, finish queued audio |
 | Built-in demo | Transcribe demo | bundled deterministic timeline | scripted partial/final events | cancellation token |
 
 The two Gemini rows are separate `Provider` variants sharing one endpoint and one stored API
@@ -564,7 +566,9 @@ handlers as returning `any`, so every such handler catches its own errors. knip
 (`knip.jsonc`) fails on unused files, exports and dependencies.
 
 `reading.ts` throttles interim presentation per source at 450 ms in Steadier mode; finals
-flush immediately. Hold-time expiry affects the overlay only, and transcript storage is
+flush immediately. An unfinished line that nothing follows goes after three seconds, but a local
+model's stays as long as a finished one: its next words may be a whole window away. Hold-time
+expiry affects the overlay only, and transcript storage is
 independent of presentation pacing and the display filter. `profiles.ts` validates local
 profile snapshots; `MeetingProfiles.svelte` rechecks devices before loading and excludes API
 keys, process IDs and rehearsal state, and operator-only placement commands bring a saved
@@ -694,7 +698,8 @@ interim, and the microphone turn after the queue is kept back until it empties, 
 windows commit what they show of a turn when the next one begins. A line is committed when its
 time is up or when the session ends (before its Idle). A withdrawal is the turn's final caption
 with no text: the transcript commits nothing for it, and the operator stage and the overlay
-take the turn away. A committed line is never taken back.
+take the turn away and show the one before it again, the overlay for what is left of its time.
+A committed line is never taken back.
 The guard emits under its lock, so a withdrawal cannot overtake the caption it withdraws. It is
 off unless the operator turns on *Leave out the call heard by the room mic*, offered under Both
 (`StartOptions.drop_mic_echo`), and then on only for a live session capturing both sources
@@ -722,9 +727,10 @@ Teams and may be adjusted after live testing.
 
 Only text that cannot change is published. `SessionManager::start` tells the module whether the
 session's provider only ever appends to an interim line (Gemini Live Translate, OpenAI,
-Mistral and Qwen do; Gemini Transcribe and DeepL revise); for those, a completed sentence goes as soon
-as the next begins, and the rest of the line when it is final. Every other engine publishes final lines
-only. Each stream `(origin, lane)` remembers how far into its current turn it has published,
+Mistral and Qwen do; Gemini Transcribe, DeepL and the local models revise); for those, a completed
+sentence goes as soon as the next begins, and the rest of the line when it is final. Every other engine
+publishes final lines only, and so does a source from the moment that it is continued with a local model.
+Each stream `(origin, lane)` remembers how far into its current turn it has published,
 and forgets it at the turn's final, an empty one included. While the echo guard is on for the
 session (the same value starts both), the microphone publishes final lines only, whatever the
 engine: the guard shows a microphone turn as an interim while it may still be an echo and

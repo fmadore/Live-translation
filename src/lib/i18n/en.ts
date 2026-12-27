@@ -73,7 +73,7 @@ export const en = {
 		holdHint:
 			'Fit window and Compact only. Stable reading keeps captions until they scroll out or the session stops.',
 		holdLocal: (seconds: number) =>
-			`At least ${seconds} seconds with a model on this computer, which writes its captions about every 10 seconds.`,
+			`At least ${seconds} seconds with a model on this computer, whose captions can come 10 seconds apart.`,
 		pace: 'Caption updates',
 		immediate: 'Immediate',
 		steady: 'Steadier',
@@ -274,6 +274,10 @@ export const en = {
 			'Cohere Transcribe 2 knows 14 languages: English, French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese and Arabic. It runs on the processor, faster than Whisper for the same accuracy, transcribes only and does not use the names and terms.',
 		/** The local engine's name when a Cohere model runs it, where Whisper's would be. */
 		cohereEngine: 'Cohere',
+		/** The switch for showing a sentence while it is still being spoken, and the note under it. */
+		previews: 'Show words as they are spoken',
+		previewsNote:
+			'The first words appear within a few seconds and are corrected once the sentence is over. Off, each caption comes whole and later, and the computer has less to do.',
 		/** The switch for running Whisper on the graphics processor, and the note under it. */
 		graphics: 'Use the graphics processor',
 		graphicsNote:
@@ -320,6 +324,53 @@ export const en = {
 			'The language Whisper translates from. Choose it when you know it; automatic detection works across the supported languages.',
 		translateHint:
 			'Translates speech in any of the 99 supported languages into English only. Choose Small: Tiny and Base translate poorly.'
+	},
+	/** "Test this computer", under the models: how fast each downloaded one is here. */
+	computerTest: {
+		test: 'Test this computer',
+		stop: 'Stop the test',
+		note: 'Times each downloaded model on a short recording, to see which ones keep up with live speech here. It takes up to a minute per model and sends nothing.',
+		testing: (model: string, n: number, of: number) =>
+			of > 1 ? `Testing ${model}, ${n} of ${of}…` : `Testing ${model}…`,
+		/** Read out as the table's name. */
+		table: 'How fast the models are on this computer',
+		model: 'Model',
+		/** The column's heading, over what a model keeps up with. */
+		keepsUp: 'Keeps up with',
+		two: 'two sources',
+		one: 'one source',
+		recordingsOnly: 'recordings only',
+		none: 'nothing',
+		/** The heading over the time that an hour of recording takes. */
+		hour: 'An hour takes',
+		overTwoHours: 'over 2 h',
+		live: (model: string) => `Best for live captions here: ${model}.`,
+		recordings: (model: string) => `Best for recordings: ${model}.`,
+		noneKeepsUp:
+			'None of these keeps up with live speech on this computer. A cloud engine would: it leaves the work to its provider.',
+		use: (model: string) => `Use ${model}`,
+		worthTrying: (model: string, mb: number) =>
+			`${model} (${mb}\u00a0MB) is more accurate and would probably keep up too. Choose it above to download it, then test again.`,
+		/** `times` is a number such as 3 or 1.5, already written in the interface language. */
+		graphicsFaster: (times: string) =>
+			`The graphics processor is ${times} times as fast as the processor.`,
+		/** The processor was not even done with the first ten seconds of speech in time. */
+		graphicsMuchFaster: 'The graphics processor is many times as fast as the processor.',
+		graphicsSlower:
+			'The graphics processor is no faster than the processor here, so Whisper does better without it.',
+		graphicsWrong:
+			'The graphics processor writes the wrong words here, so Whisper has to do without it.',
+		graphicsFailed: (models: string) =>
+			`With ${models}, the graphics processor failed and the processor took over.`,
+		graphicsOff: 'Switch the graphics processor off',
+		graphicsNone:
+			'Whisper finds no graphics processor that it can use here, so it runs on the processor.',
+		threads: (n: number) =>
+			n === 1
+				? 'The processor works best with one thread. Sessions use that from now on.'
+				: `The processor works best with ${n} threads. Sessions use that many from now on.`,
+		busy: 'Other programs were using the processor, so the models can be faster than this. Close them and test again.',
+		untested: (models: string) => `Not tested yet: ${models}.`
 	},
 	engine: {
 		whisper: 'Whisper',
@@ -1423,6 +1474,7 @@ export const en = {
 		whisperModel: 'The transcription model could not be prepared',
 		whisperNoSpace: 'There is not enough free disk space to download this model',
 		whisperSession: 'Local transcription could not finish; the transcript may be incomplete',
+		whisperTest: 'The model could not be tested',
 		whisperCpu:
 			'Local transcription cannot run on this processor; choose another engine, such as the built-in demo',
 		deviceEnumeration: 'Windows could not list the audio devices',

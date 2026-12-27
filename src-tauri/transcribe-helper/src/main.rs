@@ -11,13 +11,17 @@
 
 use std::path::Path;
 use std::process::ExitCode;
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::Duration;
 
 use helper_common::protocol::{Decode, RawSegment};
 use helper_common::sentence::ends_sentence;
 use helper_common::serve::{self, Engine};
+use helper_common::threads::Threads;
 use helper_common::verify;
 use transcribe_cpp::{
-    Backend, Model, ModelOptions, RunOptions, Session, SessionOptions, TimestampKind, Transcript,
+    Backend, CancelToken, Model, ModelOptions, RunOptions, Session, SessionOptions, TimestampKind,
+    Transcript,
 };
 
 /// The architecture transcribe.cpp names Cohere Transcribe 2 by. Any other model is refused: the
@@ -28,6 +32,9 @@ const ARCHITECTURE: &str = "cohere_v2";
 /// language it heard.
 const NO_LANGUAGE: i32 = -1;
 
+/// How often a window being decoded is checked for other programs crowding it.
+const CROWDED_EVERY: Duration = Duration::from_millis(250);
+
 fn main() -> ExitCode {
     // transcribe.cpp's own log is for its developers; the app reads only what fails.
     transcribe_cpp::disable_logging();
@@ -36,8 +43,9 @@ fn main() -> ExitCode {
 
 struct Loaded {
     model: Model,
-    /// Made on the first window, and again if the app asks for another number of threads.
+    /// Made on the first window, and again when one takes another number of threads.
     session: Option<(i32, Session)>,
+    threads: Threads,
 }
 
 /// The model at `path`, provided it is the pinned file.
@@ -59,6 +67,7 @@ fn load(path: &Path, bytes: u64, sha256: &str) -> Result<Loaded, String> {
     Ok(Loaded {
         model,
         session: None,
+        threads: Threads::default(),
     })
 }
 
@@ -89,35 +98,77 @@ impl Engine for Loaded {
         if decode.translate {
             return Err("Cohere Transcribe does not translate".into());
         }
-        let threads = decode.threads.max(1);
-        if self.session.as_ref().is_none_or(|(n, _)| *n != threads) {
-            self.session = None;
-            let session = self
-                .model
-                .session_with(&SessionOptions {
-                    n_threads: threads,
-                    ..Default::default()
-                })
-                .map_err(|e| format!("Could not prepare the model: {e}"))?;
-            self.session = Some((threads, session));
-        }
-        let Some((_, session)) = self.session.as_mut() else {
-            return Err("No session".into());
+        let options = RunOptions {
+            language: decode.language.clone(),
+            // Word times, to split the window into sentences: aligning them costs little beside
+            // the decoding itself.
+            timestamps: TimestampKind::Word,
+            ..Default::default()
         };
-        let transcript = session
-            .run(
+        let Self {
+            model,
+            session,
+            threads,
+        } = self;
+        let transcript = threads.fit(decode.threads, |count, crowded| {
+            run_watched(
+                with_threads(model, session, count)?,
                 samples,
-                &RunOptions {
-                    language: decode.language.clone(),
-                    // Word times, to split the window into sentences: aligning them costs
-                    // little beside the decoding itself.
-                    timestamps: TimestampKind::Word,
-                    ..Default::default()
-                },
+                &options,
+                crowded,
             )
-            .map_err(|e| format!("Cohere failed: {e}"))?;
+            .map_err(|e| format!("Cohere failed: {e}"))
+        })?;
         Ok((segments(&transcript, samples.len()), NO_LANGUAGE))
     }
+}
+
+/// The session in `made` if it decodes with `threads` threads, or else a new one in its place.
+fn with_threads<'a>(
+    model: &Model,
+    made: &'a mut Option<(i32, Session)>,
+    threads: i32,
+) -> Result<&'a mut Session, String> {
+    if made.as_ref().is_none_or(|(n, _)| *n != threads) {
+        // Released first: the next one takes as much memory.
+        *made = None;
+        let options = SessionOptions {
+            n_threads: threads,
+            ..Default::default()
+        };
+        let session = model
+            .session_with(&options)
+            .map_err(|e| format!("Could not prepare the model: {e}"))?;
+        *made = Some((threads, session));
+    }
+    let made = made.as_mut().map(|(_, session)| session);
+    made.ok_or_else(|| "No session".into())
+}
+
+/// Decode with `session`, and end it with an error once `crowded` says yes. transcribe.cpp looks
+/// between two words whether it was told to stop, but asks nobody: another thread does.
+fn run_watched(
+    session: &mut Session,
+    samples: &[f32],
+    options: &RunOptions,
+    crowded: &mut (dyn FnMut() -> bool + Send),
+) -> transcribe_cpp::Result<Transcript> {
+    let stop = CancelToken::new();
+    session.set_cancel_token(&stop);
+    std::thread::scope(|scope| {
+        let (running, ended) = mpsc::channel::<()>();
+        scope.spawn(move || {
+            while ended.recv_timeout(CROWDED_EVERY) == Err(RecvTimeoutError::Timeout) {
+                if crowded() {
+                    stop.cancel();
+                    break;
+                }
+            }
+        });
+        let ran = session.run(samples, options);
+        drop(running);
+        ran
+    })
 }
 
 /// The transcript as segments, in centiseconds from the window's start: one a sentence, timed by

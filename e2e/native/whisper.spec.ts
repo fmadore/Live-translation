@@ -50,3 +50,26 @@ test('Whisper Tiny captions the English rehearsal recording', async ({ app }, te
 	// No Stop: Whisper transcribes every queued second before it reports idle, which took
 	// over a minute here on a busy machine. The fixture ends the process either way.
 });
+
+test('Test this computer times Whisper Tiny, and Start ends a test that is running', async ({
+	app
+}) => {
+	const { operator } = app;
+	test.skip(!app.seededModel, 'the test above downloads the model');
+	await operator.getByRole('combobox', { name: 'Model' }).selectOption('tiny');
+	await operator.getByRole('button', { name: 'Test this computer' }).click();
+	await expect(operator.getByText('Testing Tiny…')).toBeVisible();
+	// Loaded and verified by a debug build, then the recording, which gets 25 seconds.
+	const table = operator.getByRole('table', { name: 'How fast the models are on this computer' });
+	await expect(table).toBeVisible({ timeout: 2 * 60_000 });
+	const row = table.getByRole('row', { name: /^Tiny/ });
+	await expect(row).toContainText(/two sources|one source|recordings only|nothing/);
+	console.log(`Test this computer: ${(await row.innerText()).replace(/\s+/g, ' ')}`);
+
+	await operator.getByRole('button', { name: 'Test this computer' }).click();
+	await expect(operator.getByRole('button', { name: 'Stop the test' })).toBeVisible();
+	await operator.getByRole('button', { name: 'Rehearse' }).click();
+	const live = operator.getByRole('status').filter({ hasText: 'Captions are live.' });
+	await expect(live).toHaveCount(1, { timeout: 60_000 });
+	await expect(operator.getByText('Testing Tiny…')).toHaveCount(0);
+});

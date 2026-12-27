@@ -16,7 +16,7 @@ import {
 	statusMessage,
 	trackEngines
 } from './stores';
-import { ORIGINS, laneCount, whisperModelKnows, whisperModelTranslates } from './types';
+import { BEST_FIRST, ORIGINS, laneCount, whisperModelKnows, whisperModelTranslates } from './types';
 import type {
 	Origin,
 	Provider,
@@ -36,17 +36,6 @@ export const RECONNECT_OFFER_MS = 30_000;
  *  connection and fails it a moment later reports Running each time, and never reconnects for
  *  `RECONNECT_OFFER_MS` in one go: its backoff is at most 16 seconds. */
 export const RECOVERED_MS = 10_000;
-
-/** Most accurate first: what "the best installed model" means when the setup's is not there.
- *  Cohere's lead where they know the spoken language (`docs/local-whisper.md`). */
-const BEST_FIRST: readonly WhisperModelId[] = [
-	'cohere',
-	'cohere-nano',
-	'turbo',
-	'small',
-	'base',
-	'tiny'
-];
 
 /** Why the captions will not stay in the caption language, said on the button (decision 4). */
 type FallbackNote =

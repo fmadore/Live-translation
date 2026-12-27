@@ -234,8 +234,8 @@ writer overflow stop the source and report that its transcript may be incomplete
 not grow with the audio backlog.
 
 Recognition uses windows of up to roughly 10 seconds, one second of overlap and conservative
-silence endpointing. It produces finalised captions rather than speculative word-by-word interim
-captions. A final short window is padded for inference and its timestamps are clamped to the
+silence endpointing. A window is decoded into final captions once it is over; what is shown until
+then are [previews](#words-before-a-window-is-over). A final short window is padded for inference and its timestamps are clamped to the
 actual audio duration. Pauses keep the meeting's elapsed time, and each window's time is taken
 from the capture timestamp of the audio it starts in rather than counted in samples, so a
 capture clock running slightly fast or slow cannot drift caption times over a long meeting.
@@ -273,10 +273,84 @@ without the cloud pipeline’s five-second limit. An explicit discard token inte
 inference. Temporary audio is delete-on-close and cannot be recovered after the process exits;
 see [privacy](privacy.md).
 
-Inference uses about half the logical processors on x64 (one thread per core, assuming
-simultaneous multithreading) and all but one core on ARM64, at most eight threads either way.
-With Both sources, the two sources take turns rather than running inference at the same time,
-so they do not compete for the same cores with capture and the interface.
+## Words before a window is over
+
+A caption that waits for the end of its window comes ten seconds or more after its first words. With
+**Show words as they are spoken**, on unless turned off, what there is of a live window is therefore
+decoded every second or two and shown, as the unfinished words of a cloud engine are
+([#391](https://github.com/fmadore/Live-translation/issues/391), `whisper/preview.rs`). A preview has
+the turn that the window's first caption will have, so that caption takes its place; when the window
+turns out to hold nothing, a final caption without text takes it back, and the caption before it is
+shown again for what is left of its time. The transcript and Zoom go by the final captions, which are
+decoded as they were without previews.
+
+- **What it costs.** Whisper encodes a frame of 30 seconds however little it is given. A preview is read
+  in about ten of them, as one segment, with a limit on its length and no second try at a doubtful text:
+  with Tiny and Base, a third of the time of a full window. In a trial on 20 beginnings of the
+  rehearsal recordings, 76 % of the first words were those of the full decoding with Tiny, and 92 % with
+  Base. whisper.cpp 1.8.3 would go on using the short frame to detect the language of the next window, so
+  `engine.rs` sets it back after each preview.
+- **When one is made.** Only when there is nothing else to read, at most once a second, and after a rest
+  twice as long as the last one took, so for a third of the time at most. One that takes more than two
+  seconds is given up, and no other is tried for 15 seconds, then 30, and so on up to five minutes: a
+  computer that is too slow for them needs its time for the windows. In the app's own process a preview
+  ends as soon as a window of the other source is waiting; a helper finishes the one it has begun.
+- **What it brings.** In the app on four x64 cores at 2.1 GHz, the first words of the rehearsal came 1.2
+  seconds after they were spoken with Cohere Nano and 1.5 with Tiny, or 3.6 and 4.1 with the language
+  detected. Without previews they came after 12 and 14.
+- **What is shown of it.** All that the latest reading says, but for the last word when the speaker is
+  still talking, since the end of the sound has often cut it. Words that two readings in a row agree on are
+  changed only once two agree on others. What has been captioned already is left out, and so are loops,
+  credits and what counts as silence.
+- **In which language.** The one chosen, or else that of the window before until three seconds have been
+  spoken. It is then detected, once for the window.
+
+## Threads and other programs
+
+A window is decoded with at most half the logical processors on x64 (one thread per core, assuming
+simultaneous multithreading) or all but one core on ARM64, and never more than eight threads. With Both
+sources, the two take turns rather than decode at the same time.
+
+It takes no more than other programs leave free. ggml's threads meet after every operation, hundreds of
+times for each word, and spin while they wait for one another; when a program takes the core of one,
+all the others wait until that one runs again. On a computer with four cores, beside two programs that
+were each using one, Whisper Tiny needed more than 15 seconds for a ten-second window with four threads
+and two seconds with two ([`experiments/whisper-speed`](https://github.com/fmadore/Live-translation/tree/main/experiments/whisper-speed)). So the
+app counts the free cores before each window, from the processor time that the system keeps, and again
+while it decodes: a window that other programs crowd is begun again with fewer threads
+(`helper-common/src/threads.rs`). Once they are done, the next window has them all again. The Cohere
+helper does the same. On Metal and Vulkan the graphics processor does the work, and the number is fixed.
+
+## Testing the computer
+
+**Test this computer** (`whisper/speed.rs`, `src/lib/computerTest.ts`) times the downloaded models one
+after the other, from the smallest. A model reads the English rehearsal recording, 21 seconds long,
+through the same windows, speech detection and reconciliation as a session, on the processor and then on
+the graphics processor if **Use the graphics processor** is on and there is one. It gets 25 seconds on
+each. The result is a time and the length of audio done in it, so a model that is stopped half-way has
+still been timed. Whisper reads a window in one go that nothing can interrupt, which takes a large model
+most of a minute on a slow computer. A Whisper model therefore reads a preview first: one that needs more
+than a third of the 25 seconds for that would not be done with a window in time, and is not given one.
+
+- **Threads.** The first model that is quick enough decodes eight seconds of the recording with the usual
+  number of threads, with three quarters and half of it, and with one for each logical processor but one,
+  twelve at most: an x64 processor may have a single thread per core after all. It does so twice with each,
+  and for six seconds at most. The lowest number within 10 % of the quickest is kept in the interface's
+  storage and sent with every session, as the most threads a window may use. Beside busy programs it is not
+  tried, and the results say that the computer was busy.
+- **What keeps up.** Live, the time for a second of audio has to be at most half a second, over all sources
+  together: the rest is for a faster speaker, for the words shown before a window is over and for the
+  programs of the meeting. A recording may take as long as it lasts.
+- **The graphics processor's words** are compared with the recording's text. Some drivers compute wrongly
+  and report no error, so a quick result alone would be no reason to use one. One that fails is replaced by
+  the processor, as in a session, and the results name the models that it failed with. One that was not
+  done with the first window in time is slower than the processor, and not called wrong.
+- **A model that is not downloaded** is named when it is more accurate and, from the measured times of the
+  six models relative to each other, would keep up with a third of the time to spare.
+
+Nothing is captured or sent. Start, a recording and Quit end a test, as its own button does
+(`session/model_test.rs`). It may go on for some seconds until the model can be interrupted: a session
+waits for that one second at most, and Quit two.
 
 ## Building
 

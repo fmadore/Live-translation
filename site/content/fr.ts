@@ -85,12 +85,16 @@ const words = ({ count, checked, languages }: Facts): Content => ({
 			lead: 'Téléchargez une fois un modèle, et l’application écrit les sous-titres sans connexion, sans compte et sans clé. Rien de ce qui se dit ne quitte l’ordinateur.',
 			picture: {
 				name: 'engines',
-				alt: 'Le choix du moteur pour les sous-titres : Sur cet ordinateur, gratuit, est sélectionné au-dessus de Mistral, Gemini et OpenAI avec leurs prix à l’heure, puis viennent le modèle Whisper et l’usage de la carte graphique.'
+				alt: 'Le choix du moteur pour les sous-titres : Sur cet ordinateur, gratuit, est sélectionné au-dessus de Mistral, Gemini et OpenAI avec leurs prix à l’heure, puis viennent le modèle Whisper, les réglages des mots affichés au fil de la parole et de la carte graphique, et le bouton qui teste l’ordinateur.'
 			},
 			features: [
 				{
 					name: 'Whisper, en 99 langues',
-					text: 'Quatre modèles de 31 à 547 Mo, pour un portable ancien ou rapide. Il peut détecter la langue tout seul, et utilise la carte graphique quand c’est possible.'
+					text: 'Quatre modèles de 31 à 547 Mo, pour un portable ancien ou rapide. Il peut détecter la langue tout seul, et utilise la carte graphique quand c’est possible.',
+					later: {
+						text: 'Les mots s’affichent au fil de la parole, et un test trouve le meilleur modèle pour votre ordinateur.',
+						since: '2.7.0'
+					}
 				},
 				{
 					name: 'Cohere Transcribe, en 14',

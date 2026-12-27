@@ -36,6 +36,8 @@ pub struct Reconciler {
     /// Where each line's turn id comes from: the source's, so ids continue from the engine the
     /// source had before (`realtime::TurnCounter`).
     turns: TurnCounter,
+    /// The turn a preview was shown under, which the next line replaces it in.
+    shown: Option<u64>,
     previous_text: String,
     previous_end: u64,
     /// The words of the last line captioned, and how many lines in a row have said them since.
@@ -55,6 +57,7 @@ impl Reconciler {
     pub fn continuing(turns: TurnCounter) -> Self {
         Self {
             turns,
+            shown: None,
             previous_text: String::new(),
             previous_end: 0,
             last_said: Vec::new(),
@@ -83,10 +86,58 @@ impl Reconciler {
     /// session timeline (for example, through [`super::vad::Speech::original_start_ms`]). One
     /// that ends before it starts is taken to end where it starts.
     pub fn accept_timed(&mut self, start: u64, end: u64, segment: &RawSegment) -> Option<Line> {
+        let end = end.max(start);
+        let text = self.new_words(start, end, segment)?;
+        // The same line a third time running is Whisper looping over noise, not a speaker:
+        // people repeat themselves, but rarely three windows in a row.
+        let said = words(&text);
+        if said == self.last_said {
+            self.repeats += 1;
+        } else {
+            self.last_said = said;
+            self.repeats = 0;
+        }
+        if self.repeats >= 2 {
+            self.previous_end = end;
+            return None;
+        }
+        let turn = self.shown.take().unwrap_or_else(|| self.turns.next());
+        let start = start.max(self.previous_end);
+        let line = Line {
+            text,
+            start_ms: start,
+            end_ms: end.max(start),
+            turn,
+        };
+        self.previous_text = line.text.clone();
+        self.previous_end = line.end_ms;
+        Some(line)
+    }
+
+    /// What a segment says that has not been captioned yet, and from when, read as
+    /// [`Self::accept_timed`] reads it but with nothing changed by it: of a window that is still
+    /// being spoken, which will be read again.
+    pub fn preview(&self, start: u64, end: u64, segment: &RawSegment) -> Option<(String, u64)> {
+        let text = self.new_words(start, end.max(start), segment)?;
+        Some((text, start.max(self.previous_end)))
+    }
+
+    /// The turn the window being spoken is shown under: the one its first line will have.
+    pub fn turn_shown(&mut self) -> u64 {
+        *self.shown.get_or_insert_with(|| self.turns.next())
+    }
+
+    /// The turn of a window that was shown but had no line in the end. Nothing else will replace
+    /// what is on screen.
+    pub fn turn_left(&mut self) -> Option<u64> {
+        self.shown.take()
+    }
+
+    /// What of a segment is speech that no caption has yet.
+    fn new_words(&self, start: u64, end: u64, segment: &RawSegment) -> Option<String> {
         if is_silence(segment) {
             return None;
         }
-        let end = end.max(start);
         // The last words of a window can have no length left: clamped to the audio, they start
         // and end where the line before them ended. They are still words nobody has read yet.
         let trailing = start == end && end == self.previous_end;
@@ -101,33 +152,7 @@ impl Reconciler {
         let collapsed = collapse_repeats(cleaned.trim());
         let overlaps = start < self.previous_end || trailing;
         let text = trim_overlap(&self.previous_text, &collapsed, overlaps);
-        if text.is_empty() {
-            return None;
-        }
-        // The same line a third time running is Whisper looping over noise, not a speaker:
-        // people repeat themselves, but rarely three windows in a row.
-        let said = words(text);
-        if said == self.last_said {
-            self.repeats += 1;
-        } else {
-            self.last_said = said;
-            self.repeats = 0;
-        }
-        if self.repeats >= 2 {
-            self.previous_end = end;
-            return None;
-        }
-        let turn = self.turns.next();
-        let start = start.max(self.previous_end);
-        let line = Line {
-            text: text.to_owned(),
-            start_ms: start,
-            end_ms: end.max(start),
-            turn,
-        };
-        self.previous_text = line.text.clone();
-        self.previous_end = line.end_ms;
-        Some(line)
+        (!text.is_empty()).then(|| text.to_owned())
     }
 }
 
@@ -188,8 +213,20 @@ fn collapse_repeats(text: &str) -> String {
         out.push(&all[i]);
         i += 1;
     }
-    let mut joined = String::with_capacity(text.len());
-    for token in out {
+    join(out)
+}
+
+/// A word as `collapse_repeats` compares it, with the punctuation that follows it.
+pub(super) struct Token<'a> {
+    pub(super) text: &'a str,
+    /// Whether a space came before it; the words of an unspaced script join up again without.
+    spaced: bool,
+}
+
+/// The words `tokens` split a text into, or those that are left of them, as text again.
+pub(super) fn join<'a>(words: impl IntoIterator<Item = &'a Token<'a>>) -> String {
+    let mut joined = String::new();
+    for token in words {
         if token.spaced && !joined.is_empty() {
             joined.push(' ');
         }
@@ -198,17 +235,10 @@ fn collapse_repeats(text: &str) -> String {
     joined
 }
 
-/// A word as `collapse_repeats` compares it, with the punctuation that follows it.
-struct Token<'a> {
-    text: &'a str,
-    /// Whether a space came before it; the words of an unspaced script join up again without.
-    spaced: bool,
-}
-
 /// The words of `text`: what lies between spaces, except that each letter of a script written
 /// without spaces is a word of its own. Punctuation stays with the word before it, so text in
 /// other scripts splits exactly as on whitespace.
-fn tokens(text: &str) -> Vec<Token<'_>> {
+pub(super) fn tokens(text: &str) -> Vec<Token<'_>> {
     let mut out = Vec::new();
     for word in text.split_whitespace() {
         let mut start = 0;
@@ -390,6 +420,58 @@ mod tests {
             no_speech: 0.1,
             mean_logprob: -0.3,
         }
+    }
+
+    /// The first line of a window takes the place of what was shown of it, and the others follow.
+    #[test]
+    fn a_window_s_first_line_has_the_turn_its_preview_was_shown_under() {
+        let mut reconciler = Reconciler::default();
+        let first = reconciler.accept(0, 10_000, &segment("Good morning.", 0, 200));
+        assert_eq!(first.map(|line| line.turn), Some(1));
+        let so_far = segment("Welcome to", 250, 400);
+        assert_eq!(
+            reconciler.preview(2_500, 4_000, &so_far),
+            Some(("Welcome to".to_owned(), 2_500))
+        );
+        assert_eq!((reconciler.turn_shown(), reconciler.turn_shown()), (2, 2));
+        let turns: Vec<u64> = ["Welcome to the meeting.", "Please sit down."]
+            .into_iter()
+            .zip([(250, 500), (500, 700)])
+            .filter_map(|(text, (from, to))| reconciler.accept(0, 10_000, &segment(text, from, to)))
+            .map(|line| line.turn)
+            .collect();
+        assert_eq!(turns, [2, 3]);
+        assert_eq!(reconciler.turn_left(), None);
+        // Shown, but nothing was said in the end: its turn is given up, never given again.
+        assert_eq!(reconciler.turn_shown(), 4);
+        assert_eq!(reconciler.turn_left(), Some(4));
+        let next = reconciler.accept(10_000, 10_000, &segment("Shall we?", 0, 100));
+        assert_eq!(next.map(|line| line.turn), Some(5));
+    }
+
+    /// The second of overlap between two windows is in the preview of the later one as well.
+    #[test]
+    fn a_preview_leaves_out_what_is_captioned_already_and_changes_nothing() {
+        let mut reconciler = Reconciler::default();
+        reconciler.accept(0, 10_000, &segment("and then we went", 0, 1_000));
+        let so_far = segment("we went to the sea", 0, 300);
+        for _ in 0..2 {
+            assert_eq!(
+                reconciler.preview(9_000, 12_000, &so_far),
+                Some(("to the sea".to_owned(), 10_000))
+            );
+        }
+        let line = reconciler.accept_timed(9_000, 12_000, &so_far).unwrap();
+        assert_eq!((line.text.as_str(), line.start_ms), ("to the sea", 10_000));
+        // Silence and credits are no more shown than captioned.
+        let quiet = RawSegment {
+            no_speech: 0.9,
+            mean_logprob: -1.4,
+            ..segment("Thank you.", 0, 100)
+        };
+        assert_eq!(reconciler.preview(12_000, 13_000, &quiet), None);
+        let credit = segment("Sous-titres réalisés par la communauté", 0, 100);
+        assert_eq!(reconciler.preview(12_000, 13_000, &credit), None);
     }
 
     #[test]

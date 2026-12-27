@@ -91,6 +91,7 @@ export function normalizeStartOptions(parsed: unknown): StartOptions {
 			? {
 					whisperModel: oneOf(WHISPER_MODELS, stored.whisperModel, 'base'),
 					...(stored.whisperGpu === false ? { whisperGpu: false } : {}),
+					...(stored.whisperPreviews === false ? { whisperPreviews: false } : {}),
 					spokenLanguage
 				}
 			: provider === stored.provider && providerTakesSpokenLanguage(provider)

@@ -72,6 +72,11 @@ pub(crate) fn load_fixture(path: &Path) -> Result<Vec<f32>> {
     })
 }
 
+/// The whole recording for `language`, as 16 kHz samples.
+pub(crate) fn rehearsal(app: &AppHandle, language: DemoLanguage) -> Result<Vec<f32>> {
+    load_fixture(&fixture_path(app, language)?)
+}
+
 /// Read a little-endian `u16` at `offset`, or `None` if the field runs past the end.
 fn u16_at(bytes: &[u8], offset: usize) -> Option<u16> {
     let field = bytes.get(offset..offset + 2)?;

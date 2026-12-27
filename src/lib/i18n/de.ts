@@ -74,7 +74,7 @@ export const de: Messages = {
 		holdHint:
 			'Nur für „An Fenster anpassen“ und „Kompakt“. Der ruhige Lesemodus behält Untertitel, bis sie herausrollen oder die Sitzung endet.',
 		holdLocal: (seconds: number) =>
-			`Mindestens ${seconds} Sekunden mit einem Modell auf diesem Computer, das seine Untertitel etwa alle 10 Sekunden schreibt.`,
+			`Mindestens ${seconds} Sekunden mit einem Modell auf diesem Computer, dessen Untertitel bis zu 10 Sekunden auseinanderliegen können.`,
 		pace: 'Aktualisierung der Untertitel',
 		immediate: 'Sofort',
 		steady: 'Ruhiger',
@@ -259,6 +259,9 @@ export const de: Messages = {
 		cohereHint:
 			'Cohere Transcribe 2 kennt 14 Sprachen: Englisch, Französisch, Deutsch, Italienisch, Spanisch, Portugiesisch, Griechisch, Niederländisch, Polnisch, Chinesisch, Japanisch, Koreanisch, Vietnamesisch und Arabisch. Es läuft auf dem Prozessor, schneller als Whisper bei gleicher Genauigkeit, transkribiert nur und nutzt die Namen und Begriffe nicht.',
 		cohereEngine: 'Cohere',
+		previews: 'Wörter schon beim Sprechen anzeigen',
+		previewsNote:
+			'Die ersten Wörter erscheinen nach wenigen Sekunden und werden korrigiert, sobald der Satz zu Ende ist. Ausgeschaltet kommt jeder Untertitel ganz und später, und der Computer hat weniger zu tun.',
 		graphics: 'Grafikprozessor verwenden',
 		graphicsNote:
 			'Schneller, wenn der Computer einen geeigneten hat; sonst, oder wenn er versagt, läuft Whisper auf dem Prozessor.',
@@ -291,6 +294,47 @@ export const de: Messages = {
 			'Die Sprache, aus der Whisper übersetzt. Wählen Sie sie, wenn sie bekannt ist; die automatische Erkennung umfasst die unterstützten Sprachen.',
 		translateHint:
 			'Übersetzt Sprache in jeder der 99 unterstützten Sprachen ausschließlich ins Englische. Wählen Sie Small: Tiny und Base übersetzen schlecht.'
+	},
+	computerTest: {
+		test: 'Diesen Computer testen',
+		stop: 'Test beenden',
+		note: 'Misst jedes heruntergeladene Modell an einer kurzen Aufnahme, um zu sehen, welche hier mit gesprochener Sprache mithalten. Das dauert bis zu einer Minute je Modell und sendet nichts.',
+		testing: (model: string, n: number, of: number) =>
+			of > 1 ? `${model} wird getestet, ${n} von ${of} …` : `${model} wird getestet …`,
+		table: 'Wie schnell die Modelle auf diesem Computer sind',
+		model: 'Modell',
+		keepsUp: 'Hält mit bei',
+		two: 'zwei Quellen',
+		one: 'einer Quelle',
+		recordingsOnly: 'nur Aufnahmen',
+		none: 'nichts',
+		hour: 'Eine Stunde dauert',
+		overTwoHours: 'über 2 h',
+		live: (model: string) => `Hier am besten für Live-Untertitel: ${model}.`,
+		recordings: (model: string) => `Am besten für Aufnahmen: ${model}.`,
+		noneKeepsUp:
+			'Keines dieser Modelle hält auf diesem Computer mit gesprochener Sprache mit. Ein Cloud-Dienst kann das: Er überlässt die Arbeit seinem Anbieter.',
+		use: (model: string) => `${model} verwenden`,
+		worthTrying: (model: string, mb: number) =>
+			`${model} (${mb}\u00a0MB) ist genauer und würde wahrscheinlich auch mithalten. Wählen Sie es oben aus, um es herunterzuladen, und testen Sie dann noch einmal.`,
+		graphicsFaster: (times: string) =>
+			`Der Grafikprozessor ist ${times}-mal so schnell wie der Prozessor.`,
+		graphicsMuchFaster: 'Der Grafikprozessor ist um ein Vielfaches schneller als der Prozessor.',
+		graphicsSlower:
+			'Der Grafikprozessor ist hier nicht schneller als der Prozessor: Whisper läuft besser ohne ihn.',
+		graphicsWrong:
+			'Der Grafikprozessor schreibt hier falsche Wörter: Whisper muss ohne ihn auskommen.',
+		graphicsFailed: (models: string) =>
+			`Mit ${models} ist der Grafikprozessor ausgefallen, und der Prozessor hat übernommen.`,
+		graphicsOff: 'Grafikprozessor ausschalten',
+		graphicsNone:
+			'Whisper findet hier keinen Grafikprozessor, den es nutzen kann, und läuft auf dem Prozessor.',
+		threads: (n: number) =>
+			n === 1
+				? 'Der Prozessor arbeitet mit einem Thread am besten. Sitzungen verwenden ihn ab jetzt.'
+				: `Der Prozessor arbeitet mit ${n} Threads am besten. Sitzungen verwenden ab jetzt so viele.`,
+		busy: 'Andere Programme haben den Prozessor benutzt, die Modelle können also schneller sein. Schließen Sie sie und testen Sie noch einmal.',
+		untested: (models: string) => `Noch nicht getestet: ${models}.`
 	},
 	engine: {
 		whisper: 'Whisper',
@@ -1335,6 +1379,7 @@ export const de: Messages = {
 			'Die lokale Transkription kann auf diesem Prozessor nicht laufen; wählen Sie eine andere Engine, etwa die integrierte Demo',
 		whisperSession:
 			'Die lokale Transkription konnte nicht abgeschlossen werden; das Transkript ist möglicherweise unvollständig',
+		whisperTest: 'Das Modell konnte nicht getestet werden',
 		deviceEnumeration: 'Windows konnte die Audiogeräte nicht auflisten',
 		keychain: 'Die Windows-Anmeldeinformationsverwaltung hat die Anfrage abgelehnt',
 		apiKeyFormat:

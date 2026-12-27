@@ -26,12 +26,17 @@ impl<'a> Languages<'a> {
         }
     }
 
+    /// Whether `duration_ms` of speech is enough to tell its language by.
+    pub fn tells(duration_ms: u64) -> bool {
+        duration_ms >= SHORT_WINDOW_MS
+    }
+
     /// The language to pass for a window of `duration_ms`; `None` asks Whisper to detect it.
     pub fn for_window(&self, duration_ms: u64) -> Option<&'a str> {
-        self.chosen.or(if duration_ms < SHORT_WINDOW_MS {
-            self.detected
-        } else {
+        self.chosen.or(if Self::tells(duration_ms) {
             None
+        } else {
+            self.detected
         })
     }
 
@@ -47,7 +52,7 @@ impl<'a> Languages<'a> {
         if self.chosen.is_none()
             && asked.is_none()
             && captioned
-            && duration_ms >= SHORT_WINDOW_MS
+            && Self::tells(duration_ms)
             && detected.is_some()
         {
             self.detected = detected;

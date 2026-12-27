@@ -58,6 +58,16 @@ export const whisperModelTranslates = (id: WhisperModelId): boolean =>
 /** Whether the model is Cohere Transcribe 2's. Mirrors `ModelId::is_cohere`. */
 export const isCohereModel = (id: WhisperModelId): boolean =>
 	id === 'cohere-nano' || id === 'cohere';
+/** Most accurate first. Cohere's lead where they know the spoken language
+ *  (`docs/local-whisper.md`). */
+export const BEST_FIRST: readonly WhisperModelId[] = [
+	'cohere',
+	'cohere-nano',
+	'turbo',
+	'small',
+	'base',
+	'tiny'
+];
 /** The fourteen languages Cohere Transcribe 2 knows, in Whisper's codes. Mirrors
  *  `whisper::models::COHERE_LANGUAGES`. */
 export const COHERE_LANGUAGES: readonly string[] = [
@@ -104,6 +114,29 @@ export interface WhisperEngine {
 	/** Why the graphics processor the operator left switched on is not in use: technical text
 	 *  from the driver or the helper, shown as it is under the interface's own sentence. */
 	gpuFailure?: string;
+}
+/** How long a model took for how much of a recording: none of it when it was not even done with the
+ *  first window in time. */
+export interface Timed {
+	audioMs: number;
+	tookMs: number;
+}
+/** How the graphics processor did in that test: it wrote what was said, as far as it came; it wrote
+ *  something else, as some drivers do without reporting an error; or it failed. */
+export const GRAPHICS_OUTCOMES = ['right', 'wrong', 'failed'] as const;
+/** What the test of a model on this computer found (`whisper::speed::Speed`). */
+export interface ModelSpeed {
+	processor: Timed;
+	/** Null when the graphics processor was not to be tried, or there is none to use. */
+	graphics: {
+		timed: Timed;
+		device: string | null;
+		outcome: (typeof GRAPHICS_OUTCOMES)[number];
+	} | null;
+	/** The most threads to decode with; null when that could not be told. */
+	threads: number | null;
+	/** Other programs were using the processor too. */
+	busy: boolean;
 }
 /** Whether this processor can run the Whisper engine the app was built with (`whisper/cpu.rs`).
  *  `missing` names the absent instruction-set extensions, e.g. `AVX2`. */
@@ -258,6 +291,12 @@ export interface StartOptions {
 	whisperModel?: WhisperModelId;
 	/** Run Whisper on the graphics processor where there is a usable one. Absent means on. */
 	whisperGpu?: boolean;
+	/** Show the words of a sentence while it is still being spoken, from a model on this computer.
+	 *  Absent means on. */
+	whisperPreviews?: boolean;
+	/** The most threads to decode with on the processor, as the test of the computer found them
+	 *  (`computerTest.ts`). Added as a session starts: it is no part of a setup. */
+	whisperThreads?: number;
 	/** With Both sources, leave out room-microphone lines that repeat what the system audio was
 	 *  captioned with (`echo.rs`). Absent means off. */
 	dropMicEcho?: boolean;

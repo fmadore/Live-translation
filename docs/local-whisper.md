@@ -37,12 +37,33 @@ the transcript, it also says how much sound is left, and **Cancel** lets it fini
 | Cohere 2B | 1,340 MB | The same 14 languages in a noisy room, on a fast processor |
 
 A model that is too heavy for the computer falls behind: the captions come later and later, though
-nothing is lost. Try yours with real speech for a few minutes, and
-[go one size down](troubleshooting.md#captions-come-late) if the delay grows. The 99 languages are not
-all understood equally well, and the smaller the model, the more it shows.
+nothing is lost. [Test yours](#test-this-computer) before the event, and
+[go one size down](troubleshooting.md#captions-come-late) if the delay grows during one. The 99 languages
+are not all understood equally well, and the smaller the model, the more it shows.
 
 An interrupted download goes on where it stopped. If models cannot be downloaded from your network,
 see [Troubleshooting](troubleshooting.md#the-model-does-not-download).
+
+## Test this computer
+
+*From 2.7.0*, **Test this computer**, under the model, finds out which of the models that you have
+downloaded keep up with live speech on yours. Each transcribes a short recording that comes with the app.
+That takes up to a minute per model, and nothing is sent or kept. The app then names the best model for
+live captions, with a button that chooses it, and the best one for recordings. A table shows for each:
+
+- **what it keeps up with:** two sources at once, as with *Both*, one source, or only recordings;
+- **how long an hour of recording takes.**
+
+Below it, you read how the [graphics processor](#graphics-processor) does here: whether it is faster than
+the processor, writes the wrong words or fails. You also read how many threads the processor is best
+given, which sessions use from then on. Where there is room for a better model than those you have, the
+app names it.
+
+![The panel after a test: Small is named best for live captions and Large v3 Turbo for recordings, above a button that chooses Small. In the table, Base and Small keep up with two sources, Large v3 Turbo with recordings only. The graphics processor is 2.1 times as fast as the processor.](assets/guides/computer-test.webp)
+
+Before you test, close what else is working hard, and plug the laptop in if it will be plugged in at the
+event: many are slower on battery. **Stop the test** ends one that is still running, and so does
+**Start**. A large model may need some seconds to stop.
 
 ## Cohere Transcribe
 
@@ -105,8 +126,13 @@ engines on your computer as unavailable if they cannot run; cloud engines work a
 
 ## What to expect of the captions
 
-- **They come sentence by sentence**, up to about ten seconds after the words, and not word by word as
-  with most cloud engines.
+- **Words appear while they are spoken** *from 2.7.0*, and are corrected as the sentence goes on. The first
+  ones come within a second or two if you have chosen the spoken language, and after about four if the app
+  detects it, since it needs to hear three seconds first. The finished caption takes their place ten
+  seconds or more after its first words, and it is the one that the transcript and Zoom get. Up to 2.6.0,
+  nothing is shown before it. A computer that is too slow for this shows finished captions only. To have
+  only those, or to leave more of the processor to other programs, turn off **Show words as they are
+  spoken**, under the model.
 - **Silence and music are left out**, and so are most of the phrases that Whisper invents over noise.
   Some still get through: check a transcript before you share it.
 - **A room that alternates between two languages** is followed when the language is left to be detected.

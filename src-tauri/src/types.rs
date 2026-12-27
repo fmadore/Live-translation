@@ -329,8 +329,16 @@ pub struct StartOptions {
     /// Run Whisper on the graphics processor where there is a usable one (Metal on a Mac, the
     /// Vulkan helper on Windows). On unless the operator turns it off; older front-ends that
     /// omit it get the default.
-    #[serde(default = "graphics_by_default")]
+    #[serde(default = "on_by_default")]
     pub whisper_gpu: bool,
+    /// Show the words of a sentence from a model on this computer while it is still being spoken
+    /// (`whisper/preview.rs`). On unless the operator turns it off, like `whisper_gpu`.
+    #[serde(default = "on_by_default")]
+    pub whisper_previews: bool,
+    /// The most threads to decode a window with on the processor, as the test of the computer found
+    /// them (`whisper/speed.rs`). The core works out its own number without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub whisper_threads: Option<std::num::NonZeroU8>,
     /// With Both sources, leave out room-microphone lines that repeat what the system audio was
     /// captioned with (`echo.rs`). Off unless the operator turns it on.
     #[serde(default)]
@@ -368,7 +376,7 @@ pub struct Recording {
     pub duration_ms: Option<u64>,
 }
 
-fn graphics_by_default() -> bool {
+fn on_by_default() -> bool {
     true
 }
 
