@@ -869,10 +869,11 @@ stays marked as visible (`overlay/windows_impl.rs`).
 
 The command is `async` because making a web view in a synchronous one deadlocks on Windows.
 `overlay::prepare` gives a new overlay its click-through and its no-activate in one turn of the main
-thread, since tao panics on Linux when the first arrives before the second has given the window a
-surface. Show, hide and the topmost timer go over all the overlays there are. Captions and pushes
-reach both pages, as every event does: what differs for the second one is under
-`OverlayConfig.second`, and what it reports comes back with `second: true`, set by the core.
+thread. Click-through is tao's own on Windows and macOS; on Linux the app asks GTK, which under Wayland
+undoes tao's ([Linux notes](linux.md#decisions)). Show, hide and the topmost timer go over all the
+overlays there are. Captions and pushes reach both pages, as every event does: what differs for the
+second one is under `OverlayConfig.second`, and what it reports comes back with `second: true`, set by
+the core.
 
 - **Fit window.** `OverlayCaptionLine.svelte` measures candidate text in a hidden paragraph
   with the visible text's font, line height, available width and live-caret footprint.

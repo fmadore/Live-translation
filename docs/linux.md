@@ -25,7 +25,7 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
 | System audio | the chosen output's `.monitor` source, recorded the same way (`audio/loopback/linux_impl.rs`) | tested on both with null sinks |
 | Application capture | not offered (`applications::list` says unsupported) | to do: a PipeWire node per application |
 | Device changes | a worker lists devices every 2 s and compares (`audio/devices.rs`) | tested in the VM: a new output listed within seconds; an unplugged captured output ends the session with its sentence |
-| Caption overlay | under X11 out of the window manager's hands while it shows captions, an ordinary always-on-top window in move mode (`overlay/linux_impl.rs`); click-through; created unfocusable and no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 and under IceWM in the VM, and with [six window managers](#the-overlay-and-window-managers) on a virtual screen; Wayland without XWayland to do |
+| Caption overlay | under X11 out of the window manager's hands while it shows captions, an ordinary always-on-top window in move mode (`overlay/linux_impl.rs`); click-through; created unfocusable and no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 and under IceWM in the VM, and with [six window managers](#the-overlay-and-window-managers) on a virtual screen; without XWayland, only [its clicks](#clicks-under-wayland) are seen to |
 | Transcript export | the XDG desktop portal's file chooser (rfd); atomic write | tested in the VM (single export) |
 | External links | `xdg-open` | tested from the `.deb`; the AppImage to test |
 | API keys | the Secret Service (GNOME Keyring or KWallet), keyring's zbus backend | to test |
@@ -88,11 +88,12 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   alone. GNOME, KDE Plasma and most other desktops ship a portal; a bare window manager may
   need `xdg-desktop-portal-gtk`.
 - **X11 first.** The overlay relies on staying in front, letting clicks through and not taking
-  focus, and X11 allows all three. Wayland gives an application no say over
-  stacking: GNOME ignores always-on-top, and global shortcuts need the GlobalShortcuts portal,
+  focus, and X11 allows all three. Wayland lets clicks through, but gives an application no say over
+  stacking: GNOME ignores always-on-top, and KDE's compositor puts a focused full-screen slide in
+  front of the captions. Global shortcuts need the GlobalShortcuts portal,
   which Tauri's plugin does not use. On a Wayland session, run the app under XWayland
-  (`GDK_BACKEND=x11`): under GNOME's compositor the captions then stay in front of a full-screen
-  slide. A layer-shell overlay (KDE, wlroots compositors) and
+  (`GDK_BACKEND=x11`): under GNOME's and KDE's compositors the captions then stay in front of a
+  full-screen slide. A layer-shell overlay (KDE, wlroots compositors) and
   shortcuts through the portal are the planned next step
   ([#314](https://github.com/fmadore/Live-translation/issues/314)); GNOME has no such protocol.
 - **The overlay is created unfocusable.** `tauri.linux.conf.json` gives it `focusable: false`
@@ -112,6 +113,15 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   always on top as before and says so in its log. `tauri.linux.conf.json` creates it hidden
   (`visible: false`), and the setup shows it last: MATE's window manager, once it had had the
   window at launch, sometimes no longer drew it.
+- **Click-through is asked of GTK, not of tao.** tao's `set_ignore_cursor_events` marks the
+  window's surface without telling GTK. Under Wayland GTK draws the frame of tao's windows, even of one
+  without a title bar, and each time it lays such a window out it says anew which part of the surface
+  takes clicks: all of it. It does so before the overlay is first shown, so up to 2.7.0 the captions
+  took the clicks meant for the slides, until **Lock into place**. With GTK's Adwaita theme, which
+  the AppImage always has, they took them again as soon as the focus moved; with any theme, once hidden
+  and shown again, since a hidden window loses its surface. GTK keeps what it is asked of its own
+  window, so `set_click_through` (`overlay/linux_impl.rs`) asks it there, and again each time the
+  overlay is shown. Under X11 GTK draws no frame, and clicks always went through.
 - **The overlay's transparency needs a compositor.** GNOME and KDE Plasma always composite; a
   bare X11 window manager without one (or Xvfb) draws the overlay's background black.
 - **The tray needs AppIndicator.** Tauri's tray on Linux loads `libayatana-appindicator3` at
@@ -231,7 +241,8 @@ one KDE Plasma system:
 5. Save a key, quit, relaunch: the key is still there (Secret Service), and Remove deletes it.
 6. Overlay on X11: stays above a full-screen browser and a presentation, on KDE Plasma too, lets
    clicks through, does not take the keyboard; move mode drags and resizes it. Then the same under
-   Wayland, and under Wayland with `GDK_BACKEND=x11`.
+   Wayland with `GDK_BACKEND=x11`, and without it, where the desktop may put it behind other windows
+   but clicks still go through: at launch, after **Lock into place**, and hidden and shown again.
 7. Export a transcript and save several from History: the portal's dialogs open, and the files
    are written.
 8. *Get a key*, the support link and the Zoom guide open in the default browser, from the `.deb` and from
@@ -289,8 +300,8 @@ Alt+F4 in move mode, and let a click through; under Wayland, only moved. Under K
 from the second time the overlay is moved: the first time, KWin passes it the keys but does not
 count it as the active window. Escape, Enter and its buttons work every time. KWin, Xfwm and Marco
 were also killed and started again under the running app, and with KWin and Xfwm the overlay was put
-on a second display, which was then unplugged and plugged in again. Not tried: a real screen, KDE
-Plasma under Wayland, and other desktops.
+on a second display, which was then unplugged and plugged in again. Not tried: a real screen, and
+other desktops. KDE's compositor under Wayland came [five days later](#clicks-under-wayland).
 
 On 24 December 2026 KWin and Xfwm also had
 [a second overlay](caption-layout.md#captions-on-a-second-display) on another virtual display: one
@@ -305,12 +316,37 @@ while that overlay was being moved, and the window was put on the display that w
 macOS do. The overlay went, and came back in its place with the display. A third display, plugged in
 while it was being moved, left it where it was.
 
+### Clicks under Wayland
+
+On 28 December 2026 the app ran as a Wayland program, without XWayland, on virtual screens, over a
+window that counts the clicks it gets:
+
+| Compositor | The captions, up to 2.7.0 | Now |
+| --- | --- | --- |
+| KWin 5.27 and 6.7 (KDE Plasma), GTK theme Breeze | took clicks until the first **Lock into place**, and once hidden and shown again | let them through |
+| The same, GTK theme Adwaita, as in the AppImage | took all but the first after **Lock into place** | let them through |
+| Sway 1.12 | took all but the first after **Lock into place** | let them through |
+| Mutter 46 (GNOME) | took all but one, after **Lock into place** | let them through, after **Lock into place** once the pointer has left them |
+| Sway 1.9 | took all | take none, but Sway gives them to no other window |
+
+Under KWin that was at launch, while captioning, after **Lock into place** and **Done**, hidden and
+shown again, and with a second overlay (5.27 only); under the others, at launch and after **Lock into
+place** and **Done**. In move mode the overlay took every click, before and now. A user of KDE Plasma
+saw them fall through it there ([#314](https://github.com/fmadore/Live-translation/issues/314)); the
+packages of 2.6.0 and 2.7.0 did not do that here.
+
+Only the clicks are settled. KWin still puts a full-screen slide with the focus in front of the
+captions, and each time the overlay is shown gives it the middle of the screen and the keyboard. Under
+XWayland, with both KWins, the captions stay in front of that slide and in their place, leave the
+keyboard alone, and let clicks through, in 2.7.0 as now. Not tried: a real screen, and a whole KDE
+Plasma or GNOME desktop.
+
 ## Still to do
 
-- The checklist items not run above: the keys, Wayland, the AppImage, History export, and a
-  real graphics processor and microphone.
+- The checklist items not run above: the keys, Wayland on a real desktop, the AppImage, History
+  export, and a real graphics processor and microphone.
 - Application capture through PipeWire.
-- The overlay and global shortcuts under Wayland
+- Keeping the overlay in front, and global shortcuts, under Wayland
   ([#314](https://github.com/fmadore/Live-translation/issues/314)).
 - A channel that updates the app itself: Flathub
   ([#315](https://github.com/fmadore/Live-translation/issues/315)) is closed to it for now, as

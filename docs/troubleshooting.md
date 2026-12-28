@@ -239,6 +239,12 @@ minutes. Choose *Fit window* instead.
 They are meant to, so that you can go on working in what is under it. **Move overlay** makes it a
 window that you can drag and resize, until you click **Done**.
 
+### Clicks do not go through it
+
+On Linux with Wayland, up to 2.7.0, the captions take the clicks meant for what is under them.
+[Start the app under XWayland](#the-overlay-stays-behind-other-windows), where they do not. On GNOME,
+they also go on taking clicks after **Lock into place** until the pointer has left them once.
+
 ### The slides no longer turn after the captions are shown again
 
 On Windows, up to 2.6.0, captions that come back after **Hide overlay** also take the keyboard, so the
@@ -246,8 +252,10 @@ arrow keys and the clicker no longer reach the slides. Click the slides once.
 
 ### The overlay stays behind other windows
 
-On Linux with Wayland, the desktop decides which window is in front, and GNOME ignores what the app
-asks. Start the app under XWayland, `GDK_BACKEND=x11 live-translation`, or sign in to an X11 session.
+On Linux with Wayland, the desktop decides which window is in front: GNOME ignores what the app asks,
+and KDE Plasma puts slides in full screen in front of the captions. Start the app under XWayland,
+`GDK_BACKEND=x11 live-translation` (with the path of the AppImage in place of `live-translation`, if
+you use that), or sign in to an X11 session.
 The [keys that work while other apps are in front](usability.md#system-wide-pause-and-overlay-keys)
 need X11 too.
 

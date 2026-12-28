@@ -212,20 +212,40 @@ impl OverlayState {
 }
 
 /// Make a new overlay window what it is for the captions: click-through, never in the way of the
-/// keyboard, and in front of the slides.
-///
-/// All in one turn of the main thread. On Linux, click-through needs the window's surface, which a
-/// hidden window has none of until `set_no_activate` makes it, and tao panics without one as soon
-/// as it gets to the request.
+/// keyboard, and in front of the slides. All in one turn of the main thread.
 pub fn prepare(window: &WebviewWindow) -> Result<(), AppError> {
     let target = window.clone();
     window
         .run_on_main_thread(move || {
-            let _ = target.set_ignore_cursor_events(true);
-            set_no_activate(&target, true);
+            if let Err(error) = set_click_through(&target, true) {
+                tracing::warn!("could not make the overlay click-through: {error}");
+            }
             raise(&target);
         })
         .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))
+}
+
+/// Let clicks through an overlay to the slides behind it, as it is for the captions, or take
+/// them, in move mode.
+///
+/// Click-through and no-activate go together: while captioning the overlay must never take focus,
+/// but in move mode it has to in order to be dragged.
+pub fn set_click_through(window: &WebviewWindow, enabled: bool) -> Result<(), AppError> {
+    ignore_clicks(window, enabled).map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))?;
+    set_no_activate(window, enabled);
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn ignore_clicks(window: &WebviewWindow, enabled: bool) -> tauri::Result<()> {
+    window.set_ignore_cursor_events(enabled)
+}
+
+/// Under Wayland, tao's own does not last (`linux_impl::set_click_through`).
+#[cfg(target_os = "linux")]
+fn ignore_clicks(window: &WebviewWindow, enabled: bool) -> tauri::Result<()> {
+    let target = window.clone();
+    window.run_on_main_thread(move || linux_impl::set_click_through(&target, enabled))
 }
 
 /// How often the overlay is re-raised within the topmost band. Short enough that a newly
@@ -262,7 +282,7 @@ pub fn raise(window: &WebviewWindow) {
 ///
 /// Enabled together with click-through so the repeated raises stay invisible to the user;
 /// disabled in move mode so the window can take focus to be dragged.
-pub fn set_no_activate(window: &WebviewWindow, enabled: bool) {
+fn set_no_activate(window: &WebviewWindow, enabled: bool) {
     // Tao's `focusable` flag. On Windows it is `WS_EX_NOACTIVATE`, which tao then keeps when it
     // writes the window's styles anew, as it does to show or hide it; set beside tao, it would be
     // gone after that. On macOS a window that cannot become key (`canBecomeKeyWindow`) takes no
