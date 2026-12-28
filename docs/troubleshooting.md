@@ -33,7 +33,7 @@ The words beside it say what it is waiting for.
 | *Choose a model that translates* | Large v3 Turbo and the Cohere models only write what is said. Choose **Small** to translate into English. |
 | *Choose another engine to start* | This processor cannot run the engines on your computer. The cloud engines and the built-in demo still work. |
 | *Choose another caption language* | The engine you chose does not offer this language. Choose another engine or another language. |
-| *Choose an application to start* | The sound comes from **One application**, and none is chosen. Open it, then choose it in the list. |
+| *Choose an application to start* | The sound comes from **One application**, and none is chosen. Open it, then choose it in the list. On Linux, it has to be playing something when you refresh the list. |
 | *The demo is not ready* | Start the app again. If it still says so, [report it](#report-a-problem). |
 
 ## No captions appear
@@ -52,7 +52,7 @@ problem is. **Test audio**, before you start, checks the sound without sending a
   silent.
 - **One application:** choose the application that plays the sound, not another window of the same
   call. On a Mac, Safari's sound cannot be captured by itself: choose **All audio on the selected
-  output**.
+  output**. On Linux, check that the application is not muted in the desktop's volume mixer.
 
 ### Only silence arrives
 

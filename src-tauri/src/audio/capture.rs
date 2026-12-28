@@ -582,6 +582,14 @@ impl CaptureState {
         }
     }
 
+    /// Nothing plays, so nothing is delivered: the meter falls, and would otherwise stay where the
+    /// last sound left it.
+    #[cfg(target_os = "linux")]
+    pub(super) fn push_nothing(&mut self) {
+        (self.peak_accum, self.sq_sum, self.sq_count) = (0.0, 0.0, 1);
+        self.maybe_emit_level();
+    }
+
     fn maybe_emit_level(&mut self) {
         if self.last_level.elapsed() < Duration::from_millis(50) || self.sq_count == 0 {
             return;

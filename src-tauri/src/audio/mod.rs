@@ -18,6 +18,10 @@ mod host;
 #[cfg(all(test, target_os = "linux"))]
 mod live_sound_server;
 pub mod loopback;
+#[cfg(any(target_os = "linux", test))]
+mod mix;
+#[cfg(target_os = "linux")]
+mod players;
 #[cfg(target_os = "linux")]
 mod pulse;
 pub mod recording;
@@ -47,11 +51,8 @@ pub struct AudioChunk {
 /// there is no technical text underneath worth showing, so none is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(
-    not(any(windows, target_os = "macos")),
-    allow(
-        dead_code,
-        reason = "only the Windows and macOS system captures can lose an application"
-    )
+    not(any(windows, target_os = "macos", target_os = "linux")),
+    allow(dead_code, reason = "no system capture there to lose an application")
 )]
 pub enum CaptureLost {
     /// The application being captured has quit, or restarted under another process.

@@ -4,6 +4,9 @@
 //! audio; it captures the selected application's own process and its helpers, the processes
 //! whose bundle identifier extends the application's (`com.google.Chrome.helper` for
 //! `com.google.Chrome`), which is where browsers and Electron apps play their sound.
+//! Linux captures what the selected process and those it started from the same program play, and
+//! lists the applications that have played something: a Wayland desktop names its windows to no
+//! other program.
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -23,7 +26,7 @@ pub enum SystemCapture {
     },
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Application {
     pub process: ProcessIdentity,
     pub name: String,
@@ -39,18 +42,18 @@ pub fn validate(capture: &SystemCapture) -> anyhow::Result<()> {
         let identity = process
             .as_ref()
             .ok_or_else(|| anyhow::anyhow!("select an application before starting capture"))?;
-        #[cfg(any(windows, target_os = "macos"))]
+        #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
         let _ = ProcessGuard::selected(identity)?;
-        #[cfg(not(any(windows, target_os = "macos")))]
+        #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
         {
             let _ = identity;
-            anyhow::bail!("application capture requires Windows or macOS");
+            anyhow::bail!("application capture requires Windows, macOS or Linux");
         }
     }
     Ok(())
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 #[allow(
     clippy::unnecessary_wraps,
     reason = "the Windows build's signature, which can fail"
@@ -67,6 +70,11 @@ pub use platform::{ProcessGuard, list};
 
 #[cfg(target_os = "macos")]
 pub use mac::{ProcessGuard, audio_processes, list};
+
+#[cfg(target_os = "linux")]
+pub(super) use linux::application_of;
+#[cfg(target_os = "linux")]
+pub use linux::{ProcessGuard, list};
 
 /// Whether a process with bundle identifier `process` belongs to the application `app`: the
 /// application itself, or one of its helpers, whose identifiers extend the application's.
@@ -221,6 +229,9 @@ mod mac {
         }
     }
 }
+
+#[cfg(target_os = "linux")]
+mod linux;
 
 #[cfg(windows)]
 mod platform {

@@ -66,7 +66,8 @@ English, French and German interface · MIT licence**
   cloud engine stops mid-session, you can switch to an offline local model (Whisper or Cohere) in
   one click without ending the session.
 - **Flexible audio capture.** Capture a microphone, system audio, a single application (its process
-  tree on Windows, or the app and its helpers on macOS; not yet on Linux), or microphone and system audio together.
+  tree on Windows, or the app and its helpers on macOS and, from the version after 2.7.0, on Linux),
+  or microphone and system audio together.
   When capturing both, an echo filter suppresses the remote call picked up by the room microphone
   so the call is captioned once. Check input levels before going live.
 - **Captions where people look.** Place a transparent, always-on-top, click-through overlay over

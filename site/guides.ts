@@ -116,9 +116,9 @@ export const GROUPS = [
 			{
 				page: 'application-capture',
 				title: 'Capturing one application',
-				search: 'Caption the sound of one application on Windows or Mac',
+				search: 'Caption one application’s sound on Windows, Mac or Linux',
 				description:
-					'Caption a single program, such as a browser or a call, and leave out music and notifications from the others. On Windows and macOS.'
+					'Caption a single program, such as a browser or a call, and leave out music and notifications from the others. On Windows, macOS and Linux.'
 			}
 		]
 	},

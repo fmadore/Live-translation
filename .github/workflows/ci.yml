@@ -413,8 +413,9 @@ jobs:
           cargo llvm-cov --no-report --locked --all-features
         working-directory: src-tauri
 
-      # The microphone and system audio as a session captures them on Linux, from virtual devices:
-      # nothing else here runs that code. The count is checked for the reason the smoke tests give.
+      # The microphone, system audio and one application as a session captures them on Linux, from
+      # virtual devices: nothing else here runs that code. The count is checked for the reason the
+      # smoke tests give.
       - name: Captures from a sound server (instrumented)
         if: runner.os == 'Linux'
         timeout-minutes: 10
@@ -426,7 +427,7 @@ jobs:
           export PULSE_SERVER="unix:$RUNNER_TEMP/sound-server"
           cargo llvm-cov test --no-report --locked --all-features --lib \
             audio::live_sound_server -- --ignored | tee "$RUNNER_TEMP/captures.log"
-          grep -q 'test result: ok\. 7 passed' "$RUNNER_TEMP/captures.log" ||
+          grep -q 'test result: ok\. 11 passed' "$RUNNER_TEMP/captures.log" ||
             { echo '::error::The capture tests did not run'; exit 1; }
           pulseaudio --kill
         working-directory: src-tauri

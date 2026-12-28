@@ -1,6 +1,10 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 27 December 2026 (from 2.7.0, a session in the
+**Effective date:** 28 December 2026 (from the version after 2.7.0, the Linux app can also listen to a
+[single application](#audio), as those for Windows and macOS do. What the app sends and keeps has not
+changed)
+
+Previous version: 27 December 2026 (from 2.7.0, a session in the
 [optional history](#optional-transcript-history) also says which spoken language you chose for its
 subtitles, the app remembers whether offline words are shown as they are spoken and how many
 processor threads *Test this computer* found best, and on Windows ARM64 laptops with a Qualcomm
@@ -62,7 +66,7 @@ When a live provider is selected, the app captures only the audio source you cho
 the computer's system audio, or both. With a cloud provider, audio is processed in memory and
 streamed directly to that provider for the duration of the session; nothing is written to disk.
 System capture can listen to all audio on an output device or to a single application (its child
-processes on Windows, or its helper processes on macOS). Single-app capture includes that
+processes on Windows, or its helper processes on macOS and Linux). Single-app capture includes that
 application's notifications and may include multiple browser tabs. On macOS, system audio uses a
 Core Audio process tap, which macOS grants only after you allow *System Audio Recording*; it
 captures sound only, never screen content. Application titles and process identities stay local to

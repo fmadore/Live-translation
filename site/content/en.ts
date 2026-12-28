@@ -434,7 +434,7 @@ export const en = ({ count, checked, languages }: Facts) => ({
 			needs: '64-bit Intel or AMD, PulseAudio or PipeWire',
 			notes: [
 				'The captions stay in front best [under X11](installing.md#linux).',
-				'Capturing a single application is for Windows and macOS only.'
+				'Capturing a single application works from the version after 2.7.0.'
 			]
 		},
 		help: '[Installing, step by step](installing.md) and [troubleshooting](troubleshooting.md)'

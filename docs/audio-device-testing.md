@@ -56,16 +56,18 @@ tests cover device-list changes and teardown.
 - **macOS:** a Core Audio process tap of the application and its helper processes, those whose bundle
   identifier extends the application's, such as browser and Electron helpers
   ([macOS notes](macos.md)).
-- **Linux:** not implemented; it needs a native PipeWire client ([Linux notes](linux.md)).
+- **Linux:** a recording of each stream that the application or a helper of it plays, by PulseAudio's
+  protocol, which PipeWire speaks too ([Linux notes](linux.md#one-application)).
 
 On Windows, building the list opens a `PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE` handle on each
 listed process to read its start time and check whether it is still running; that handle cannot
 read memory or run code. Handles are opened only while **One application** is selected (when the
 operator chooses that mode or clicks **Refresh devices**), so capturing the full output never opens a
-handle on another process.
+handle on another process. On Linux too, only that mode asks the sound server who plays, and reads in
+`/proc` which program that is, what started it and when.
 
 The app checks both the process ID and its creation timestamp (keeping a live handle open on
-Windows, or checking `proc_pidinfo` on macOS), so PID reuse cannot silently redirect capture to
+Windows, or checking `proc_pidinfo` on macOS and `/proc` on Linux), so PID reuse cannot silently redirect capture to
 a different program. A missing selection, an unsupported system or a capture failure never falls back
 to all system audio. The existing resampling, metering, bounded queues and provider clients are reused,
 and process enumeration never runs inside the real-time audio callback. Only the operator window can

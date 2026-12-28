@@ -96,8 +96,8 @@ x64 computers:
 Sound comes from PulseAudio or PipeWire, which every current desktop has, and the system asks for no
 permission. API keys are kept in the desktop's keyring, so one has to be installed and unlocked: GNOME
 Keyring or KWallet. The caption overlay is made for X11. On Wayland it can fall behind other windows
-([what to do](troubleshooting.md#the-overlay-stays-behind-other-windows)), and capturing one application
-is not available on Linux yet.
+([what to do](troubleshooting.md#the-overlay-stays-behind-other-windows)).
+[Capturing one application](application-capture.md) works from the version after 2.7.0.
 
 ## The first start
 

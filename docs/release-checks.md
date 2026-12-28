@@ -14,7 +14,8 @@ their own: [accessibility](accessibility-checks.md), [audio devices](audio-devic
 Automated tests cover mode preservation, missing, unsupported or stale selections, pre-flight
 forwarding, selector behaviour and command capability boundaries. Windows tests enumerate
 application windows, open a process-loopback client against a silent child process, and verify
-process exit and stale creation times.
+process exit and stale creation times. Linux tests play from two programs to a sound server: the one
+captured has to be heard whole and alone, and again after a pause, and the capture has to end with it.
 
 Manual acceptance testing (introduced in 1.2.3, issue #27) remains open for full isolation and
 device-change behaviour in development, NSIS and MSIX builds. Run the isolation and exit checks

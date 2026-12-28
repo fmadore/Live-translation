@@ -23,7 +23,7 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
 | --- | --- | --- |
 | Microphone | cpal's PulseAudio host lists them (PipeWire through pipewire-pulse), `audio/pulse.rs` records them; ALSA when no server | tested on PulseAudio 16 and PipeWire 1.0 with virtual microphones; to test on hardware |
 | System audio | the chosen output's `.monitor` source, recorded the same way (`audio/loopback/linux_impl.rs`) | tested on both with null sinks |
-| Application capture | not offered (`applications::list` says unsupported) | to do: a PipeWire node per application |
+| Application capture | [each stream the application plays](#one-application), recorded by itself and mixed (`audio/players.rs`, `audio/applications/linux.rs`) | tested on PulseAudio 16 and PipeWire 1.0 and 1.6 with Chromium and virtual outputs; to test on a desktop |
 | Device changes | a worker lists devices every 2 s and compares (`audio/devices.rs`) | tested in the VM: a new output listed within seconds; an unplugged captured output ends the session with its sentence |
 | Caption overlay | under X11 out of the window manager's hands while it shows captions, an ordinary always-on-top window in move mode (`overlay/linux_impl.rs`); click-through; created unfocusable and no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 and under IceWM in the VM, and with [six window managers](#the-overlay-and-window-managers) on a virtual screen; without XWayland, only [its clicks](#clicks-under-wayland) are seen to |
 | Transcript export | the XDG desktop portal's file chooser (rfd); atomic write | tested in the VM (single export) |
@@ -62,11 +62,10 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   hands over 25 at a time: nothing arrived. With 30 ms, a null sink still lost 28 to 88 % of what
   ordinary stereo players played; with the room, it loses nothing. A recording from a null sink can
   take a second or two to begin; that is to be measured on hardware.
-- **No application capture yet.** PipeWire can record one application's stream node, but cpal
-  does not reach it and the PulseAudio protocol has no equivalent of a monitor per client.
-  It needs a native PipeWire client
-  ([#392](https://github.com/fmadore/Live-translation/issues/392)). Until then the interface says it is not available, and
-  `applications::validate` refuses it before a session starts.
+- **One application is its streams, recorded one by one.** PulseAudio's protocol can record a single
+  stream on its way to the output, as volume mixers do for their meters, and PipeWire's server
+  does it too. So this takes no PipeWire client, and works with PulseAudio alone
+  ([how](#one-application), [#392](https://github.com/fmadore/Live-translation/issues/392)).
 - **Devices are polled, not watched.** cpal's PulseAudio host does not pass the server's
   subscription events on, so a worker lists the devices every two seconds and, when an id, a
   name or a default has changed, does what the Windows and macOS watchers do: it bumps the
@@ -74,7 +73,8 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
 - **One connection to the sound server, and one for each recording.** Every device list and every
   check that a captured device is still there goes through `audio/host.rs`, which keeps one
   connection and makes another when the server has gone and come back, or started after the app.
-  A recording has its own, and closes it when it ends. Up to 2.6.0
+  A recording has its own, and closes it when it ends; so has the capture of one application, for all
+  its streams, and the list of applications, while it is made. Up to 2.6.0
   each list and check opened its own and left it open: a PulseAudio or PipeWire server accepts
   64 from all programs together, so system audio stopped by itself after about three minutes, a
   microphone later, and then no program could play or record. The client library closes a
@@ -220,10 +220,11 @@ builds them on Ubuntu 22.04, so the AppImage runs on that release's glibc and la
 the app under a virtual X server, counts its connections to the sound server while an output is
 added and removed, and uploads the packages as a workflow artifact.
 
-Seven tests of the captures need a sound server, with `pactl` and `pacat`, and are ignored by
+Eleven tests of the captures need a sound server, with `pactl` and `pacat`, and are ignored by
 default. They bring their own virtual devices: a new default is followed, a chosen device is kept,
-no microphone takes the place of system audio, nothing that plays is lost, and no connection stays
-open. CI runs them on PulseAudio; on PipeWire 1.0.5 they have passed by hand.
+no microphone takes the place of system audio or of an application, nothing that plays is lost, one
+application is heard without what plays beside it, and no connection stays open. CI runs them on
+PulseAudio; on PipeWire 1.0.5 and 1.6.8 they have passed by hand.
 
 ```sh
 cargo test --manifest-path src-tauri/Cargo.toml --all-features -- --ignored live_sound_server
@@ -256,6 +257,10 @@ one KDE Plasma system:
 9. Local Whisper: download Base and caption a minute of speech. The setup names the graphics
    processor the latest session used; switch it off and the same minute runs on the processor.
 10. The global Pause and overlay keys under X11.
+11. One application: with two programs playing, choose one of them under **System capture → One
+    application** and run Test audio. The meter follows that one alone, falls when it is paused and rises
+    when it plays again, in another tab too. Close it: the source ends and says why. With Firefox, a
+    Flatpak and a Snap.
 
 ## Run on 7 December 2026
 
@@ -288,6 +293,33 @@ Whisper/VAD path now calls `whisper_rs::install_logging_hooks()`, routing its me
 `tracing` (silenced below `warn` by default; opt in with `RUST_LOG=whisper_rs=debug`).
 `transcribe-helper` is silenced, and `whisper-vulkan` writes only warnings and errors, which the
 app reads to say why the graphics processor failed.
+
+## One application
+
+[Capturing one application](application-capture.md) records the streams the application plays, before
+they are mixed with the others:
+
+- **Finding them.** The client library cpal uses can record one stream but not list them, and drops what
+  the server says of a recording later, so `audio/players.rs` speaks the protocol itself, over a
+  connection of its own. An application opens a stream when something plays, a browser one for each tab,
+  and closes it afterwards. They are looked for whenever the server says that one has come or gone, and
+  once a second. `audio/mix.rs` adds up those that play at once.
+- **Whose they are.** The server says which process plays, and a browser plays from a helper. So
+  `audio/applications/linux.rs` goes from there to the parent for as long as that runs the same
+  program, and lists the topmost. In a Flatpak a process goes by another number than outside: it is then
+  looked for by that number (`NSpid` in `/proc`), its user and its program. If two fit, neither is taken.
+  Under Wayland no program is told of the windows of others, which is why the list is of what plays.
+- **Never anything else.** When a stream ends, PipeWire's session manager links its recording to the
+  default input, which is the microphone. WirePlumber 0.4 leaves it alone if the recording asks not to be
+  moved, 0.5 if it has `node.dont-fallback`: the app asks both, and ends a recording that the server says
+  is of anything but an output. An application that pauses is silent; one that closes ends the source.
+
+On 28 December 2026 this ran on virtual outputs with PulseAudio 16.1, PipeWire 1.0.5 (WirePlumber 0.4.17)
+and PipeWire 1.6.8 (WirePlumber 0.5.17). With the first two it was tried in the app too: Chromium, with two
+tabs playing, was listed once, was heard without the other program that played, and ended the test when it
+closed. With PipeWire 1.0.5 that was also as an ordinary user with Chromium's sandbox on, and a player in a
+process namespace of its own, as every Flatpak has, was captured as well. Not tried: a real desktop,
+Firefox, a real Flatpak, and a Snap.
 
 ## The overlay and window managers
 
@@ -350,8 +382,7 @@ Plasma or GNOME desktop.
 ## Still to do
 
 - The checklist items not run above: the keys, Wayland on a real desktop, the AppImage, History
-  export, and a real graphics processor and microphone.
-- Application capture through PipeWire.
+  export, one application, and a real graphics processor and microphone.
 - Keeping the overlay in front, and global shortcuts, under Wayland
   ([#314](https://github.com/fmadore/Live-translation/issues/314)).
 - A channel that updates the app itself: Flathub

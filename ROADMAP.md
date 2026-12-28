@@ -69,6 +69,8 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 - **On Linux, since 2.7.0:** on a real KDE Plasma and a real GNOME under Wayland, clicks through the
   captions at launch, after **Lock into place**, and hidden and shown again; and clicks in move mode,
   which one user saw fall through (#314). [Virtual screens](docs/linux.md#clicks-under-wayland) are done.
+  One application captured while another plays, paused and played again, then closed (#392): Firefox, a
+  Flatpak and a Snap. [Virtual outputs](docs/linux.md#one-application) are done, with Chromium.
 - **On Windows, in an installed build:** a Bluetooth headset connected during a session (#372), a USB
   microphone and a projector unplugged during one; an application closed just before Start; the window
   on a small display or at 150 % scaling; a first launch whose overlay opens along the bottom; a CSV
@@ -177,8 +179,9 @@ try](docs/app-review-2026-12-21.md#left-to-try) on a Mac, on Windows and with pr
   keyboard while click-through, wording for any desktop in all three languages, and `.deb`,
   `.rpm` and AppImage bundles built and started by a Linux test build workflow, which also
   bundles the Whisper Vulkan helper. `release.yml` attaches the three packages to each release,
-  and they get the optional new-version notice. Still to do: a run on real hardware (X11 and
-  Wayland), application capture through PipeWire, keeping the overlay in front and shortcuts under Wayland
+  and they get the optional new-version notice. Since 2.7.0, one application's audio
+  through the sound server ([#392](https://github.com/fmadore/Live-translation/issues/392)). Still to do:
+  a run on real hardware (X11 and Wayland), keeping the overlay in front and shortcuts under Wayland
   ([#314](https://github.com/fmadore/Live-translation/issues/314)). A channel that updates the app
   itself was dropped ([#315](https://github.com/fmadore/Live-translation/issues/315): Flathub refuses
   AI-written manifests).

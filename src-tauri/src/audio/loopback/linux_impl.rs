@@ -1,4 +1,5 @@
-//! System audio on Linux: an output's monitor source, through cpal's PulseAudio host.
+//! System audio on Linux: an output's monitor source, through cpal's PulseAudio host, or the
+//! streams of one application (`players.rs`).
 
 use std::time::Duration;
 
@@ -7,9 +8,10 @@ use cpal::traits::DeviceTrait;
 use tokio::sync::mpsc::Sender;
 use tokio_util::sync::CancellationToken;
 
-use crate::audio::applications::SystemCapture;
+use crate::audio::applications::{ProcessGuard, ProcessIdentity, SystemCapture, application_of};
 use crate::audio::capture::{CaptureState, RunningStream, default_changed};
 use crate::audio::devices::{output_and_default, park_while_present, pick_monitor};
+use crate::audio::players::{RATE, Recorder};
 use crate::audio::supervisor::{Rebind, Supervisor};
 use crate::types::{AudioLevel, Origin};
 
@@ -29,10 +31,22 @@ pub fn run(
     chunk_tx: crate::audio::sink::AudioSink,
     cancel: &CancellationToken,
 ) -> Result<()> {
-    // `applications::validate` refuses one application before a session starts; this
-    // only holds the line should anything get past it. Never widened to the output mix.
-    if let SystemCapture::Application { .. } = capture {
-        anyhow::bail!("application capture is not available on Linux");
+    let new_state = |rate| {
+        CaptureState::new(
+            Origin::System,
+            rate,
+            target_rate,
+            level_tx.clone(),
+            chunk_tx.clone(),
+        )
+    };
+    if let SystemCapture::Application { process } = capture {
+        // Never widened to the output mix: no selection, or an application that has gone, is a
+        // failure.
+        let identity = process
+            .as_ref()
+            .context("select an application before starting capture")?;
+        return run_application(identity, || new_state(RATE), cancel);
     }
     // With no output chosen, each stream is opened on what is the default then.
     Supervisor::new("system audio capture", cancel, true).run(
@@ -41,13 +55,7 @@ pub fn run(
             let config = monitor
                 .default_input_config()
                 .context("failed to read the monitor's format")?;
-            let state = CaptureState::new(
-                Origin::System,
-                config.sample_rate(),
-                target_rate,
-                level_tx.clone(),
-                chunk_tx.clone(),
-            );
+            let state = new_state(config.sample_rate());
             let running = RunningStream::start(&monitor, config, state, cancel, |error| {
                 anyhow::anyhow!("system audio stream error: {error}")
             })?;
@@ -64,6 +72,38 @@ pub fn run(
                 Ok(())
             });
             running.close(waited)
+        },
+        super::recovery_failure,
+    )
+}
+
+/// Capture what one application plays, until it closes.
+fn run_application(
+    identity: &ProcessIdentity,
+    new_state: impl Fn() -> CaptureState,
+    cancel: &CancellationToken,
+) -> Result<()> {
+    Supervisor::new("one application's capture", cancel, false).run(
+        || {
+            let guard = ProcessGuard::selected(identity)?;
+            Ok((guard, Recorder::start()?, new_state()))
+        },
+        |(guard, mut recorder, mut state)| {
+            while !cancel.is_cancelled() {
+                if recorder.is_due() {
+                    anyhow::ensure!(
+                        guard.running(),
+                        crate::audio::CaptureLost::ApplicationClosed
+                    );
+                    recorder.record(|player| application_of(player) == Some(identity.pid))?;
+                }
+                if let Some(sound) = recorder.listen()? {
+                    state.push_samples(sound, 1);
+                } else if recorder.hears_nothing() {
+                    state.push_nothing();
+                }
+            }
+            Ok(())
         },
         super::recovery_failure,
     )
