@@ -11,18 +11,18 @@ version. The port itself is described in [macos.md](macos.md); the Microsoft Sto
 Which version the Mac App Store has, and since when, is in
 [Releases](release-notes.md#published-releases). The first was 1.16.0, on 21 December 2026.
 
-**2.7.0 (build `47.3`)** was uploaded and **submitted for App Review on 28 December 2026**
-(*Waiting for Review*, replacing 2.6.0, which went live on 23 December 2026). All three
-localisations — **English (U.K.)**, **French**, and **German** — are live in App Store Connect (App
-Information subtitles, version texts, keywords, URLs, Review Notes, and all 30 screenshots from
-28 December 2026). From 2.7.0, the Mac app also declares English, French and German to macOS, so the
-App Store lists all three languages.
+**2.7.0 (build `47.3`)** and all three consumable tip products (`Small tip`, `Medium tip`,
+`Large tip`, [#203](https://github.com/fmadore/Live-translation/issues/203)) were uploaded and
+**submitted together for App Review on 28 December 2026** (*Waiting for Review*, submission
+`abc35ee3-b8a0-44bb-b54e-dcbe13332f08`, replacing 2.6.0, which went live on 23 December 2026). All
+three localisations — **English (U.K.)**, **French**, and **German** — are populated in App Store
+Connect (App Information subtitles, version texts, keywords, URLs, Review Notes, and all 30
+screenshots from 28 December 2026). From 2.7.0, the Mac app also declares English, French and German
+to macOS, so the App Store lists all three languages.
 
-- The three consumable tip products (`Small tip`, `Medium tip`, `Large tip`,
-  [#203](https://github.com/fmadore/Live-translation/issues/203)) are still in **Drafts** (*Missing
-  Metadata*, awaiting their Settings → App review screenshot), so they were not attached to 2.7.0.
-- Once 2.7.0 is approved and live on the store's public page, record its date in
-  [Releases](release-notes.md#published-releases).
+- Once 2.7.0 and the three tip products are approved and live on the store's public page, record
+  2.7.0's date in [Releases](release-notes.md#published-releases) and close
+  [#203](https://github.com/fmadore/Live-translation/issues/203).
 
 The listing's primary language is English (U.K.). The store build never checks for new versions;
 only the disk image can. The screenshots of 2.7.0 (ten images at 2560 × 1600 in English, French and

@@ -2,9 +2,9 @@
 
 **2.7.0** was published on GitHub on 28 December 2026 ([release notes](release-2.7.0.md)) and
 submitted the same day to both the **Microsoft Store** (`Live.Translation_2.7.0.msixbundle`, MSIX
-`2.7.0.0`) and the **Mac App Store** (build `47.3`, *Waiting for Review*, with English (U.K.),
-French and German listings, App Information subtitles, Review Notes and all 30 screenshots). All
-2.7.0 Store listing texts — including the Windows ARM64 Qualcomm AI Stack License and trademark
+`2.7.0.0`) and the **Mac App Store** (build `47.3` together with the three consumable tip products
+`Small tip`, `Medium tip`, and `Large tip`, *Waiting for Review*, with English (U.K.), French and
+German listings, App Information subtitles, Review Notes and all 30 screenshots). All 2.7.0 Store listing texts — including the Windows ARM64 Qualcomm AI Stack License and trademark
 disclosures, *Copyright and trademark info*, *Additional license terms*, updated certification
 notes, and refreshed 28 December 2026 screenshots — are in
 [store-listing.md](store-listing.md) for Microsoft Store and
