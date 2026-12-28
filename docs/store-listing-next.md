@@ -1,16 +1,19 @@
 # Next Store submission — 2.7.0
 
-**2.7.0 is prepared on 28 December 2026** for both Stores ([release notes](release-2.7.0.md)). All
+**2.7.0** was published on GitHub on 28 December 2026 ([release notes](release-2.7.0.md)) and
+submitted the same day to both the **Microsoft Store** (`Live.Translation_2.7.0.msixbundle`, MSIX
+`2.7.0.0`) and the **Mac App Store** (build `47.3`, *Waiting for Review*, with English (U.K.),
+French and German listings, App Information subtitles, Review Notes and all 30 screenshots). All
 2.7.0 Store listing texts — including the Windows ARM64 Qualcomm AI Stack License and trademark
 disclosures, *Copyright and trademark info*, *Additional license terms*, updated certification
-notes, and refreshed 28 December 2026 screenshots — are ready in
+notes, and refreshed 28 December 2026 screenshots — are in
 [store-listing.md](store-listing.md) for Microsoft Store and
 [mac-app-store.md](mac-app-store.md) for the Mac App Store. What 2.7.0 adds is recorded
 [below](#what-270-adds).
 
 2.6.0 was published on GitHub on 22 December 2026 ([release notes](release-2.6.0.md),
-[handoff](store-updates.md#release-260-handoff)) and submitted to both Stores. On that day the
-public pages showed **2.4.0.0 live in the Microsoft Store** and **2.4.0 live in the Mac App Store**.
+[handoff](store-updates.md#release-260-handoff)), submitted to both Stores, and went live on the
+**Mac App Store on 23 December 2026**.
 
 2.5.0 was tagged on 21 December 2026 ([release notes](release-2.5.0.md)) and its Mac build uploaded;
 whether either Store received it as a submission is not recorded. Its optional StoreKit 2 tip jar was

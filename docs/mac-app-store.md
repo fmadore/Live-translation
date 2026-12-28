@@ -11,23 +11,18 @@ version. The port itself is described in [macos.md](macos.md); the Microsoft Sto
 Which version the Mac App Store has, and since when, is in
 [Releases](release-notes.md#published-releases). The first was 1.16.0, on 21 December 2026.
 
-**2.7.0** is prepared on 28 December 2026 (replacing 2.6.0, uploaded 22 December 2026). The
-What's New and review notes below cover 2.7.0 (including the optional tip jar of 2.5.0 where not
-yet submitted, [#203](https://github.com/fmadore/Live-translation/issues/203)). From 2.7.0, the Mac
-app declares English, French and German to macOS, so the App Store lists all three languages. What
-to check when submitting 2.7.0:
+**2.7.0 (build `47.3`)** was uploaded and **submitted for App Review on 28 December 2026**
+(*Waiting for Review*, replacing 2.6.0, which went live on 23 December 2026). All three
+localisations — **English (U.K.)**, **French**, and **German** — are live in App Store Connect (App
+Information subtitles, version texts, keywords, URLs, Review Notes, and all 30 screenshots from
+28 December 2026). From 2.7.0, the Mac app also declares English, French and German to macOS, so the
+App Store lists all three languages.
 
-- Attach the three consumable tip products, with their Settings → App review screenshot, if not
-  already approved in 2.6.0.
-- Ensure the French and German listings (below) are added in App Store Connect.
-- Replace the 10 screenshots in each language with the 28 December 2026 set.
-- Submit for App Review.
-
-**The listing is in English only.** On 22 December 2026 the store's French and German pages showed
-the English text. The French and German listings below are ready to add: in App Store Connect, add
-both languages to the version page, then paste each one's texts and upload its screenshots. The
-store also gives English as the app's only language, because the app declared no other to macOS up
-to 2.6.0; 2.7.0 declares the three.
+- The three consumable tip products (`Small tip`, `Medium tip`, `Large tip`,
+  [#203](https://github.com/fmadore/Live-translation/issues/203)) are still in **Drafts** (*Missing
+  Metadata*, awaiting their Settings → App review screenshot), so they were not attached to 2.7.0.
+- Once 2.7.0 is approved and live on the store's public page, record its date in
+  [Releases](release-notes.md#published-releases).
 
 The listing's primary language is English (U.K.). The store build never checks for new versions;
 only the disk image can. The screenshots of 2.7.0 (ten images at 2560 × 1600 in English, French and
