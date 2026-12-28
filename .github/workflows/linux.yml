@@ -29,6 +29,7 @@ on:
       - src-tauri/**
       - scripts/build-transcribe-helper.mjs
       - scripts/build-whisper-vulkan.mjs
+      - scripts/check-linux-libraries.mjs
       - src/**
       # Unit tests are not in the build; ci.yml runs them.
       - "!src/**/*.test.ts"
@@ -143,6 +144,9 @@ jobs:
             echo "::error::The .rpm asks for packages by name: ${named//$'\n'/, }."
             exit 1
           fi
+          # Every library the app and its helpers load, by name: what other packages bring along
+          # today, a newer distribution's may not.
+          node scripts/check-linux-libraries.mjs "$deb" "$rpm"
           deb_files=$(dpkg-deb --contents "$deb")
           for helper in whisper-vulkan transcribe-helper; do
             grep -Eq "(^|[ /])usr/bin/$helper\$" <<< "$deb_files" \

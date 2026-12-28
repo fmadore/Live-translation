@@ -129,6 +129,12 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   `.rpm` depend on it; the `.rpm` asks for the library itself, since Fedora and openSUSE name its
   package differently. GNOME shows the icon only with the
   AppIndicator extension (Ubuntu ships it); the window and the overlay work without it.
+- **The packages name every library the programs load.** Tauri's bundler asks for GTK, WebKit and
+  the tray's. OpenSSL 3, which the app's TLS uses, and ALSA came along with other packages up to
+  2.7.0. Ubuntu 26.10 builds those with OpenSSL 4, so the `.deb` installed there and the app did not
+  start. `tauri.linux.conf.json` lists them now, by Debian's names for the `.deb` and by their own for
+  the `.rpm`, and the Linux build refuses a package that leaves one out
+  (`scripts/check-linux-libraries.mjs`).
 - **Whisper on the graphics processor through the Windows helper.** The Vulkan helper
   (`whisper-vulkan`) builds on Linux with the distribution's Vulkan headers and `glslc` (Ubuntu
   23.04 and later package it; the test build, on 22.04, takes LunarG's Linux SDK through the

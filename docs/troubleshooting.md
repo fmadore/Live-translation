@@ -14,6 +14,8 @@ what is wrong. Keep them if you [report a problem](#report-a-problem).
 - *Live Translation & Subtitles needs the Microsoft Edge WebView2 Runtime*: install it from
   [Microsoft's page](https://developer.microsoft.com/microsoft-edge/webview2/), then start the app
   again.
+- **The app does not start on Ubuntu 26.10**, up to 2.7.0: the `.deb` does not bring a library that
+  this system no longer has by itself. Add it with `sudo apt install libssl3t64`.
 - **The AppImage does nothing on Linux:** make it executable (`chmod +x`), and check that the
   distribution has glibc 2.35 or later (`ldd --version`). If a terminal says that it needs FUSE, start
   it with `--appimage-extract-and-run`.
