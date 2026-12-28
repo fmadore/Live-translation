@@ -600,7 +600,7 @@ impl ModelManager {
                     .map(|spec| spec.archive_bytes);
                 let bytes = if let Some(d) = download {
                     d.total
-                } else if let Some(spec) = npu.filter(|_| !installed) {
+                } else if let Some(spec) = npu.filter(|_| !installed || npu_installed) {
                     id.bytes().saturating_add(spec.archive_bytes)
                 } else {
                     id.bytes()
@@ -2072,5 +2072,50 @@ mod tests {
             .unwrap();
 
         assert!(npu_dir_complete(&dir.path().join(spec.dir_name), &spec));
+    }
+
+    #[test]
+    fn installed_npu_model_keeps_combined_size_in_list() {
+        let dir = tempfile::tempdir().unwrap();
+        let manager = ModelManager::default();
+        let combined = ModelId::Tiny.bytes() + NPU_TINY.archive_bytes;
+
+        // Before download on Snapdragon: combined GGML + NPU size.
+        let before = manager
+            .list_with(dir.path(), true)
+            .into_iter()
+            .find(|m| m.id == ModelId::Tiny)
+            .unwrap();
+        assert!(!before.installed);
+        assert_eq!(before.bytes, combined);
+        assert_eq!(before.npu_missing_bytes, None);
+
+        // With GGML installed alone (upgrade case): GGML size plus missing NPU bytes.
+        let ggml = fs::File::create(dir.path().join(ModelId::Tiny.file())).unwrap();
+        ggml.set_len(ModelId::Tiny.bytes()).unwrap();
+        let ggml_only = manager
+            .list_with(dir.path(), true)
+            .into_iter()
+            .find(|m| m.id == ModelId::Tiny)
+            .unwrap();
+        assert!(ggml_only.installed);
+        assert_eq!(ggml_only.bytes, ModelId::Tiny.bytes());
+        assert_eq!(ggml_only.npu_missing_bytes, Some(NPU_TINY.archive_bytes));
+
+        // Once all four NPU files are unpacked: combined size stays consistent, nothing missing.
+        let npu_dir = dir.path().join(NPU_TINY.dir_name);
+        fs::create_dir_all(&npu_dir).unwrap();
+        for (name, size) in NPU_TINY.files {
+            let f = fs::File::create(npu_dir.join(name)).unwrap();
+            f.set_len(size).unwrap();
+        }
+        let both = manager
+            .list_with(dir.path(), true)
+            .into_iter()
+            .find(|m| m.id == ModelId::Tiny)
+            .unwrap();
+        assert!(both.installed);
+        assert_eq!(both.bytes, combined);
+        assert_eq!(both.npu_missing_bytes, None);
     }
 }

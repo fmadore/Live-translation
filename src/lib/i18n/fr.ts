@@ -335,6 +335,13 @@ export const fr: Messages = {
 			'Le processeur graphique écrit de mauvais mots ici\u00a0: Whisper doit s’en passer.',
 		graphicsFailed: (models: string) =>
 			`Avec ${models}, le processeur graphique a échoué et le processeur a pris le relais.`,
+		npuFaster: (times: string) => `Le NPU est ${times} fois plus rapide que le processeur.`,
+		npuMuchFaster: 'Le NPU est bien plus rapide que le processeur.',
+		npuSlower:
+			'Le NPU n’est pas plus rapide que le processeur ici\u00a0: Whisper fait mieux sans lui.',
+		npuWrong: 'Le NPU écrit de mauvais mots ici\u00a0: Whisper doit s’en passer.',
+		npuFailed: (models: string) =>
+			`Avec ${models}, le NPU a échoué et le processeur a pris le relais.`,
 		graphicsOff: 'Désactiver le processeur graphique',
 		graphicsNone:
 			'Whisper ne trouve ici aucun processeur graphique qu’il puisse utiliser\u00a0: il fonctionne sur le processeur.',

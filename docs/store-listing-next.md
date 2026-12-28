@@ -1,12 +1,16 @@
-# Next Store submission
+# Next Store submission — 2.7.0
 
-**2.6.0 has been submitted to both Stores**, so 2.7.0 is the next submission. 2.6.0 is on GitHub since
-22 December 2026 ([release notes](release-2.6.0.md), [handoff](store-updates.md#release-260-handoff)). On that day the
-public pages showed **2.4.0.0 live in the Microsoft Store** and **2.4.0 live in the Mac App Store**,
-so the texts say what changed since 2.4.0. What to replace in each is listed at the top of
-[store-listing.md](store-listing.md) for Windows, and under *Status* in
-[mac-app-store.md](mac-app-store.md) for the Mac, whose French and German listings are still to be
-added. What 2.7.0 will have to say is [next on this page](#what-270-adds).
+**2.7.0 is prepared on 28 December 2026** for both Stores ([release notes](release-2.7.0.md)). All
+2.7.0 Store listing texts — including the Windows ARM64 Qualcomm AI Stack License and trademark
+disclosures, *Copyright and trademark info*, *Additional license terms*, updated certification
+notes, and refreshed 28 December 2026 screenshots — are ready in
+[store-listing.md](store-listing.md) for Microsoft Store and
+[mac-app-store.md](mac-app-store.md) for the Mac App Store. What 2.7.0 adds is recorded
+[below](#what-270-adds).
+
+2.6.0 was published on GitHub on 22 December 2026 ([release notes](release-2.6.0.md),
+[handoff](store-updates.md#release-260-handoff)) and submitted to both Stores. On that day the
+public pages showed **2.4.0.0 live in the Microsoft Store** and **2.4.0 live in the Mac App Store**.
 
 2.5.0 was tagged on 21 December 2026 ([release notes](release-2.5.0.md)) and its Mac build uploaded;
 whether either Store received it as a submission is not recorded. Its optional StoreKit 2 tip jar was
@@ -210,7 +214,7 @@ installs on openSUSE.
 - **Languages:** the packages now declare English, French and German. Partner Center then asks for a
   listing in each, which all three have; the Mac App Store shows them under *Languages*.
 - **Screenshots:** the setup, the running rail, the transcript and *Settings → Captions* and *→ Reading*
-  look different from 2.6.0's, so all but the Windows overlay were retaken on 24 December 2026 with
+  look different from 2.6.0's, so all but the Windows overlay were retaken on 28 December 2026 with
   `npm run screenshots:store`: replace them in both Stores.
 
 ### Qualcomm licence and trademarks (2.7.0)

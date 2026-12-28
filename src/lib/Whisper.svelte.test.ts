@@ -328,6 +328,15 @@ it('offers to download missing NPU files for an already-installed model on Snapd
 	expect(mocks.download).toHaveBeenCalledWith('base');
 });
 
+it('hides the Download NPU files button while a download is already in progress', async () => {
+	mocks.models.mockResolvedValue([
+		{ ...base, installed: true, downloading: true, npuMissingBytes: 180_836_450 }
+	]);
+	const view = render(WhisperModels, { locked: false, browserMode: false });
+	await waitFor(() => expect(mocks.models).toHaveBeenCalled());
+	expect(view.queryByRole('button', { name: /Download NPU files/ })).toBeNull();
+});
+
 it('shows a graphics processor failure on the stage while the session runs', async () => {
 	applyStatus({ state: 'running', origin: 'microphone' });
 	const view = render(WhisperActivity);

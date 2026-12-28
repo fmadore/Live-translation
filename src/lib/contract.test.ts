@@ -301,6 +301,7 @@ describe('ModelSpeed', () => {
 		const graphics: NonNullable<ModelSpeed['graphics']> = {
 			timed,
 			device: null,
+			npu: false,
 			outcome: 'right'
 		};
 		const speed: ModelSpeed = { processor: timed, graphics, threads: null, busy: false };

@@ -33,10 +33,7 @@ English, French and German interface · MIT licence**
 | **macOS 15+** (Apple silicon) | [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754) · `brew install --cask fmadore/tap/live-translation` · [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Free Mac App Store build updates automatically ([submission notes](docs/mac-app-store.md)); signed and notarised disk image also available via Homebrew or GitHub ([macOS notes](docs/macos.md)). |
 | **Linux** (x64) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
-- **Latest release:** **[2.6.0](https://github.com/fmadore/Live-translation/releases/tag/v2.6.0)** (22 December 2026): a clearer window
-  that says what Start waits for, dictation and reconnection that keep your words, and Mistral
-  subtitles on Voxtral Realtime 3.1 ([release notes](docs/release-2.6.0.md),
-  [earlier releases](docs/release-notes.md)).
+- **Latest release:** **[2.7.0](https://github.com/fmadore/Live-translation/releases/tag/v2.7.0)** (28 December 2026): transcribe audio and video recordings offline, export to Word, put captions on a second display, see offline words as they are spoken, run Whisper Tiny/Base/Small on Snapdragon's Hexagon NPU (Windows ARM64 Store package), and test which local models keep up on your computer ([release notes](docs/release-2.7.0.md), [earlier releases](docs/release-notes.md)).
 - **In the Stores:** each version follows once it has passed review
   ([which one each Store has](docs/release-notes.md#published-releases)).
 
@@ -45,7 +42,7 @@ English, French and German interface · MIT licence**
 - **Offline subtitles.** Run locally on your computer with **Whisper** (99 spoken languages or
   automatic detection; Tiny 31 MiB, Base 57 MiB, Small 182 MiB or Large v3 Turbo 547 MiB, using
   your graphics processor when available via Metal on macOS or Vulkan on Windows and Linux, or the
-  Hexagon NPU on Snapdragon Windows ARM64 laptops from 2.7.0 for Tiny, Base and Small) or
+  Hexagon NPU on Snapdragon Windows ARM64 laptops for Tiny, Base and Small) or
   **Cohere Transcribe 2** (14 languages; Nano 503 MiB or 2B 1.31 GiB on the CPU). Download a model
   once, then caption completely offline with no account or API key. Built-in speech detection skips
   silence and music before decoding. Speed and accuracy depend on your hardware, model and
@@ -53,7 +50,7 @@ English, French and German interface · MIT licence**
 - **Offline translation into English.** Whisper translates speech from any of its 99 languages into
   English locally, with no API key (Large v3 Turbo only transcribes). Pick Small for translation,
   as Tiny and Base translate poorly.
-- **Recordings too** *(from 2.7.0)*. Turn an audio or video file into a transcript
+- **Recordings too.** Turn an audio or video file into a transcript
   with times, with Whisper or Cohere on your computer: MP3, M4A, MP4, WAV, FLAC, Opus, WebM and more
   ([guide](docs/recordings.md)).
 - **Cloud translation and subtitles.** Translate into 78 languages with Gemini, 60 with Qwen
@@ -126,7 +123,7 @@ When something does not work, look in [troubleshooting](docs/troubleshooting.md)
 
 With Whisper or Cohere Transcribe, audio never leaves your computer, and neither does a recording. Pending speech sits in a temporary file that is
 deleted automatically when closed, never as a saved recording. Models download from Hugging Face
-(plus Qualcomm AI Hub for precompiled Hexagon NPU models on Snapdragon ARM64 laptops from 2.7.0)
+(plus Qualcomm AI Hub for precompiled Hexagon NPU models on Snapdragon ARM64 laptops)
 only when you ask for them and are verified by SHA-256 before use. Cloud engines stream audio
 directly to the provider you choose, and API keys stay in Windows Credential Manager, the macOS
 Keychain or, on Linux, the desktop's keyring (Secret Service). The developer receives no audio, keys, transcripts or telemetry.

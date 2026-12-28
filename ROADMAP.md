@@ -5,12 +5,16 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 2.6.0 on GitHub and submitted to both Stores
+## Current status — 2.7.0 prepared for release
 
-**2.7.0** is prepared, not released ([release notes](docs/release-2.7.0.md)). It carries the [23 December review](docs/app-review-2026-12-23.md): its fixes, and
-new features such as transcribing a recording and exporting to Word
-([all of it](docs/store-listing-next.md#what-270-adds)). None of it has run on Windows, on
-a Mac or with a provider's key yet.
+**2.7.0** is prepared on 28 December 2026 ([release notes](docs/release-2.7.0.md)). It carries the
+[23 December review](docs/app-review-2026-12-23.md) fixes, offline recording transcription, Word
+export, captions on a second display, live early words for Whisper and Cohere, **Test this
+computer**, Snapdragon core-parking / EcoQoS fixes (#434), and the Qualcomm Hexagon NPU helper for
+Windows ARM64 (#435, verified under MSIX package identity on a Snapdragon X Elite with `v2.7.0-rc4`:
+7.9× faster than CPU on Base, live early words, CPU fallback toggle, offline FR→EN translation, and
+clean helper exit). Other Windows, Mac and live provider checks remain in
+[Open verification](#open-verification).
 
 **2.6.0** was published on GitHub on 22 December 2026 and has been submitted to both Stores ([release notes](docs/release-2.6.0.md),
 [handoff](docs/store-updates.md#release-260-handoff),
@@ -46,13 +50,12 @@ package or a native speaker, kept distinct from unit and fixture tests. The
     on; a recording from a phone, one from Zoom and a two-hour one; its Word file opened in Word, in one
     language and in two; captions on a second display, with another scaling than the first, unplugged and
     plugged in again ([what to check](docs/release-checks.md)).
-  - *On Windows, a Snapdragon and an Intel or AMD PC:* **Test this computer** with each model, plugged in
-    and on battery, and whether what it says is so in a session; offline words as they are spoken, with
-    one source and with two; offline captions during a Teams or Zoom call; what
-    [`experiments/whisper-speed`](experiments/whisper-speed/README.md) measures there; and on
-    Snapdragon ARM64, installing and launching the signed Store `.msix` carrying `whisper-npu.exe`
-    and `npu-runtime/` under package identity (`whisper-npu` and the standalone `npu-runtime/`
-    layout were verified live on a Snapdragon X Elite before merging).
+  - *On Windows, a Snapdragon and an Intel or AMD PC:* **Test this computer** on an Intel/AMD PC
+    and on battery, offline words as they are spoken with two live sources, and offline captions
+    during a real Teams or Zoom call (on Snapdragon X Elite, `v2.7.0-rc4` MSIX already verified
+    `whisper-npu.exe` and `npu-runtime/` under package identity, dual GGML+NPU download, live
+    early words, offline FR→EN translation, CPU fallback toggle, and **Test this computer** at 7.9×
+    NPU speedup and 3 optimal CPU threads).
   - *On a Mac:* the same, with the sandboxed build for the file dialog; one application captured while
     others start and stop playing; two sources with Whisper on Metal, and their memory; the window
     loaded again during a session; the rows of the first caption after launch, and those of *Stable
@@ -303,11 +306,11 @@ glossaries, live corrections and offline text translation are not planned.
   whenever both sources are on screen; captions on attendees' phones over the LAN (F4) and local
   text translation (F8) were set aside in the
   [#187](https://github.com/fmadore/Live-translation/issues/187) triage.
-- Whisper on a Snapdragon's neural processor (NPU): implemented for 2.7.0 in
-  `src-tauri/whisper-npu` (dynamic ONNX Runtime 1.30.0 + Qualcomm QNN 2.7.0, bundled in the Windows
-  ARM64 Microsoft Store package; see [Hexagon NPU](docs/local-engines.md#hexagon-npu)). Verified
-  live on a Snapdragon X Elite (`local_whisper_npu_smoke`: 20.8 s in 0.74 s, 28× real time);
-  remaining verification is a signed ARM64 `.msix` install under Store package identity.
+- Whisper on a Snapdragon's neural processor (NPU): shipped in 2.7.0 (`src-tauri/whisper-npu`,
+  dynamic ONNX Runtime 1.30.0 + Qualcomm QNN 2.7.0, bundled in the Windows ARM64 Microsoft Store
+  package; see [Hexagon NPU](docs/local-engines.md#hexagon-npu)). Verified end to end under MSIX
+  package identity on a Snapdragon X Elite (`v2.7.0-rc4`: 7.9× faster than CPU on Base, 4 min/hr
+  recording speed, live early words, CPU fallback, FR→EN translation, clean exit).
 - Streaming local recognition ([#391](https://github.com/fmadore/Live-translation/issues/391)): from
   2.7.0 a model on the computer reads what is being said every second or two, and shows it before its
   window is over ([how](docs/local-engines.md#words-before-a-window-is-over)). A model made for it would
