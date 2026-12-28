@@ -43,18 +43,27 @@
 			return verdict ? [{ id, ...verdict }] : [];
 		})
 	);
-	const failed = $derived(onGraphics.filter((it) => it.outcome === 'failed').map((it) => it.id));
+	const failedGpu = $derived(
+		onGraphics.filter((it) => it.outcome === 'failed' && !it.npu).map((it) => it.id)
+	);
+	const failedNpu = $derived(
+		onGraphics.filter((it) => it.outcome === 'failed' && it.npu).map((it) => it.id)
+	);
 	/** What to say of it otherwise: that it computes wrongly, if it ever did, and else how it does with
 	 *  the model to use, or with the heaviest that can be compared. */
 	const graphics = $derived.by(() => {
 		const say = $t.computerTest;
 		if (onGraphics.length === 0)
 			return $graphicsTried && tested.some((id) => !isCohereModel(id)) ? say.graphicsNone : null;
-		if (onGraphics.some((it) => it.outcome === 'wrong')) return say.graphicsWrong;
+		const wrong = onGraphics.find((it) => it.outcome === 'wrong');
+		if (wrong) return wrong.npu ? say.npuWrong : say.graphicsWrong;
 		const compared = onGraphics.filter((it) => it.outcome === 'right' && !Number.isNaN(it.times));
 		const found = compared.find((it) => it.id === advice?.live) ?? compared.at(-1);
 		if (!found) return null;
-		if (!found.on) return say.graphicsSlower;
+		if (!found.on) return found.npu ? say.npuSlower : say.graphicsSlower;
+		if (found.npu) {
+			return Number.isFinite(found.times) ? say.npuFaster(times(found.times)) : say.npuMuchFaster;
+		}
 		return Number.isFinite(found.times)
 			? say.graphicsFaster(times(found.times))
 			: say.graphicsMuchFaster;
@@ -169,8 +178,11 @@
 				</p>
 			{/if}
 			{#if busy}<p class="hint">{$t.computerTest.busy}</p>{/if}
-			{#if failed.length > 0}
-				<p class="hint">{$t.computerTest.graphicsFailed(list.format(failed.map(name)))}</p>
+			{#if failedGpu.length > 0}
+				<p class="hint">{$t.computerTest.graphicsFailed(list.format(failedGpu.map(name)))}</p>
+			{/if}
+			{#if failedNpu.length > 0}
+				<p class="hint">{$t.computerTest.npuFailed(list.format(failedNpu.map(name)))}</p>
 			{/if}
 			{#if graphics}<p class="hint">{graphics}</p>{/if}
 			{#if threads}<p class="hint">{$t.computerTest.threads(threads)}</p>{/if}

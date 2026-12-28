@@ -130,10 +130,12 @@ export const GRAPHICS_OUTCOMES = ['right', 'wrong', 'failed'] as const;
 /** What the test of a model on this computer found (`whisper::speed::Speed`). */
 export interface ModelSpeed {
 	processor: Timed;
-	/** Null when the graphics processor was not to be tried, or there is none to use. */
+	/** Null when the graphics processor or NPU was not to be tried, or there is none to use. */
 	graphics: {
 		timed: Timed;
 		device: string | null;
+		/** True when timed on the Qualcomm Hexagon NPU helper. */
+		npu?: boolean;
 		outcome: (typeof GRAPHICS_OUTCOMES)[number];
 	} | null;
 	/** The most threads to decode with; null when that could not be told. */

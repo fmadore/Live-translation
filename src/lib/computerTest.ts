@@ -93,6 +93,7 @@ const pace = ({ audioMs, tookMs }: Timed): number => (audioMs ? tookMs / audioMs
 export const graphicsVerdict = ({ processor, graphics }: ModelSpeed) =>
 	graphics && {
 		outcome: graphics.outcome,
+		npu: graphics.npu === true,
 		/** How many times as fast as the processor: endless when only the processor was not done
 		 *  with the first window in time, and not a number when neither was. */
 		times: pace(processor) / pace(graphics.timed),

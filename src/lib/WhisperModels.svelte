@@ -99,11 +99,8 @@
 			>
 				{$t.whisper.remove}
 			</ToolButton>
-			{#if model.npuMissingBytes && $options.whisperGpu !== false && !cohere}
-				<ToolButton
-					disabled={locked || browserMode || busy || downloading || model.inUse}
-					onclick={downloadNpu}
-				>
+			{#if model.npuMissingBytes && !downloading && $options.whisperGpu !== false && !cohere}
+				<ToolButton disabled={locked || browserMode || busy || model.inUse} onclick={downloadNpu}>
 					{$t.whisper.downloadNpu(Math.ceil(model.npuMissingBytes / 1048576))}
 				</ToolButton>
 			{/if}

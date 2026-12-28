@@ -369,6 +369,11 @@ export const en = {
 			'The graphics processor writes the wrong words here, so Whisper has to do without it.',
 		graphicsFailed: (models: string) =>
 			`With ${models}, the graphics processor failed and the processor took over.`,
+		npuFaster: (times: string) => `The NPU is ${times} times as fast as the processor.`,
+		npuMuchFaster: 'The NPU is many times as fast as the processor.',
+		npuSlower: 'The NPU is no faster than the processor here, so Whisper does better without it.',
+		npuWrong: 'The NPU writes the wrong words here, so Whisper has to do without it.',
+		npuFailed: (models: string) => `With ${models}, the NPU failed and the processor took over.`,
 		graphicsOff: 'Switch the graphics processor off',
 		graphicsNone:
 			'Whisper finds no graphics processor that it can use here, so it runs on the processor.',

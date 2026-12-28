@@ -67,8 +67,10 @@ pub struct Speed {
 #[serde(rename_all = "camelCase")]
 pub struct OnGraphics {
     pub timed: Timed,
-    /// The graphics processor's name from its driver; none on a Mac.
+    /// The graphics processor or NPU name from its driver; none on a Mac.
     pub device: Option<String>,
+    /// True when timed on the Hexagon NPU helper (`backend == "npu"`).
+    pub npu: bool,
     pub outcome: Outcome,
 }
 
@@ -172,7 +174,9 @@ fn on_graphics(
     if !on_it() {
         return Ok(None);
     }
-    let device = model.engine().device;
+    let engine = model.engine();
+    let device = engine.device;
+    let npu = engine.backend == "npu";
     // The driver makes ready what the first window needs, which no session does twice.
     model.decode(&spoken_english(4, false), &samples[..OPENING], abort)?;
     // One that fails is replaced by the processor, whose time is known already.
@@ -184,6 +188,7 @@ fn on_graphics(
     Ok(Some(OnGraphics {
         timed,
         device,
+        npu,
         outcome: if on_it() {
             judge(&text, timed, samples)
         } else {

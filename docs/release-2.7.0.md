@@ -36,7 +36,7 @@ them. They are not for installing: Windows refuses them.
   calls and falling back to the processor for Large v3 Turbo or if the NPU is unavailable
   ([guide](https://live-translation.frederickmadore.com/local-whisper.html#graphics-processor)).
 - **Test this computer** finds out which of your downloaded models keep up with live speech, and whether
-  the graphics processor helps
+  the graphics processor or Hexagon NPU helps
   ([guide](https://live-translation.frederickmadore.com/local-whisper.html#test-this-computer)).
 - **Times in the transcript,** in the window, in the history and, if you want them, in exports.
 - **DeepL** translates into 48 languages in place of 42, and follows a glossary and spoken terms from

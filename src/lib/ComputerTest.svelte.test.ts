@@ -23,14 +23,23 @@ const speed = (
 	onGraphics?: number,
 	{
 		outcome = 'right',
+		npu = false,
 		...rest
-	}: Partial<ModelSpeed> & { outcome?: NonNullable<ModelSpeed['graphics']>['outcome'] } = {}
+	}: Partial<ModelSpeed> & {
+		outcome?: NonNullable<ModelSpeed['graphics']>['outcome'];
+		npu?: boolean;
+	} = {}
 ): ModelSpeed => ({
 	processor: { audioMs: 20_000, tookMs: 20_000 * seconds },
 	graphics:
 		onGraphics === undefined
 			? null
-			: { timed: { audioMs: 20_000, tookMs: 20_000 * onGraphics }, device: 'GPU', outcome },
+			: {
+					timed: { audioMs: 20_000, tookMs: 20_000 * onGraphics },
+					device: npu ? 'Qualcomm Hexagon NPU' : 'GPU',
+					npu,
+					outcome
+				},
 	threads: null,
 	busy: false,
 	...rest
@@ -193,6 +202,19 @@ it('says when no model keeps up, and when the computer was busy', async () => {
 	expect(view.getByRole('status')).toHaveTextContent('None of these keeps up with live speech');
 	expect(rows(view.getByRole('table')).slice(1)).toEqual(['Base | nothing | over 2 h']);
 	expect(view.getByText(/Other programs were using the processor/)).toBeInTheDocument();
+});
+
+it('names the NPU when the test timed the Hexagon NPU', async () => {
+	options.set({ ...DEFAULT_START_OPTIONS, spokenLanguage: 'sv', whisperModel: 'base' });
+	const failed = speed(0.9, 0, { outcome: 'failed', npu: true });
+	modelSpeeds.set({ base: speed(0.4, 0.05, { npu: true }), small: failed });
+	const view = setUp('base', 'small');
+	expect(
+		view.getByText('With Small, the NPU failed and the processor took over.')
+	).toBeInTheDocument();
+	expect(view.getByText('The NPU is 8 times as fast as the processor.')).toBeInTheDocument();
+	modelSpeeds.set({ base: speed(0.2, 0.3, { npu: true }) });
+	expect(await view.findByText(/The NPU is no faster than the processor here/)).toBeInTheDocument();
 });
 
 it('names a more accurate model that would probably keep up too', () => {
