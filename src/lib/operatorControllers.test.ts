@@ -5,10 +5,12 @@ import { createPreflightController } from './preflightController.svelte';
 import { createOverlayController } from './overlayController.svelte';
 import {
 	describeStatus,
+	micLevel,
 	options,
 	overlayFontSize,
 	overlayCaptionWidth,
-	statusMessage
+	statusMessage,
+	systemLevel
 } from './stores';
 import { DEFAULT_START_OPTIONS } from './startOptions';
 import { describeError } from './errors';
@@ -102,6 +104,18 @@ it('prevents overlapping test starts and leaves native events authoritative', as
 	expect(probe.audioTestBusy).toBe(false);
 	expect(get(statusMessage)).toEqual(failure);
 	expect(describeError(get(statusMessage), en)).toBe(`${en.error.micStream} (Device disconnected)`);
+});
+
+it('empties the meters when a sound test ends', () => {
+	const probe = createPreflightController(true, { locked: () => false }, api);
+	const levels = () => [get(micLevel).rms, get(systemLevel).rms];
+	probe.applyAudioTest({ active: true });
+	probe.noteLevel({ source: 'microphone', rms: 0.2, peak: 0.4 });
+	probe.noteLevel({ source: 'system', rms: 0.3, peak: 0.5 });
+	expect(levels()).toEqual([0.2, 0.3]);
+	probe.applyAudioTest({ active: false, message: { id: 'error.applicationClosed' } });
+	expect(levels()).toEqual([0, 0]);
+	expect(probe.systemVerified).toBe(true);
 });
 
 it('asks the core once whether this processor can run local Whisper', async () => {
