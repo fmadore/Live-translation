@@ -1,6 +1,6 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 29 December 2026 (from the version after 2.7.0, the Linux app can also listen to a
+**Effective date:** 29 December 2026 (from 2.8.0, the Linux app can also listen to a
 [single application](#audio), as those for Windows and macOS do, and on a Wayland desktop it asks the
 desktop for its two [optional system-wide shortcuts](#optional-system-wide-shortcuts). What the app sends
 and keeps has not changed)

@@ -222,7 +222,7 @@ shortcuts while other apps are in front**, off by default, adds two that work in
 
 ### The two keys on Linux with Wayland
 
-There, only the desktop knows of a key pressed in another program. From the version after 2.7.0 the app
+There, only the desktop knows of a key pressed in another program. From 2.8.0 the app
 asks it to pass these two on. Up to 2.7.0, most desktops pass them on only from programs that run under X11.
 
 - **On KDE Plasma 6, and on GNOME 48 or later,** the desktop asks whether the app may have the keys, and

@@ -259,7 +259,7 @@ arrow keys and the clicker no longer reach the slides. Click the slides once.
 ### The overlay stays behind other windows
 
 On Linux with Wayland, the desktop decides which window is in front: GNOME ignores what the app asks,
-and KDE Plasma puts slides in full screen in front of the captions. From the version after 2.7.0, the app
+and KDE Plasma puts slides in full screen in front of the captions. From 2.8.0, the app
 runs under XWayland there, and the captions stay in front. Up to 2.7.0, start it that way yourself,
 `GDK_BACKEND=x11 live-translation` (with the path of the AppImage in place of `live-translation`, if
 you use that), or sign in to an X11 session.
