@@ -1003,6 +1003,8 @@ async fn smoke(placement: &Placement<'_>, expected_device: &str) {
     if !placement.allow_software {
         words_are_shown_as_they_are_spoken(&model);
     }
+    // The processor takes over from a helper that fails, and would pass all of this in its place.
+    assert_eq!(model.device(), device, "{:?}", model.engine());
 }
 
 /// Where a model runs well, the test of the computer has to say so.
@@ -1126,6 +1128,7 @@ fn silence_that_reaches_the_model_is_left_out(model: &LoadedModel) {
     for (language, preview) in [("en", false), ("en", true), ("fr", false), ("fr", true)] {
         let decode = engine::Decode {
             language: Some(language.into()),
+            threads: default_threads(),
             preview,
             ..Default::default()
         };
