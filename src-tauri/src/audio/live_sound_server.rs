@@ -7,19 +7,25 @@
 //!
 //! They add devices of their own, move the server's defaults, and put everything back.
 
+use std::ffi::CString;
 use std::io::Write;
+use std::net::Shutdown;
+use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use pulseaudio::protocol::{ChannelMap, PlaybackStreamParams, SampleFormat, SampleSpec};
+use pulseaudio::{AsPlaybackSource, Client, PlaybackStream};
 use tokio::sync::mpsc::{Receiver, Sender, channel};
 use tokio_util::sync::CancellationToken;
 
-use super::applications::SystemCapture;
+use super::applications::{self, Application, SystemCapture};
 use super::capture::run_microphone;
 use super::loopback::run_system_loopback;
+use super::pulse::{answer, reach_server};
 use super::sink::AudioSink;
 use super::{AudioChunk, CaptureLost, chunk_samples, devices, list_input_devices};
 use crate::sync::lock;
@@ -72,11 +78,7 @@ impl Server {
     fn add(&mut self, name: &'static str, kind: &str, module: &[&str]) {
         let module = pactl(&[&["load-module"], module].concat());
         self.added.push((name, module));
-        let added = Instant::now();
-        while !pactl(&["list", "short", kind]).contains(name) {
-            assert!(added.elapsed() < SOON, "{name} was not added");
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        wait_for(name, || pactl(&["list", "short", kind]).contains(name));
     }
 
     fn add_output(&mut self, name: &'static str) {
@@ -102,7 +104,12 @@ impl Server {
 
     /// Play a square wave to an output for as long as the test runs, as a player does of which
     /// PulseAudio dropped most while a recording had room for only one piece of 30 ms.
-    fn play_to(&mut self, output: &str) {
+    fn play_to(&mut self, output: &str) -> u32 {
+        self.play(output, 12_000)
+    }
+
+    /// The same, this loud. Returns the process that plays.
+    fn play(&mut self, output: &str, loud: i16) -> u32 {
         let mut player = Command::new("pacat")
             .args(["--raw", "--rate=44100", "--channels=2", "--format=s16le"])
             .arg("--latency-msec=300")
@@ -111,12 +118,97 @@ impl Server {
             .spawn()
             .unwrap();
         let mut sound = player.stdin.take().unwrap();
+        let pid = player.id();
         self.playing.push(player);
         let wave: Vec<u8> = (0..88_200)
-            .flat_map(|i| if i / 200 % 2 == 0 { 12_000i16 } else { -12_000 }.to_le_bytes())
+            .flat_map(|i| if i / 200 % 2 == 0 { loud } else { -loud }.to_le_bytes())
             .collect();
         std::thread::spawn(move || while sound.write_all(&wave).is_ok() {});
+        wait_for("the player", || stream_of(pid).is_some());
+        pid
     }
+
+    fn close(&mut self, pid: u32) {
+        let index = self.playing.iter().position(|player| player.id() == pid);
+        let mut player = self.playing.remove(index.unwrap());
+        player.kill().unwrap();
+        player.wait().unwrap();
+    }
+}
+
+/// The server's number for the stream a process plays.
+fn stream_of(pid: u32) -> Option<String> {
+    let streams = pactl(&["list", "sink-inputs"]);
+    let its_own = format!("application.process.id = \"{pid}\"");
+    let stream = streams.split("Sink Input #").find(|s| s.contains(&its_own));
+    Some(stream?.lines().next()?.to_owned())
+}
+
+/// Plays a square wave from this process, which is an application like any other then, for as long
+/// as it is kept. Two of them at once are not as loud as [`Server::play`] can be.
+struct Playing {
+    stream: PlaybackStream,
+    connection: UnixStream,
+}
+
+impl Playing {
+    fn to(output: &str) -> Self {
+        let (socket, cookie) = reach_server().unwrap();
+        let connection = socket.try_clone().unwrap();
+        let client = Client::new_unix(c"tests", socket, cookie).unwrap();
+        let params = PlaybackStreamParams {
+            sample_spec: SampleSpec {
+                format: SampleFormat::Float32Le,
+                channels: 1,
+                sample_rate: 44_100,
+            },
+            channel_map: ChannelMap::mono(),
+            sink_name: Some(CString::new(output).unwrap()),
+            ..Default::default()
+        };
+        let wave = |i| if i / 200 % 2 == 0 { 0.25f32 } else { -0.25 };
+        let mut wave = (0u32..).flat_map(move |i| wave(i).to_le_bytes());
+        let play = move |sound: &mut [u8]| {
+            sound.fill_with(|| wave.next().unwrap());
+            sound.len()
+        };
+        let stream = client.create_playback_stream(params, play.as_playback_source());
+        let playing = Self {
+            stream: answer(stream).unwrap(),
+            connection,
+        };
+        wait_for("the stream", || stream_of(std::process::id()).is_some());
+        playing
+    }
+
+    fn pause(&self) {
+        answer(self.stream.cork()).unwrap();
+    }
+
+    fn resume(&self) {
+        answer(self.stream.uncork()).unwrap();
+    }
+}
+
+impl Drop for Playing {
+    fn drop(&mut self) {
+        let _ = self.connection.shutdown(Shutdown::Both);
+    }
+}
+
+fn wait_for(what: &str, done: impl Fn() -> bool) {
+    let waiting = Instant::now();
+    while !done() {
+        assert!(waiting.elapsed() < SOON, "waited in vain for {what}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn listed(pid: u32) -> Option<Application> {
+    let list = applications::list().unwrap();
+    assert!(list.supported);
+    let mut applications = list.applications.into_iter();
+    applications.find(|application| application.process.pid == pid)
 }
 
 impl Drop for Server {
@@ -183,6 +275,14 @@ impl Capture {
         })
     }
 
+    fn of_application(pid: u32) -> Self {
+        let process = Some(listed(pid).unwrap().process);
+        let capture = SystemCapture::Application { process };
+        Self::start(move |levels, chunks, cancel| {
+            run_system_loopback(None, capture, RATE, levels, chunks, cancel)
+        })
+    }
+
     fn of_microphone(name: Option<&str>) -> Self {
         let microphone = name.map(|name| format!("pulseaudio:{name}"));
         Self::start(move |levels, chunks, cancel| {
@@ -217,6 +317,32 @@ impl Capture {
         );
     }
 
+    /// Sound goes on arriving without a gap, and none of it twice: PulseAudio drops, without a
+    /// word, what a recording has no room for.
+    fn assert_whole(&mut self) {
+        while self.chunks.try_recv().is_ok() {}
+        std::thread::sleep(Duration::from_secs(5));
+        let mut received = 0;
+        while let Ok(chunk) = self.chunks.try_recv() {
+            assert_eq!(chunk.pcm_le.len(), 2 * chunk_samples(RATE));
+            received += 1;
+        }
+        assert!((48..=52).contains(&received), "{received} chunks in 5 s");
+    }
+
+    /// It ends by itself for that reason, and no microphone is heard before it does.
+    fn assert_ends(mut self, reason: CaptureLost) {
+        let loudest = self.loudest(SOON, HEARD / 10.0);
+        assert!(
+            loudest < HEARD / 10.0,
+            "the microphone was heard ({loudest})"
+        );
+        wait_for("the end", || self.thread.is_finished());
+        let error = self.stop().unwrap_err();
+        let lost = error.downcast_ref::<CaptureLost>();
+        assert_eq!(lost, Some(&reason), "{error:#}");
+    }
+
     fn stop(self) -> Result<()> {
         self.cancel.cancel();
         self.thread.join().unwrap()
@@ -241,15 +367,7 @@ fn system_audio_is_what_plays_to_the_default_output() {
     server.play_to("speakers");
     let mut capture = Capture::of_system_audio(None);
     capture.assert_heard();
-    // All of it: PulseAudio drops, without a word, what a recording has no room for.
-    while capture.chunks.try_recv().is_ok() {}
-    std::thread::sleep(Duration::from_secs(5));
-    let mut received = 0;
-    while let Ok(chunk) = capture.chunks.try_recv() {
-        assert_eq!(chunk.pcm_le.len(), 2 * chunk_samples(RATE));
-        received += 1;
-    }
-    assert!((48..=52).contains(&received), "{received} chunks in 5 s");
+    capture.assert_whole();
     capture.stop().unwrap();
 }
 
@@ -295,22 +413,88 @@ fn system_audio_ends_with_its_output_and_does_not_become_a_microphone() {
     let mut capture = Capture::of_system_audio(Some("headset"));
     capture.assert_silent();
     server.unplug("headset");
-    let loudest = capture.loudest(SOON, HEARD / 10.0);
-    assert!(
-        loudest < HEARD / 10.0,
-        "the microphone was heard ({loudest})"
-    );
-    let ended = Instant::now();
-    while !capture.thread.is_finished() {
-        assert!(ended.elapsed() < SOON, "the capture goes on");
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    let error = capture.stop().unwrap_err();
-    assert_eq!(
-        error.downcast_ref::<CaptureLost>(),
-        Some(&CaptureLost::OutputDisconnected),
-        "{error:#}"
-    );
+    capture.assert_ends(CaptureLost::OutputDisconnected);
+}
+
+/// As when a call is captured while music plays.
+#[test]
+#[ignore = "needs a PulseAudio or PipeWire server"]
+fn one_application_is_captured_and_nothing_that_plays_beside_it() {
+    let mut server = Server::with_default_output("speakers");
+    let music = server.play_to("speakers");
+    let call = server.play("speakers", 0);
+    let mut of_the_call = Capture::of_application(call);
+    let mut of_the_music = Capture::of_application(music);
+    of_the_music.assert_heard();
+    of_the_call.assert_silent();
+    // To a headset that is put on: PulseAudio ends the recording, PipeWire takes it along.
+    server.add_output("headset");
+    pactl(&["move-sink-input", &stream_of(music).unwrap(), "headset"]);
+    of_the_music.assert_heard();
+    of_the_music.assert_whole();
+    of_the_call.stop().unwrap();
+    of_the_music.stop().unwrap();
+}
+
+/// PipeWire records the microphone for a stream that has ended, unless it is told not to.
+#[test]
+#[ignore = "needs a PulseAudio or PipeWire server"]
+fn an_application_that_falls_silent_is_heard_when_it_plays_again() {
+    let mut server = Server::with_default_output("room");
+    server.play("room", 30_000);
+    server.plug_in_microphone("webcam", "room");
+    server.add_output("headset");
+    let after = |capture: &mut Capture| {
+        // The last of the application's own, and not for a moment anything louder.
+        let loudest = capture.loudest(Duration::from_secs(1), 0.7);
+        assert!(loudest < 0.7, "the microphone was heard ({loudest})");
+        capture.assert_silent();
+    };
+    let video = Playing::to("headset");
+    let mut capture = Capture::of_application(std::process::id());
+    capture.assert_heard();
+    video.pause();
+    after(&mut capture);
+    video.resume();
+    capture.assert_heard();
+    // Two at once make one sound.
+    let second = Playing::to("headset");
+    std::thread::sleep(Duration::from_secs(1));
+    capture.assert_whole();
+    drop((video, second));
+    after(&mut capture);
+    let _third = Playing::to("headset");
+    capture.assert_heard();
+    capture.stop().unwrap();
+}
+
+#[test]
+#[ignore = "needs a PulseAudio or PipeWire server"]
+fn an_applications_capture_ends_with_it_and_does_not_become_a_microphone() {
+    let mut server = Server::with_default_output("room");
+    server.play_to("room");
+    server.plug_in_microphone("webcam", "room");
+    server.add_output("headset");
+    let call = server.play("headset", 0);
+    let mut capture = Capture::of_application(call);
+    capture.assert_silent();
+    server.close(call);
+    capture.assert_ends(CaptureLost::ApplicationClosed);
+}
+
+#[test]
+#[ignore = "needs a PulseAudio or PipeWire server"]
+fn an_application_is_listed_once_it_has_played_and_until_it_is_closed() {
+    let mut server = Server::with_default_output("speakers");
+    let player = server.play("speakers", 0);
+    assert_eq!(listed(player).unwrap().name, "pacat");
+    let this = Playing::to("speakers");
+    assert!(listed(std::process::id()).is_some());
+    drop(this);
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(listed(std::process::id()).is_some(), "it still runs");
+    server.close(player);
+    assert!(listed(player).is_none());
 }
 
 #[test]
@@ -336,19 +520,22 @@ fn a_new_default_microphone_is_followed_unless_one_was_chosen() {
 #[test]
 #[ignore = "needs a PulseAudio or PipeWire server"]
 fn a_hundred_checks_lists_and_captures_leave_no_connection_behind() {
-    let _server = Server::with_default_output("speakers");
+    let mut server = Server::with_default_output("speakers");
     let threads = || std::fs::read_dir("/proc/self/task").unwrap().count();
     let connections = || pactl(&["list", "short", "clients"]).lines().count();
     let (output, _) = devices::pick_monitor(None).unwrap();
+    let player = server.play("speakers", 0);
     Capture::of_system_audio(None).stop().unwrap();
     let before = (threads(), connections());
     for _ in 0..100 {
         assert!(devices::output_and_default(&output).unwrap().0);
         devices::list_outputs().unwrap();
         list_input_devices().unwrap();
+        applications::list().unwrap();
     }
     for _ in 0..10 {
         Capture::of_system_audio(None).stop().unwrap();
+        Capture::of_application(player).stop().unwrap();
     }
     // The tests beside this one have a few threads of their own.
     let after = (threads(), connections());

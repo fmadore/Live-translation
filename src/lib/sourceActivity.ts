@@ -8,6 +8,12 @@ import type { AudioLevel, Origin } from './types';
 export const micLevel = writable<AudioLevel>({ source: 'microphone', rms: 0, peak: 0 });
 export const systemLevel = writable<AudioLevel>({ source: 'system', rms: 0, peak: 0 });
 
+/** Nothing is captured any more: a meter would otherwise stay at its last value. */
+export function emptyMeters() {
+	micLevel.set({ source: 'microphone', rms: 0, peak: 0 });
+	systemLevel.set({ source: 'system', rms: 0, peak: 0 });
+}
+
 /** When each source last produced audio and a caption, and when the core last said it is
  *  receiving only silence while something plays (`AudioLevel.silenced`). */
 export type ActivityKind = 'audio' | 'caption' | 'silenced';

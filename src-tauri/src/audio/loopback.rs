@@ -11,7 +11,8 @@
 //!   content is captured.
 //! - **Linux** records the selected output's monitor source through cpal's PulseAudio host,
 //!   which PipeWire serves as well (pipewire-pulse): everything played to that output, with no
-//!   permission to ask for. One application's output is not offered there yet.
+//!   permission to ask for. Of one application it records each stream, from the same server
+//!   (`players.rs`).
 //! - Elsewhere it is a stub.
 //!
 //! Everything downstream (resampling, chunking, leveling via `CaptureState`) is shared

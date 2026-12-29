@@ -433,8 +433,8 @@ export const en = ({ count, checked, languages }: Facts) => ({
 			name: 'Linux',
 			needs: '64-bit Intel or AMD, PulseAudio or PipeWire',
 			notes: [
-				'The captions stay in front best [under X11](installing.md#linux).',
-				'Capturing a single application is for Windows and macOS only.'
+				'The captions stay in front of slides in full screen under X11, and from the version after 2.7.0 [on Wayland too](installing.md#linux).',
+				'Capturing a single application works from the version after 2.7.0.'
 			]
 		},
 		help: '[Installing, step by step](installing.md) and [troubleshooting](troubleshooting.md)'

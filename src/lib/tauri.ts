@@ -27,6 +27,8 @@ import type {
 	SourceSwitch,
 	StoredRecovery,
 	SystemCapture,
+	DesktopKeys,
+	GlobalShortcut,
 	GlobalShortcutStatus,
 	TrayCommand,
 	Lane,
@@ -219,9 +221,13 @@ export const api = {
 	setCloseToTray: (enabled: boolean) => invoke<void>('set_close_to_tray', { enabled }),
 
 	/** Hold the system-wide Pause and Show/hide overlay keys while both are true, release them
-	 *  otherwise. Answers which keys are held and which the system refused. */
-	setGlobalShortcuts: (enabled: boolean, sessionActive: boolean) =>
-		invoke<GlobalShortcutStatus>('set_global_shortcuts', { enabled, sessionActive }),
+	 *  otherwise. Answers which keys are held and which the system refused. `names` says what each
+	 *  does, for a desktop that asks the user about them; that comes back as `desktopKeys`. */
+	setGlobalShortcuts: (
+		enabled: boolean,
+		sessionActive: boolean,
+		names: Record<GlobalShortcut, string>
+	) => invoke<GlobalShortcutStatus>('set_global_shortcuts', { enabled, sessionActive, names }),
 
 	/** Write plain UTF-8 text to the system clipboard (`clipboard.rs`). Operator window only;
 	 *  works even when the window is unfocused. */
@@ -311,6 +317,10 @@ export const on = {
 	trayCommand: (h: (c: TrayCommand) => void) => listen<TrayCommand>(EVT.trayCommand, h),
 	overlayConfig: (h: (c: OverlayConfig) => void) => listen<OverlayConfig>(EVT.overlayConfig, h),
 	overlayState: (h: (m: OverlayStateMsg) => void) => listen<OverlayStateMsg>(EVT.overlayState, h),
+	/** Linux under Wayland: where the system-wide keys stand with the desktop. Null while the
+	 *  switch is off. */
+	desktopKeys: (h: (keys: DesktopKeys | null) => void) =>
+		listen<DesktopKeys | null>(EVT.desktopKeys, h),
 	/** The operator moved Windows' text-size slider while the app was running. */
 	textScale: (h: (factor: number) => void) => listen<number>(EVT.textScale, h),
 	/** A display was connected, disconnected, moved or rescaled while the app ran. Carries the

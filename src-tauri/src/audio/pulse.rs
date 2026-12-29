@@ -25,7 +25,7 @@ use tauri::async_runtime;
 use crate::sync::wait_at_most;
 
 /// How long the server has for each answer; as long as cpal gives it.
-const ANSWER_WITHIN: Duration = Duration::from_secs(2);
+pub(super) const ANSWER_WITHIN: Duration = Duration::from_secs(2);
 
 /// How often a recording is asked after. The client library drops the server's word that it has
 /// ended.
@@ -33,10 +33,24 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(1);
 
 /// How many milliseconds of sound the server delivers at a time. Left to its default that is its
 /// whole buffer, about two seconds, so speech reached the provider seconds late and in bursts.
-const FRAGMENT_MS: u32 = 30;
+pub(super) const FRAGMENT_MS: u32 = 30;
 
-/// Numbers the recordings this process makes, so no two share a name.
-static NEXT_RECORDING: AtomicU32 = AtomicU32::new(0);
+/// A new connection to the server, and what it knows this user by, if it asks.
+pub(super) fn reach_server() -> Result<(UnixStream, Option<Vec<u8>>)> {
+    let path = pulseaudio::socket_path_from_env().context("no sound server")?;
+    let socket = UnixStream::connect(path).context("the sound server does not answer")?;
+    let cookie = pulseaudio::cookie_path_from_env().and_then(|path| std::fs::read(path).ok());
+    Ok((socket, cookie))
+}
+
+/// What the server is told that a recording is called. No two have the same name, so that no volume
+/// or device set for one is restored to the next.
+pub(super) fn recording_name() -> Result<CString> {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let number = NEXT.fetch_add(1, Ordering::Relaxed);
+    let name = format!("live-translation-{}-{number}", std::process::id());
+    Ok(CString::new(name)?)
+}
 
 /// The name of the source `device` stands for, when it is one of the server's.
 pub(super) fn source_of(device: &cpal::Device) -> Option<String> {
@@ -70,18 +84,13 @@ impl Recording {
         mut deliver: impl FnMut(&[u8], usize) + Send + 'static,
         failed: impl FnOnce(cpal::Error) + Send + 'static,
     ) -> Result<Self> {
-        let path = pulseaudio::socket_path_from_env().context("no sound server")?;
-        let socket = UnixStream::connect(path).context("the sound server does not answer")?;
+        let (socket, cookie) = reach_server()?;
         // For the greeting, which the library waits for; it does not wait on the socket later.
         socket.set_read_timeout(Some(ANSWER_WITHIN))?;
         socket.set_write_timeout(Some(ANSWER_WITHIN))?;
         let connection = Connection(socket.try_clone()?);
-        // Numbered, so that no volume or device set for one recording is restored to the next.
-        let number = NEXT_RECORDING.fetch_add(1, Ordering::Relaxed);
-        let name = CString::new(format!("live-translation-{}-{number}", std::process::id()))?;
-        let cookie = pulseaudio::cookie_path_from_env().and_then(|path| std::fs::read(path).ok());
-        let client =
-            Client::new_unix(name, socket, cookie).context("the sound server refused the app")?;
+        let client = Client::new_unix(recording_name()?, socket, cookie)
+            .context("the sound server refused the app")?;
 
         let source = CString::new(source)?;
         let found = answer(client.source_info_by_name(source.clone()))
@@ -144,7 +153,7 @@ impl Drop for Recording {
     }
 }
 
-fn answer<T>(asked: impl Future<Output = Result<T, ClientError>>) -> Result<T> {
+pub(super) fn answer<T>(asked: impl Future<Output = Result<T, ClientError>>) -> Result<T> {
     wait_at_most(ANSWER_WITHIN, asked)
         .context("the sound server did not answer")?
         .map_err(Into::into)

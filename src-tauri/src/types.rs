@@ -668,6 +668,10 @@ pub mod events {
     /// A tray menu entry the front-end has to carry out, because it needs the session or
     /// transcript state the renderer owns. Payload is `tray::TrayCommand`.
     pub const TRAY_COMMAND: &str = "tray-command";
+    /// Linux under Wayland: where the system-wide keys stand with the desktop, which holds them
+    /// for the app. Payload is `hotkeys::DesktopKeys`, or null while the switch is off.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub const DESKTOP_KEYS: &str = "desktop-keys";
     /// The operator moved Windows' accessibility text-size slider. Payload is the clamped
     /// factor as a float; see `textscale`.
     pub const TEXT_SCALE: &str = "text-scale";

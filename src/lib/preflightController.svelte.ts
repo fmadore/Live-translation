@@ -3,7 +3,7 @@ import { api } from './tauri';
 import { asStatus, describeError } from './errors';
 import { t } from './i18n';
 import { validateDevices } from './audioDevices';
-import { micLevel, systemLevel, options, statusMessage } from './stores';
+import { emptyMeters, micLevel, systemLevel, options, statusMessage } from './stores';
 import { isLocalWhisper, providerRequiresKey } from './providers';
 import type {
 	AudioDevice,
@@ -365,6 +365,7 @@ export class PreflightController {
 			clearTimeout(this.#micSignalTimer);
 			clearTimeout(this.#systemSignalTimer);
 			clearTimeout(this.#systemSilencedTimer);
+			emptyMeters();
 			if (update.message) statusMessage.set(update.message);
 		}
 	};

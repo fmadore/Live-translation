@@ -134,6 +134,16 @@ export const de: Messages = {
 			'Standardmäßig aus. Während einer laufenden oder pausierten Sitzung funktionieren diese beiden Tastenkombinationen auch, wenn Folien oder eine Meeting-App im Vordergrund sind. Die App erfährt nur von diesen beiden Kombinationen, von nichts anderem, das Sie tippen. Starten und Stoppen bleiben in diesem Fenster.',
 		globalRefused: (keys: string, count: number) =>
 			`${keys} ${count === 1 ? 'konnte' : 'konnten'} nicht registriert werden: Eine andere App verwendet ${count === 1 ? 'diese Kombination' : 'diese Kombinationen'} bereits. Die Tastenkombinationen in diesem Fenster funktionieren weiterhin.`,
+		desktopAsking: 'Ihr Desktop fragt gerade, ob die App diese Tasten verwenden darf.',
+		desktopGranted:
+			'Ihr Desktop hält diese Tasten für die App bereit. Ändern können Sie sie in seinen Einstellungen.',
+		desktopNoKeys: 'Keine Tasten',
+		desktopChoose:
+			'Ihr Desktop hat dafür noch keine Tasten. Wählen Sie sie in seinen Einstellungen.',
+		desktopRefused:
+			'Ihr Desktop hat der App diese Tasten nicht gegeben. Schalten Sie dies ein, um es noch einmal zu versuchen.',
+		desktopMissing:
+			'Dieser Desktop gibt Apps keine eigenen Tasten. Legen Sie in seinen Tastatureinstellungen für jeden dieser Befehle eine Tastenkombination an.',
 		listening: 'Bereit — kein aktuelles Audiosignal',
 		silenced:
 			'Es wird Ton abgespielt, aber es kommt nur Stille an – das System hindert diese App möglicherweise an der Aufnahme',

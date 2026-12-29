@@ -1,6 +1,11 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 27 December 2026 (from 2.7.0, a session in the
+**Effective date:** 29 December 2026 (from the version after 2.7.0, the Linux app can also listen to a
+[single application](#audio), as those for Windows and macOS do, and on a Wayland desktop it asks the
+desktop for its two [optional system-wide shortcuts](#optional-system-wide-shortcuts). What the app sends
+and keeps has not changed)
+
+Previous version: 27 December 2026 (from 2.7.0, a session in the
 [optional history](#optional-transcript-history) also says which spoken language you chose for its
 subtitles, the app remembers whether offline words are shown as they are spoken and how many
 processor threads *Test this computer* found best, and on Windows ARM64 laptops with a Qualcomm
@@ -62,7 +67,7 @@ When a live provider is selected, the app captures only the audio source you cho
 the computer's system audio, or both. With a cloud provider, audio is processed in memory and
 streamed directly to that provider for the duration of the session; nothing is written to disk.
 System capture can listen to all audio on an output device or to a single application (its child
-processes on Windows, or its helper processes on macOS). Single-app capture includes that
+processes on Windows, or its helper processes on macOS and Linux). Single-app capture includes that
 application's notifications and may include multiple browser tabs. On macOS, system audio uses a
 Core Audio process tap, which macOS grants only after you allow *System Audio Recording*; it
 captures sound only, never screen content. Application titles and process identities stay local to
@@ -325,6 +330,14 @@ only when one of those two combinations is pressed (and released on Windows); it
 keystrokes, what you type or which app is in front, and nothing is recorded or sent anywhere. Both
 shortcuts are released when the session stops, when the option is turned off or when the app
 quits. macOS requests no Accessibility or Input Monitoring permission for this.
+
+On a Linux desktop that uses Wayland, the desktop holds the two shortcuts for the app, where it can (KDE
+Plasma 6, GNOME 48 or later). The app gives it its name, the two combinations and what each does, in the
+interface's language. The desktop asks you, remembers your answer and the keys you choose in its own
+settings, and tells the app when one of the two is pressed or changed, and about no other key. It holds them
+until the option is turned off or the app quits; outside a session the app ignores them. Other desktops
+can run a command for a key of yours, `live-translation --toggle-pause` or `--toggle-overlay`, which tells
+the open app to do just that. All of this stays on your computer.
 
 ## Support link and Mac App Store tip jar
 

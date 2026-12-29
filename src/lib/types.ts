@@ -686,6 +686,16 @@ export interface GlobalShortcutStatus {
 	failed: GlobalShortcut[];
 }
 
+/** Where the two keys stand on a desktop that holds them for the app, Linux under Wayland: it is
+ *  asking the user; it has given them, each in its own words and empty for none; the user said
+ *  no; or it gives an app none, but can run these commands for a key of the user's. Mirrors
+ *  `DesktopKeys` in `src-tauri/src/hotkeys.rs`. */
+export type DesktopKeys =
+	| { state: 'asking' }
+	| { state: 'granted'; keys: Partial<Record<GlobalShortcut, string>> }
+	| { state: 'refused' }
+	| { state: 'missing'; commands: Record<GlobalShortcut, string> };
+
 /** Where sharing captions with a Zoom meeting stands. `waiting`: Zoom says the meeting has not
  *  started; `refused`: the link has expired, been revoked or was copied incompletely;
  *  `unreachable`: no connection, a timeout or a Zoom server error, retried with each new
@@ -762,6 +772,7 @@ export const EVT = {
 	trayCommand: 'tray-command',
 	overlayConfig: 'overlay-config',
 	overlayState: 'overlay-state',
+	desktopKeys: 'desktop-keys',
 	textScale: 'text-scale',
 	displaysChanged: 'displays-changed',
 	zoomCaptions: 'zoom-captions',

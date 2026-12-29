@@ -44,12 +44,25 @@
     ],
     "linux": {
       "deb": {
-        "depends": ["xdg-utils"],
+        "depends": [
+          "xdg-utils",
+          "libasound2t64 | libasound2",
+          "libdbus-1-3",
+          "libssl3t64 | libssl3",
+          "libwayland-client0"
+        ],
         "recommends": ["libvulkan1"],
         "section": "sound"
       },
       "rpm": {
-        "depends": ["xdg-utils"],
+        "depends": [
+          "xdg-utils",
+          "libasound.so.2()(64bit)",
+          "libcrypto.so.3()(64bit)",
+          "libdbus-1.so.3()(64bit)",
+          "libssl.so.3()(64bit)",
+          "libwayland-client.so.0()(64bit)"
+        ],
         "recommends": ["libvulkan.so.1()(64bit)"]
       },
       "appimage": {

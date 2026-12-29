@@ -453,8 +453,8 @@ const words = ({ count, checked, languages }: Facts): Content => ({
 			name: 'Linux',
 			needs: '64 bits, Intel ou AMD, PulseAudio ou PipeWire',
 			notes: [
-				'Les sous-titres restent mieux au premier plan [sous X11](installing.md#linux).',
-				'Capter une seule application n’est possible que sous Windows et macOS.'
+				'Les sous-titres restent devant des diapositives en plein écran sous X11 et, à partir de la version qui suit la 2.7.0, [sous Wayland aussi](installing.md#linux).',
+				'Capter une seule application est possible à partir de la version qui suit la 2.7.0.'
 			]
 		},
 		help: '[Installer, pas à pas](installing.md) et [dépannage](troubleshooting.md)'

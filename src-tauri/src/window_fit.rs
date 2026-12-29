@@ -6,10 +6,14 @@
 //! and no window manager can bring them back while the minimum is larger than the work area.
 //! So at launch the window is shrunk to the work area, its minimum with it when need be, and
 //! centred there. A window that already fits is left exactly as the system placed it.
+//!
+//! On Linux it can also open too small for its page (`textscale::page_scale`). Then it is made
+//! larger, as far as the work area goes.
 
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 use crate::lifecycle::OPERATOR_LABEL;
+use crate::textscale::page_scale;
 
 /// A width and a height in physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,15 +57,20 @@ fn fit(inner: Size, frame: Size, min: Size, area: Area) -> Option<Fitted> {
         width: min.width.min(inner.width),
         height: min.height.min(inner.height),
     };
-    // Centred in the work area; what is left over is never negative, as the window now fits.
+    Some(centred(inner, frame, min, area))
+}
+
+/// A window that fits, in the middle of the work area.
+fn centred(inner: Size, frame: Size, min: Size, area: Area) -> Fitted {
+    // What is left over is never negative.
     let spare =
         |area: u32, window: u32| i32::try_from(area.saturating_sub(window) / 2).unwrap_or(0);
-    Some(Fitted {
+    Fitted {
         inner,
         min,
         x: area.x + spare(area.size.width, inner.width + frame.width),
         y: area.y + spare(area.size.height, inner.height + frame.height),
-    })
+    }
 }
 
 /// What the window manager adds above a window whose frame it has not drawn yet, in logical
@@ -141,7 +150,9 @@ fn apply(window: &WebviewWindow) -> tauri::Result<()> {
             height: work.size.height,
         },
     };
-    let scale = monitor.scale_factor();
+    let display = monitor.scale_factor();
+    let scale = page_scale(display);
+    let (opened, _) = configured(window.app_handle(), display);
     let (configured, min) = configured(window.app_handle(), scale);
     // The larger of the two, so a window the system already made bigger is measured as it is.
     let reported = window.inner_size()?;
@@ -166,7 +177,8 @@ fn apply(window: &WebviewWindow) -> tauri::Result<()> {
         area.x,
         area.y
     );
-    let Some(fitted) = fit(inner, frame, min, area) else {
+    let grown = || (configured != opened).then(|| centred(inner, frame, min, area));
+    let Some(fitted) = fit(inner, frame, min, area).or_else(grown) else {
         return Ok(());
     };
     // A work area smaller than the frame itself: nothing sensible to fit, so leave it alone.
@@ -174,7 +186,7 @@ fn apply(window: &WebviewWindow) -> tauri::Result<()> {
         return Ok(());
     }
     tracing::info!(
-        "the operator window is larger than the work area: shrunk to {}x{}",
+        "the operator window is made {}x{}, for its work area and a page scale of {scale}",
         fitted.inner.width,
         fitted.inner.height
     );
@@ -184,8 +196,9 @@ fn apply(window: &WebviewWindow) -> tauri::Result<()> {
     window.set_position(PhysicalPosition::new(fitted.x, fitted.y))
 }
 
-/// Shrink the operator window to its display's work area if it does not fit. Called once at
-/// launch; a failure leaves the window as it was and is only logged.
+/// Shrink the operator window to its display's work area if it does not fit, or make it as large
+/// as its page is drawn. Called once at launch; a failure leaves the window as it was and is only
+/// logged.
 pub fn fit_operator_window(app: &AppHandle) {
     let Some(window) = app.get_webview_window(OPERATOR_LABEL) else {
         return;
@@ -262,6 +275,40 @@ mod tests {
         );
         // Placed at the work area's own corner, clear of the dock and the top bar.
         assert_eq!((fitted.x, fitted.y), (66, 32));
+    }
+
+    /// KDE at 150 %: the window GTK opened at 1200×820, for a page drawn half as large again.
+    #[test]
+    fn a_window_made_larger_for_its_page_is_centred_where_it_fits() {
+        let larger = Size {
+            width: 1800,
+            height: 1230,
+        };
+        let min = Size {
+            width: 1470,
+            height: 990,
+        };
+        let work = area(0, 0, 2560, 1396);
+        assert_eq!(fit(larger, TITLE_BAR, min, work), None);
+        assert_eq!(
+            centred(larger, TITLE_BAR, min, work),
+            Fitted {
+                inner: larger,
+                min,
+                x: 380,
+                y: 64
+            }
+        );
+        // A 1080p display at the same scale has no room for that.
+        let fitted = fit(larger, TITLE_BAR, min, area(0, 0, 1920, 1036)).unwrap();
+        assert_eq!(
+            fitted.inner,
+            Size {
+                width: 1800,
+                height: 999
+            }
+        );
+        assert_eq!(fitted.min, min);
     }
 
     #[test]

@@ -220,6 +220,25 @@ shortcuts while other apps are in front**, off by default, adds two that work in
 - **On Windows, up to 2.6.0**, showing the overlay takes the keyboard from the slides: click them once, or the
   next press of the clicker does nothing.
 
+### The two keys on Linux with Wayland
+
+There, only the desktop knows of a key pressed in another program. From the version after 2.7.0 the app
+asks it to pass these two on. Up to 2.7.0, most desktops pass them on only from programs that run under X11.
+
+- **On KDE Plasma 6, and on GNOME 48 or later,** the desktop asks whether the app may have the keys, and
+  lets you choose others. Turn the option on before the audience is there. It asks once, then keeps the keys
+  for the app while it is open, between sessions too, when they do nothing. If you say no, the option goes
+  off again.
+- **To change them later,** use the desktop's settings: **System Settings → Keyboard → Shortcuts** on KDE
+  Plasma, **Settings → Apps → Live Translation** on GNOME.
+- **On other desktops, and often with the AppImage,** the app cannot have keys of its own, and the option
+  shows two commands instead. In the desktop's keyboard settings, add a shortcut for each. On GNOME that is
+  **Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts**.
+
+The two commands are `live-translation --toggle-pause` and `live-translation --toggle-overlay`. They work on
+every Linux desktop while the app is open, under X11 too and with the option off, for a foot pedal or a
+box of buttons as well as for a key.
+
 ## Markers and find in the transcript
 
 **Add marker**, above the transcript, or Ctrl+Shift+M (⇧⌘M), notes where a talk or a question begins. Type its

@@ -201,6 +201,8 @@ pub struct Worker {
     log: Option<JoinHandle<()>>,
     /// Whether it answered the last request.
     answered: bool,
+    /// Whether its pipes have closed: it has ended, or is about to.
+    closed: bool,
     helper: Helper,
     timeouts: Timeouts,
     /// The graphics processor, as its driver names it.
@@ -400,6 +402,7 @@ impl Worker {
             recent,
             log: None,
             answered: false,
+            closed: false,
             helper,
             timeouts,
             device: String::new(),
@@ -435,10 +438,11 @@ impl Worker {
     /// Why the helper failed, in the words of the line on its standard error that says so,
     /// when one does: what the app sees of a crash is only an exit code.
     pub fn reason(&mut self) -> String {
-        let ended = self
-            .child
-            .as_mut()
-            .is_some_and(|child| poll_exit(child).is_ok_and(|status| status.is_some()));
+        let ended = self.closed
+            || self
+                .child
+                .as_mut()
+                .is_some_and(|child| poll_exit(child).is_ok_and(|status| status.is_some()));
         if ended && let Some(log) = self.log.take() {
             // The pipe is closed: its last lines are on their way to the reading thread.
             let deadline = Instant::now() + LAST_WORDS;
@@ -558,10 +562,10 @@ impl Worker {
     /// its pipes a little before its handle is signalled, and until then it reads as running.
     /// Only waits: a helper that is still running after that is ended by whoever drops it.
     fn settle(&mut self) {
-        let Some(child) = self.child.as_mut() else {
-            return;
-        };
-        ends_within(child, LAST_WORDS);
+        self.closed = true;
+        if let Some(child) = self.child.as_mut() {
+            ends_within(child, LAST_WORDS);
+        }
     }
 
     /// `text` as the model's tokens; `None` when the tokenizer refuses it or the helper fails.

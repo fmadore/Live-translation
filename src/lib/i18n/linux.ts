@@ -12,7 +12,8 @@
 //
 // The keyring is the Secret Service: GNOME Keyring or KWallet, which the `keyring` crate
 // reaches over D-Bus. System audio is an output's monitor, recorded through PulseAudio or
-// PipeWire; there is nothing to allow, so no message sends the operator to a permission.
+// PipeWire; there is nothing to allow, so no message sends the operator to a permission. One
+// application is known by what it plays, not by a window, so it is listed once it plays something.
 
 import type { Messages } from './en';
 import type { Overrides } from './mac';
@@ -22,7 +23,7 @@ export type LinuxMessages = Overrides<Messages>;
 export const linuxEn: LinuxMessages = {
 	usability: {
 		profileHint:
-			'Saves setup, appearance and overlay position on this computer, without API keys. Load while stopped; check the selected devices before starting.',
+			'Saves setup, appearance and overlay position on this computer, without API keys. Load while stopped; check the selected devices before starting. Applications must be selected again.',
 		profileMissing:
 			'An audio device is unavailable; the system default is selected. Check it before starting.'
 	},
@@ -34,8 +35,12 @@ export const linuxEn: LinuxMessages = {
 		note: 'Makes the text in this window larger or smaller. The caption overlay keeps its own size.'
 	},
 	applications: {
+		recovery:
+			'Select the application again once it is open and playing. Other system audio is never selected automatically.',
 		unsupported:
-			'Application capture is not available on Linux yet. Choose all output audio to capture everything played on the selected output.'
+			'Application capture needs a PulseAudio or PipeWire sound server, and none answers. Refresh once it is running.',
+		hint: 'Captures the selected application and its helper processes, including its notifications. A browser selection may include multiple tabs. An application joins the list when it plays something: start playback, then refresh.',
+		empty: 'No application is playing. Start playback in the application, then refresh.'
 	},
 	devices: {
 		idleFallback:
@@ -105,7 +110,7 @@ export const linuxEn: LinuxMessages = {
 export const linuxFr: LinuxMessages = {
 	usability: {
 		profileHint:
-			'Enregistre la configuration, l’apparence et la position sur cet ordinateur, sans clé API. Chargez à l’arrêt et vérifiez les périphériques.',
+			'Enregistre la configuration, l’apparence et la position sur cet ordinateur, sans clé API. Chargez à l’arrêt et vérifiez les périphériques. Sélectionnez à nouveau l’application à capturer.',
 		profileMissing:
 			'Un périphérique audio est absent ; celui par défaut du système est sélectionné. Vérifiez-le avant de démarrer.'
 	},
@@ -116,8 +121,13 @@ export const linuxFr: LinuxMessages = {
 		note: 'Agrandit ou réduit le texte de cette fenêtre. La surimpression des sous-titres garde sa propre taille.'
 	},
 	applications: {
+		recovery:
+			'Sélectionnez à nouveau l’application une fois qu’elle est ouverte et qu’elle émet du son. Les autres sons système ne sont jamais sélectionnés automatiquement.',
 		unsupported:
-			'La capture par application n’est pas encore disponible sous Linux. Choisissez tout le son de la sortie pour capturer tout ce qui est diffusé sur la sortie sélectionnée.'
+			'La capture par application nécessite un serveur de son PulseAudio ou PipeWire, et aucun ne répond. Actualisez une fois qu’il est lancé.',
+		hint: 'Capture l’application sélectionnée et ses processus auxiliaires, y compris ses notifications. Pour un navigateur, plusieurs onglets peuvent être inclus. Une application entre dans la liste quand elle émet du son : lancez la lecture, puis actualisez.',
+		empty:
+			'Aucune application n’émet de son. Lancez la lecture dans l’application, puis actualisez.'
 	},
 	devices: {
 		idleFallback:
@@ -191,7 +201,7 @@ export const linuxFr: LinuxMessages = {
 export const linuxDe: LinuxMessages = {
 	usability: {
 		profileHint:
-			'Speichert Einstellungen, Aussehen und Overlay-Position auf diesem Computer, ohne API-Schlüssel. Nur bei gestoppter Sitzung laden und Geräte prüfen.',
+			'Speichert Einstellungen, Aussehen und Overlay-Position auf diesem Computer, ohne API-Schlüssel. Nur bei gestoppter Sitzung laden und Geräte prüfen. Anwendungen müssen erneut ausgewählt werden.',
 		profileMissing: 'Ein Audiogerät fehlt; der Systemstandard ist ausgewählt. Vor dem Start prüfen.'
 	},
 	theme: {
@@ -201,8 +211,13 @@ export const linuxDe: LinuxMessages = {
 		note: 'Vergrößert oder verkleinert den Text dieses Fensters. Das Untertitel-Overlay behält seine eigene Größe.'
 	},
 	applications: {
+		recovery:
+			'Wählen Sie die Anwendung erneut aus, sobald sie geöffnet ist und Ton abspielt. Anderes Systemaudio wird nie automatisch ausgewählt.',
 		unsupported:
-			'Die Anwendungsaufnahme ist unter Linux noch nicht verfügbar. Wählen Sie das gesamte Ausgabeaudio, um alles aufzunehmen, was auf der ausgewählten Ausgabe abgespielt wird.'
+			'Die Anwendungsaufnahme benötigt einen PulseAudio- oder PipeWire-Soundserver, und keiner antwortet. Aktualisieren Sie, sobald er läuft.',
+		hint: 'Nimmt die ausgewählte Anwendung und ihre Hilfsprozesse auf, einschließlich ihrer Benachrichtigungen. Bei einem Browser können mehrere Tabs enthalten sein. Eine Anwendung kommt in die Liste, wenn sie Ton abspielt: Starten Sie die Wiedergabe und aktualisieren Sie.',
+		empty:
+			'Keine Anwendung spielt Ton ab. Starten Sie die Wiedergabe in der Anwendung und aktualisieren Sie.'
 	},
 	devices: {
 		idleFallback:

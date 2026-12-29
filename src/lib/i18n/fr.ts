@@ -136,6 +136,16 @@ export const fr: Messages = {
 			'Désactivé par défaut. Pendant une session, même en pause, ces deux raccourcis fonctionnent aussi lorsque des diapositives ou une application de réunion sont au premier plan. L’application ne reçoit que ces deux combinaisons de touches, rien d’autre de ce que vous tapez. Démarrer et arrêter restent dans cette fenêtre.',
 		globalRefused: (keys: string, count: number) =>
 			`Impossible d’enregistrer ${keys} : une autre application ${count === 1 ? 'l’utilise' : 'les utilise'} déjà. Les raccourcis de cette fenêtre fonctionnent toujours.`,
+		desktopAsking: 'Votre bureau demande si l’application peut utiliser ces raccourcis.',
+		desktopGranted:
+			'Votre bureau réserve ces raccourcis à l’application. Vous pouvez les changer dans les réglages du bureau.',
+		desktopNoKeys: 'Aucune touche',
+		desktopChoose:
+			'Votre bureau n’a pas encore de touches pour cela. Choisissez-les dans ses réglages.',
+		desktopRefused:
+			'Votre bureau n’a pas accordé ces raccourcis à l’application. Activez cette option pour réessayer.',
+		desktopMissing:
+			'Ce bureau n’accorde aucun raccourci aux applications. Dans ses réglages de clavier, ajoutez un raccourci pour chacune de ces commandes.',
 		listening: 'À l’écoute — aucun signal audio récent',
 		silenced:
 			'Du son est diffusé, mais seul du silence arrive — le système empêche peut-être cette application de l’enregistrer',

@@ -1,4 +1,5 @@
-//! The caption overlay and the window manager, on X11.
+//! The caption overlay's window on Linux: where its clicks go (`set_click_through`), and, on X11,
+//! whose it is (`set_unmanaged`).
 //!
 //! A window manager may put a focused full-screen window, which is what slides are, in front of
 //! every window that is only "always on top": KDE's KWin, Openbox and Metacity do. No window type
@@ -26,7 +27,8 @@
 //! of an unmanaged one, and on X11 a locked screen is a window too: a repeated raise would lift
 //! the captions over it.
 //!
-//! Wayland has no such window and gives an application no say in the matter: nothing here runs.
+//! Wayland has no such window and gives an application no say in the matter. So on a Wayland
+//! desktop the app runs under XWayland (`launch_env.rs`); without one, only the clicks are seen to.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -34,7 +36,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gtk::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{cairo, gdk, glib};
 use tauri::WebviewWindow;
 
 /// How long the window manager has to let go of the window, or to take it, before the app goes on
@@ -154,6 +156,45 @@ struct Overlay {
 thread_local! {
     /// The overlays by label, while their windows exist. GTK is only used from the main thread.
     static OVERLAYS: RefCell<HashMap<String, Rc<Overlay>>> = RefCell::default();
+    /// Whether clicks go through each, by label, while its window exists.
+    static CLICK_THROUGH: RefCell<HashMap<String, bool>> = RefCell::default();
+}
+
+/// Let clicks through the overlay to the window behind it, or take them, in move mode. Main
+/// thread.
+///
+/// Not with tao's `set_ignore_cursor_events`: that marks the window's surface without telling
+/// GTK. Under Wayland GTK draws the frame of tao's windows, even of one without a title bar, and
+/// each time it lays the window out it says anew which part of the surface takes clicks: all of
+/// it. It does so before the window is first shown, so the captions caught every click meant for
+/// the slides, and with some themes again whenever the focus moved (issue #314). GTK keeps what
+/// it is asked of the widget, whatever it lays out.
+pub(super) fn set_click_through(target: &WebviewWindow, through: bool) {
+    let Ok(window) = target.gtk_window() else {
+        return;
+    };
+    let label = target.label().to_owned();
+    let before = CLICK_THROUGH.with_borrow_mut(|all| all.insert(label.clone(), through));
+    if before.is_none() {
+        // Hidden, a window loses its surface under Wayland, and GDK does not tell the next one.
+        let shown = label.clone();
+        window.connect_map(move |window| {
+            if let Some(through) = CLICK_THROUGH.with_borrow(|all| all.get(&shown).copied()) {
+                shape_input(window, through);
+            }
+        });
+        window.connect_destroy(move |_| {
+            CLICK_THROUGH.with_borrow_mut(|all| all.remove(&label));
+        });
+    }
+    shape_input(&window, through);
+}
+
+fn shape_input(window: &gtk::ApplicationWindow, through: bool) {
+    let nowhere = cairo::Region::create();
+    window.input_shape_combine_region(through.then_some(&nowhere));
+    // Under Wayland it holds from the next frame on, and an overlay without captions draws none.
+    window.queue_draw();
 }
 
 /// Take the overlay out of the window manager's hands for the captions, or give it back for move
@@ -162,11 +203,11 @@ pub(super) fn set_unmanaged(target: &WebviewWindow, unmanaged: bool) {
     let Ok(window) = target.gtk_window() else {
         return;
     };
-    // A window that was never shown has no surface yet; tao's click-through needs one as well.
-    window.realize();
     if !window.display().backend().is_x11() {
         return;
     }
+    // A window that was never shown has no surface yet.
+    window.realize();
     let known = OVERLAYS.with_borrow(|overlays| overlays.get(target.label()).cloned());
     let overlay = known.unwrap_or_else(|| watch(&window, target.label()));
     let asked = if unmanaged {

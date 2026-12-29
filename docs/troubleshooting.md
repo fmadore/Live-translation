@@ -14,6 +14,8 @@ what is wrong. Keep them if you [report a problem](#report-a-problem).
 - *Live Translation & Subtitles needs the Microsoft Edge WebView2 Runtime*: install it from
   [Microsoft's page](https://developer.microsoft.com/microsoft-edge/webview2/), then start the app
   again.
+- **The app does not start on Ubuntu 26.10**, up to 2.7.0: the `.deb` does not bring a library that
+  this system no longer has by itself. Add it with `sudo apt install libssl3t64`.
 - **The AppImage does nothing on Linux:** make it executable (`chmod +x`), and check that the
   distribution has glibc 2.35 or later (`ldd --version`). If a terminal says that it needs FUSE, start
   it with `--appimage-extract-and-run`.
@@ -31,7 +33,7 @@ The words beside it say what it is waiting for.
 | *Choose a model that translates* | Large v3 Turbo and the Cohere models only write what is said. Choose **Small** to translate into English. |
 | *Choose another engine to start* | This processor cannot run the engines on your computer. The cloud engines and the built-in demo still work. |
 | *Choose another caption language* | The engine you chose does not offer this language. Choose another engine or another language. |
-| *Choose an application to start* | The sound comes from **One application**, and none is chosen. Open it, then choose it in the list. |
+| *Choose an application to start* | The sound comes from **One application**, and none is chosen. Open it, then choose it in the list. On Linux, it has to be playing something when you refresh the list. |
 | *The demo is not ready* | Start the app again. If it still says so, [report it](#report-a-problem). |
 
 ## No captions appear
@@ -50,7 +52,7 @@ problem is. **Test audio**, before you start, checks the sound without sending a
   silent.
 - **One application:** choose the application that plays the sound, not another window of the same
   call. On a Mac, Safari's sound cannot be captured by itself: choose **All audio on the selected
-  output**.
+  output**. On Linux, check that the application is not muted in the desktop's volume mixer.
 
 ### Only silence arrives
 
@@ -239,6 +241,15 @@ minutes. Choose *Fit window* instead.
 They are meant to, so that you can go on working in what is under it. **Move overlay** makes it a
 window that you can drag and resize, until you click **Done**.
 
+### Clicks do not go through it
+
+On Linux with Wayland, up to 2.7.0, the captions take the clicks meant for what is under them.
+[Start the app under XWayland](#the-overlay-stays-behind-other-windows), where they do not.
+
+On KDE Plasma 5 they still do, over programs that do not run under X11 themselves, where the system's
+XWayland is older than 24.1, as in Debian 12 and Ubuntu 24.04. Sign in to **Plasma (X11)** instead; no
+click is lost there.
+
 ### The slides no longer turn after the captions are shown again
 
 On Windows, up to 2.6.0, captions that come back after **Hide overlay** also take the keyboard, so the
@@ -246,8 +257,11 @@ arrow keys and the clicker no longer reach the slides. Click the slides once.
 
 ### The overlay stays behind other windows
 
-On Linux with Wayland, the desktop decides which window is in front, and GNOME ignores what the app
-asks. Start the app under XWayland, `GDK_BACKEND=x11 live-translation`, or sign in to an X11 session.
+On Linux with Wayland, the desktop decides which window is in front: GNOME ignores what the app asks,
+and KDE Plasma puts slides in full screen in front of the captions. From the version after 2.7.0, the app
+runs under XWayland there, and the captions stay in front. Up to 2.7.0, start it that way yourself,
+`GDK_BACKEND=x11 live-translation` (with the path of the AppImage in place of `live-translation`, if
+you use that), or sign in to an X11 session.
 The [keys that work while other apps are in front](usability.md#system-wide-pause-and-overlay-keys)
 need X11 too.
 
@@ -282,6 +296,9 @@ The shortcuts work while the app's own window is in front, and not while you typ
 can also work [while other apps are in front](usability.md#system-wide-pause-and-overlay-keys). If
 **Settings → App** says that it could not register one, another app already uses this combination; the
 shortcuts in the window still work.
+
+On Linux with Wayland, the desktop [has to give the app these two](usability.md#the-two-keys-on-linux-with-wayland),
+or run a command for them. Up to 2.7.0 they often do nothing there while another program is in front.
 
 ## Report a problem
 

@@ -133,6 +133,15 @@ export const en = {
 		// `keys` is one combination, or a list already joined with “or”.
 		globalRefused: (keys: string, count: number) =>
 			`Could not register ${keys}: another app already uses ${count === 1 ? 'it' : 'them'}. The shortcuts in this window still work.`,
+		// Linux under Wayland, where the desktop holds the two keys for the app, or gives it none.
+		desktopAsking: 'Your desktop is asking whether the app may use these keys.',
+		desktopGranted:
+			'Your desktop holds these keys for the app. You can change them in the desktop’s settings.',
+		desktopNoKeys: 'No keys',
+		desktopChoose: 'Your desktop has no keys for this yet. Choose them in its settings.',
+		desktopRefused: 'Your desktop did not give the app these keys. Turn this on to try again.',
+		desktopMissing:
+			'This desktop gives an app no keys of its own. In its keyboard settings, add a shortcut for each of these commands.',
 		listening: 'Listening — no recent audio signal',
 		/** Something is playing into what is captured, yet only digital silence arrives:
 		 *  `AudioLevel.silenced`. On a Mac, a refused System Audio Recording permission. */

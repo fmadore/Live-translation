@@ -19,6 +19,7 @@ import {
 import type {
 	AppPage,
 	CurrentRun,
+	DesktopKeys,
 	ModelSpeed,
 	Provider,
 	RunStatus,
@@ -159,7 +160,9 @@ function serdeNames(source: string, name: string): Map<string, string> {
 	expect(start, `pub enum ${name} not found`).toBeGreaterThan(-1);
 	// Everything since the previous item closed; the first item in a file has none.
 	const attributes = source.slice(Math.max(0, source.lastIndexOf('\n}', start)), start);
-	const renameAll = /#\[serde\(rename_all = "([a-z-]+|camelCase)"\)\]/.exec(attributes)?.[1];
+	const renameAll = /#\[serde\((?:tag = "\w+", )?rename_all = "([a-z-]+|camelCase)"\)\]/.exec(
+		attributes
+	)?.[1];
 	const body = source.slice(start, source.indexOf('\n}', start)).split('\n').slice(1);
 
 	const names = new Map<string, string>();
@@ -170,7 +173,7 @@ function serdeNames(source: string, name: string): Map<string, string> {
 			rename = explicit[1];
 			continue;
 		}
-		const variant = /^\s+([A-Z][A-Za-z0-9]*),?\s*$/.exec(line);
+		const variant = /^\s+([A-Z][A-Za-z0-9]*)(?: \{.*\})?,?\s*$/.exec(line);
 		if (!variant) continue;
 		names.set(variant[1], rename ?? applyRenameAll(variant[1], renameAll));
 		rename = undefined;
@@ -221,6 +224,18 @@ describe('shared enums', () => {
 		['ModelId', rust('whisper/models.rs'), WHISPER_MODELS]
 	] as const)('%s has the same values on both sides', (name, source, values) => {
 		expect(sorted(values)).toEqual(sorted(serdeVariants(source, name)));
+	});
+
+	it('DesktopKeys has the same states on both sides', () => {
+		const states: Record<DesktopKeys['state'], true> = {
+			asking: true,
+			granted: true,
+			refused: true,
+			missing: true
+		};
+		expect(sorted(Object.keys(states))).toEqual(
+			sorted(serdeVariants(rust('hotkeys.rs'), 'DesktopKeys'))
+		);
 	});
 
 	// Settings prints the system-wide keys; the core registers them. Each accelerator, in the

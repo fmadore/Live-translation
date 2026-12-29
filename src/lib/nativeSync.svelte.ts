@@ -25,7 +25,7 @@ import {
 } from './stores';
 import { api, on } from './tauri';
 import { listenAll } from './coreEvents';
-import { globalShortcutStatus } from './globalShortcuts';
+import { desktopKeys, globalShortcutStatus } from './globalShortcuts';
 import { captionLanguageOf, secondCaptionLanguageOf } from './types';
 import type { DictationController } from './dictationController.svelte';
 import type { OverlayController } from './overlayController.svelte';
@@ -82,11 +82,26 @@ export function syncNative({
 	// The system-wide keys are held only while the switch is on and a session is running or
 	// paused, so an idle app holds none. The answer says which the system refused; after Stop
 	// the last one is kept, so Settings can still name a refused key, until the switch is off.
+	//
+	// Under Wayland the desktop holds them for as long as the switch is on, and says how that
+	// stands in its own time: listened to before it is asked. The user may tell it no, which
+	// switches this off again, so that they are not asked at every launch.
+	const saidOfKeys = listenAll([
+		on.desktopKeys((keys) => {
+			desktopKeys.set(keys);
+			if (keys?.state === 'refused') globalShortcuts.set(false);
+		})
+	]);
+	$effect(() => saidOfKeys.stop);
 	$effect(() => {
 		const enabled = systemWideKeys.current;
 		const active = running.current;
-		void api
-			.setGlobalShortcuts(enabled, active)
+		const names = {
+			'toggle-pause': messages.current.usability.shortcutPause,
+			'toggle-overlay': messages.current.usability.shortcutOverlay
+		};
+		void saidOfKeys.ready
+			.then(() => api.setGlobalShortcuts(enabled, active, names))
 			.then((status) => {
 				if (active || !enabled) globalShortcutStatus.set(status);
 			})

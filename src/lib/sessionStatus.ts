@@ -17,7 +17,7 @@ import { sessionHistory } from './history';
 import type { Messages } from './i18n/en';
 import { options } from './preferences';
 import { beginRun, noteNumber, run, runElapsedMs, runSetup } from './run';
-import { activityTimes, micLevel, systemLevel } from './sourceActivity';
+import { activityTimes, emptyMeters, micLevel, systemLevel } from './sourceActivity';
 import {
 	beginTranscriptRun,
 	currentCaptions,
@@ -318,13 +318,11 @@ export function endRun(failed = false) {
 		endedAt: null,
 		failed: failed || current.failed
 	}));
-	// Per source, so the meters don't freeze at their last value.
 	originStates.set({});
 	activityTimes.set({});
 	runningSince.set({});
 	pauseRequested.set(false);
-	micLevel.set({ source: 'microphone', rms: 0, peak: 0 });
-	systemLevel.set({ source: 'system', rms: 0, peak: 0 });
+	emptyMeters();
 	currentCaptions.set({});
 }
 

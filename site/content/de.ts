@@ -441,8 +441,8 @@ export const de = ({ count, checked, languages }: Facts): Content => ({
 			name: 'Linux',
 			needs: '64 Bit, Intel oder AMD, PulseAudio oder PipeWire',
 			notes: [
-				'Am besten bleiben die Untertitel [unter X11](installing.md#linux) im Vordergrund.',
-				'Eine einzelne Anwendung lässt sich nur unter Windows und macOS erfassen.'
+				'Die Untertitel bleiben unter X11 vor Folien im Vollbild, ab der Version nach 2.7.0 [auch unter Wayland](installing.md#linux).',
+				'Eine einzelne Anwendung lässt sich ab der Version nach 2.7.0 erfassen.'
 			]
 		},
 		help: '[Installieren, Schritt für Schritt](installing.md) und [Problembehandlung](troubleshooting.md)'

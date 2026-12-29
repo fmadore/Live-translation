@@ -361,13 +361,7 @@ pub async fn set_overlay_click_through(
             "The caption overlay may only restore click-through",
         ));
     }
-    let win = overlay::meant(&window, second)?;
-    win.set_ignore_cursor_events(enabled)
-        .map_err(|error| AppError::with(id::OVERLAY_WINDOW, error))?;
-    // Click-through and no-activate go together: while captioning the overlay must never
-    // take focus, but in move mode it has to in order to be dragged.
-    overlay::set_no_activate(&win, enabled);
-    Ok(())
+    overlay::set_click_through(&overlay::meant(&window, second)?, enabled)
 }
 
 /// The overlay's side of the conversation with the operator window: sent on as

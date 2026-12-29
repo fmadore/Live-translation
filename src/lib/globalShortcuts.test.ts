@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	ariaGlobalShortcut,
+	desktopKeyParts,
 	GLOBAL_SHORTCUT_KEYS,
 	globalKeyLabel,
 	refusedLabels,
@@ -38,6 +39,20 @@ describe('system-wide shortcuts', () => {
 		expect(
 			refusedLabels({ registered: [], failed: ['toggle-overlay', 'toggle-pause'] }, en.keys, false)
 		).toEqual(['Ctrl+Alt+Shift+P', 'Ctrl+Alt+Shift+O']);
+	});
+
+	it('are written as KDE and GNOME say them, in the window’s own way', () => {
+		const keys = (said: string, names = en.keys) =>
+			desktopKeyParts(said, names).map((parts) => parts.join('+'));
+		expect(keys('Ctrl+Alt+Shift+P')).toEqual(['Ctrl+Alt+Shift+P']);
+		expect(keys('Strg+Alt+Umschalt+P', de.keys)).toEqual(['Strg+Alt+Umschalt+P']);
+		expect(keys('Meta++')).toEqual(['Meta++']);
+		expect(keys('Press <Shift><Control><Alt>p')).toEqual(['Ctrl+Alt+Shift+P']);
+		expect(keys('Appuyer sur <Shift><Control><Alt>p', fr.keys)).toEqual(['Ctrl+Alt+Maj+P']);
+		expect(keys('Press <Super>F9 or <Primary>Page_Up')).toEqual(['Super+F9', 'Ctrl+Page_Up']);
+		// A key alone is only in the sentence, and no keys are no sentence.
+		expect(keys('Press F9')).toEqual(['Press F9']);
+		expect(keys('')).toEqual([]);
 	});
 
 	it('word a refusal in each language', () => {
