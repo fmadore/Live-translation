@@ -33,7 +33,7 @@ English, French and German interface · MIT licence**
 | **macOS 15+** (Apple silicon) | [Mac App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754) · `brew install --cask fmadore/tap/live-translation` · [Disk image (`.dmg`) on GitHub](https://github.com/fmadore/Live-translation/releases/latest) | Free Mac App Store build updates automatically ([submission notes](docs/mac-app-store.md)); signed and notarised disk image also available via Homebrew or GitHub ([macOS notes](docs/macos.md)). |
 | **Linux** (x64) | [`.deb`, `.rpm` or AppImage on GitHub](https://github.com/fmadore/Live-translation/releases/latest), from 1.18.2 | PulseAudio or PipeWire sound server; X11 recommended up to 2.7.0 ([installing](docs/linux.md#installing)). Includes the Whisper Vulkan and Cohere helpers and opt-in version check. |
 
-- **Latest release:** **[2.7.0](https://github.com/fmadore/Live-translation/releases/tag/v2.7.0)** (28 December 2026): transcribe audio and video recordings offline, export to Word, put captions on a second display, see offline words as they are spoken, run Whisper Tiny/Base/Small on Snapdragon's Hexagon NPU (Windows ARM64 Store package), and test which local models keep up on your computer ([release notes](docs/release-2.7.0.md), [earlier releases](docs/release-notes.md)).
+- **Latest release:** **[2.8.0](https://github.com/fmadore/Live-translation/releases/tag/v2.8.0)** (29 December 2026): on Linux, captions that stay in front and let clicks through on a Wayland desktop, the global keys there, and captions from a single application; on every system, Whisper Tiny, Base and Small write fewer words that nobody said when you have chosen the spoken language ([release notes](docs/release-2.8.0.md), [earlier releases](docs/release-notes.md)).
 - **In the Stores:** each version follows once it has passed review
   ([which one each Store has](docs/release-notes.md#published-releases)).
 
@@ -66,7 +66,7 @@ English, French and German interface · MIT licence**
   cloud engine stops mid-session, you can switch to an offline local model (Whisper or Cohere) in
   one click without ending the session.
 - **Flexible audio capture.** Capture a microphone, system audio, a single application (its process
-  tree on Windows, or the app and its helpers on macOS and, from the version after 2.7.0, on Linux),
+  tree on Windows, or the app and its helpers on macOS and, from 2.8.0, on Linux),
   or microphone and system audio together.
   When capturing both, an echo filter suppresses the remote call picked up by the room microphone
   so the call is captioned once. Check input levels before going live.

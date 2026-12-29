@@ -96,9 +96,9 @@ x64 computers:
 Sound comes from PulseAudio or PipeWire, which every current desktop has, and the system asks for no
 permission. API keys are kept in the desktop's keyring, so one has to be installed and unlocked: GNOME
 Keyring or KWallet. On Wayland the app runs under XWayland, which the desktops bring with them, so that
-the captions stay in front of slides in full screen: by itself from the version after 2.7.0, and up to
+the captions stay in front of slides in full screen: by itself from 2.8.0, and up to
 2.7.0 [when you ask for it](troubleshooting.md#the-overlay-stays-behind-other-windows).
-[Capturing one application](application-capture.md) works from the version after 2.7.0.
+[Capturing one application](application-capture.md) works from 2.8.0.
 
 ## The first start
 

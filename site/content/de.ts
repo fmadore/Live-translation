@@ -441,8 +441,8 @@ export const de = ({ count, checked, languages }: Facts): Content => ({
 			name: 'Linux',
 			needs: '64 Bit, Intel oder AMD, PulseAudio oder PipeWire',
 			notes: [
-				'Die Untertitel bleiben unter X11 vor Folien im Vollbild, ab der Version nach 2.7.0 [auch unter Wayland](installing.md#linux).',
-				'Eine einzelne Anwendung lässt sich ab der Version nach 2.7.0 erfassen.'
+				'Die Untertitel bleiben unter X11 vor Folien im Vollbild, ab Version 2.8.0 [auch unter Wayland](installing.md#linux).',
+				'Eine einzelne Anwendung lässt sich ab Version 2.8.0 erfassen.'
 			]
 		},
 		help: '[Installieren, Schritt für Schritt](installing.md) und [Problembehandlung](troubleshooting.md)'

@@ -997,11 +997,14 @@ async fn smoke(placement: &Placement<'_>, expected_device: &str) {
         }
     }
     quiet_audio_with_a_prompt(&model, &glossary);
+    silence_that_reaches_the_model_is_left_out(&model);
     the_test_of_the_computer_hears_what_was_said(&model);
     // A software renderer is slower than anyone speaks.
     if !placement.allow_software {
         words_are_shown_as_they_are_spoken(&model);
     }
+    // The processor takes over from a helper that fails, and would pass all of this in its place.
+    assert_eq!(model.device(), device, "{:?}", model.engine());
 }
 
 /// Where a model runs well, the test of the computer has to say so.
@@ -1116,6 +1119,27 @@ fn quiet_audio_with_a_prompt(model: &LoadedModel, glossary: &[String]) {
         !only_terms(&text),
         "paused speech read the terms back: {text}"
     );
+}
+
+/// Silence as speech detection sometimes lets it through. In a language that was chosen too, the
+/// model has to say that nobody speaks, or it writes "you" or "Thank you.".
+fn silence_that_reaches_the_model_is_left_out(model: &LoadedModel) {
+    let silence = vec![0.0; 16_000 * 5];
+    for (language, preview) in [("en", false), ("en", true), ("fr", false), ("fr", true)] {
+        let decode = engine::Decode {
+            language: Some(language.into()),
+            threads: default_threads(),
+            preview,
+            ..Default::default()
+        };
+        let abort = CancellationToken::new();
+        let decoded = model.decode(&decode, &silence, &abort).unwrap().unwrap();
+        eprintln!("silence in {language}, preview {preview}: {decoded:?}");
+        assert!(
+            decoded.segments.iter().all(reconcile::is_silence),
+            "{decoded:?}"
+        );
+    }
 }
 
 /// Run 16 kHz samples through the production spool, segmentation and inference, as a

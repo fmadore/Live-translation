@@ -58,6 +58,16 @@ impl ModelFile {
 }
 
 pub fn tiny_model() -> WhisperContext {
+    model(30.0)
+}
+
+/// The same, but sure of nothing: all that it could say next stays likely enough to be measured.
+pub fn unsure_model() -> WhisperContext {
+    model(1.0)
+}
+
+/// `apart` is how far the scores of two tokens can be from one another.
+fn model(apart: f32) -> WhisperContext {
     let mut file = ModelFile {
         bytes: Vec::new(),
         sequence: 3,
@@ -123,7 +133,7 @@ pub fn tiny_model() -> WhisperContext {
         }
     });
     let first = |i: i32, first: f32, others: f32| if i == 0 { first } else { others };
-    file.tensor("decoder.ln.weight", &[WIDTH], |_, i| first(i, 0.0, 30.0));
+    file.tensor("decoder.ln.weight", &[WIDTH], |_, i| first(i, 0.0, apart));
     file.tensor("decoder.ln.bias", &[WIDTH], |_, i| first(i, 100.0, 0.0));
 
     let mut params = WhisperContextParameters::default();

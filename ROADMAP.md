@@ -5,9 +5,18 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 2.7.0 prepared for release
+## Current status — 2.8.0 prepared for release
 
-**2.7.0** is prepared on 28 December 2026 ([release notes](docs/release-2.7.0.md)). It carries the
+**2.8.0** is prepared on 29 December 2026 ([release notes](docs/release-2.8.0.md)), mostly for Linux:
+the captions and the two global keys on a Wayland desktop
+([#314](https://github.com/fmadore/Live-translation/issues/314)) and one application's audio
+([#392](https://github.com/fmadore/Live-translation/issues/392)). On every system, the silence
+filter of Whisper Tiny, Base and Small now also acts on a language that was chosen
+([#415](https://github.com/fmadore/Live-translation/issues/415)). It is for GitHub first: both Stores
+still have 2.7.0 in review, and Microsoft's takes one submission at a time.
+
+**2.7.0** was published on GitHub on 28 December 2026 and submitted to both Stores the same day
+([release notes](docs/release-2.7.0.md)). It carries the
 [23 December review](docs/app-review-2026-12-23.md) fixes, offline recording transcription, Word
 export, captions on a second display, live early words for Whisper and Cohere, **Test this
 computer**, Snapdragon core-parking / EcoQoS fixes (#434), and the Qualcomm Hexagon NPU helper for
@@ -15,14 +24,6 @@ Windows ARM64 (#435, verified under MSIX package identity on a Snapdragon X Elit
 7.9× faster than CPU on Base, live early words, CPU fallback toggle, offline FR→EN translation, and
 clean helper exit). Other Windows, Mac and live provider checks remain in
 [Open verification](#open-verification).
-
-**2.6.0** was published on GitHub on 22 December 2026 and has been submitted to both Stores ([release notes](docs/release-2.6.0.md),
-[handoff](docs/store-updates.md#release-260-handoff),
-[Mac App Store notes](docs/mac-app-store.md)). It carries the
-[21 December review](docs/app-review-2026-12-21.md): a clearer window, dictation and reconnection
-that keep their words, Mistral subtitles on Voxtral Realtime 3.1, the overlay's two languages
-grouped by speaker, and new screenshots for both Stores in English, French and German
-([#409](https://github.com/fmadore/Live-translation/pull/409), [#410](https://github.com/fmadore/Live-translation/pull/410), [#411](https://github.com/fmadore/Live-translation/pull/411), [#412](https://github.com/fmadore/Live-translation/pull/412)).
 
 Which version each Store has is in [Releases](docs/release-notes.md#published-releases), and what each
 earlier version brought is under [Shipped](#shipped).
@@ -43,7 +44,18 @@ The code for these has landed; what remains is evidence from Windows hardware, a
 package or a native speaker, kept distinct from unit and fixture tests. The
 [2.6.0 handoff](docs/store-updates.md#release-260-handoff) lists what to try first.
 
-- **2.7.0**, before its tag:
+- **2.8.0, on Linux:** on a real KDE Plasma and a real GNOME under Wayland, where the app now runs
+  under XWayland: the captions in front of full-screen slides, clicks through them at launch, after
+  **Lock into place**, and hidden and shown again, and all that at a fractional scale; and clicks in move
+  mode, which one user saw fall through (#314). There too, the two global keys, and on another desktop the
+  commands that stand in for them.
+  [Virtual screens](docs/linux.md#under-a-wayland-compositor) are done.
+  One application captured while another plays, paused and played again, then closed (#392): Firefox, a
+  Flatpak and a Snap. [Virtual outputs](docs/linux.md#one-application) are done, with Chromium.
+- **2.8.0, on every system:** Whisper with a chosen language in a room where people talk in the
+  background (#415), on a graphics card too. CI has it decode silence on a Mac's, and through the Vulkan
+  helper on a software renderer.
+- **2.7.0:**
   - *On Windows:* captions hidden and shown again over slides in full screen, which have to go on
     answering their keys; a chosen output unplugged during a session, and one that is unplugged at Start; the
     buttons that open the system's settings; F5 during a session; quitting and signing out with history
@@ -66,14 +78,6 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   - *With a key:* DeepL's glossary, spoken terms and six new languages; what Google and Alibaba bill
     against the running cost; how soon each engine finishes a line when Windows' system audio goes
     quiet.
-- **On Linux, since 2.7.0:** on a real KDE Plasma and a real GNOME under Wayland, where the app now runs
-  under XWayland: the captions in front of full-screen slides, clicks through them at launch, after
-  **Lock into place**, and hidden and shown again, and all that at a fractional scale; and clicks in move
-  mode, which one user saw fall through (#314). There too, the two global keys, and on another desktop the
-  commands that stand in for them.
-  [Virtual screens](docs/linux.md#under-a-wayland-compositor) are done.
-  One application captured while another plays, paused and played again, then closed (#392): Firefox, a
-  Flatpak and a Snap. [Virtual outputs](docs/linux.md#one-application) are done, with Chromium.
 - **On Windows, in an installed build:** a Bluetooth headset connected during a session (#372), a USB
   microphone and a projector unplugged during one; an application closed just before Start; the window
   on a small display or at 150 % scaling; a first launch whose overlay opens along the bottom; a CSV
@@ -160,9 +164,6 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 [It](docs/app-review-2026-12-23.md) is done but for these:
 
 - **To decide:** whether to delete six old draft releases (H8).
-- **Whisper's silence filter** never acts when a spoken language is chosen, because of how whisper.cpp
-  works out its no-speech probability (F9). One more decoder step gives the right value; it is to be tried
-  on a graphics processor.
 - **On a Mac,** system audio stays on the output it started on when the default one changes
   ([#386](https://github.com/fmadore/Live-translation/issues/386)); Windows and Linux follow it.
 
@@ -182,7 +183,7 @@ try](docs/app-review-2026-12-21.md#left-to-try) on a Mac, on Windows and with pr
   keyboard while click-through, wording for any desktop in all three languages, and `.deb`,
   `.rpm` and AppImage bundles built and started by a Linux test build workflow, which also
   bundles the Whisper Vulkan helper. `release.yml` attaches the three packages to each release,
-  and they get the optional new-version notice. Since 2.7.0, one application's audio
+  and they get the optional new-version notice. Since 2.8.0, one application's audio
   through the sound server ([#392](https://github.com/fmadore/Live-translation/issues/392)), and on a
   Wayland desktop the captions in front, through XWayland, and the two global keys, through the desktop
   ([#314](https://github.com/fmadore/Live-translation/issues/314)). Still to do:
@@ -359,6 +360,13 @@ glossaries, live corrections and offline text translation are not planned.
 
 ## Shipped
 
+- **2.6.0** (22 December 2026; in the Mac App Store since 23 December): the
+  [21 December review](docs/app-review-2026-12-21.md): a clearer window, dictation and reconnection
+  that keep their words, Mistral subtitles on Voxtral Realtime 3.1, the overlay's two languages grouped by
+  speaker, and new screenshots for both Stores in three languages
+  ([#409](https://github.com/fmadore/Live-translation/pull/409), [#410](https://github.com/fmadore/Live-translation/pull/410),
+  [#411](https://github.com/fmadore/Live-translation/pull/411), [#412](https://github.com/fmadore/Live-translation/pull/412)).
+  [Release body](docs/release-2.6.0.md).
 - **2.5.0** (21 December 2026; on GitHub): the optional tip jar of the Mac App Store build
   ([#406](https://github.com/fmadore/Live-translation/pull/406)), the export-format menu styled like its neighbours, and a hint when macOS
   holds back the System Audio Recording question ([#407](https://github.com/fmadore/Live-translation/pull/407)).

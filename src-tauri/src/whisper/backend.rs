@@ -857,7 +857,7 @@ fn move_to_processor<B>(
 mod tests {
     use std::cell::RefCell;
 
-    use super::super::tiny_model::tiny_model;
+    use super::super::tiny_model::{tiny_model, unsure_model};
     use super::*;
 
     /// More than a preview needs on a computer that is running every other test at once.
@@ -1025,11 +1025,7 @@ mod tests {
         let windows = [(microphone, tone(440.0)), (system, tone(2_500.0))];
         let read = |model: &LoadedModel, (decode, samples): &(engine::Decode, Vec<f32>)| {
             let kept = CancellationToken::new();
-            let mut decoded = model.decode(decode, samples, &kept).unwrap().unwrap();
-            // Left out: with a language that is named rather than detected, whisper.cpp 1.8.3
-            // takes it from the end of the window before, whichever source that was.
-            decoded.segments.iter_mut().for_each(|s| s.no_speech = 0.0);
-            decoded
+            model.decode(decode, samples, &kept).unwrap().unwrap()
         };
         let alone = windows
             .each_ref()
@@ -1045,6 +1041,40 @@ mod tests {
             }
             let (decode, samples) = &windows[0];
             assert_eq!(shared.decode(decode, samples, &discarded).unwrap(), None);
+        }
+    }
+
+    /// whisper.cpp 1.8.3 works out how likely it is that nobody speaks only where it detects the
+    /// language. Named or detected, it has to be what the model says of this window, which is asked
+    /// here step by step.
+    #[test]
+    fn silence_is_as_likely_in_a_language_that_is_named_as_in_one_that_is_detected() {
+        let context = unsure_model();
+        let model_says = |window: &[f32]| {
+            let mut state = context.create_state().unwrap();
+            state.pcm_to_mel(window, 2).unwrap();
+            state.encode(0, 2).unwrap();
+            state.decode(&[context.token_sot()], 0, 2).unwrap();
+            let share = |score: &f32| f64::from(*score).exp();
+            let (scores, silence) = (state.get_logits().unwrap(), context.token_nosp());
+            share(&scores[usize::try_from(silence).unwrap()])
+                / scores.iter().map(share).sum::<f64>()
+        };
+        let mut state = context.create_state().unwrap();
+        for window in [tone(440.0), tone(2_500.0)] {
+            let expected = model_says(&window);
+            for language in [None, Some("fr"), Some("en")] {
+                let decode = engine::Decode {
+                    language: language.map(str::to_owned),
+                    ..Default::default()
+                };
+                let (segments, _) = engine::run(&mut state, &decode, 2, &window, || false).unwrap();
+                let read = f64::from(segments[0].no_speech);
+                assert!(
+                    (read / expected - 1.0).abs() < 1e-3,
+                    "{language:?}: {read} for {expected}"
+                );
+            }
         }
     }
 

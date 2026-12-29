@@ -1,7 +1,7 @@
 # Capturing one application
 
 Capture audio from a single open application instead of everything playing on your computer. It works
-on Windows and macOS and, from the version after 2.7.0, on Linux.
+on Windows and macOS and, from 2.8.0, on Linux.
 
 For **System audio** or **Both**, choose **System capture → One application**, select the
 application, and click **Test audio** before you start. **Refresh devices**, the round arrows beside the

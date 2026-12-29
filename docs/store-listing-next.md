@@ -1,4 +1,8 @@
-# Next Store submission — 2.7.0
+# Next Store submission — 2.8.0
+
+**2.8.0** is prepared for GitHub ([release notes](release-2.8.0.md)). Most of it is for Linux, which is in
+neither Store, and both Stores still have 2.7.0 in review: [what is left for Windows and
+Mac](#what-280-changes) can go with it once they are through, or wait for the version after it.
 
 **2.7.0** was published on GitHub on 28 December 2026 ([release notes](release-2.7.0.md)) and
 submitted the same day to both the **Microsoft Store** (`Live.Translation_2.7.0.msixbundle`, MSIX
@@ -74,6 +78,16 @@ overlay and optional cloud translation; the scripted demo is a secondary way to 
 controls. New installations open on Whisper / Base / automatic detection, and existing saved
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
+
+## What 2.8.0 changes
+
+- **Whisper Tiny, Base and Small write fewer words that nobody said in a language that was chosen**
+  ([#415](https://github.com/fmadore/Live-translation/issues/415)), such as "Thank you." over noise. Their
+  check for silence acted only where the language was detected; Large v3 Turbo has none.
+- The level meters empty when a sound test ends.
+- The rest is for Linux and does not concern the Stores.
+- **Privacy policy:** effective 29 December 2026, for the Linux app alone. No new network recipient,
+  capability or product declaration.
 
 ## What 2.7.0 adds
 

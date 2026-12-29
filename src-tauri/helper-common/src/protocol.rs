@@ -44,7 +44,8 @@ pub struct RawSegment {
     /// Centiseconds from the start of the window, as whisper.cpp counts them.
     pub start_cs: i64,
     pub end_cs: i64,
-    /// One value for the whole window: whisper.cpp asks once, before decoding.
+    /// How likely it is that nobody speaks where the segment was read: one value for all that
+    /// were read in the same pass over the window.
     pub no_speech: f32,
     /// Mean log-probability of the segment's tokens.
     pub mean_logprob: f32,
