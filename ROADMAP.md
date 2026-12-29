@@ -66,9 +66,11 @@ package or a native speaker, kept distinct from unit and fixture tests. The
   - *With a key:* DeepL's glossary, spoken terms and six new languages; what Google and Alibaba bill
     against the running cost; how soon each engine finishes a line when Windows' system audio goes
     quiet.
-- **On Linux, since 2.7.0:** on a real KDE Plasma and a real GNOME under Wayland, clicks through the
-  captions at launch, after **Lock into place**, and hidden and shown again; and clicks in move mode,
-  which one user saw fall through (#314). [Virtual screens](docs/linux.md#clicks-under-wayland) are done.
+- **On Linux, since 2.7.0:** on a real KDE Plasma and a real GNOME under Wayland, where the app now runs
+  under XWayland: the captions in front of full-screen slides, clicks through them at launch, after
+  **Lock into place**, and hidden and shown again, and all that at a fractional scale; and clicks in move
+  mode, which one user saw fall through (#314).
+  [Virtual screens](docs/linux.md#under-a-wayland-compositor) are done.
   One application captured while another plays, paused and played again, then closed (#392): Firefox, a
   Flatpak and a Snap. [Virtual outputs](docs/linux.md#one-application) are done, with Chromium.
 - **On Windows, in an installed build:** a Bluetooth headset connected during a session (#372), a USB
@@ -180,8 +182,9 @@ try](docs/app-review-2026-12-21.md#left-to-try) on a Mac, on Windows and with pr
   `.rpm` and AppImage bundles built and started by a Linux test build workflow, which also
   bundles the Whisper Vulkan helper. `release.yml` attaches the three packages to each release,
   and they get the optional new-version notice. Since 2.7.0, one application's audio
-  through the sound server ([#392](https://github.com/fmadore/Live-translation/issues/392)). Still to do:
-  a run on real hardware (X11 and Wayland), keeping the overlay in front and shortcuts under Wayland
+  through the sound server ([#392](https://github.com/fmadore/Live-translation/issues/392)), and the
+  captions in front on a Wayland desktop, through XWayland. Still to do:
+  a run on real hardware (X11 and Wayland), and shortcuts under Wayland
   ([#314](https://github.com/fmadore/Live-translation/issues/314)). A channel that updates the app
   itself was dropped ([#315](https://github.com/fmadore/Live-translation/issues/315): Flathub refuses
   AI-written manifests).

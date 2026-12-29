@@ -27,8 +27,8 @@
 //! of an unmanaged one, and on X11 a locked screen is a window too: a repeated raise would lift
 //! the captions over it.
 //!
-//! Wayland has no such window and gives an application no say in the matter: there, only the
-//! clicks are seen to.
+//! Wayland has no such window and gives an application no say in the matter. So on a Wayland
+//! desktop the app runs under XWayland (`launch_env.rs`); without one, only the clicks are seen to.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;

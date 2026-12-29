@@ -13,6 +13,7 @@ use std::time::Duration;
 use crate::{
     errors::{AppError, id},
     overlay::{self, OVERLAY_LABEL},
+    textscale::page_scale,
     types::events,
 };
 use serde::{Deserialize, Serialize};
@@ -63,7 +64,7 @@ fn fit(saved: &Placement, bounds: &Placement) -> Placement {
 }
 
 /// One display as a layout signature sees it: where it sits on the desktop, how many physical
-/// pixels it has, and how far Windows scales them.
+/// pixels it has, and how large the system has pages drawn on it (`textscale::page_scale`).
 #[derive(Clone, Copy, Debug)]
 struct Display {
     x: i32,
@@ -80,7 +81,7 @@ impl Display {
             y: monitor.position().y,
             width: monitor.size().width,
             height: monitor.size().height,
-            scale: monitor.scale_factor(),
+            scale: page_scale(monitor.scale_factor()),
         }
     }
 
@@ -470,6 +471,7 @@ pub fn place_new_overlay(app: &AppHandle) -> Result<(), AppError> {
     let size = win
         .inner_size()
         .map_err(|e| AppError::with(id::OVERLAY_WINDOW, e))?;
+    // What it was created at, so by the display's scale alone.
     let scale = monitor.scale_factor();
     let height = if scale.is_finite() && scale > 0.0 {
         f64::from(size.height) / scale

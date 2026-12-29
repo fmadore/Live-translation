@@ -11,12 +11,16 @@
 //! The overlay is deliberately excluded. Its captions are projected content whose size the
 //! operator sets for the room, the same reason it opts out of contrast themes — see
 //! `docs/accessibility-checks.md`.
+//!
+//! Linux needs none of that: WebKitGTK draws the whole page larger by the desktop's text scale.
+//! GTK does not make the windows larger with it, so what is measured in the page's pixels goes
+//! by [`page_scale`] there.
 
 use tauri::{AppHandle, Emitter};
 
 use crate::types::events;
 
-/// No scaling. Also the value every non-Windows build reports.
+/// No scaling. Also the value every non-Windows build reports: see [`page_scale`] for Linux.
 pub const DEFAULT: f64 = 1.0;
 
 /// The Windows slider's own range. Reading past it would mean Windows changed, not that the
@@ -71,6 +75,71 @@ fn announce(app: &AppHandle, factor: f64) {
     let factor = clamp(factor);
     tracing::debug!("text scale factor is now {factor}");
     let _ = app.emit(events::TEXT_SCALE, factor);
+}
+
+/// How many of the screen's pixels a page draws one of its own on, on a display that the system
+/// scales by `display`. The same number, except on Linux, where the desktop's text scale comes on
+/// top: that is how KDE hands a display at 150 % to an app that runs under X11 (its windows as
+/// they are, its text half as large again), and how GNOME's *Large Text* arrives.
+pub fn page_scale(display: f64) -> f64 {
+    #[cfg(target_os = "linux")]
+    {
+        display * linux_impl::text_scale()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        display
+    }
+}
+
+/// Linux: read the desktop's text scale for [`page_scale`], now and whenever it changes. Main
+/// thread, before a window is sized. Elsewhere there is nothing to read.
+pub fn follow_page_scale() {
+    #[cfg(target_os = "linux")]
+    linux_impl::follow();
+}
+
+#[cfg(target_os = "linux")]
+mod linux_impl {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    use gtk::gdk;
+
+    /// The resolution that is no scaling at all.
+    const DOTS_PER_INCH: f64 = 96.0;
+
+    /// The text scale, as the bits of an `f64`: GTK may only be asked on the main thread, and the
+    /// overlay is placed from others. Zero until it is known.
+    static TEXT_SCALE: AtomicU64 = AtomicU64::new(0);
+
+    /// The text scale for a resolution, as GTK gives it: below zero when none is set.
+    pub(super) fn of_resolution(dots_per_inch: f64) -> f64 {
+        if dots_per_inch.is_finite() && dots_per_inch > 0.0 {
+            (dots_per_inch / DOTS_PER_INCH).clamp(0.5, 5.0)
+        } else {
+            1.0
+        }
+    }
+
+    pub(super) fn text_scale() -> f64 {
+        match TEXT_SCALE.load(Ordering::Relaxed) {
+            0 => 1.0,
+            bits => f64::from_bits(bits),
+        }
+    }
+
+    pub(super) fn follow() {
+        let Some(screen) = gdk::Screen::default() else {
+            return;
+        };
+        let read = |screen: &gdk::Screen| {
+            let scale = of_resolution(screen.resolution());
+            tracing::debug!("the desktop's text scale is {scale}");
+            TEXT_SCALE.store(scale.to_bits(), Ordering::Relaxed);
+        };
+        read(&screen);
+        screen.connect_resolution_notify(read);
+    }
 }
 
 #[cfg(windows)]
@@ -141,5 +210,17 @@ mod tests {
         assert_eq!(clamp(f64::NAN), DEFAULT);
         assert_eq!(clamp(f64::INFINITY), DEFAULT);
         assert_eq!(clamp(f64::NEG_INFINITY), DEFAULT);
+    }
+
+    /// 144 dots per inch is what KDE gives an X11 app on a display at 150 %.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_resolution_is_read_as_a_text_scale() {
+        use super::linux_impl::of_resolution;
+        assert_eq!(of_resolution(96.0), 1.0);
+        assert_eq!(of_resolution(144.0), 1.5);
+        assert_eq!(of_resolution(-1.0), 1.0);
+        assert_eq!(of_resolution(f64::NAN), 1.0);
+        assert_eq!(of_resolution(96_000.0), 5.0);
     }
 }

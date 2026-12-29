@@ -224,10 +224,10 @@ pub(crate) fn open(url: &str) -> Result<(), AppError> {
 pub(crate) fn open(url: &str) -> Result<(), AppError> {
     use std::process::{Command, Stdio};
 
-    let mut child = Command::new("xdg-open")
+    let mut command = Command::new("xdg-open");
+    crate::launch_env::leave_out(&mut command);
+    let mut child = command
         .arg(url)
-        // Set for this app's own WebKit (`lib.rs`), not for a browser that happens to use it.
-        .env_remove(crate::WEBKIT_COMPOSITING_VAR)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
