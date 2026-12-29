@@ -160,9 +160,6 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 [It](docs/app-review-2026-12-23.md) is done but for these:
 
 - **To decide:** whether to delete six old draft releases (H8).
-- **Whisper's silence filter** never acts when a spoken language is chosen, because of how whisper.cpp
-  works out its no-speech probability (F9). One more decoder step gives the right value; it is to be tried
-  on a graphics processor.
 - **On a Mac,** system audio stays on the output it started on when the default one changes
   ([#386](https://github.com/fmadore/Live-translation/issues/386)); Windows and Linux follow it.
 

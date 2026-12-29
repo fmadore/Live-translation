@@ -189,7 +189,8 @@ after **Stop** it finishes what is waiting, so let it. To be faster next time:
 - Bring the microphone nearer to the speaker, or caption the call itself with **System audio** instead of
   what the room hears of it.
 
-Over noise or music, Whisper can write words that nobody said. The app removes most of them.
+Over noise or music, Whisper can write words that nobody said. The app removes most of them. Up to
+2.7.0, more of them get through if you have chosen the spoken language, often "Thank you." or "you".
 
 ### The model does not download
 
