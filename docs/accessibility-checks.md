@@ -209,7 +209,8 @@ focused, outside editable inputs and dialogs. The opt-in system-wide Pause and S
 overlay keys ([usability](usability.md#system-wide-pause-and-overlay-keys)) are listed under
 their switch in Settings → App with `aria-keyshortcuts` on each key cap; a status region, in
 the page before anything is in it and empty otherwise, says which combination another
-application holds. Native screen-reader, contrast-theme, 225%
+application holds. Under Wayland it says instead how it stands with the desktop, which may have chosen other
+keys: those are written as it writes them, without `aria-keyshortcuts`. Native screen-reader, contrast-theme, 225%
 Windows text scaling and mixed-DPI acceptance for the final package are tracked in the
 [roadmap](https://github.com/fmadore/Live-translation/blob/main/ROADMAP.md#open-verification).
 

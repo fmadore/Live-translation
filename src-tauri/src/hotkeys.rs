@@ -21,12 +21,21 @@
 //! Windows, Carbon's `RegisterEventHotKey` on macOS, a grab on the X server on Linux). Neither
 //! window is granted the plugin's own commands. The app is told about these combinations and
 //! nothing else: no keyboard hook, no event tap, nothing about any other key.
+//!
+//! On Linux under Wayland the desktop holds them for the app, where it can (`portal.rs`), and
+//! any desktop can have a key of its own run the app with one of two arguments (`linux_impl.rs`).
 
+#[cfg(target_os = "linux")]
+mod linux_impl;
+#[cfg(target_os = "linux")]
+mod portal;
+
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Manager, State, Wry};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
@@ -34,13 +43,19 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, S
 use crate::sync::lock;
 use crate::tray::{self, TrayCommand};
 
+#[cfg(target_os = "linux")]
+pub use linux_impl::{is_a_press, press_from_launch};
+
 /// A system-wide shortcut. Mirrors `GlobalShortcut` in `src/lib/types.ts`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum GlobalShortcut {
     TogglePause,
     ToggleOverlay,
 }
+
+/// Something said about each shortcut.
+pub type PerKey = BTreeMap<GlobalShortcut, String>;
 
 /// Two presses of the same combination closer together than this are one press. Windows is
 /// asked for no auto-repeat (`MOD_NOREPEAT`), but a quiet period also covers a system that
@@ -101,6 +116,22 @@ pub const fn should_hold(enabled: bool, session_active: bool) -> bool {
 pub struct GlobalShortcutStatus {
     pub registered: Vec<GlobalShortcut>,
     pub failed: Vec<GlobalShortcut>,
+}
+
+/// Where the keys stand on a desktop that holds them itself, Linux under Wayland (`portal.rs`).
+/// Mirrors `DesktopKeys` in `src/lib/types.ts`.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum DesktopKeys {
+    /// It is asking the user.
+    Asking,
+    /// It tells the app when they are pressed. In its own words, and empty where it has none.
+    Granted { keys: PerKey },
+    /// The user said no.
+    Refused,
+    /// It gives an app no keys, but can run these for a key of the user's.
+    Missing { commands: PerKey },
 }
 
 /// The system's side of it. A trait so the bookkeeping is tested without a display server:
@@ -170,6 +201,9 @@ pub struct Hotkeys {
     held: Mutex<Vec<GlobalShortcut>>,
     live: AtomicU8,
     debounce: Mutex<Debounce>,
+    /// Linux under Wayland: the desktop's part.
+    #[cfg(target_os = "linux")]
+    desktop: Mutex<linux_impl::Desktop>,
 }
 
 impl Hotkeys {
@@ -183,6 +217,15 @@ impl Hotkeys {
         let live = held.iter().fold(0, |mask, key| mask | key.bit());
         self.live.store(live, Ordering::Relaxed);
         status
+    }
+
+    /// Act on presses of keys that the desktop holds for the app.
+    #[cfg(target_os = "linux")]
+    fn listen_to_all(&self) {
+        let all = GlobalShortcut::ALL
+            .iter()
+            .fold(0, |mask, key| mask | key.bit());
+        self.live.store(all, Ordering::Relaxed);
     }
 
     fn holds(&self, key: GlobalShortcut) -> bool {
@@ -236,13 +279,13 @@ fn plugin() -> TauriPlugin<Wry> {
 }
 
 fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
-    let Some(key) = GlobalShortcut::of(shortcut) else {
-        return;
-    };
-    if app
-        .state::<Hotkeys>()
-        .accept(key, event.state, Instant::now())
-    {
+    if let Some(key) = GlobalShortcut::of(shortcut) {
+        on_key(app, key, event.state);
+    }
+}
+
+fn on_key(app: &AppHandle, key: GlobalShortcut, state: ShortcutState) {
+    if app.state::<Hotkeys>().accept(key, state, Instant::now()) {
         tray::emit(app, key.command());
     }
 }
@@ -251,13 +294,16 @@ fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
 /// makes it explicit, and keeps a slow shutdown from acting on a press.
 pub fn release(app: &AppHandle) {
     if let Some(hotkeys) = app.try_state::<Hotkeys>() {
+        #[cfg(target_os = "linux")]
+        lock(&hotkeys.desktop).switch(false, false);
         hotkeys.apply(false, &Os(app));
     }
 }
 
 /// Hold or release the keys. Pushed by the operator window whenever the switch or the
 /// session's state changes, and once on mount. Answers which keys are held and which the
-/// system refused.
+/// system refused. `names` says what each key does, for a desktop that asks the user about them;
+/// how that stands comes as `desktop-keys`.
 ///
 /// Synchronous, so it runs on the main thread, where macOS requires hot keys to be registered;
 /// the plugin then makes the call directly rather than as a round trip.
@@ -271,7 +317,14 @@ pub fn set_global_shortcuts(
     hotkeys: State<'_, Hotkeys>,
     enabled: bool,
     session_active: bool,
+    names: PerKey,
 ) -> GlobalShortcutStatus {
+    #[cfg(target_os = "linux")]
+    if crate::launch_env::on_wayland() {
+        return linux_impl::set(&app, &hotkeys, enabled, session_active, names);
+    }
+    #[cfg(not(target_os = "linux"))]
+    drop(names);
     hotkeys.apply(should_hold(enabled, session_active), &Os(&app))
 }
 

@@ -4,7 +4,7 @@
 
 import { writable } from 'svelte/store';
 import { isMac } from './platform';
-import type { GlobalShortcut, GlobalShortcutStatus } from './types';
+import type { DesktopKeys, GlobalShortcut, GlobalShortcutStatus } from './types';
 
 /** A key of a system-wide combination, as the catalog names it (`$t.keys`). `control` is the
  *  Control key on every system, unlike the window shortcuts' `ctrl`, which is Command on a
@@ -54,6 +54,38 @@ export function ariaGlobalShortcut(shortcut: GlobalShortcut): string {
 /** What the core last answered while the keys were wanted (`nativeSync`): kept after Stop, so
  *  a refusal can still be read in Settings, and emptied when the switch goes off. */
 export const globalShortcutStatus = writable<GlobalShortcutStatus>({ registered: [], failed: [] });
+
+/** Where the keys stand with a desktop that holds them for the app. Null everywhere but on Linux
+ *  under Wayland, and there too while the switch is off, unless the desktop's answer was no. */
+export const desktopKeys = writable<DesktopKeys | null>(null);
+
+/** GTK's names for the modifiers this window names too. */
+const GTK_MODIFIERS: Record<string, GlobalKeyName> = {
+	Control: 'control',
+	Ctrl: 'control',
+	Primary: 'control',
+	Alt: 'alt',
+	Shift: 'shift'
+};
+
+/** The keys a desktop says it has for a shortcut, one key cap for each combination. KDE writes
+ *  them as the user reads them. GNOME puts a sentence around GTK's notation, in the desktop's
+ *  language (`Press <Shift><Control><Alt>p`): out of that, the combinations as this window
+ *  writes them. */
+export function desktopKeyParts(said: string, names: Record<GlobalKeyName, string>): string[][] {
+	if (!said) return [];
+	const combinations = [...said.matchAll(/((?:<\w+>)+)(\w+)/g)];
+	if (!combinations.length) return [said.split('+')];
+	return combinations.map(([, held, key]) => {
+		const modifiers = [...held.matchAll(/\w+/g)].map(([name]) => GTK_MODIFIERS[name] ?? name);
+		const ours = (['control', 'alt', 'shift'] as const).filter((name) => modifiers.includes(name));
+		return [
+			...modifiers.filter((name) => !(ours as string[]).includes(name)),
+			...ours.map((name) => names[name]),
+			key.length === 1 ? key.toUpperCase() : key
+		];
+	});
+}
 
 /** The refused combinations as one phrase, joined with the language's “or”. */
 export function refusedPhrase(labels: readonly string[], localeTag: string): string {

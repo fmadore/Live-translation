@@ -181,12 +181,18 @@ pub fn run() {
     let builder = if support::app_store_build() {
         builder
     } else {
-        builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            #[cfg(target_os = "linux")]
+            if hotkeys::press_from_launch(app, &args) {
+                return;
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = args;
             show_operator_window(app);
         }))
     };
     let model_cache = whisper::ModelCache::default();
-    builder
+    let app = builder
         .manage(SessionManager::new(model_cache.clone()))
         .manage(model_cache)
         .manage(whisper::models::ModelManager::default())
@@ -379,10 +385,16 @@ pub fn run() {
             Ok(())
         })
         .build(context)
-        .expect("error while building the Live Translation app")
-        .run(|app, event| {
-            lifecycle::on_run_event(app, &event);
-        });
+        .expect("error while building the Live Translation app");
+    // Still here, so no app is open whose key could be pressed.
+    #[cfg(target_os = "linux")]
+    if hotkeys::is_a_press() {
+        eprintln!("Live Translation is not running");
+        std::process::exit(1);
+    }
+    app.run(|app, event| {
+        lifecycle::on_run_event(app, &event);
+    });
 }
 
 #[cfg(test)]

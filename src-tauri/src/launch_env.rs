@@ -27,7 +27,11 @@ const WEBKIT_COMPOSITING: &str = "WEBKIT_DISABLE_COMPOSITING_MODE";
 const GDK_BACKEND: &str = "GDK_BACKEND";
 const X11_FIRST: &str = "x11,wayland";
 
-/// Whether the desktop is a Wayland one.
+/// Whether the desktop is a Wayland one, whatever this app's own windows use.
+pub fn on_wayland() -> bool {
+    is_wayland(|name| std::env::var_os(name))
+}
+
 fn is_wayland(get: impl Fn(&str) -> Option<OsString>) -> bool {
     get("WAYLAND_DISPLAY").is_some_and(|name| !name.is_empty())
 }

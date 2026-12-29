@@ -297,6 +297,9 @@ can also work [while other apps are in front](usability.md#system-wide-pause-and
 **Settings → App** says that it could not register one, another app already uses this combination; the
 shortcuts in the window still work.
 
+On Linux with Wayland, the desktop [has to give the app these two](usability.md#the-two-keys-on-linux-with-wayland),
+or run a command for them. Up to 2.7.0 they often do nothing there while another program is in front.
+
 ## Report a problem
 
 [Open a report on GitHub](https://github.com/fmadore/Live-translation/issues/new/choose). It asks for the

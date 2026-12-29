@@ -69,7 +69,8 @@ package or a native speaker, kept distinct from unit and fixture tests. The
 - **On Linux, since 2.7.0:** on a real KDE Plasma and a real GNOME under Wayland, where the app now runs
   under XWayland: the captions in front of full-screen slides, clicks through them at launch, after
   **Lock into place**, and hidden and shown again, and all that at a fractional scale; and clicks in move
-  mode, which one user saw fall through (#314).
+  mode, which one user saw fall through (#314). There too, the two global keys, and on another desktop the
+  commands that stand in for them.
   [Virtual screens](docs/linux.md#under-a-wayland-compositor) are done.
   One application captured while another plays, paused and played again, then closed (#392): Firefox, a
   Flatpak and a Snap. [Virtual outputs](docs/linux.md#one-application) are done, with Chromium.
@@ -182,10 +183,10 @@ try](docs/app-review-2026-12-21.md#left-to-try) on a Mac, on Windows and with pr
   `.rpm` and AppImage bundles built and started by a Linux test build workflow, which also
   bundles the Whisper Vulkan helper. `release.yml` attaches the three packages to each release,
   and they get the optional new-version notice. Since 2.7.0, one application's audio
-  through the sound server ([#392](https://github.com/fmadore/Live-translation/issues/392)), and the
-  captions in front on a Wayland desktop, through XWayland. Still to do:
-  a run on real hardware (X11 and Wayland), and shortcuts under Wayland
-  ([#314](https://github.com/fmadore/Live-translation/issues/314)). A channel that updates the app
+  through the sound server ([#392](https://github.com/fmadore/Live-translation/issues/392)), and on a
+  Wayland desktop the captions in front, through XWayland, and the two global keys, through the desktop
+  ([#314](https://github.com/fmadore/Live-translation/issues/314)). Still to do:
+  a run on real hardware (X11 and Wayland). A channel that updates the app
   itself was dropped ([#315](https://github.com/fmadore/Live-translation/issues/315): Flathub refuses
   AI-written manifests).
 

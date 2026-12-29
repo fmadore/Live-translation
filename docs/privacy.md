@@ -1,8 +1,9 @@
 # Privacy Policy — Live Translation & Subtitles
 
-**Effective date:** 28 December 2026 (from the version after 2.7.0, the Linux app can also listen to a
-[single application](#audio), as those for Windows and macOS do. What the app sends and keeps has not
-changed)
+**Effective date:** 29 December 2026 (from the version after 2.7.0, the Linux app can also listen to a
+[single application](#audio), as those for Windows and macOS do, and on a Wayland desktop it asks the
+desktop for its two [optional system-wide shortcuts](#optional-system-wide-shortcuts). What the app sends
+and keeps has not changed)
 
 Previous version: 27 December 2026 (from 2.7.0, a session in the
 [optional history](#optional-transcript-history) also says which spoken language you chose for its
@@ -329,6 +330,14 @@ only when one of those two combinations is pressed (and released on Windows); it
 keystrokes, what you type or which app is in front, and nothing is recorded or sent anywhere. Both
 shortcuts are released when the session stops, when the option is turned off or when the app
 quits. macOS requests no Accessibility or Input Monitoring permission for this.
+
+On a Linux desktop that uses Wayland, the desktop holds the two shortcuts for the app, where it can (KDE
+Plasma 6, GNOME 48 or later). The app gives it its name, the two combinations and what each does, in the
+interface's language. The desktop asks you, remembers your answer and the keys you choose in its own
+settings, and tells the app when one of the two is pressed or changed, and about no other key. It holds them
+until the option is turned off or the app quits; outside a session the app ignores them. Other desktops
+can run a command for a key of yours, `live-translation --toggle-pause` or `--toggle-overlay`, which tells
+the open app to do just that. All of this stays on your computer.
 
 ## Support link and Mac App Store tip jar
 

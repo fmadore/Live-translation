@@ -1014,7 +1014,8 @@ carry out.
 
 `tauri-plugin-single-instance` is registered first in the builder chain: a second launch
 focuses the running window instead of starting a second process to fight over the same capture
-devices.
+devices. On Linux, one with `--toggle-pause` or `--toggle-overlay` presses
+[that key](#system-wide-keys) of the running app instead.
 
 ### System-wide keys
 
@@ -1051,6 +1052,24 @@ granted a `global-shortcut:` permission (pinned in `command_names.rs`): a window
 register any combination would hear it pressed in every application. The decisions (which
 keys, when they are held, what a refusal reports, the quiet period) are pure functions tested
 against a fake registrar, so the tests reach no display server.
+
+Under Wayland, on Linux, the desktop holds the keys, if it can. `set_global_shortcuts` then starts one
+task each time the switch goes on (`hotkeys/portal.rs`), which asks the desktop's `GlobalShortcuts`
+portal for the two over D-Bus and passes on each press, until the switch goes off, the app exits or the
+desktop has none to give. If the portal goes away, it asks again three seconds later. The command answers at
+once; how it stands with the desktop comes as `desktop-keys`: it is asking the user, it has given keys
+(which ones, in its own words), the user said no, or it gives none. `nativeSync` listens for that before its
+first push, and after a no turns the switch off, or the question would be back at each launch. Both the
+switch and the desktop's answers are taken in on the main thread, so neither comes in the middle of the
+other. The desktop is asked when the switch goes on, whether or not a session runs, since its question must
+not come up in front of the slides. It then keeps the keys between sessions too, and the core leaves a
+press alone there, as it does everywhere.
+
+A desktop without that portal can still run a command for a key. A second launch with `--toggle-pause` or
+`--toggle-overlay` hands its arguments to the running app through the single-instance plugin and exits; the
+app takes that for a press, with the same quiet period (`hotkeys/linux_impl.rs`). With no app running it
+ends with an error, before any window. [What each desktop does](linux.md#the-two-keys-under-wayland) was
+tried.
 
 ## Security and privacy
 

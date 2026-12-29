@@ -126,6 +126,9 @@ rfd = "0.18.0"
 arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
 # For `src/overlay/linux_impl.rs`. It must stay at the version Tauri itself uses.
 gtk = "0.19"
+# The desktop's portal for system-wide keys (`src/hotkeys/portal.rs`). It stays at the version
+# `tauri-plugin-single-instance` uses, so that the app carries one D-Bus client and not two.
+zbus = { version = "5.19", default-features = false, features = ["async-io"] }
 
 # Unix: child helper cleanup (`whisper/helper.rs`), Linux parent-death signal, and macOS process
 # start times.
@@ -215,6 +218,10 @@ tokio = { version = "1", features = ["test-util"] }
 # keyring's own backend crate, for its in-memory mock store: the `secrets.rs` tests swap it in
 # for Credential Manager. Already in the graph under `keyring`, at the version it pins.
 keyring-core = "1.0"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# `p2p` lets the tests play the desktop without a D-Bus daemon.
+zbus = { version = "5.19", default-features = false, features = ["async-io", "p2p"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 # For the test that the overlay leaves the keyboard to the slides: it hands it to them first.

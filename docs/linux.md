@@ -30,7 +30,7 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
 | External links | `xdg-open` | tested from the `.deb`; the AppImage to test |
 | API keys | the Secret Service (GNOME Keyring or KWallet), keyring's zbus backend | to test |
 | Local Whisper | Vulkan helper beside the app, as on Windows, with the CPU as fallback | helper's Linux release build tested on Mesa's software renderer; a real graphics processor to test |
-| Global shortcuts | Tauri's global-shortcut plugin (X11 only) | tested on GNOME X11 in the VM; not on Wayland |
+| Global shortcuts | under X11, Tauri's global-shortcut plugin; under Wayland, [the desktop's portal, or a command](#the-two-keys-under-wayland) (`hotkeys/`) | tested on GNOME X11 in the VM, and on virtual screens with KDE Plasma's and GNOME's portals; to test on a desktop |
 | Interface | wording for any desktop in EN/FR/DE (`i18n/linux.ts`); Ctrl shortcuts as on Windows | unit-tested |
 | Packaging | `.deb`, `.rpm` and AppImage (`tauri.linux.conf.json`); `linux.yml` builds them | built in CI; the `.deb` installed with `apt` on Ubuntu 24.04 |
 
@@ -101,6 +101,20 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   everything without XWayland. It would take a C library, cannot be dragged or resized in move mode, and
   GNOME has none, so XWayland would still be needed there. It would only gain the clicks under an
   XWayland before 24.1.
+- **Under Wayland, the desktop holds the two global keys.** An app hears no key there while another is in
+  front, and through XWayland only while that one runs under X11 too. KDE Plasma 6 and GNOME 48 have a
+  portal for it, `GlobalShortcuts`: the app suggests its combinations, the desktop asks the user, once, and
+  from then on says when one of the two is pressed. Its question must not come up in front of the slides, so
+  it is asked when the switch goes on, and, already answered, at launch. The desktop therefore keeps the keys
+  from other programs between sessions too, unlike the other systems. A no turns the switch off, or it
+  would ask again at each launch. `zbus` is the version Tauri's plugins use; the portal's own crate,
+  `ashpd`, would bring a second one.
+- **Where the desktop has none to give, it runs the app for a key.** Every desktop can run a command for a
+  key of the user's, so `live-translation --toggle-pause` and `--toggle-overlay` press that key of the app
+  that is open, and Settings shows both with the path to the program. That is for GNOME before 48, KDE Plasma
+  5, Sway and most others, and for the AppImage: from 1.21 on, the portal refuses an app that has no menu
+  entry. KDE Plasma 5 is not asked at all, since its portal says yes, binds nothing and opens System
+  Settings. The app also grabs the keys through XWayland there, for the programs that run under it.
 - **A window is as large as its page.** Told to scale by 150 %, KDE leaves the windows of X11 programs as
   they are and makes their text half as large again. WebKitGTK follows that and draws the whole page
   larger; the window stayed at 1200×820 pixels, too small for it. `textscale::page_scale` is how large a
@@ -266,7 +280,10 @@ one KDE Plasma system:
    the AppImage (whose environment can leak into the browser it starts).
 9. Local Whisper: download Base and caption a minute of speech. The setup names the graphics
    processor the latest session used; switch it off and the same minute runs on the processor.
-10. The global Pause and overlay keys under X11.
+10. The global Pause and overlay keys: under X11; under Wayland on KDE Plasma 6 and GNOME 48 or later, where
+    the desktop asks once and they then work over a full-screen program that speaks Wayland, with other keys
+    chosen in the desktop's settings too; and elsewhere, or with the AppImage, through a key for each of the
+    two commands Settings shows.
 11. One application: with two programs playing, choose one of them under **System capture → One
     application** and run Test audio. The meter follows that one alone, falls when it is paused and rises
     when it plays again, in another tab too. Close it: the source ends and says why. With Firefox, a
@@ -419,11 +436,42 @@ packages of 2.6.0 and 2.7.0 did not do that here.
 Only the clicks are settled that way. For the rest the app now runs
 [under XWayland](#under-a-wayland-compositor).
 
+### The two keys under Wayland
+
+On 29 December 2026 the switch was turned on in the app on the same virtual screens, each with its desktop's own
+portal running, and the keys were pressed over a window that speaks Wayland:
+
+| Desktop | Portal | What the app gets |
+| --- | --- | --- |
+| KDE Plasma 6.7, GNOME 51 | 1.21 | both keys, once the user has said yes |
+| The same, without a menu entry for the app, as with the AppImage | 1.21 | no keys, so the two commands |
+| GNOME 46, Sway 1.9 and 1.12, KDE Plasma 5.27 | none that gives keys | no keys, so the two commands |
+
+On KDE Plasma 6.7 and GNOME 51:
+
+- The question came in front of the app with both combinations filled in. After a no, by Escape, the switch
+  was off again and Settings said why. Left unanswered, it held nothing up.
+- During a session each press paused or resumed the captions, or hid or showed them, once. Without a session
+  it did nothing. The program in front got neither P nor O.
+- F9 chosen for Pause, with the call the desktop's settings make, worked at once, and the app's Settings
+  showed it.
+- Switched off, or the app closed, the keys were the other programs' again. Switched on again, and at the
+  next launch, there was no question.
+- After a no, KDE remembers that the app has no keys: turned on again, Settings says to choose them in the
+  desktop's. GNOME asks again.
+- With `xdg-desktop-portal` stopped, the app asked it again three seconds later, without a question. On KDE
+  the keys then worked. On GNOME they did nothing: its own part of the portal, which had not stopped, still
+  held them for the time before.
+
+The commands took 0.15 seconds at most on every desktop in the table, left the focus with the slides, and
+ended with an error, without a window, when no app was open. On KDE Plasma 6.7 they were run by keys of
+KDE's own, set to the app's combinations: a press counted once. Not tried: a real desktop, the commands under
+keys of GNOME's and Sway's own, GNOME 48 to 50, and portals of other desktops.
+
 ## Still to do
 
 - The checklist items not run above: the keys, Wayland on a real desktop, the AppImage, History
   export, one application, and a real graphics processor and microphone.
-- Global shortcuts under Wayland ([#314](https://github.com/fmadore/Live-translation/issues/314)).
 - A channel that updates the app itself: Flathub
   ([#315](https://github.com/fmadore/Live-translation/issues/315)) is closed to it for now, as
   its policy refuses AI-written manifests; a self-hosted Flatpak repository or an APT/RPM

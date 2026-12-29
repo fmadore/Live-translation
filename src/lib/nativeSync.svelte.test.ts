@@ -3,6 +3,7 @@
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { flushSync } from 'svelte';
+import { get } from 'svelte/store';
 import { mockTauri, type TauriMock } from './testing/tauriMock';
 import { createOverlayController } from './overlayController.svelte';
 import { syncNative } from './nativeSync.svelte';
@@ -17,6 +18,8 @@ import {
 } from './stores';
 import { historyEnabled, sessionHistory } from './history';
 import { on } from './tauri';
+import { desktopKeys } from './globalShortcuts';
+import { globalShortcuts } from './preferences';
 import { de, en, setLocale } from './i18n';
 import type { Caption, OverlayConfig } from './types';
 
@@ -244,4 +247,36 @@ it('holds the app for captions that are in no file while History is off', async 
 	await expect.poll(guards).toEqual([false, true]);
 	clearTranscript();
 	await expect.poll(guards).toEqual([false, true, false]);
+});
+
+// Under Wayland the desktop holds the system-wide keys and asks the user about them, naming what
+// each does. What it says may come before the push that asked for it has been answered.
+it('names the system-wide keys, and follows what the desktop says of them', async () => {
+	await mount();
+	const pushed = () => core.callsTo('set_global_shortcuts');
+	await expect.poll(pushed).toEqual([
+		{
+			enabled: false,
+			sessionActive: false,
+			names: {
+				'toggle-pause': en.usability.shortcutPause,
+				'toggle-overlay': en.usability.shortcutOverlay
+			}
+		}
+	]);
+	globalShortcuts.set(true);
+	flushSync();
+	await expect.poll(() => pushed().at(-1)).toMatchObject({ enabled: true });
+	await core.emit('desktop-keys', { state: 'asking' });
+	await expect.poll(() => get(desktopKeys)).toEqual({ state: 'asking' });
+	expect(get(globalShortcuts)).toBe(true);
+
+	// A no switches it off, so that the desktop does not ask at every launch, and stays to be read.
+	await core.emit('desktop-keys', { state: 'refused' });
+	await expect.poll(() => get(globalShortcuts)).toBe(false);
+	flushSync();
+	await expect.poll(() => pushed().at(-1)).toMatchObject({ enabled: false });
+	expect(get(desktopKeys)).toEqual({ state: 'refused' });
+	await core.emit('desktop-keys', null);
+	await expect.poll(() => get(desktopKeys)).toBeNull();
 });
