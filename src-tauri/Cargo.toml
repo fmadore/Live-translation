@@ -128,7 +128,7 @@ arboard = { version = "3.7.0", default-features = false, features = ["wayland-da
 gtk = "0.19"
 # The desktop's portal for system-wide keys (`src/hotkeys/portal.rs`). It stays at the version
 # `tauri-plugin-single-instance` uses, so that the app carries one D-Bus client and not two.
-zbus = { version = "5.19", default-features = false, features = ["async-io"] }
+zbus = { version = "5.19.1", default-features = false, features = ["async-io"] }
 
 # Unix: child helper cleanup (`whisper/helper.rs`), Linux parent-death signal, and macOS process
 # start times.
@@ -221,7 +221,7 @@ keyring-core = "1.0"
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 # `p2p` lets the tests play the desktop without a D-Bus daemon.
-zbus = { version = "5.19", default-features = false, features = ["async-io", "p2p"] }
+zbus = { version = "5.19.1", default-features = false, features = ["async-io", "p2p"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 # For the test that the overlay leaves the keyboard to the slides: it hands it to them first.
