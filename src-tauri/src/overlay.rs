@@ -27,9 +27,10 @@
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Manager, Webview, WebviewWindow};
 
 use crate::errors::{AppError, id};
+use crate::lifecycle::OPERATOR_LABEL;
 
 #[cfg(target_os = "linux")]
 mod linux_impl;
@@ -278,29 +279,64 @@ pub fn raise(window: &WebviewWindow) {
     let _ = window.set_always_on_top(true);
 }
 
-/// Keep the overlay out of the activation chain, and under X11 out of the window manager's hands.
-///
-/// Enabled together with click-through so the repeated raises stay invisible to the user;
-/// disabled in move mode so the window can take focus to be dragged.
-fn set_no_activate(window: &WebviewWindow, enabled: bool) {
-    // Tao's `focusable` flag. On Windows it is `WS_EX_NOACTIVATE`, which tao then keeps when it
-    // writes the window's styles anew, as it does to show or hide it; set beside tao, it would be
-    // gone after that. On macOS a window that cannot become key (`canBecomeKeyWindow`) takes no
-    // keystrokes and never pulls the keyboard from the slides. On Linux it is GTK's `accept-focus`,
-    // which an X11 window manager honours when it maps or raises the window.
-    if let Err(error) = window.set_focusable(!enabled) {
-        tracing::warn!("could not change whether the overlay takes focus: {error}");
+/// Give `window` and its webview keyboard focus so keys reach the page straight away without an
+/// extra click (entering move mode, where Arrow keys, Enter and Escape act on the overlay, or
+/// returning keyboard focus to the operator window when move mode ends).
+pub(super) fn focus_window(window: &WebviewWindow) {
+    if let Err(error) = window.set_focus() {
+        tracing::warn!("could not focus {}: {error}", window.label());
     }
+    let webview: &Webview = window.as_ref();
+    if let Err(error) = webview.set_focus() {
+        tracing::warn!("could not focus webview for {}: {error}", window.label());
+    }
+}
 
-    // After the flags above, which the window manager reads as it takes the window back.
-    #[cfg(target_os = "linux")]
-    {
-        let target = window.clone();
-        if let Err(error) =
-            window.run_on_main_thread(move || linux_impl::set_unmanaged(&target, enabled))
-        {
-            tracing::warn!("could not change who stacks the overlay: {error}");
+/// Keep the overlay out of the activation chain while click-through, and focus it when entering
+/// move mode so Arrow keys, Enter and Escape act on the overlay straight away (#441). When
+/// click-through returns while the overlay still holds focus (Enter, Escape, or its Lock button),
+/// hand focus back to the operator window so macOS resigns key status from the non-focusable
+/// panel and the keyboard stays with the app.
+fn set_no_activate(window: &WebviewWindow, enabled: bool) {
+    let target = window.clone();
+    let run = move || {
+        // Checked before `set_focusable(false)` so we know whether the overlay currently owns
+        // the keyboard; during startup (`prepare`) or when the operator clicked Done in its own
+        // window, this is false and focus is left alone.
+        let was_focused = enabled && target.is_focused().unwrap_or(false);
+
+        // Tao's `focusable` flag. On Windows it is `WS_EX_NOACTIVATE`, which tao then keeps when
+        // it writes the window's styles anew, as it does to show or hide it; set beside tao, it
+        // would be gone after that. On macOS a window that cannot become key
+        // (`canBecomeKeyWindow`) takes no keystrokes and never pulls the keyboard from the
+        // slides. On Linux it is GTK's `accept-focus`, which an X11 window manager honours when
+        // it maps or raises the window.
+        if let Err(error) = target.set_focusable(!enabled) {
+            tracing::warn!("could not change whether the overlay takes focus: {error}");
         }
+
+        // After the flags above, which the window manager reads as it takes the window back.
+        // On X11, leaving unmanaged mode remaps the window asynchronously, so `linux_impl`
+        // handles focusing once the managed window is back on screen; elsewhere (Wayland,
+        // Windows, macOS) we focus it right here, after `set_focusable(true)` has taken effect.
+        #[cfg(target_os = "linux")]
+        let deferred_focus = linux_impl::set_unmanaged(&target, enabled);
+        #[cfg(not(target_os = "linux"))]
+        let deferred_focus = false;
+
+        if !enabled && !deferred_focus {
+            focus_window(&target);
+        } else if was_focused
+            && let Some(operator) = target.get_webview_window(OPERATOR_LABEL)
+            && operator.is_visible().unwrap_or(false)
+            && !operator.is_minimized().unwrap_or(false)
+        {
+            focus_window(&operator);
+        }
+    };
+
+    if let Err(error) = window.run_on_main_thread(run) {
+        tracing::warn!("could not update overlay focus state: {error}");
     }
 }
 
@@ -562,7 +598,6 @@ pub fn spawn_topmost_keeper(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lifecycle::OPERATOR_LABEL;
 
     #[test]
     fn the_overlay_state_crosses_in_the_interface_shape() {

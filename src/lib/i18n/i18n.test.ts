@@ -360,7 +360,7 @@ describe('the Mac wording', () => {
 
 	it('leaves no Windows place behind on a Mac', () => {
 		const windowsy =
-			/Windows|this PC|ce PC|diesem PC|ms-settings|Credential|Infobereich|zone de notification|notification area|taskbar|Taskleiste|barre des tâches/;
+			/Windows|this PC|ce PC|diesem PC|ms-settings|Credential|Infobereich|zone de notification|notification area|taskbar|Taskleiste|barre des tâches|Hexagon/;
 		for (const [code, catalog] of Object.entries(catalogsFor(true))) {
 			for (const path of paths(catalog)) {
 				let message = at(catalog, path);
@@ -410,7 +410,7 @@ describe('the Linux wording', () => {
 
 	it('leaves no Windows place, and no WASAPI, behind on Linux', () => {
 		const windowsy =
-			/Windows|WASAPI|this PC|ce PC|diesem PC|ms-settings|Credential|Infobereich|zone de notification|notification area|taskbar|Taskleiste|barre des tâches/;
+			/Windows|WASAPI|this PC|ce PC|diesem PC|ms-settings|Credential|Infobereich|zone de notification|notification area|taskbar|Taskleiste|barre des tâches|Hexagon/;
 		for (const [code, catalog] of Object.entries(catalogsFor(false, true))) {
 			for (const path of paths(catalog)) {
 				let message = at(catalog, path);
