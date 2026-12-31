@@ -77,8 +77,8 @@
 		"@tauri-apps/api": "^2.13.0"
 	},
 	"overrides": {
-		"glob": "^14.0.3",
-		"minimatch": "^11.0.4"
+		"glob": "^15.0.20",
+		"minimatch": "^11.0.31"
 	},
 	"imports": {
 		"#lib/*": "./src/lib/*"
