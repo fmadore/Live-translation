@@ -5,7 +5,7 @@ records what the macOS port does, why, how to get a test build, and the checklis
 on a real Mac (a rented Scaleway Mac mini). The Mac App Store's own steps are in
 [mac-app-store.md](mac-app-store.md).
 
-## Status (22 December 2026)
+## Status (30 December 2026)
 
 **First run on a real Mac done; its bugs fixed.** CI compiles, lints and tests the Rust core on
 Apple silicon, runs the multilingual Whisper smoke test there, builds the app and starts it on
@@ -13,7 +13,11 @@ the runner, in and out of the App Sandbox. On 10–11 November the app was built
 driven on an M2 Mac mini (macOS 26.7.3, speakers and an HDMI display, no microphone), both the
 direct build and the sandboxed one, through the accessibility interface; see
 [First run](#first-run-1011-november-2026). On 7 December the notarised 1.18.0 disk image was
-run on an M1 Mac mini; see [Second run](#second-run-7-december-2026). *Tested* below means
+run on an M1 Mac mini; see [Second run](#second-run-7-december-2026). On 21 December the 2.4.0
+sandboxed build and TestFlight build 33 were run on a Mac Studio; see
+[Third run](#third-run-21-december-2026-240-sandboxed). On 29–30 December the 2.8.0 disk image
+and TestFlight 2.7.0 (build 47.3) were run on an M5 Max Mac Studio; see
+[Fourth run](#fourth-run-2930-december-2026-280-dmg-and-270-testflight). *Tested* below means
 those runs, not a real meeting.
 
 | Area | macOS implementation | State |
@@ -22,16 +26,16 @@ those runs, not a real meeting.
 | System audio | Core Audio process tap on the chosen output (`audio/tap.rs`) | tested, direct and sandboxed |
 | Application capture | a tap of the application's process and its helpers | tested (direct, notarised and sandboxed) |
 | Device changes | Core Audio notifications, as Windows' endpoint notifications | tested |
-| Caption overlay | screen-saver window level, every Space, beside full-screen apps; not key while click-through | level, transparency, move mode, click-through, full screen tested; Spaces to test |
-| Transcript export | native Save panel (`NSSavePanel`, through rfd); atomic write | tested, direct and sandboxed |
+| Caption overlay | screen-saver window level, every Space, beside full-screen apps; not key while click-through | level, transparency, move mode, click-through, full screen tested; Spaces to test; Dock overlap & move-mode focus tracked in [#441](https://github.com/fmadore/Live-translation/issues/441) |
+| Transcript export | native Save panel (`NSSavePanel`, through rfd); atomic write | tested, direct and sandboxed (`.md`, `.docx`, `.txt`, `.srt`, `.vtt`) |
 | External links | `NSWorkspace` opens the support page, the Zoom guide, the privacy policy and the page where a provider's keys are made | support page and guide tested (notarised); the others not |
 | API keys | login Keychain (keyring's Apple backend) | tested, direct and sandboxed |
-| Local Whisper | Metal on the graphics processor (switch in the setup), CPU fallback with ARMv8.2 dot-product and FP16, and Accelerate's BLAS | tested (Metal, Base model) |
-| Cohere Transcribe | `transcribe-helper` in `Contents/MacOS`, on the processor; signed by the bundler, and into the inherited sandbox (`macos/Helper.plist`) in the store build | tested on Apple silicon (sandboxed, Cohere Nano) |
+| Local Whisper | Metal on the graphics processor (switch in the setup), CPU fallback with ARMv8.2 dot-product and FP16, and Accelerate's BLAS | tested (Metal & CPU, Base model; 15× faster on M5 Max Metal) |
+| Cohere Transcribe | `transcribe-helper` in `Contents/MacOS`, on the processor; signed by the bundler, and into the inherited sandbox (`macos/Helper.plist`) in the store build | tested on Apple silicon (direct and sandboxed, Cohere Nano) |
 | Quit and Dock | ⌘Q runs the tray's Quit (stop, finalise, ask); Dock icon reopens the window | tested |
-| Interface | macOS's words in EN/FR/DE (`i18n/mac.ts`); ⌘ shortcuts written ⇧⌘P | tested |
-| Packaging | `.app` and `.dmg`, ad hoc in CI; signed and notarised in each release | built locally; notarised 1.18.0 tested |
-| Mac App Store | free; sandboxed build, signing and upload workflow; optional StoreKit 2 tip jar (no external support link) | live since 21 December 2026 ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754), [which version](release-notes.md#published-releases)); the tip jar checked on TestFlight build 33 (macOS 27.2) |
+| Interface | macOS's words in EN/FR/DE (`i18n/mac.ts`); ⌘ shortcuts written ⇧⌘P; application menu follows interface language | tested (EN/FR/DE menus verified in 2.8.0) |
+| Packaging | `.app` and `.dmg`, ad hoc in CI; signed and notarised in each release | notarised 2.8.0 `.app` tested; outer `.dmg` notarisation/stapling tracked in [#440](https://github.com/fmadore/Live-translation/issues/440) |
+| Mac App Store | free; sandboxed build, signing and upload workflow; optional StoreKit 2 tip jar (no external support link) | live since 21 December 2026 ([App Store](https://apps.apple.com/us/app/live-translation-subtitles/id6831243754), [which version](release-notes.md#published-releases)); tip jar verified on TestFlight builds 33 (`$`) and 47.3 (`€`, macOS 27.2) |
 
 ## Decisions
 
@@ -551,10 +555,84 @@ Me a Coffee link), clicked through to *Settings → App → Support development*
 ran, and completed a Sandbox purchase; the compact `ExportFormatSelect` dropdown matched
 `Last 10 minutes` and the toolbar buttons in both running and idle transcript views.
 
+## Fourth run (29–30 December 2026, 2.8.0 DMG and 2.7.0 TestFlight)
+
+An Apple silicon Mac Studio (`Mac17,14`, Apple M5 Max, 128 GB RAM), macOS 27.2 (build 26B118),
+Mac Studio Speakers and a 1920 × 1080 display, no microphone; driven through the accessibility
+interface on both the **2.8.0 release disk image** (`Live.Translation_2.8.0_aarch64.dmg`, SHA-256
+verified against GitHub and matching `fmadore/homebrew-tap`) and the installed **TestFlight 2.7.0
+build (47.3)** inside the App Sandbox.
+
+**Passed in the 2.8.0 disk image (direct build):**
+
+- **Bundle & signing:** `Live Translation.app` (`2.8.0`, `arm64`, `LSMinimumSystemVersion 15.0`)
+  passes `codesign --verify --deep --strict`, `spctl -a -vv` (`Notarized Developer ID`) and
+  `xcrun stapler validate`, with hardened runtime on both `live-translation` and
+  `transcribe-helper` and only system frameworks/libraries linked (`otool -L`).
+- **Overlay & controls:** starts as `LiveTranslationOverlayPanel` (`layer=1000`), transparent
+  with no frame or shadow; Built-in demo captions in both windows; Move mode → *Lock into place*
+  immediately restores click-through; Pause/Resume, Add marker, Hide/Show overlay, break notice,
+  ⌘H keeping the overlay visible while hiding the operator window, and floating above full-screen
+  Safari.
+- **Local engines & benchmark (`Test this computer`):** Whisper Base (57 MB) downloaded in 1 s,
+  loaded on Metal (`device=metal`, 6.8 s first shader compile), reused instantly from the 180 s
+  cache, released cleanly after 3 min idle, showed streaming interim words within 5 s, and ran on
+  CPU (`device=cpu`) when switched off; offline FR→EN translation ran on `rehearsal-fr.wav`.
+  Cohere Nano (503 MB) downloaded in 6 s and ran cleanly in `transcribe-helper` (~546 MB RSS),
+  exiting with zero orphan processes on Quit. **Test this computer** measured Whisper Base on
+  M5 Max Metal as **15× faster than the processor** (1 min/hr vs 15 min/hr; keeps up with two
+  sources) and Cohere Nano at **7 min/hr** (two sources; recommended *Best for live captions here:
+  Cohere Nano*).
+- **Transcribe a recording & v2.8.0 silence fix ([#415](https://github.com/fmadore/Live-translation/issues/415)):**
+  transcribed a 28.78 s WAV (4 s noise + `rehearsal-en.wav` + 4 s silence) with explicit
+  *Spoken language = English* in **0.22 s** (~130× real-time) with zero hallucinated words over
+  noise or silence; *Copy* with *Include times* produced timestamped text (`0:00:03`).
+- **Audio & exports:** `Dictate` no-mic recovery banner with *Open system settings*; `System audio`
+  listed `Mac Studio Speakers (default)` and `QuickTime Player`; Core Audio tap (`48000 Hz`, 2 ch)
+  triggered the 5-second `stall_after=5s` hint cleanly, stopped without hanging, and reset the
+  `REMOTE` meter to `0`; Word (`.docx`) and SubRip (`.srt`) saved via `NSSavePanel` (`SAVED`).
+- **Localisation, menu bar & quit:** switching `EN → FR → DE → EN` translated the native macOS
+  application menu bar live (`Fichier`/`Ablage`, `Réglages…`/`Einstellungen…`,
+  `Quitter`/`Beenden`) and kept Mac wording in all three languages; Light theme rendered cleanly;
+  *Hide to the menu bar* and reopen worked; ⌘Q while live ran the two-step safe quit flow; second
+  launch showed the opt-in *Check for new versions?* prompt.
+
+**Passed in TestFlight 2.7.0 (build 47.3, App Sandbox):**
+
+- Launched cleanly inside `~/Library/Containers/io.github.fmadore.live-translation/` with
+  `Captions` at `layer=1000`; **Buy me a coffee** and **Updates / Check for new versions** absent;
+  **StoreKit 2 tip jar** showed *Leave a tip…* when idle, hid while live, and loaded all three
+  products in EUR (`Small tip 1,99 €`, `Medium tip 5,99 €`, `Large tip 9,99 €`,
+  [#203](https://github.com/fmadore/Live-translation/issues/203)); Whisper Base downloaded into
+  the container and captioned `rehearsal-en.wav` on Metal; `Test audio` triggered the 5-second
+  stall hint and stopped cleanly; Markdown export wrote via `openAndSavePanelService` (`SAVED`);
+  ⌘Q exited cleanly.
+- *Mac App Store* workflow run `52771209928` on tag `v2.8.0` passed *Sandboxed build starts (Apple
+  silicon)* (verifying container creation and disk-image data migration); *Sign and upload to App
+  Store Connect* was cancelled twice at 15 m waiting on GitHub `macos-26` ARM64 runner capacity.
+
+**Found and filed:**
+
+- **Outer `.dmg` not notarised or stapled** ([#440](https://github.com/fmadore/Live-translation/issues/440)):
+  `Live Translation.app` inside `Live.Translation_2.8.0_aarch64.dmg` is notarised and stapled,
+  but `spctl -a -vv -t open --context context:primary-signature` rejects the outer `.dmg` as
+  `Unnotarized Developer ID` and `xcrun stapler validate` reports no stapled ticket.
+- **Overlay Dock overlap, Move mode focus, and minor macOS polish**
+  ([#441](https://github.com/fmadore/Live-translation/issues/441)): default bottom placement
+  `(48, 880, 1824×160)` extends past the `1920×960 at 0,30` work area onto the Dock; clicking
+  *Move overlay* leaves keyboard focus on the operator window's *Done* button rather than the
+  overlay panel; *Use the graphics processor* mentions `Hexagon NPU` on macOS; Cohere Nano with
+  auto-detect logs `whisper_lang_str: unknown language id -1` per window.
+- Running the ad-hoc CI sandbox build (`Live-Translation-sandbox.zip`, `signer:none`) alongside an
+  installed TestFlight build (`3HMSG8WB7K`) triggers a `secinitd` container-ACL prompt that is
+  suppressed under macOS 27.2 multi-user sessions, blocking sandbox startup until cleared.
+
 ## Not done yet
 
-1. **The rest of the first-run checklist** (above); then the decisions the issue leaves to
-   evidence: the oldest macOS supported (14.6 if it runs there), and Whisper's speed on Metal,
-   now on by default, measured against the CPU with the setup's graphics-processor switch.
-2. **Mac App Store**: 2.6.0 has been submitted. If it went without the three tip products or the
-   French and German listings, they go with 2.7.0 ([mac-app-store.md](mac-app-store.md)).
+1. **The rest of the first-run checklist** (above): microphone capture on a Mac with an input
+   device, Spaces switching, and testing the oldest macOS supported (14.6 if it runs there).
+2. **Mac App Store**: re-run `app-store.yml` run `52771209928` (`--failed`) to upload `v2.8.0` to
+   App Store Connect once `macos-26` runners are available, then submit ([mac-app-store.md](mac-app-store.md)).
+3. **Follow-up fixes from the fourth run**: outer `.dmg` notarisation/stapling
+   ([#440](https://github.com/fmadore/Live-translation/issues/440)) and overlay/polish items
+   ([#441](https://github.com/fmadore/Live-translation/issues/441)).
