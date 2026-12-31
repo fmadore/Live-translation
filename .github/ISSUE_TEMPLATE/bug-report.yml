@@ -48,7 +48,7 @@ body:
       description: >-
         On Windows, in Settings › Apps › Installed apps. On a Mac, in the menu Live Translation ›
         About Live Translation. On Linux, in the name of the file you installed.
-      placeholder: "2.8.0"
+      placeholder: "2.8.1"
     validations:
       required: true
   - type: input

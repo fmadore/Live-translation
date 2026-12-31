@@ -1,8 +1,14 @@
-# Next Store submission — 2.8.0
+# Next Store submission — 2.8.1
 
-**2.8.0** is prepared for GitHub ([release notes](release-2.8.0.md)). Most of it is for Linux, which is in
-neither Store, and both Stores still have 2.7.0 in review: [what is left for Windows and
-Mac](#what-280-changes) can go with it once they are through, or wait for the version after it.
+**2.8.1** is prepared for GitHub ([release notes](release-2.8.1.md)): notarised outer macOS `.dmg`
+([#440](https://github.com/fmadore/Live-translation/issues/440)), default overlay placement inside
+the work area, immediate keyboard focus on **Move overlay**, macOS/Linux graphics-note cleanup and
+quiet Cohere auto-detect logs ([#441](https://github.com/fmadore/Live-translation/issues/441)),
+plus Linux AppImage and security dependency fixes. Both Stores still have 2.7.0 in review:
+[what 2.8.1 and 2.8.0 change for Windows and Mac](#what-281-changes) can go once they are through.
+
+**2.8.0** was published on GitHub on 29 December 2026 ([release notes](release-2.8.0.md)). Most of it is for Linux, which is in
+neither Store.
 
 **2.7.0** was published on GitHub on 28 December 2026 ([release notes](release-2.7.0.md)) and
 submitted the same day to both the **Microsoft Store** (`Live.Translation_2.7.0.msixbundle`, MSIX
@@ -78,6 +84,21 @@ overlay and optional cloud translation; the scripted demo is a secondary way to 
 controls. New installations open on Whisper / Base / automatic detection, and existing saved
 setups are preserved. Model download and capture remain explicit user actions. The Store
 listing is for Windows: 1.13 and later also ship a Mac app, which the listing does not mention.
+
+## What 2.8.1 changes
+
+- **Default overlay placement clears the Dock and taskbar**
+  ([#441](https://github.com/fmadore/Live-translation/issues/441)): on first launch, the caption
+  strip anchors to the monitor's usable work area rather than full display bounds.
+- **Move overlay focuses the overlay immediately**
+  ([#441](https://github.com/fmadore/Live-translation/issues/441)): Arrow keys, Enter and Escape
+  work right away without switching windows, and leaving move mode returns focus to the main
+  window.
+- **macOS polish** ([#440](https://github.com/fmadore/Live-translation/issues/440),
+  [#441](https://github.com/fmadore/Live-translation/issues/441)): the direct `.dmg` is notarised
+  and stapled, the graphics switch note no longer mentions Hexagon NPU on macOS or Linux, and
+  Cohere auto-detect logs stay quiet.
+- **Privacy policy:** unchanged; the 29 December 2026 privacy policy stands.
 
 ## What 2.8.0 changes
 

@@ -5,14 +5,22 @@ the open work and a short record of what each release shipped; the
 [release notes](docs/release-notes.md), the [Store handoffs](docs/store-updates.md) and git
 history keep the detail.
 
-## Current status — 2.8.0 prepared for release
+## Current status — 2.8.1 prepared for release
 
-**2.8.0** is prepared on 29 December 2026 ([release notes](docs/release-2.8.0.md)), mostly for Linux:
+**2.8.1** is prepared on 31 December 2026 ([release notes](docs/release-2.8.1.md)): notarises and
+staples the outer macOS `.dmg` ([#440](https://github.com/fmadore/Live-translation/issues/440)),
+anchors default overlay placement to the monitor work area, transfers keyboard focus straight to the
+overlay in **Move overlay**, drops the Windows ARM64-only Hexagon NPU wording on macOS and Linux,
+silences Cohere's `-1` language-id log ([#441](https://github.com/fmadore/Live-translation/issues/441)),
+scrubs the Linux AppImage environment for host tools, and pulls in the `zbus` / `zvariant` /
+`minimatch` security updates ([#439](https://github.com/fmadore/Live-translation/pull/439)).
+
+**2.8.0** was published on GitHub on 29 December 2026 ([release notes](docs/release-2.8.0.md)), mostly for Linux:
 the captions and the two global keys on a Wayland desktop
 ([#314](https://github.com/fmadore/Live-translation/issues/314)) and one application's audio
 ([#392](https://github.com/fmadore/Live-translation/issues/392)). On every system, the silence
 filter of Whisper Tiny, Base and Small now also acts on a language that was chosen
-([#415](https://github.com/fmadore/Live-translation/issues/415)). It is for GitHub first: both Stores
+([#415](https://github.com/fmadore/Live-translation/issues/415)). Both Stores
 still have 2.7.0 in review, and Microsoft's takes one submission at a time.
 
 **2.7.0** was published on GitHub on 28 December 2026 and submitted to both Stores the same day
