@@ -108,16 +108,50 @@ runs:
         node node_modules/@tauri-apps/cli/tauri.js bundle --bundles dmg
         --config src-tauri/tauri.cohere.conf.json
 
-    # What the image holds, as a user gets it: the app signed with the Developer ID and the
-    # hardened runtime, with the microphone entitlement, its ticket stapled and accepted by
-    # Gatekeeper. Tauri removes the bare .app once the image is made, so the image is opened.
-    # Each answer is kept before it is searched: `grep -q` stops reading at a match, which in a
-    # pipe would fail the program before it.
+    # Tauri notarises and staples the .app inside the image, then signs the outer .dmg without
+    # notarising or stapling it (#440). Submit the signed .dmg itself and staple its ticket so
+    # Gatekeeper accepts the image directly as well as the app inside it.
+    - name: Notarise and staple the disk image
+      shell: bash
+      env:
+        APPLE_ID: ${{ inputs.apple-id }}
+        APPLE_PASSWORD: ${{ inputs.apple-password }}
+        APPLE_TEAM_ID: ${{ inputs.team-id }}
+      run: |
+        dmgs=(src-tauri/target/release/bundle/dmg/*_aarch64.dmg)
+        test "${#dmgs[@]}" -eq 1 -a -f "${dmgs[0]}" \
+          || { echo "::error::Expected one disk image, found ${#dmgs[@]}."; exit 1; }
+        dmg="${dmgs[0]}"
+        xcrun notarytool submit "$dmg" \
+          --apple-id "$APPLE_ID" \
+          --password "$APPLE_PASSWORD" \
+          --team-id "$APPLE_TEAM_ID" \
+          --wait
+        xcrun stapler staple "$dmg"
+
+    # What the image holds, as a user gets it: the disk image itself notarised, stapled and
+    # accepted by Gatekeeper, and the app inside it signed with the Developer ID and the hardened
+    # runtime, with the microphone entitlement, its ticket stapled and accepted by Gatekeeper.
+    # Tauri removes the bare .app once the image is made, so the image is opened. Each answer is
+    # kept before it is searched: `grep -q` stops reading at a match, which in a pipe would fail
+    # the program before it.
     - name: Check the app
       id: image
       shell: bash
       run: |
-        dmg=$(ls src-tauri/target/release/bundle/dmg/*_aarch64.dmg)
+        dmgs=(src-tauri/target/release/bundle/dmg/*_aarch64.dmg)
+        test "${#dmgs[@]}" -eq 1 -a -f "${dmgs[0]}" \
+          || { echo "::error::Expected one disk image, found ${#dmgs[@]}."; exit 1; }
+        dmg="${dmgs[0]}"
+        xcrun stapler validate "$dmg"
+        dmg_assess=$(spctl -a -vv -t open --context context:primary-signature "$dmg" 2>&1) || {
+          echo "$dmg_assess"
+          echo "::error::Gatekeeper rejected the disk image."
+          exit 1
+        }
+        echo "$dmg_assess"
+        grep -q 'source=Notarized Developer ID' <<< "$dmg_assess" \
+          || { echo "::error::The disk image is not accepted as Notarized Developer ID."; exit 1; }
         mnt=$(mktemp -d)
         hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$dmg"
         trap 'hdiutil detach "$mnt" -quiet || true' EXIT

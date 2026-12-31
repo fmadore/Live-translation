@@ -688,8 +688,13 @@ fn padded(mut samples: Vec<f32>) -> Vec<f32> {
     samples
 }
 
-/// The code of the language whisper.cpp numbers `id`, when it is one the app offers.
+/// The code of the language whisper.cpp numbers `id`, when it is one the app offers. Negative
+/// ids mean no language was detected (for example Cohere's `-1`); returning early avoids
+/// whisper.cpp logging `whisper_lang_str: unknown language id -1` on every window (#441).
 fn language_of(id: i32) -> Option<&'static str> {
+    if id < 0 {
+        return None;
+    }
     whisper_rs::get_lang_str(id).filter(|&code| validate_language(Some(code)).is_ok())
 }
 
@@ -1152,5 +1157,13 @@ mod tests {
             pump(&spool, &CancellationToken::new(), recording, &mut reader).unwrap();
         });
         assert_eq!(reader.heard, [('w', 1)]);
+    }
+
+    #[test]
+    fn negative_language_ids_return_none_without_querying_whisper() {
+        assert_eq!(language_of(-1), None);
+        assert_eq!(language_of(i32::MIN), None);
+        let english = whisper_rs::get_lang_id("en").unwrap();
+        assert_eq!(language_of(english), Some("en"));
     }
 }

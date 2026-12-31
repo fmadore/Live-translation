@@ -426,13 +426,19 @@ fn pixels(length: f64) -> u32 {
 /// 100%. The whole display rather than its work area: the strip sits where subtitles do, and a
 /// projector rarely has a taskbar.
 fn bottom_strip(display: &Display, strip_height: f64) -> Placement {
-    let scale = if display.scale.is_finite() && display.scale > 0.0 {
-        display.scale
+    bottom_strip_in(&display.bounds(), display.scale, strip_height)
+}
+
+/// The same bottom strip fitted inside `area` — either the whole display for Snap to bottom, or
+/// its usable work area for a brand-new overlay so it stays clear of the Dock and taskbar.
+fn bottom_strip_in(area: &Placement, scale: f64, strip_height: f64) -> Placement {
+    let scale = if scale.is_finite() && scale > 0.0 {
+        scale
     } else {
         1.0
     };
-    let logical_width = f64::from(display.width) / scale;
-    let logical_height = f64::from(display.height) / scale;
+    let logical_width = f64::from(area.width) / scale;
+    let logical_height = f64::from(area.height) / scale;
     let strip = if strip_height.is_finite() {
         strip_height
     } else {
@@ -443,20 +449,33 @@ fn bottom_strip(display: &Display, strip_height: f64) -> Placement {
     let height = pixels(height * scale);
     let below = pixels(40.0 * scale);
     Placement {
-        x: display.x.saturating_add_unsigned(pixels(48.0 * scale)),
-        y: display
+        x: area.x.saturating_add_unsigned(pixels(48.0 * scale)),
+        y: area
             .y
-            .saturating_add_unsigned(display.height.saturating_sub(height.saturating_add(below))),
+            .saturating_add_unsigned(area.height.saturating_sub(height.saturating_add(below))),
         width: pixels(width * scale),
         height,
     }
 }
 
-/// Where a new overlay window starts: the bottom strip of the primary display, at the height it
-/// was created with (`tauri.conf.json`), where subtitles are read. A placement remembered from
-/// an earlier launch replaces it as the operator window mounts (`overlayController.svelte.ts`),
-/// so this is what a first launch, or a cleared placement, shows. Centred, as the window is
-/// created, captions sat in the middle of the slides and over the app's own dialogs.
+/// Where a new overlay window starts on `screen`: along the bottom of its usable work area so
+/// captions stay clear of the macOS Dock and the Windows taskbar on first launch (#441). Falls
+/// back to the whole display when the platform reports an empty work area.
+fn default_overlay_placement(screen: &Screen, strip_height: f64) -> Placement {
+    let area = if screen.work_area.width > 0 && screen.work_area.height > 0 {
+        screen.work_area
+    } else {
+        screen.display.bounds()
+    };
+    bottom_strip_in(&area, screen.display.scale, strip_height)
+}
+
+/// Where a new overlay window starts: the bottom strip of the primary display's usable work area,
+/// at the height it was created with (`tauri.conf.json`), where subtitles are read without
+/// overlapping the Dock or taskbar. A placement remembered from an earlier launch replaces it as
+/// the operator window mounts (`overlayController.svelte.ts`), so this is what a first launch, or
+/// a cleared placement, shows. Centred, as the window is created, captions sat in the middle of
+/// the slides and over the app's own dialogs.
 pub fn place_new_overlay(app: &AppHandle) -> Result<(), AppError> {
     let win = overlay_window(app)?;
     let monitor = app
@@ -478,7 +497,8 @@ pub fn place_new_overlay(app: &AppHandle) -> Result<(), AppError> {
     } else {
         f64::from(size.height)
     };
-    apply(&win, &bottom_strip(&Display::of(&monitor), height))
+    let screen = Screen::of(&monitor, Some(&monitor));
+    apply(&win, &default_overlay_placement(&screen, height))
 }
 
 /// Stretch the overlay across the display it is on, as a strip along the bottom; see
@@ -1221,6 +1241,71 @@ mod tests {
                 width: 2417,
                 height: 180,
             }
+        );
+    }
+
+    /// #441: default placement on startup stays inside the usable work area so captions do not
+    /// overlap the macOS Dock or the Windows taskbar.
+    #[test]
+    fn default_overlay_placement_stays_clear_of_dock_and_taskbar() {
+        // Mac Studio 1920x1080 with 30px menu bar and 90px Dock at the bottom.
+        let mac = Screen {
+            display: Display {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1080,
+                scale: 1.0,
+            },
+            work_area: Placement {
+                x: 0,
+                y: 30,
+                width: 1920,
+                height: 960,
+            },
+            primary: true,
+        };
+        let placed = default_overlay_placement(&mac, 160.0);
+        assert_eq!(
+            placed,
+            Placement {
+                x: 48,
+                y: 790,
+                width: 1824,
+                height: 160,
+            }
+        );
+        assert!(inside(&placed, &mac.work_area), "{placed:?}");
+
+        // Windows laptop at 150% with an 80px taskbar along the bottom.
+        let win_placed = default_overlay_placement(&LAPTOP_SCREEN, 160.0);
+        assert!(
+            inside(&win_placed, &LAPTOP_SCREEN.work_area),
+            "{win_placed:?}"
+        );
+        assert_eq!(
+            win_placed,
+            Placement {
+                x: 72,
+                y: 1520 - 240 - 60,
+                width: 2417,
+                height: 240,
+            }
+        );
+
+        // An empty work area falls back to the full display bounds.
+        let empty_work = Screen {
+            work_area: Placement {
+                x: 0,
+                y: 0,
+                width: 0,
+                height: 0,
+            },
+            ..mac
+        };
+        assert_eq!(
+            default_overlay_placement(&empty_work, 160.0),
+            bottom_strip(&mac.display, 160.0)
         );
     }
 

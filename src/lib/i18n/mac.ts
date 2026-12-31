@@ -60,6 +60,10 @@ export const macEn: MacMessages = {
 		idleFallback:
 			'A saved audio device is unavailable. The next session will use the macOS default.'
 	},
+	whisper: {
+		graphicsNote:
+			'Faster where the computer has a suitable one; otherwise, or if it fails, Whisper runs on the processor.'
+	},
 	window: {
 		minimizeToTray: 'Hide to the menu bar',
 		keepRunning: 'Keep running in the menu bar when I close this window',
@@ -159,6 +163,10 @@ export const macFr: MacMessages = {
 	devices: {
 		idleFallback:
 			'Un appareil audio mémorisé est indisponible. La prochaine session utilisera le choix par défaut de macOS.'
+	},
+	whisper: {
+		graphicsNote:
+			'Plus rapide si l’ordinateur en a un qui convient\u00a0; sinon, ou en cas d’échec, Whisper fonctionne sur le processeur.'
 	},
 	window: {
 		minimizeToTray: 'Masquer dans la barre des menus',
@@ -263,6 +271,10 @@ export const macDe: MacMessages = {
 	devices: {
 		idleFallback:
 			'Ein gespeichertes Audiogerät ist nicht verfügbar. Die nächste Sitzung verwendet den macOS-Standard.'
+	},
+	whisper: {
+		graphicsNote:
+			'Schneller, wenn der Computer einen geeigneten hat; sonst, oder wenn er versagt, läuft Whisper auf dem Prozessor.'
 	},
 	window: {
 		minimizeToTray: 'In der Menüleiste ausblenden',

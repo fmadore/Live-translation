@@ -13,11 +13,11 @@ start and stop, pause, show or hide the overlay, caption size, marker and find
 - When Start turns into Stop, or back, the focus goes with it.
 - In a dialog, Tab stays inside, Escape closes it, and the focus returns to where it was. A question
   that could cost you something, such as removing a key, opens on the safe answer.
-- **The overlay** can be placed without a mouse: press **Move overlay** and switch to it, with Alt+Tab on
-  Windows. The arrow keys then move it by one pixel, or by ten with Shift; `+` and `-` change the
-  caption size, Enter leaves it there and Escape puts it back. Its width and height need the mouse, but
-  **Snap to bottom** gives it a good strip, and [saved positions](caption-layout.md#placing-the-overlay) bring it
-  back with one press.
+- **The overlay** can be placed without a mouse: press **Move overlay** and keyboard focus moves to
+  it. The arrow keys then move it by one pixel, or by ten with Shift; `+` and `-` change the
+  caption size, Enter leaves it there and Escape puts it back, returning focus to the main window.
+  Its width and height need the mouse, but **Snap to bottom** gives it a good strip, and
+  [saved positions](caption-layout.md#placing-the-overlay) bring it back with one press.
 - With voice control, a button answers to the words printed on it.
 
 ## With a screen reader

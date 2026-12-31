@@ -198,13 +198,14 @@ fn shape_input(window: &gtk::ApplicationWindow, through: bool) {
 }
 
 /// Take the overlay out of the window manager's hands for the captions, or give it back for move
-/// mode. Main thread.
-pub(super) fn set_unmanaged(target: &WebviewWindow, unmanaged: bool) {
+/// mode. Main thread. Returns `true` when entering move mode on X11 while the window is visible,
+/// in which case this module focuses it once the window manager has taken it back.
+pub(super) fn set_unmanaged(target: &WebviewWindow, unmanaged: bool) -> bool {
     let Ok(window) = target.gtk_window() else {
-        return;
+        return false;
     };
     if !window.display().backend().is_x11() {
-        return;
+        return false;
     }
     // A window that was never shown has no surface yet.
     window.realize();
@@ -218,10 +219,18 @@ pub(super) fn set_unmanaged(target: &WebviewWindow, unmanaged: bool) {
     if window.is_visible() {
         // After the moves that still wait in tao's queue: Escape in move mode puts the overlay
         // back and then locks it.
-        glib::idle_add_local_once(move || see(&overlay, &window, asked));
+        let focus_after = (!unmanaged).then(|| target.clone());
+        glib::idle_add_local_once(move || {
+            see(&overlay, &window, asked);
+            if let Some(target) = focus_after {
+                super::focus_window(&target);
+            }
+        });
+        !unmanaged
     } else {
         // Before it is shown.
         see(&overlay, &window, asked);
+        false
     }
 }
 

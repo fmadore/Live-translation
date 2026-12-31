@@ -46,6 +46,10 @@ export const linuxEn: LinuxMessages = {
 		idleFallback:
 			'A saved audio device is unavailable. The next session will use the system default.'
 	},
+	whisper: {
+		graphicsNote:
+			'Faster where the computer has a suitable one; otherwise, or if it fails, Whisper runs on the processor.'
+	},
 	window: {
 		minimizeToTray: 'Minimize to tray',
 		keepRunning: 'Keep running in the tray when I close this window',
@@ -132,6 +136,10 @@ export const linuxFr: LinuxMessages = {
 	devices: {
 		idleFallback:
 			'Un appareil audio mémorisé est indisponible. La prochaine session utilisera le choix par défaut du système.'
+	},
+	whisper: {
+		graphicsNote:
+			'Plus rapide si l’ordinateur en a un qui convient\u00a0; sinon, ou en cas d’échec, Whisper fonctionne sur le processeur.'
 	},
 	window: {
 		minimizeToTray: 'Réduire dans la zone d’état',
@@ -222,6 +230,10 @@ export const linuxDe: LinuxMessages = {
 	devices: {
 		idleFallback:
 			'Ein gespeichertes Audiogerät ist nicht verfügbar. Die nächste Sitzung verwendet den Systemstandard.'
+	},
+	whisper: {
+		graphicsNote:
+			'Schneller, wenn der Computer einen geeigneten hat; sonst, oder wenn er versagt, läuft Whisper auf dem Prozessor.'
 	},
 	window: {
 		minimizeToTray: 'In den Statusbereich minimieren',

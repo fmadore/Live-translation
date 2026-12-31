@@ -1,6 +1,6 @@
 [package]
 name = "whisper-npu"
-version = "2.8.0"
+version = "2.8.1"
 description = "Live Translation's Whisper on a Qualcomm Hexagon NPU, through ONNX Runtime QNN, as a helper program"
 authors = ["Frédérick Madore"]
 edition = "2024"
