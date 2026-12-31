@@ -4,7 +4,7 @@ This page records what the Linux port does, why, how to build and try it, and wh
 check on a real desktop. It follows the [macOS port](macos.md), whose per-feature layout it uses:
 one public function behind `#[cfg(target_os = "linux")]`, beside the Windows and macOS ones.
 
-## Status (7 December 2026)
+## Status (31 December 2026)
 
 **Published with each release.** `release.yml` calls `linux.yml` for every tag and
 attaches its `.deb`, `.rpm` and AppImage (x64) to the GitHub release, and those copies can show
@@ -16,23 +16,26 @@ against a PulseAudio server with virtual outputs, and the release build was bund
 under Xvfb: the window renders, and the microphone list leaves the outputs' monitors out.
 On 7 December the `.deb` was installed and run through the [first run checklist](#first-run-checklist)
 on an Ubuntu 24.04 GNOME desktop (X11) in a Hyper-V virtual machine: no graphics processor and
-no sound card, so audio came from virtual devices and spoken text from `espeak-ng`. What that
-run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* below means a check in a container or that virtual machine, not a meeting.
+no sound card, so audio came from virtual devices and spoken text from `espeak-ng`. On 31 December
+the `2.8.0` (`55664c7`) `.deb` and AppImage were run on the same VM under both GNOME X11 and GNOME 46
+Wayland to cover the remaining desktop checklist items. What those runs found is under
+[the run on 7 December](#run-on-7-december-2026) and [the run on 31 December](#run-on-31-december-2026).
+*Tested* below means a check in a container or that virtual machine, not a meeting.
 
 | Area | Linux implementation | State |
 | --- | --- | --- |
 | Microphone | cpal's PulseAudio host lists them (PipeWire through pipewire-pulse), `audio/pulse.rs` records them; ALSA when no server | tested on PulseAudio 16 and PipeWire 1.0 with virtual microphones; to test on hardware |
 | System audio | the chosen output's `.monitor` source, recorded the same way (`audio/loopback/linux_impl.rs`) | tested on both with null sinks |
-| Application capture | [each stream the application plays](#one-application), recorded by itself and mixed (`audio/players.rs`, `audio/applications/linux.rs`) | tested on PulseAudio 16 and PipeWire 1.0 and 1.6 with Chromium and virtual outputs; to test on a desktop |
+| Application capture | [each stream the application plays](#one-application), recorded by itself and mixed (`audio/players.rs`, `audio/applications/linux.rs`) | tested on PulseAudio 16 and PipeWire 1.0 and 1.6, and in the VM on PipeWire 1.0.5 with Firefox (Snap) and a Flatpak |
 | Device changes | a worker lists devices every 2 s and compares (`audio/devices.rs`) | tested in the VM: a new output listed within seconds; an unplugged captured output ends the session with its sentence |
-| Caption overlay | under X11 out of the window manager's hands while it shows captions, an ordinary always-on-top window in move mode (`overlay/linux_impl.rs`); click-through; created unfocusable and no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11 and under IceWM in the VM, and with [six window managers](#the-overlay-and-window-managers) on a virtual screen, and through XWayland under [five Wayland compositors](#under-a-wayland-compositor) |
-| Transcript export | the XDG desktop portal's file chooser (rfd); atomic write | tested in the VM (single export) |
-| External links | `xdg-open` | tested from the `.deb`; the AppImage to test |
-| API keys | the Secret Service (GNOME Keyring or KWallet), keyring's zbus backend | to test |
+| Caption overlay | under X11 out of the window manager's hands while it shows captions, an ordinary always-on-top window in move mode (`overlay/linux_impl.rs`); click-through; created unfocusable and no focus while click-through (GTK `accept-focus`); WebKit's compositing off | tested on GNOME X11, GNOME 46 Wayland (through XWayland) and IceWM in the VM, and with [six window managers](#the-overlay-and-window-managers) and [five Wayland compositors](#under-a-wayland-compositor) on virtual screens |
+| Transcript export | the XDG desktop portal's file chooser (rfd); atomic write | tested in the VM (single export and multi-session History export) |
+| External links | `xdg-open` with launch overrides and AppImage mount paths scrubbed (`launch_env::leave_out`) | tested from the `.deb` and the AppImage |
+| API keys | the Secret Service (GNOME Keyring or KWallet), keyring's zbus backend | tested in the VM with GNOME Keyring (save, persist across relaunch, remove) |
 | Local Whisper | Vulkan helper beside the app, as on Windows, with the CPU as fallback | helper's Linux release build tested on Mesa's software renderer; a real graphics processor to test |
-| Global shortcuts | under X11, Tauri's global-shortcut plugin; under Wayland, [the desktop's portal, or a command](#the-two-keys-under-wayland) (`hotkeys/`) | tested on GNOME X11 in the VM, and on virtual screens with KDE Plasma's and GNOME's portals; to test on a desktop |
+| Global shortcuts | under X11, Tauri's global-shortcut plugin; under Wayland, [the desktop's portal, or a command](#the-two-keys-under-wayland) (`hotkeys/`) | tested on GNOME X11 and GNOME 46 Wayland (custom shortcuts) in the VM, and on virtual screens with KDE Plasma's and GNOME's portals |
 | Interface | wording for any desktop in EN/FR/DE (`i18n/linux.ts`); Ctrl shortcuts as on Windows | unit-tested |
-| Packaging | `.deb`, `.rpm` and AppImage (`tauri.linux.conf.json`); `linux.yml` builds them | built in CI; the `.deb` installed with `apt` on Ubuntu 24.04 |
+| Packaging | `.deb`, `.rpm` and AppImage (`tauri.linux.conf.json`); `linux.yml` builds them | built in CI; `.deb` upgraded with `apt` and AppImage run via FUSE3 on Ubuntu 24.04 |
 
 ## Decisions
 
@@ -179,8 +182,12 @@ run found is under [the run on 7 December](#run-on-7-december-2026). *Tested* be
   not known. WebKit reads `WEBKIT_DISABLE_COMPOSITING_MODE` as the process starts, so setting
   it from `run` came too late: unless the user has set it, the app starts itself again once
   with `WEBKIT_DISABLE_COMPOSITING_MODE=1` (`launch_env.rs`: `exec`, same process id and arguments),
-  before any window exists. `xdg-open` is started without it. The operator window has nothing that needs
-  the GPU.
+  before any window exists. `xdg-open` and `systemd-inhibit` are started without it; when running
+  from an AppImage, `launch_env::leave_out` also strips `APPDIR`, `APPIMAGE` and every mount path
+  that `AppRun` prepended to `LD_LIBRARY_PATH`, `GTK_PATH`, `GIO_MODULE_DIR`, `XDG_DATA_DIRS` and
+  the other GTK/GStreamer path variables, so host browsers and tools do not load the AppImage's
+  libraries. A second launch that only forwards `--toggle-pause` or `--toggle-overlay` opens no
+  window and skips the `exec` restart. The operator window has nothing that needs the GPU.
 - **The operator window fits the display at launch.** It opens at 1200×820 with a 980×660
   minimum. On a work area smaller than that (Ubuntu's dock leaves 958 px of a 1024×768 screen,
   a 1366×768 laptop about 740 px of height), the title bar and controls were off screen and
@@ -320,6 +327,21 @@ Whisper/VAD path now calls `whisper_rs::install_logging_hooks()`, routing its me
 `tracing` (silenced below `warn` by default; opt in with `RUST_LOG=whisper_rs=debug`).
 `transcribe-helper` is silenced, and `whisper-vulkan` writes only warnings and errors, which the
 app reads to say why the graphics processor failed.
+
+## Run on 31 December 2026
+
+The `2.8.0` `.deb` and AppImage from `linux.yml` (`55664c7`), tested on the same Ubuntu 24.04.5
+Hyper-V virtual machine (GNOME 46.0, PipeWire 1.0.5, XWayland 23.2.6) under both X11 and Wayland:
+
+| Item | Result |
+| --- | --- |
+| 1. Upgrade and AppImage | passed: `apt` upgraded `.deb` cleanly from `2.3.1` to `2.8.0` with `whisper-vulkan` and `transcribe-helper`; the AppImage ran directly on Ubuntu 24.04 via FUSE3 (`libfuse3.so.3`, no `libfuse2` needed), fit `958×688` beside the dock, and registered the tray icon |
+| 5. Keys | passed: with an unlocked GNOME Keyring `login` collection (`org.freedesktop.secrets`), saving a Mistral key wrote `keyring:mistral-api-key@io.github.fmadore.live-translation`, persisted across quit and relaunch, and **Remove** → **Remove key** deleted it |
+| 6. Overlay on GNOME 46 Wayland | passed: auto-restarted with `GDK_BACKEND=x11,wayland` and `WEBKIT_DISABLE_COMPOSITING_MODE=1`; over a focused native Wayland full-screen window (`GdkWaylandDisplay`), kernel mouse clicks via `/dev/uinput` passed through the overlay at launch, after **Move overlay → Lock into place**, and after hide/show, while keyboard focus stayed on the Wayland window. With GNOME *Large Text* (`text-scaling-factor = 1.5`), `window_fit` read `144` DPI (`page scale of 1.5`) and clamped cleanly to `958×648` |
+| 7. History multi-export | passed: **Select all shown** → **Save selected to a folder…** opened the native `xdg-desktop-portal-gnome` folder chooser at `~/Documents` and wrote both `.md` transcripts atomically |
+| 8. Links (`.deb` and AppImage) | passed with Firefox Snap; inspection of `/proc/<pid>/environ` showed the AppImage still leaked `APPDIR`, `APPIMAGE` and `GTK_PATH` (and would leak `LD_LIBRARY_PATH` and `GIO_MODULE_DIR` to a non-Snap browser). `launch_env::leave_out` now strips those AppImage paths before spawning `xdg-open` and `systemd-inhibit` |
+| 10. Wayland global keys (GNOME 46) | passed: the portal reported no `GlobalShortcuts` interface and Settings fell back to the two CLI commands (`/usr/bin/live-translation --toggle-pause` and `--toggle-overlay`). Bound to real GNOME custom shortcuts (`Ctrl+Alt+Shift+P` and `Ctrl+Alt+Shift+O`) and triggered via `/dev/uinput` over the focused native Wayland full-screen window, Pause/Resume and Hide/Show overlay both worked without leaking `P` or `O` or moving focus; direct `.deb` CLI latency was `151 ms` (the AppImage's took `3–7 s` to mount FUSE; `--toggle-pause` / `--toggle-overlay` now also skip the `launch_env::complete` re-exec) |
+| 11. One application (PipeWire 1.0.5) | passed with both Firefox Snap and a real Flatpak (`org.gnome.Platform//51`, inner `NSpid=2` resolved to its host PID): zero bleed while competing native `paplay` and Flatpak streams played loudly, second Firefox tab captured automatically, closing either application ended capture with *selected application has closed*, and PulseAudio client count stayed flat (`15`) |
 
 ## One application
 
@@ -470,8 +492,8 @@ keys of GNOME's and Sway's own, GNOME 48 to 50, and portals of other desktops.
 
 ## Still to do
 
-- The checklist items not run above: the keys, Wayland on a real desktop, the AppImage, History
-  export, one application, and a real graphics processor and microphone.
+- The checklist items that still need bare metal or another desktop: KDE Plasma and GNOME 48+
+  (`GlobalShortcuts` portal) on a real desktop, and a real graphics processor and microphone.
 - A channel that updates the app itself: Flathub
   ([#315](https://github.com/fmadore/Live-translation/issues/315)) is closed to it for now, as
   its policy refuses AI-written manifests; a self-hosted Flatpak repository or an APT/RPM

@@ -219,7 +219,9 @@ mod linux_impl {
         /// when its input closes. That is when this hold is dropped, or when the app ends,
         /// however it ends. Killing `systemd-inhibit` instead would leave its command running.
         pub(super) fn acquire() -> Option<Self> {
-            match Command::new("systemd-inhibit")
+            let mut command = Command::new("systemd-inhibit");
+            crate::launch_env::leave_out(&mut command);
+            match command
                 .args([
                     "--what=idle:sleep",
                     "--who=Live Translation",

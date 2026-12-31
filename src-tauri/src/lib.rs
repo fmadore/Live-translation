@@ -154,8 +154,12 @@ fn start_logging(identifier: &str) {
 }
 
 pub fn run() {
+    // A second launch that only presses a shortcut forwards its argument and exits; it opens
+    // no window and needs neither WebKitGTK nor XWayland.
     #[cfg(target_os = "linux")]
-    launch_env::complete();
+    if !hotkeys::is_a_press() {
+        launch_env::complete();
+    }
 
     // Load .env for development (GEMINI_API_KEY etc.); ignored if absent. Debug builds only:
     // `dotenv` searches the working directory and every parent, and an installed app should
