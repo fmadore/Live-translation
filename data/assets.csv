@@ -1023,3 +1023,17 @@ date,tag,asset,downloads
 2027-01-01,v2.8.1,Live.Translation_2.8.1_amd64.deb,8
 2027-01-01,v2.8.1,Live.Translation_2.8.1_x64-setup.exe,10
 2027-01-01,v2.8.1,Live.Translation_2.8.1_x86_64.rpm,5
+2027-01-02,v2.0.0,Live.Translation_2.0.0_arm64.msix,4
+2027-01-02,v2.8.0,Live.Translation_2.8.0_amd64.AppImage,18
+2027-01-02,v2.8.0,Live.Translation_2.8.0_amd64.deb,10
+2027-01-02,v2.8.0,Live.Translation_2.8.0_x64_en-US.msi,10
+2027-01-02,v2.8.0,Live.Translation_2.8.0_x86_64.rpm,3
+2027-01-02,v2.8.1,Live.Translation_2.8.1_aarch64.dmg,11
+2027-01-02,v2.8.1,Live.Translation_2.8.1_amd64.AppImage,20
+2027-01-02,v2.8.1,Live.Translation_2.8.1_amd64.deb,22
+2027-01-02,v2.8.1,Live.Translation_2.8.1_arm64.msix,4
+2027-01-02,v2.8.1,Live.Translation_2.8.1_x64_en-US.msi,8
+2027-01-02,v2.8.1,Live.Translation_2.8.1_x64-setup.exe,23
+2027-01-02,v2.8.1,Live.Translation_2.8.1_x64.msix,4
+2027-01-02,v2.8.1,Live.Translation_2.8.1_x86_64.rpm,8
+2027-01-02,v2.8.1,Live.Translation_2.8.1.msixbundle,2
