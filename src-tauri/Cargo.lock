@@ -3484,9 +3484,9 @@ dependencies = [
 
 [[package]]
 name = "ropus"
-version = "0.13.0"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9bd1567d2fae297e53d9c78e33f60169ad56a99479433a41fdb1cc8e3b78e4f9"
+checksum = "fa776f60b349773df5eb7f167ac6b2549d6e965a925e0335bc47e95a5b2b5ffd"
 dependencies = [
  "cc",
  "wide",
